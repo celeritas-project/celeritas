@@ -145,6 +145,21 @@
       }
     },
     {
+      "name": "release-orange-nodevice-minimal",
+      "displayName": "Minimal build without Geant4 or ROOT (ORANGE, no device)",
+      "inherits": ["release-orange-nodevice"],
+      "cacheVariables": {
+        "CELERITAS_USE_Geant4": {
+          "type": "BOOL",
+          "value": "OFF"
+        },
+        "CELERITAS_USE_ROOT": {
+          "type": "BOOL",
+          "value": "OFF"
+        }
+      }
+    },
+    {
       "name": "reldeb-orange",
       "displayName": "Build with optimizations, but enable host debugging (ORANGE)",
       "inherits": [".orange", ".base", ".reldeb"]
@@ -217,6 +232,11 @@
     {
       "name": "release-orange-nodevice",
       "configurePreset": "release-orange-nodevice",
+      "inherits": ".base"
+    },
+    {
+      "name": "release-orange-nodevice-minimal",
+      "configurePreset": "release-orange-nodevice-minimal",
       "inherits": ".base"
     },
     {
