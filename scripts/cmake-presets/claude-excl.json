@@ -125,6 +125,11 @@
       "displayName": "Build with full optimizations (ORANGE, no device, no OpenMP)",
       "inherits": [".orange", ".base", ".release"],
       "cacheVariables": {
+        "CELERITAS_USE_LArSoft": {
+          "type": "BOOL",
+          "value": "OFF"
+        },
+        "CMAKE_MODULE_PATH": "/auto/projects/celeritas/view/nodevice/share/root/cmake/modules",
         "CELERITAS_USE_OpenMP": {
           "type": "BOOL",
           "value": "OFF"

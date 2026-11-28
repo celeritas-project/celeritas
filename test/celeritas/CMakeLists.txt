@@ -76,6 +76,8 @@ set(CMAKE_FOLDER test/celeritas)
 #-----------------------------------------------------------------------------#
 
 set(_sources
+  FourSteelSlabsData.cc
+  FourSteelSlabsTestBase.cc
   GeantTestBase.cc
   GlobalTestBase.cc
   ImportedDataTestBase.cc
@@ -192,15 +194,14 @@ celeritas_add_test(em/LivermorePE.test.cc ${_needs_double})
 celeritas_add_test(em/MollerBhabha.test.cc ${_needs_double})
 celeritas_add_test(em/MuBetheBloch.test.cc ${_needs_double})
 celeritas_add_test(em/MuBremsstrahlung.test.cc ${_needs_double})
-celeritas_add_test(em/MuPairProduction.test.cc ${_needs_double} ${_needs_root})
+celeritas_add_test(em/MuPairProduction.test.cc ${_needs_double})
 celeritas_add_test(em/Rayleigh.test.cc ${_needs_double})
 celeritas_add_test(em/RelativisticBrem.test.cc ${_needs_double})
 celeritas_add_test(em/SeltzerBerger.test.cc ${_needs_double})
 celeritas_add_test(em/CoulombScattering.test.cc ${_fixme_single})
 
 celeritas_add_test(em/UrbanMsc.test.cc ${_optional_geant4_env})
-celeritas_add_test(em/WentzelVIMsc.test.cc ${_needs_root}
-  ${_optional_geant4_env})
+celeritas_add_test(em/WentzelVIMsc.test.cc ${_optional_geant4_env})
 
 #-----------------------------------------------------------------------------#
 if(CELERITAS_USE_Geant4)
@@ -538,8 +539,7 @@ celeritas_add_test(phys/InteractionUtils.test.cc)
 celeritas_add_test(phys/PhysicsStepUtils.test.cc)
 celeritas_add_test(phys/PrimaryGenerator.test.cc
   LINK_LIBRARIES nlohmann_json::nlohmann_json)
-celeritas_add_test(phys/ProcessBuilder.test.cc ${_needs_root}
-  ${_optional_geant4_env})
+celeritas_add_test(phys/ProcessBuilder.test.cc ${_optional_geant4_env})
 celeritas_add_test(phys/SurfacePhysicsMap.test.cc
   LINK_LIBRARIES testcel_geocel)
 
@@ -605,7 +605,7 @@ add_custom_target(debug-root-test-data
 )
 
 if(CELERITAS_USE_Geant4 AND CELERITAS_USE_ROOT AND CELERITAS_BUILD_APPS)
-  foreach(_filename "four-steel-slabs" "simple-cms")
+  foreach(_filename "simple-cms")
     set(_gdml "${PROJECT_SOURCE_DIR}/test/geocel/data/${_filename}.gdml")
     set(_basename "${CMAKE_CURRENT_SOURCE_DIR}/data/${_filename}")
     set(_output "${_basename}.root")

@@ -9,7 +9,7 @@
 #include <fstream>
 #include <sstream>
 
-#include "celeritas/ext/RootImporter.hh"
+#include "celeritas/FourSteelSlabsData.hh"
 #include "celeritas/ext/ScopedRootErrorHandler.hh"
 #include "celeritas/io/ImportData.hh"
 #include "celeritas/io/ImportDataTrimmer.hh"
@@ -28,14 +28,7 @@ class RootJsonDumperTest : public ::celeritas::test::Test
 TEST_F(RootJsonDumperTest, all)
 {
     // Import data
-    ImportData imported = [this] {
-        ScopedRootErrorHandler scoped_root_error;
-        RootImporter import(
-            this->test_data_path("celeritas", "four-steel-slabs.root"));
-        auto result = import();
-        scoped_root_error.throw_if_errors();
-        return result;
-    }();
+    ImportData imported = four_steel_slabs_import_data();
 
     // Trim data
     {
