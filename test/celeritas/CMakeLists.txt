@@ -83,7 +83,6 @@ set(_sources
   ImportedDataTestBase.cc
   InvalidOrangeTestBase.cc
   MockTestBase.cc
-  RootTestBase.cc
   SimpleTestBase.cc
   em/MscTestBase.cc
   field/FieldTestBase.cc
@@ -591,49 +590,5 @@ celeritas_add_test(user/StepCollector.test.cc
   GPU NT 1 ${_optional_geant4_env} ${_fixme_single}
   FILTER ${_step_filter}
 )
-
-#-----------------------------------------------------------------------------#
-# DATA UPDATE
-#-----------------------------------------------------------------------------#
-
-add_custom_target(update-root-test-data
-  COMMENT "Regenerate ROOT test data"
-)
-
-add_custom_target(debug-root-test-data
-  COMMENT "Debug ROOT test data"
-)
-
-if(CELERITAS_USE_Geant4 AND CELERITAS_USE_ROOT AND CELERITAS_BUILD_APPS)
-  foreach(_filename "simple-cms")
-    set(_gdml "${PROJECT_SOURCE_DIR}/test/geocel/data/${_filename}.gdml")
-    set(_basename "${CMAKE_CURRENT_SOURCE_DIR}/data/${_filename}")
-    set(_output "${_basename}.root")
-    add_custom_command(
-      TARGET update-root-test-data
-      POST_BUILD
-      COMMAND
-        "${CMAKE_COMMAND}" "-E" "env" ${CELER_G4ENV}
-        "$<TARGET_FILE:celer-export-geant>"
-        "${_gdml}"
-        "${_basename}.geant.json"
-        "${_output}"
-        "--gen-test"
-      VERBATIM
-    )
-    add_custom_command(
-      TARGET debug-root-test-data
-      POST_BUILD
-      COMMAND
-        "${CMAKE_COMMAND}" "-E" "env" ${CELER_G4ENV}
-        "$<TARGET_FILE:celer-export-geant>"
-        "${_gdml}"
-        "${_basename}.geant.json"
-        "${_basename}.json"
-        "--gen-test"
-      VERBATIM
-    )
-  endforeach()
-endif()
 
 #-----------------------------------------------------------------------------#
