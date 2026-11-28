@@ -43,7 +43,8 @@ for d in $CLAUDE_HOME $CLAUDE_CCACHE $CLAUDE_INSTALL $CLAUDE_RUN; do
 done
 
 # Scratch directories
-CLAUDE_TMP="$(mktemp -d $USER.claude.XXXXXXXX)"
+TMPDIR=${TMPDIR:=/tmp}
+CLAUDE_TMP="$(mktemp -d $TMPDIR/$USER/claude.XXXXXXXX)"
 if [ -z "${SCRATCHDIR}" ]; then
   SCRATCHDIR="/scratch/$USER"
 fi
