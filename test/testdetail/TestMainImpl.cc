@@ -19,6 +19,7 @@
 #include "corecel/sys/MpiCommunicator.hh"
 #include "corecel/sys/MpiOperations.hh"
 #include "corecel/sys/ScopedMpiInit.hh"
+#include "corecel/sys/Version.hh"
 
 #include "NonMasterResultPrinter.hh"
 
@@ -116,6 +117,9 @@ int test_main(int argc, char** argv)
         cout << color_code('x') << "Celeritas version " << version_string
              << color_code(' ') << endl;
     }
+
+    // Zero the version so serialized output doesn't depend on the release
+    reset_celer_version();
 
     // Initialize google test
     ::testing::InitGoogleTest(&argc, argv);
