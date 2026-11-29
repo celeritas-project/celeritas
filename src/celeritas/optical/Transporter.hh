@@ -54,6 +54,7 @@ class Transporter
         SPConstParams params;
         SPActionTimes action_times;  //!< Optional
         SPStepTimes step_times;  //!< Optional
+        bool sync_stream{false};  //!< Sync device stream after each action
     };
 
   public:

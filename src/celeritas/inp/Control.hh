@@ -118,13 +118,14 @@ struct OpticalStateCapacity : StateCapacity
 /*!
  * When using GPU, change execution options that make it easier to debug.
  *
- * Synchronizing the stream after every step action makes device errors
- * appear at the action that caused them. It also enables action timers (which
- * no longer synchronize on their own; see \c inp::Timers ).
+ * Synchronizing the stream after every action (core and in-core optical
+ * offload) makes device errors appear at the action that caused them. This is
+ * independent of action timers (\c inp::Timers::action ), which do not
+ * synchronize immediately.
  */
 struct DeviceDebug
 {
-    //! Synchronize the stream after every step action
+    //! Synchronize the stream after every action
     bool sync_stream{false};
 };
 

@@ -119,6 +119,12 @@ See `\page collections` documentation in `@src/corecel/data/Collection.hh` .
 - If used in a header or reused across files in the same library, put in a
   detail file
 - If used across libraries, helper becomes a main library class (and needs tests)
+- A `detail/` file may only be included by its parent directory (and that
+  directory's tests). Never include another package's `detail` (e.g.
+  `celeritas/optical` must not use `celeritas/global/detail`: the two
+  operate on different track types). Some existing code violates this pending
+  refactoring; don't copy it. Promote shared helpers to a non-detail location
+  instead (e.g. `celeritas/action/`).
 
 ### Literal UDLs
 - In public headers, function/block-scope `using namespace celeritas::literals;` is allowed. Never introduce namespace-scope `using namespace` there.

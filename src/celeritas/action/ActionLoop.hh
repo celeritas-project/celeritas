@@ -2,7 +2,7 @@
 // Copyright Celeritas contributors: see top-level COPYRIGHT file for details
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
-//! \file celeritas/global/detail/ActionLoop.hh
+//! \file celeritas/action/ActionLoop.hh
 //! \sa test/celeritas/global/Stepper.test.cc
 //---------------------------------------------------------------------------//
 #pragma once
@@ -13,8 +13,6 @@
 #include "celeritas/user/ActionTimes.hh"
 
 namespace celeritas
-{
-namespace detail
 {
 //---------------------------------------------------------------------------//
 //! Default predicate: never skip an action
@@ -42,9 +40,12 @@ struct NoPostAction
  * Execute all step actions in order, with profiling and optional timing.
  *
  * This is the common inner loop of the core \c ActionSequence and the
- * \c optical::Transporter . Each action is wrapped in a profiling range and
- * its time is recorded by \c timer (a null-op if the timer is null): see
- * \c ActionTimer for the host/device timing semantics.
+ * \c optical::Transporter , which operate on different track types (core and
+ * optical) and so are templated on the params/state classes.
+ *
+ * Each action is wrapped in a profiling range and its time is recorded by
+ * \c timer (a null-op if the timer is null): see \c ActionTimer for the
+ * host/device timing semantics.
  *
  * \param skip Predicate: return \c true to skip the given action
  * \param post Callback after each executed action (outside the timed
@@ -92,5 +93,4 @@ void execute_end_transport_actions(
 }
 
 //---------------------------------------------------------------------------//
-}  // namespace detail
 }  // namespace celeritas

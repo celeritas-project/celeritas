@@ -22,6 +22,7 @@
 #include "corecel/sys/ScopedProfiling.hh"
 #include "corecel/sys/Stopwatch.hh"
 #include "corecel/sys/Stream.hh"
+#include "celeritas/action/ActionLoop.hh"
 #include "celeritas/track/StatusChecker.hh"
 #include "celeritas/user/ActionTimes.hh"
 
@@ -29,8 +30,6 @@
 #include "CoreParams.hh"
 #include "CoreState.hh"
 #include "Debug.hh"
-
-#include "detail/ActionLoop.hh"
 
 namespace celeritas
 {
@@ -123,7 +122,7 @@ void ActionSequence::step(CoreParams const& params, CoreState<M>& state)
         }
     };
 
-    detail::execute_step_actions(
+    execute_step_actions(
         actions_, params, state, timer, skip_post_action, debug_action);
 
     // Record the step time
@@ -146,7 +145,7 @@ template<MemSpace M>
 void ActionSequence::end_transport(CoreParams const& params,
                                    CoreState<M>& state)
 {
-    detail::execute_end_transport_actions(actions_, params, state);
+    execute_end_transport_actions(actions_, params, state);
 }
 
 //---------------------------------------------------------------------------//

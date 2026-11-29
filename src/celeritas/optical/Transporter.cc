@@ -9,9 +9,11 @@
 #include <utility>
 
 #include "corecel/io/Logger.hh"
+#include "corecel/sys/Device.hh"
 #include "corecel/sys/ScopedProfiling.hh"
 #include "corecel/sys/Stopwatch.hh"
-#include "celeritas/global/detail/ActionLoop.hh"
+#include "corecel/sys/Stream.hh"
+#include "celeritas/action/ActionLoop.hh"
 #include "celeritas/phys/GeneratorRegistry.hh"  // IWYU pragma: keep
 #include "celeritas/user/ActionTimes.hh"
 
@@ -60,7 +62,8 @@ void Transporter::operator()(CoreStateBase& state) const
  * decide whether to start the next step. The actions within a step do not
  * synchronize, even when action timers are enabled: on device, timing events
  * are recorded asynchronously and read at the start of the next step (see
- * \c ActionTimer ). When this returns, the snapshot matches the state's
+ * \c ActionTimer ). The \c sync_stream debugging option synchronizes after
+ * every action. When this returns, the snapshot matches the state's
  * counters.
  */
 template<MemSpace M>
@@ -77,6 +80,15 @@ void Transporter::transport_impl(CoreState<M>& state) const
 
     auto& aux = *state.aux();
     auto const& gen_reg = *this->params()->gen_reg();
+
+    // Synchronize after each action if debugging
+    bool const sync_stream = M == MemSpace::device && input_.sync_stream;
+    auto const sync = [&](auto const&) {
+        if (CELER_UNLIKELY(sync_stream))
+        {
+            device().stream(state.stream_id()).sync();
+        }
+    };
 
     // Reset the counts that are accumulated during the loop
     state.clear_tallies();
@@ -101,8 +113,8 @@ void Transporter::transport_impl(CoreState<M>& state) const
         {
             timer = ActionTimer{input_.action_times->state(aux)};
         }
-        celeritas::detail::execute_step_actions(
-            *actions_, *this->params(), state, timer);
+        execute_step_actions(
+            *actions_, *this->params(), state, timer, NeverSkipAction{}, sync);
 
         // Copy the counters at the end of the step and wait for them
         state.async_copy_counters();
@@ -119,8 +131,7 @@ void Transporter::transport_impl(CoreState<M>& state) const
     }
 
     // Complete deferred work such as processing detector hits
-    celeritas::detail::execute_end_transport_actions(
-        *actions_, *this->params(), state);
+    execute_end_transport_actions(*actions_, *this->params(), state);
 
     if (CELER_UNLIKELY(!is_complete()))
     {

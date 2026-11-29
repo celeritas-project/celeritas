@@ -50,6 +50,7 @@ OpticalCollector::OpticalCollector(CoreParams const& core, Input&& inp)
     la_inp.num_track_slots = inp.num_track_slots;
     la_inp.auto_flush = inp.auto_flush;
     la_inp.action_times = action_times_;
+    la_inp.sync_stream = inp.sync_stream;
     la_inp.optical_params = inp.optical_params;
     launch_ = detail::OpticalLaunchAction::make_and_insert(core,
                                                            std::move(la_inp));

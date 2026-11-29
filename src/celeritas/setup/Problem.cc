@@ -431,21 +431,9 @@ auto build_optical_offload(
     oc_inp.num_track_slots = ceil_div(sizes.tracks, sizes.streams);
     oc_inp.buffer_capacity = ceil_div(sizes.generators, sizes.streams);
     oc_inp.auto_flush = ceil_div(sizes.primaries, sizes.streams);
-    oc_inp.action_times = [&p] {
-        if (!celeritas::device())
-        {
-            return true;
-        }
-        if (p.diagnostics.timers.action)
-        {
-            return true;
-        }
-        if (p.control.device_debug)
-        {
-            return p.control.device_debug->sync_stream;
-        }
-        return false;
-    }();
+    oc_inp.action_times = !celeritas::device() || p.diagnostics.timers.action;
+    oc_inp.sync_stream = p.control.device_debug
+                         && p.control.device_debug->sync_stream;
 
     CELER_ENSURE(oc_inp);
 
@@ -747,8 +735,7 @@ ProblemLoaded problem(inp::Problem const& p, ImportData const& imported)
     result.actions = [&] {
         ActionSequence::Options opt;
         auto const& action_reg = core_params->action_reg();
-        if (!celeritas::device() || p.diagnostics.timers.action
-            || (p.control.device_debug && p.control.device_debug->sync_stream))
+        if (!celeritas::device() || p.diagnostics.timers.action)
         {
             // Create aux data to accumulate action times
             opt.action_times = ActionTimes::make_and_insert(

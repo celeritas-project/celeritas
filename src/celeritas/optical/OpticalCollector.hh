@@ -89,8 +89,11 @@ class OpticalCollector
         //! Threshold number of photons for launching optical loop
         size_type auto_flush{};
 
-        //! Whether to synchronize and record accumulated action times
+        //! Whether to record accumulated action times
         bool action_times{false};
+
+        //! Synchronize the device stream after every optical action
+        bool sync_stream{false};
 
         //! True if all input is assigned and valid
         explicit operator bool() const
