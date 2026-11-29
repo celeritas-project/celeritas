@@ -1,0 +1,96 @@
+//------------------------------- -*- C++ -*- -------------------------------//
+// Copyright Celeritas contributors: see top-level COPYRIGHT file for details
+// SPDX-License-Identifier: (Apache-2.0 OR MIT)
+//---------------------------------------------------------------------------//
+//! \file celeritas/global/detail/ActionLoop.hh
+//! \sa test/celeritas/global/Stepper.test.cc
+//---------------------------------------------------------------------------//
+#pragma once
+
+#include "corecel/Types.hh"
+#include "corecel/sys/ActionGroups.hh"
+#include "corecel/sys/ScopedProfiling.hh"
+#include "celeritas/user/ActionTimes.hh"
+
+namespace celeritas
+{
+namespace detail
+{
+//---------------------------------------------------------------------------//
+//! Default predicate: never skip an action
+struct NeverSkipAction
+{
+    template<class A>
+    constexpr bool operator()(A const&) const
+    {
+        return false;
+    }
+};
+
+//---------------------------------------------------------------------------//
+//! Default post-action callback: do nothing
+struct NoPostAction
+{
+    template<class A>
+    constexpr void operator()(A const&) const
+    {
+    }
+};
+
+//---------------------------------------------------------------------------//
+/*!
+ * Execute all step actions in order, with profiling and optional timing.
+ *
+ * This is the common inner loop of the core \c ActionSequence and the
+ * \c optical::Transporter . Each action is wrapped in a profiling range and
+ * its time is recorded by \c timer (a null-op if the timer is null): see
+ * \c ActionTimer for the host/device timing semantics.
+ *
+ * \param skip Predicate: return \c true to skip the given action
+ * \param post Callback after each executed action (outside the timed
+ *   interval if it calls \c timer.start() before returning)
+ */
+template<class P,
+         template<MemSpace> class S,
+         MemSpace M,
+         class SkipF = NeverSkipAction,
+         class PostF = NoPostAction>
+void execute_step_actions(ActionGroups<P, S> const& actions,
+                          P const& params,
+                          S<M>& state,
+                          ActionTimer& timer,
+                          SkipF skip = {},
+                          PostF post = {})
+{
+    for (auto const& sp_action : actions.step())
+    {
+        auto const& action = *sp_action;
+        if (skip(action))
+        {
+            continue;
+        }
+        ScopedProfiling profile_this{action.label()};
+        action.step(params, state);
+        timer.stop(action.action_id());
+        post(action);
+    }
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Execute all end-of-transport actions in order with profiling.
+ */
+template<class P, template<MemSpace> class S, MemSpace M>
+void execute_end_transport_actions(
+    ActionGroups<P, S> const& actions, P const& params, S<M>& state)
+{
+    for (auto const& sp_action : actions.end_transport())
+    {
+        ScopedProfiling profile_this{sp_action->label()};
+        sp_action->end_transport(params, state);
+    }
+}
+
+//---------------------------------------------------------------------------//
+}  // namespace detail
+}  // namespace celeritas

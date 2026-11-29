@@ -11,7 +11,9 @@
 #include "corecel/io/Logger.hh"
 #include "corecel/sys/ScopedProfiling.hh"
 #include "corecel/sys/Stopwatch.hh"
+#include "celeritas/global/detail/ActionLoop.hh"
 #include "celeritas/phys/GeneratorRegistry.hh"  // IWYU pragma: keep
+#include "celeritas/user/ActionTimes.hh"
 
 #include "CoreParams.hh"
 #include "CoreState.hh"
@@ -56,7 +58,10 @@ void Transporter::operator()(CoreStateBase& state) const
  * As in the core \c Stepper , the counters at the end of each step are loaded
  * asynchronously into the state's host snapshot, which the host waits on to
  * decide whether to start the next step. The actions within a step do not
- * synchronize. When this returns, the snapshot matches the state's counters.
+ * synchronize, even when action timers are enabled: on device, timing events
+ * are recorded asynchronously and read at the start of the next step (see
+ * \c ActionTimer ). When this returns, the snapshot matches the state's
+ * counters.
  */
 template<MemSpace M>
 void Transporter::transport_impl(CoreState<M>& state) const
@@ -72,13 +77,6 @@ void Transporter::transport_impl(CoreState<M>& state) const
 
     auto& aux = *state.aux();
     auto const& gen_reg = *this->params()->gen_reg();
-
-    // Store a pointer to aux data for timing results
-    std::vector<double>* accum_time = nullptr;
-    if (input_.action_times)
-    {
-        accum_time = &input_.action_times->state(*state.aux()).accum_time;
-    }
 
     // Reset the counts that are accumulated during the loop
     state.clear_tallies();
@@ -97,21 +95,14 @@ void Transporter::transport_impl(CoreState<M>& state) const
         ScopedProfiling profile_this{"step"};
         Stopwatch get_step_time;
 
-        // Loop through actions
-        for (auto const& action : actions_->step())
+        // Loop through actions, timing them asynchronously if requested
+        ActionTimer timer;
+        if (input_.action_times)
         {
-            ScopedProfiling profile_this{action->label()};
-            Stopwatch get_action_time;
-            action->step(*this->params(), state);
-            if (accum_time)
-            {
-                if (M == MemSpace::device)
-                {
-                    device().stream(state.stream_id()).sync();
-                }
-                (*accum_time)[action->action_id().get()] += get_action_time();
-            }
+            timer = ActionTimer{input_.action_times->state(aux)};
         }
+        celeritas::detail::execute_step_actions(
+            *actions_, *this->params(), state, timer);
 
         // Copy the counters at the end of the step and wait for them
         state.async_copy_counters();
@@ -128,11 +119,8 @@ void Transporter::transport_impl(CoreState<M>& state) const
     }
 
     // Complete deferred work such as processing detector hits
-    for (auto const& action : actions_->end_transport())
-    {
-        ScopedProfiling profile_this{action->label()};
-        action->end_transport(*this->params(), state);
-    }
+    celeritas::detail::execute_end_transport_actions(
+        *actions_, *this->params(), state);
 
     if (CELER_UNLIKELY(!is_complete()))
     {

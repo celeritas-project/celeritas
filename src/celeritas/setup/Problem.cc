@@ -436,6 +436,10 @@ auto build_optical_offload(
         {
             return true;
         }
+        if (p.diagnostics.timers.action)
+        {
+            return true;
+        }
         if (p.control.device_debug)
         {
             return p.control.device_debug->sync_stream;
@@ -755,6 +759,10 @@ ProblemLoaded problem(inp::Problem const& p, ImportData const& imported)
             // Create aux data to record step times
             opt.step_times = StepTimes::make_and_insert(core_params->aux_reg(),
                                                         "step-times");
+        }
+        if (p.control.device_debug)
+        {
+            opt.sync_stream = p.control.device_debug->sync_stream;
         }
         return std::make_shared<ActionSequence>(*action_reg, std::move(opt));
     }();

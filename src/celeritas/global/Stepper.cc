@@ -149,10 +149,11 @@ void Stepper<M>::warm_up()
  *
  * The actions in the sequence do not synchronize by default. On a device,
  * these are the exceptions that can block this call:
- * - Action timers (\c inp::Timers::action or \c inp::DeviceDebug::sync_stream
- *   ) synchronize the stream after \em every action, and step timers (\c
- *   inp::Timers::step ) synchronize it at the end of the step. Timing results
- *   therefore do not reflect the overlap of asynchronous execution.
+ * - Step timers (\c inp::Timers::step ) synchronize the stream at the end of
+ *   the step. Action timers (\c inp::Timers::action or
+ *   \c inp::DeviceDebug::sync_stream ) record timing events asynchronously
+ *   and only wait at the start of the \em next step for the previous step's
+ *   last event, which has completed once the step result is retrieved.
  * - Sorting tracks (a \c TrackOrder that reindexes the track slots) uses
  *   Thrust algorithms, which synchronize.
  * - Builds without CUB or hipCUB (\c CELER_USE_THRUST ) fall back to Thrust

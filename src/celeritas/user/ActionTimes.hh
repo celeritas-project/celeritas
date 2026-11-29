@@ -13,12 +13,16 @@
 #include "corecel/Types.hh"
 #include "corecel/data/AuxInterface.hh"
 #include "corecel/data/AuxStateVec.hh"
+#include "corecel/sys/Stopwatch.hh"
+#include "corecel/sys/StreamTimer.hh"
+#include "corecel/sys/ThreadId.hh"
 
 namespace celeritas
 {
 class ActionRegistry;
 struct ActionTimesState;
 class AuxParamsRegistry;
+class Stream;
 
 //---------------------------------------------------------------------------//
 /*!
@@ -83,13 +87,104 @@ class ActionTimes : public AuxParamsInterface
 /*!
  * Accumulated action times on each thread.
  *
- * \todo Always report CPU times and add a second vector for device runs that
- * uses the CUDA event API to record GPU times.
+ * For a device state, \c device_timer records asynchronous event markers on
+ * the state's stream; the elapsed times of completed intervals are moved into
+ * \c accum_time by \c ActionTimer (at the start of each step) and included
+ * by \c ActionTimes::get_action_times .
  */
 struct ActionTimesState : public AuxStateInterface
 {
-    std::vector<double> accum_time;
+    std::vector<double> accum_time;  //!< Flushed times [s]
+    StreamTimer device_timer{nullptr};  //!< Null for host states
+    StreamId stream_id;  //!< Stream for device timing
 };
+
+//---------------------------------------------------------------------------//
+/*!
+ * Time a sequence of step actions on host or device.
+ *
+ * This is constructed at the beginning of each step by the class that loops
+ * over step actions (\c ActionSequence , \c optical::Transporter ). A
+ * default-constructed timer is a null-op.
+ *
+ * - For a host state, a CPU stopwatch measures the wall time between \c start
+ *   (or the previous \c stop ) and \c stop , and the result is added
+ *   immediately.
+ * - For a device state, \c StreamTimer records events on the state's stream
+ *   without synchronizing. Construction flushes the intervals from the
+ *   previous step, which synchronizes with the last event of that step:
+ *   callers wait for the step's counters before starting the next step, so
+ *   in practice this does not block.
+ *
+ * Call \c stop with the action ID after launching each action. If untimed
+ * work (e.g., debug checking) is done between actions, call \c start before
+ * the next action to exclude it.
+ */
+class ActionTimer
+{
+  public:
+    // Construct a null timer
+    ActionTimer() = default;
+
+    // Flush previous device intervals and start timing
+    explicit ActionTimer(ActionTimesState& state);
+
+    // Begin a new interval, excluding work since the last marker
+    inline void start();
+
+    // End the interval and attribute it to an action
+    inline void stop(ActionId id);
+
+    //! Whether timing is enabled
+    explicit operator bool() const { return state_ != nullptr; }
+
+  private:
+    ActionTimesState* state_{nullptr};
+    Stream const* stream_{nullptr};
+    Stopwatch get_time_;
+};
+
+//---------------------------------------------------------------------------//
+// INLINE DEFINITIONS
+//---------------------------------------------------------------------------//
+/*!
+ * Begin a new interval, excluding work since the last marker.
+ */
+void ActionTimer::start()
+{
+    if (!state_)
+        return;
+
+    if (stream_)
+    {
+        state_->device_timer.start(*stream_);
+    }
+    else
+    {
+        get_time_ = {};
+    }
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * End the interval and attribute it to an action.
+ */
+void ActionTimer::stop(ActionId id)
+{
+    CELER_EXPECT(id);
+    if (!state_)
+        return;
+
+    if (stream_)
+    {
+        state_->device_timer.stop(*stream_, id.unchecked_get());
+    }
+    else
+    {
+        CELER_ASSERT(id < state_->accum_time.size());
+        state_->accum_time[id.unchecked_get()] += std::move(get_time_)();
+    }
+}
 
 //---------------------------------------------------------------------------//
 }  // namespace celeritas

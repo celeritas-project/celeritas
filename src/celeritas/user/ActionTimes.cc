@@ -9,6 +9,7 @@
 #include "corecel/cont/Range.hh"
 #include "corecel/data/AuxParamsRegistry.hh"
 #include "corecel/sys/ActionRegistry.hh"
+#include "corecel/sys/Device.hh"
 
 namespace celeritas
 {
@@ -42,12 +43,23 @@ ActionTimes::ActionTimes(
 //---------------------------------------------------------------------------//
 /*!
  * Build core state data for a stream.
+ *
+ * Device states time actions asynchronously using events on the given stream.
  */
-auto ActionTimes::create_state(MemSpace, StreamId, size_type) const -> UPState
+auto ActionTimes::create_state(MemSpace m, StreamId sid, size_type) const
+    -> UPState
 {
     auto result = std::make_unique<ActionTimesState>();
     auto reg = action_reg_.lock();
     result->accum_time.resize(reg->num_actions());
+    if (m == MemSpace::device)
+    {
+        CELER_VALIDATE(celeritas::device(),
+                       << "cannot create device action timers: device is "
+                          "disabled");
+        result->device_timer = StreamTimer{celeritas::device()};
+        result->stream_id = sid;
+    }
     return result;
 }
 
@@ -77,7 +89,12 @@ auto ActionTimes::get_action_times(AuxStateVec const& aux) const -> MapStrDbl
 {
     MapStrDbl result;
     auto reg = action_reg_.lock();
-    auto const& times = this->state(aux).accum_time;
+    auto const& state = this->state(aux);
+
+    // Add pending device times (synchronizing with the last recorded event)
+    auto times = state.accum_time;
+    state.device_timer.add_elapsed(make_span(times));
+
     for (auto i : range(times.size()))
     {
         if (times[i] > 0)
@@ -91,11 +108,32 @@ auto ActionTimes::get_action_times(AuxStateVec const& aux) const -> MapStrDbl
 //---------------------------------------------------------------------------//
 /*!
  * Reset accumulated times.
+ *
+ * Pending device times are discarded, so this should only be called after
+ * reading the times with \c get_action_times .
  */
 void ActionTimes::clear_action_times(AuxStateVec& aux) const
 {
-    auto& times = this->state(aux).accum_time;
-    std::fill(times.begin(), times.end(), 0);
+    auto& state = this->state(aux);
+    std::fill(state.accum_time.begin(), state.accum_time.end(), 0);
+    state.device_timer.clear();
+}
+
+//---------------------------------------------------------------------------//
+// ACTION TIMER
+//---------------------------------------------------------------------------//
+/*!
+ * Flush previous device intervals and start timing.
+ */
+ActionTimer::ActionTimer(ActionTimesState& state) : state_{&state}
+{
+    if (state.device_timer)
+    {
+        CELER_ASSERT(state.stream_id);
+        stream_ = &celeritas::device().stream(state.stream_id);
+        state.device_timer.flush(make_span(state.accum_time));
+    }
+    this->start();
 }
 
 //---------------------------------------------------------------------------//

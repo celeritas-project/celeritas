@@ -48,8 +48,9 @@ class ActionSequence
     //! Construction/execution options
     struct Options
     {
-        SPActionTimes action_times;  //!< Call DeviceSynchronize and add timer
-        SPStepTimes step_times;
+        SPActionTimes action_times;  //!< Accumulate (async) action times
+        SPStepTimes step_times;  //!< Record step times (syncs each step)
+        bool sync_stream{false};  //!< Sync device stream after each action
     };
 
   public:
