@@ -62,6 +62,34 @@ void StreamTimer::stop(Stream const& s, TimerId id)
  * This synchronizes with the \em last recorded marker only. Flushing a timer
  * with no pending intervals (e.g., at the beginning of the first step) just
  * clears it.
+ *
+ * The timer ID of each marker recorded since the last flush is stored in
+ * \c ids_ (a null ID for a \c start marker), and the corresponding event is
+ * the same index of \c events_ . The time between events \em i - 1 and \em i
+ * is attributed to \c ids_[i] unless that is null. The event pool may be
+ * longer than \c ids_ if an earlier flushed sequence had more markers, so
+ * the most recent marker is \c events_[ids_.size() - 1] rather than
+ * \c events_.back() . For example, with action IDs \em a , \em b , \em c :
+ *
+ * - \c start ; \c stop(a) ; \c stop(b) :
+ *   \code
+     ids_    = {null, a, b}
+     events_ = {e0, e1, e2}
+     a += e1 - e0;  b += e2 - e1
+ *   \endcode
+ * - \c start ; \c stop(a) ; (untimed work) \c start ; \c stop(c) ;
+ *   \c stop(a) :
+ *   \code
+     ids_    = {null, a, null, c, a}
+     events_ = {e0, e1, e2, e3, e4}
+     a += e1 - e0;  (e2 - e1 is discarded);  c += e3 - e2;  a += e4 - e3
+ *   \endcode
+ * - After flushing the previous example, \c start ; \c stop(b) :
+ *   \code
+     ids_    = {null, b}
+     events_ = {e0, e1, e2, e3, e4}  // e2..e4 are idle until reused
+     b += e1 - e0
+ *   \endcode
  */
 void StreamTimer::flush(SpanDbl accum)
 {
@@ -80,11 +108,11 @@ void StreamTimer::flush(SpanDbl accum)
         {
             if (TimerId id = ids_[i])
             {
+                // This interval ends a measured section (not a start-only
+                // sentinel)
                 accum[id.unchecked_get()]
                     += query_elapsed_time(events_[i - 1], events_[i]);
             }
-            // Otherwise this is a start marker: the preceding interval is
-            // untimed
         }
     }
     this->clear();
