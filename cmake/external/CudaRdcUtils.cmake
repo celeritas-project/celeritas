@@ -137,7 +137,7 @@ relocatable device code and most importantly linking against those libraries.
 
 #]=======================================================================]
 
-set(_CUDA_RDC_VERSION 15)
+set(_CUDA_RDC_VERSION 16)
 if(CUDA_RDC_VERSION GREATER _CUDA_RDC_VERSION)
   # A newer version has already been loaded
   message(VERBOSE "Ignoring CUDA_RDC_VERSION ${_CUDA_RDC_VERSION}: "
@@ -1353,8 +1353,10 @@ endfunction()
 # - `<target>_final`: shared library holding the device link of `<target>_static`
 #   and of the static archives of its relocatable dependencies
 #
-# With a static request `<target>` is the archive, and whatever links it does the
-# device link. A consumer without device code links the final library of its
+# With a static request `<target>` is the archive, and a consumer linked by the
+# clang driver (HIP, or C++ with clang) does the device link. A consumer linked by
+# another compiler links the host code only: the device link must then come from a
+# target linked by clang (Athena links Geant4 into such a library). A consumer without device code links the final library of its
 # most derived dependency. A consumer with device code, or with several unrelated
 # final libraries, does its own device link from the static archives.
 #
@@ -1421,6 +1423,11 @@ function(cuda_rdc_hip_add_library target)
     # Consumers compile relocatable device code, and their link does the device link
     target_compile_options(${target} INTERFACE ${_rdc})
     cuda_rdc_hip_link_flags(_flags)
+    # Only a link by the clang driver (HIP, or C++ with clang) can do the device link and accepts these options.
+    # A consumer linked by another compiler (e.g. GCC shared libraries that link a library holding the device link,
+    # as in Athena) gets none of them instead of failing on --hip-link.
+    set(_device_link_consumer "$<OR:$<LINK_LANGUAGE:HIP>,$<AND:$<LINK_LANGUAGE:CXX>,$<CXX_COMPILER_ID:Clang>>>")
+    list(TRANSFORM _flags REPLACE "^(.+)$" "$<${_device_link_consumer}:\\1>")
     target_link_options(${target} INTERFACE ${_flags})
     return()
   endif()
