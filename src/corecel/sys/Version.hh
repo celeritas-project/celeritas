@@ -167,11 +167,5 @@ constexpr Version::Version(size_type major, size_type minor, size_type patch)
 {
 }
 
-// Get the Celeritas version as an object
-Version celer_version();
-
-// Reset the Celeritas version to 0.0.0 (for testing only)
-void reset_celer_version();
-
 //---------------------------------------------------------------------------//
 }  // namespace celeritas

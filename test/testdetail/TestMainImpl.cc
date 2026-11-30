@@ -13,6 +13,7 @@
 
 #include "corecel/Macros.hh"
 #include "corecel/io/ColorUtils.hh"
+#include "corecel/io/JsonUtils.json.hh"
 #include "corecel/io/Logger.hh"
 #include "corecel/sys/Device.hh"
 #include "corecel/sys/Environment.hh"
@@ -119,7 +120,7 @@ int test_main(int argc, char** argv)
     }
 
     // Zero the version so serialized output doesn't depend on the release
-    reset_celer_version();
+    reset_for_testing_json_celer_version();
 
     // Initialize google test
     ::testing::InitGoogleTest(&argc, argv);

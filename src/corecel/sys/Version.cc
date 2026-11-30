@@ -11,24 +11,12 @@
 #include <regex>
 #include <string_view>
 
-#include "corecel/Version.hh"
-
 #include "corecel/Assert.hh"
 #include "corecel/io/Join.hh"
 #include "corecel/io/StringUtils.hh"
 
 namespace celeritas
 {
-namespace
-{
-//! Whether the reported version has been zeroed for testing
-bool& use_zero_version()
-{
-    static bool result{false};
-    return result;
-}
-}  // namespace
-
 //---------------------------------------------------------------------------//
 /*!
  * Construct from a string "1.2.3".
@@ -93,33 +81,4 @@ std::ostream& operator<<(std::ostream& os, Version const& v)
     return os;
 }
 
-//---------------------------------------------------------------------------//
-/*!
- * Get the Celeritas version.
- */
-Version celer_version()
-{
-    if (use_zero_version())
-    {
-        return {0, 0, 0};
-    }
-    return {celeritas::version_major,
-            celeritas::version_minor,
-            celeritas::version_patch};
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Reset the Celeritas version to 0.0.0 so that test output is independent of
- * the release.
- *
- * \warning This is for use by the unit test harness \em only: never call it
- * from library or application code.
- */
-void reset_celer_version()
-{
-    use_zero_version() = true;
-}
-
-//---------------------------------------------------------------------------//
 }  // namespace celeritas
