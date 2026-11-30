@@ -4,6 +4,8 @@
 //---------------------------------------------------------------------------//
 //! \file celeritas/em/CoulombScattering.test.cc
 //---------------------------------------------------------------------------//
+#include <limits>
+
 #include "celeritas/Quantities.hh"
 #include "celeritas/Units.hh"
 #include "celeritas/em/interactor/CoulombScatteringInteractor.hh"
@@ -259,8 +261,7 @@ TEST_F(CoulombScatteringTest, helper)
     EXPECT_VEC_SOFT_EQ(expected_xs_nuc, result.xs_nuc);
 }
 
-// Deflections near zero can't be represented as cosines in single precision
-TEST_F(CoulombScatteringTest, TEST_IF_CELERITAS_DOUBLE(cos_thetamax_electron))
+TEST_F(CoulombScatteringTest, cos_thetamax_electron)
 {
     auto wentzel = this->make_wentzel_params();
 
@@ -286,9 +287,12 @@ TEST_F(CoulombScatteringTest, TEST_IF_CELERITAS_DOUBLE(cos_thetamax_electron))
         xs_elec.push_back(helper.calc_xs_electron(1, -1) / units::barn);
     };
 
+    // The deflection is recovered from a cosine near 1, so it is only accurate
+    // to the absolute precision of the cosine
+    SoftEqual const cmp{1e-6_r, std::numeric_limits<real_type>::epsilon()};
+
     // Reference values from G4WentzelOKandVIxSection with a 0.5 MeV cut,
-    // calculated as min(cut, tmax) m_e / p^2 to avoid cancellation. The
-    // tolerance accounts for recovering a small deflection from a cosine.
+    // calculated as min(cut, tmax) m_e / p^2 to avoid cancellation
     for (real_type energy : {10, 100, 1000, 13000})
     {
         calc(pdg::proton(), energy);
@@ -299,7 +303,18 @@ TEST_F(CoulombScatteringTest, TEST_IF_CELERITAS_DOUBLE(cos_thetamax_electron))
         8.882118678212865e-08,
         1.3211256916404578e-09,
     };
-    EXPECT_VEC_NEAR(expected_proton, deflection, 1e-6_r);
+    EXPECT_VEC_NEAR(expected_proton, deflection, cmp);
+    if (CELERITAS_REAL_TYPE == CELERITAS_REAL_TYPE_FLOAT)
+    {
+        // The smallest deflection rounds to zero in single precision, which
+        // turns off scattering off electrons
+        EXPECT_EQ(0, deflection.back());
+        EXPECT_EQ(0, xs_elec.back());
+    }
+    else
+    {
+        EXPECT_LT(0, xs_elec.back());
+    }
 
     // No scattering off electrons if the outgoing positron would have no
     // kinetic energy
@@ -315,7 +330,7 @@ TEST_F(CoulombScatteringTest, TEST_IF_CELERITAS_DOUBLE(cos_thetamax_electron))
         0.18497988777806718,
         0.0024311964170518063,
     };
-    EXPECT_VEC_SOFT_EQ(expected_positron, deflection);
+    EXPECT_VEC_NEAR(expected_positron, deflection, cmp);
     EXPECT_EQ(0, xs_elec[0]);
     EXPECT_EQ(0, xs_elec[1]);
     EXPECT_LT(0, xs_elec[2]);
