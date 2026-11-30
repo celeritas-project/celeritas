@@ -67,7 +67,7 @@ ActionTimesState<MemSpace::device>::ActionTimesState(size_type num_actions,
                                                      StreamId sid)
     : ActionTimesStateBase{num_actions}
     , timer{celeritas::device()}
-    , stream{celeritas::device().stream(sid)}
+    , stream_id{sid}
 {
 }
 
@@ -95,8 +95,10 @@ void ActionTimesState<MemSpace::device>::flush_pending()
 /*!
  * Flush the previous step's intervals and start timing.
  */
-ActionTimer<MemSpace::device>::ActionTimer(StateT& state) : state_{&state}
+ActionTimer<MemSpace::device>::ActionTimer(StateT& state)
+    : state_{&state}, stream_{&celeritas::device().stream(state.stream_id)}
 {
+    CELER_EXPECT(state.stream_id);
     state.flush_pending();
     this->start();
 }

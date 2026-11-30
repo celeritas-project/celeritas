@@ -109,7 +109,7 @@ class ActionTimesState<MemSpace::device> final : public ActionTimesStateBase
     //! Event timer for the stream
     StreamTimer timer;
     //! Stream on which actions are launched
-    Stream const& stream;
+    StreamId stream_id;
 };
 
 //---------------------------------------------------------------------------//
@@ -175,6 +175,10 @@ class ActionTimer<MemSpace::host>
  * step's counters before starting the next step, so in practice this does
  * not block. The intervals from the final step are read when the accumulated
  * times are requested (see \c ActionTimesStateBase::get_times ).
+ *
+ * The stream is looked up from the state's stream ID at construction rather
+ * than stored in the state, since the device streams may be recreated (e.g.,
+ * between tests) during the lifetime of the state.
  */
 template<>
 class ActionTimer<MemSpace::device>
@@ -203,6 +207,7 @@ class ActionTimer<MemSpace::device>
 
   private:
     StateT* state_{nullptr};
+    Stream const* stream_{nullptr};
 };
 
 //---------------------------------------------------------------------------//
@@ -241,7 +246,7 @@ void ActionTimer<MemSpace::device>::start()
 {
     if (state_)
     {
-        state_->timer.start(state_->stream);
+        state_->timer.start(*stream_);
     }
 }
 
@@ -254,7 +259,7 @@ void ActionTimer<MemSpace::device>::stop(ActionId id)
     CELER_EXPECT(id);
     if (state_)
     {
-        state_->timer.stop(state_->stream, TimerId{id.unchecked_get()});
+        state_->timer.stop(*stream_, TimerId{id.unchecked_get()});
     }
 }
 

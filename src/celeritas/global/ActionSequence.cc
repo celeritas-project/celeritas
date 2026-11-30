@@ -82,6 +82,11 @@ void ActionSequence::begin_run(CoreParams const& params, CoreState<M>& state)
  * device, the actions are timed asynchronously with CUDA/HIP events, so the
  * stream is not synchronized: see \c ActionTimer . The \c sync_stream
  * debugging option synchronizes after every action.
+ *
+ * \todo Step times still use a host \c Stopwatch and synchronize the stream
+ * at the end of each device step. Time them asynchronously instead by
+ * reusing \c StreamTimer with one timer ID per step, flushed lazily like the
+ * action timers.
  */
 template<MemSpace M>
 void ActionSequence::step(CoreParams const& params, CoreState<M>& state)
