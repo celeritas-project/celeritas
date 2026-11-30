@@ -49,52 +49,60 @@ ActionTimes::ActionTimes(
 auto ActionTimes::create_state(MemSpace m, StreamId sid, size_type) const
     -> UPState
 {
-    auto result = std::make_unique<ActionTimesState>();
-    auto reg = action_reg_.lock();
-    result->accum_time.resize(reg->num_actions());
-    if (m == MemSpace::device)
+    auto num_actions = action_reg_.lock()->num_actions();
+    if (m == MemSpace::host)
     {
-        CELER_VALIDATE(celeritas::device(),
-                       << "cannot create device action timers: device is "
-                          "disabled");
-        result->device_timer = StreamTimer{celeritas::device()};
-        result->stream_id = sid;
+        return std::make_unique<ActionTimesState<MemSpace::host>>(num_actions);
     }
-    return result;
+    CELER_ASSERT(m == MemSpace::device);
+    CELER_VALIDATE(celeritas::device(),
+                   << "cannot create device action timers: device is "
+                      "disabled");
+    return std::make_unique<ActionTimesState<MemSpace::device>>(num_actions,
+                                                                sid);
 }
 
 //---------------------------------------------------------------------------//
 /*!
- * Access the state.
+ * Access the state for any memory space.
  */
-ActionTimesState const& ActionTimes::state(AuxStateVec const& aux) const
+ActionTimesStateBase const& ActionTimes::state(AuxStateVec const& aux) const
 {
-    return get<ActionTimesState>(aux, aux_id_);
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Access the state (mutable).
- */
-ActionTimesState& ActionTimes::state(AuxStateVec& aux) const
-{
-    return get<ActionTimesState>(aux, aux_id_);
+    return get<ActionTimesStateBase>(aux, aux_id_);
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Create a map of action label to accumulated time.
+ *
+ * This waits for (but does not remove) the pending device times of the final
+ * step, so the result includes every step timed so far.
  */
 auto ActionTimes::get_action_times(AuxStateVec const& aux) const -> MapStrDbl
 {
+    return this->make_map(this->state(aux).get_times());
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Get the accumulated times and reset them.
+ *
+ * Like \c get_action_times , this includes the pending device times.
+ */
+auto ActionTimes::exchange_action_times(AuxStateVec& aux) const -> MapStrDbl
+{
+    return this->make_map(
+        get<ActionTimesStateBase>(aux, aux_id_).exchange_times());
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Map action labels to nonzero times.
+ */
+auto ActionTimes::make_map(std::vector<double> const& times) const -> MapStrDbl
+{
     MapStrDbl result;
     auto reg = action_reg_.lock();
-    auto const& state = this->state(aux);
-
-    // Add pending device times (synchronizing with the last recorded event)
-    auto times = state.accum_time;
-    state.device_timer.add_elapsed(make_span(times));
-
     for (auto i : range(times.size()))
     {
         if (times[i] > 0)
@@ -103,37 +111,6 @@ auto ActionTimes::get_action_times(AuxStateVec const& aux) const -> MapStrDbl
         }
     }
     return result;
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Reset accumulated times.
- *
- * Pending device times are discarded, so this should only be called after
- * reading the times with \c get_action_times .
- */
-void ActionTimes::clear_action_times(AuxStateVec& aux) const
-{
-    auto& state = this->state(aux);
-    std::fill(state.accum_time.begin(), state.accum_time.end(), 0);
-    state.device_timer.clear();
-}
-
-//---------------------------------------------------------------------------//
-// ACTION TIMER
-//---------------------------------------------------------------------------//
-/*!
- * Flush previous device intervals and start timing.
- */
-ActionTimer::ActionTimer(ActionTimesState& state) : state_{&state}
-{
-    if (state.device_timer)
-    {
-        CELER_ASSERT(state.stream_id);
-        stream_ = &celeritas::device().stream(state.stream_id);
-        state.device_timer.flush(make_span(state.accum_time));
-    }
-    this->start();
 }
 
 //---------------------------------------------------------------------------//

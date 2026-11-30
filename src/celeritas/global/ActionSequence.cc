@@ -89,10 +89,10 @@ void ActionSequence::step(CoreParams const& params, CoreState<M>& state)
     Stopwatch get_step_time;
 
     // Time each action if requested
-    ActionTimer timer;
+    ActionTimer<M> timer;
     if (options_.action_times && !state.warming_up())
     {
-        timer = ActionTimer{options_.action_times->state(state.aux())};
+        timer = ActionTimer<M>{options_.action_times->state<M>(state.aux())};
     }
 
     // When running a single track slot on host, we can preemptively skip

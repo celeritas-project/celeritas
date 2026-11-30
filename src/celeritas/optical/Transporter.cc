@@ -108,10 +108,10 @@ void Transporter::transport_impl(CoreState<M>& state) const
         Stopwatch get_step_time;
 
         // Loop through actions, timing them asynchronously if requested
-        ActionTimer timer;
+        ActionTimer<M> timer;
         if (input_.action_times)
         {
-            timer = ActionTimer{input_.action_times->state(aux)};
+            timer = ActionTimer<M>{input_.action_times->state<M>(aux)};
         }
         execute_step_actions(
             *actions_, *this->params(), state, timer, NeverSkipAction{}, sync);
@@ -193,16 +193,15 @@ auto Transporter::get_action_times(AuxStateVec const& aux) const -> MapStrDbl
 
 //---------------------------------------------------------------------------//
 /*!
- * Clear the accumulated action times.
+ * Get the accumulated action times and reset them.
  */
 auto Transporter::exchange_action_times(AuxStateVec& aux) const -> MapStrDbl
 {
-    auto result = this->get_action_times(aux);
     if (input_.action_times)
     {
-        input_.action_times->clear_action_times(aux);
+        return input_.action_times->exchange_action_times(aux);
     }
-    return result;
+    return {};
 }
 
 //---------------------------------------------------------------------------//

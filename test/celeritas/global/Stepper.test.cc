@@ -345,8 +345,9 @@ class ActionTimesTest : public SimpleComptonTest
             EXPECT_GE(iter->second, time) << label;
         }
 
-        // Clearing removes all times, including pending device intervals
-        action_times_->clear_action_times(step.sp_state()->aux());
+        // Exchanging returns all times and resets them
+        EXPECT_EQ(result,
+                  action_times_->exchange_action_times(step.sp_state()->aux()));
         EXPECT_TRUE(actions.get_action_times(aux).empty());
 
         return result;

@@ -10,7 +10,8 @@
 #include "corecel/Types.hh"
 #include "corecel/sys/ActionGroups.hh"
 #include "corecel/sys/ScopedProfiling.hh"
-#include "celeritas/user/ActionTimes.hh"
+
+#include "ActionTimer.hh"
 
 namespace celeritas
 {
@@ -47,6 +48,10 @@ struct NoPostAction
  * \c timer (a null-op if the timer is null): see \c ActionTimer for the
  * host/device timing semantics.
  *
+ * \param actions Action groups whose step actions are executed in order
+ * \param params Shared problem data passed to each action
+ * \param state Stream-local state passed to each action
+ * \param timer Timer for the memory space of the state (possibly null)
  * \param skip Predicate: return \c true to skip the given action
  * \param post Callback after each executed action (outside the timed
  *   interval if it calls \c timer.start() before returning)
@@ -59,7 +64,7 @@ template<class P,
 void execute_step_actions(ActionGroups<P, S> const& actions,
                           P const& params,
                           S<M>& state,
-                          ActionTimer& timer,
+                          ActionTimer<M>& timer,
                           SkipF skip = {},
                           PostF post = {})
 {
@@ -80,6 +85,10 @@ void execute_step_actions(ActionGroups<P, S> const& actions,
 //---------------------------------------------------------------------------//
 /*!
  * Execute all end-of-transport actions in order with profiling.
+ *
+ * \param actions Action groups whose end-of-transport actions are executed
+ * \param params Shared problem data passed to each action
+ * \param state Stream-local state passed to each action
  */
 template<class P, template<MemSpace> class S, MemSpace M>
 void execute_end_transport_actions(
