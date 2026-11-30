@@ -157,7 +157,7 @@ void ActionSequence::end_transport(CoreParams const& params,
 /*!
  * Get the accumulated action times.
  */
-auto ActionSequence::get_action_times(AuxStateVec const& aux) const -> MapStrDbl
+auto ActionSequence::get_action_times(AuxStateVec& aux) const -> MapStrDbl
 {
     if (options_.action_times)
     {

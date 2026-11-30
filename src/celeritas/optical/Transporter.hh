@@ -68,7 +68,7 @@ class Transporter
     SPConstParams const& params() const { return input_.params; }
 
     // Get the accumulated action times
-    MapStrDbl get_action_times(AuxStateVec const&) const;
+    MapStrDbl get_action_times(AuxStateVec&) const;
     // Get and reset the accumulated action times
     MapStrDbl exchange_action_times(AuxStateVec&) const;
 

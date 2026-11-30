@@ -13,7 +13,7 @@
 #include "corecel/Types.hh"
 #include "corecel/data/AuxInterface.hh"
 #include "corecel/data/AuxStateVec.hh"
-#include "celeritas/action/ActionTimer.hh"
+#include "celeritas/action/ActionTimesState.hh"
 
 namespace celeritas
 {
@@ -61,15 +61,12 @@ class ActionTimes : public AuxParamsInterface
     UPState create_state(MemSpace, StreamId, size_type) const final;
     //!@}
 
-    // Access the state for any memory space
-    ActionTimesStateBase const& state(AuxStateVec const&) const;
-
     // Access the state for a memory space (mutable)
     template<MemSpace M>
     inline ActionTimesState<M>& state(AuxStateVec&) const;
 
-    // Create a map of action label to accumulated time
-    MapStrDbl get_action_times(AuxStateVec const&) const;
+    // Flush pending times and map action label to accumulated time
+    MapStrDbl get_action_times(AuxStateVec&) const;
 
     // Get the accumulated times and reset them
     MapStrDbl exchange_action_times(AuxStateVec&) const;

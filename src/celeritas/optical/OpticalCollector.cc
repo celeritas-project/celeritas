@@ -174,8 +174,7 @@ auto OpticalCollector::sync_buffer_counts(AuxStateVec& aux) const
 /*!
  * Get the accumulated action times.
  */
-auto OpticalCollector::get_action_times(AuxStateVec const& aux) const
-    -> MapStrDbl
+auto OpticalCollector::get_action_times(AuxStateVec& aux) const -> MapStrDbl
 {
     if (action_times_)
     {

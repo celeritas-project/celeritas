@@ -182,7 +182,7 @@ void Transporter::transport_impl(CoreState<M>& state) const
 /*!
  * Get the accumulated action times.
  */
-auto Transporter::get_action_times(AuxStateVec const& aux) const -> MapStrDbl
+auto Transporter::get_action_times(AuxStateVec& aux) const -> MapStrDbl
 {
     if (input_.action_times)
     {

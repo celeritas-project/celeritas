@@ -305,7 +305,7 @@ class ActionTimesTest : public SimpleComptonTest
     {
         Stepper<M> step(this->make_timed_stepper_input(64));
         auto const& actions = step.actions();
-        auto& aux = step.state().aux();
+        auto& aux = step.sp_state()->aux();
 
         // Warmup steps are not timed
         step.warm_up();
@@ -330,7 +330,7 @@ class ActionTimesTest : public SimpleComptonTest
         EXPECT_GT(num_steps, 2);
 
         auto result = actions.get_action_times(aux);
-        // Reading must not change the accumulated times
+        // Reading (and flushing) must not change the accumulated times
         EXPECT_EQ(result, actions.get_action_times(aux));
 
         // Times must increase monotonically from the first step
@@ -346,8 +346,7 @@ class ActionTimesTest : public SimpleComptonTest
         }
 
         // Exchanging returns all times and resets them
-        EXPECT_EQ(result,
-                  action_times_->exchange_action_times(step.sp_state()->aux()));
+        EXPECT_EQ(result, action_times_->exchange_action_times(aux));
         EXPECT_TRUE(actions.get_action_times(aux).empty());
 
         return result;

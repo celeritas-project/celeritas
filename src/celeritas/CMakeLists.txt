@@ -36,7 +36,7 @@ list(APPEND PUBLIC_DEPS ${_core_geo_deps})
 list(APPEND SOURCES
   Types.cc
   TypesIO.json.cc
-  action/ActionTimer.cc
+  action/ActionTimesState.cc
   decay/DecayProcess.cc
   em/detail/Utils.cc
   em/params/AtomicRelaxationParams.cc

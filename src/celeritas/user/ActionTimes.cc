@@ -64,30 +64,23 @@ auto ActionTimes::create_state(MemSpace m, StreamId sid, size_type) const
 
 //---------------------------------------------------------------------------//
 /*!
- * Access the state for any memory space.
- */
-ActionTimesStateBase const& ActionTimes::state(AuxStateVec const& aux) const
-{
-    return get<ActionTimesStateBase>(aux, aux_id_);
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Create a map of action label to accumulated time.
+ * Flush pending times and map action label to accumulated time.
  *
- * This waits for (but does not remove) the pending device times of the final
- * step, so the result includes every step timed so far.
+ * This flushes the pending device times of the final step (waiting for its
+ * last event) into the accumulated times, so the result includes every step
+ * timed so far. The times are not reset. See \c ActionTimesStateBase for the
+ * callers of this and \c exchange_action_times .
  */
-auto ActionTimes::get_action_times(AuxStateVec const& aux) const -> MapStrDbl
+auto ActionTimes::get_action_times(AuxStateVec& aux) const -> MapStrDbl
 {
-    return this->make_map(this->state(aux).get_times());
+    return this->make_map(get<ActionTimesStateBase>(aux, aux_id_).get_times());
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Get the accumulated times and reset them.
  *
- * Like \c get_action_times , this includes the pending device times.
+ * Like \c get_action_times , this flushes the pending device times first.
  */
 auto ActionTimes::exchange_action_times(AuxStateVec& aux) const -> MapStrDbl
 {

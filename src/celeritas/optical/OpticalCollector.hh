@@ -134,7 +134,7 @@ class OpticalCollector
     OpticalBufferSize sync_buffer_counts(AuxStateVec& aux) const;
 
     // Get the accumulated action times
-    MapStrDbl get_action_times(AuxStateVec const&) const;
+    MapStrDbl get_action_times(AuxStateVec&) const;
 
   private:
     //// TYPES ////

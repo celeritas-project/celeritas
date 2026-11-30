@@ -842,11 +842,12 @@ auto LocalTransporter::GetActionTime() const -> MapStrDbl
     CELER_EXPECT(*this);
 
     auto const& action_seq = step_->actions();
-    MapStrDbl result = action_seq.get_action_times(step_->state().aux());
+    auto& aux = step_->sp_state()->aux();
+    MapStrDbl result = action_seq.get_action_times(aux);
     if (optical_)
     {
         // Save optical loop action times
-        auto optical_times = optical_->get_action_times(step_->state().aux());
+        auto optical_times = optical_->get_action_times(aux);
         for (auto&& [label, time] : optical_times)
         {
             // Prefix label to distinguish from core actions
