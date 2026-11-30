@@ -18,6 +18,10 @@ celeritas_setup_tests(SERIAL
   LINK_LIBRARIES testcel_core Celeritas::corecel
 )
 
+if(CELER_DISABLE_DEVICE)
+  set(_needs_device DISABLE)
+endif()
+
 #-----------------------------------------------------------------------------#
 # TESTS
 #-----------------------------------------------------------------------------#
@@ -140,7 +144,7 @@ celeritas_add_test(sys/ActionRegistry.test.cc)
 celeritas_add_test(sys/Device.test.cc GPU
   LINK_LIBRARIES nlohmann_json::nlohmann_json
 )
-celeritas_add_test(sys/DeviceEvent.test.cc GPU)
+celeritas_add_test(sys/DeviceEvent.test.cc GPU _needs_device)
 celeritas_add_test(sys/Environment.test.cc
   ENVIRONMENT "ENVTEST_ONE=1;ENVTEST_ZERO=0;ENVTEST_EMPTY="
   LINK_LIBRARIES nlohmann_json::nlohmann_json
