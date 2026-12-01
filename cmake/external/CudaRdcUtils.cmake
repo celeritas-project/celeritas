@@ -147,6 +147,14 @@ endif()
 set(CUDA_RDC_VERSION ${_CUDA_RDC_VERSION})
 message(VERBOSE "Using CUDA_RDC_VERSION ${CUDA_RDC_VERSION}")
 
+# The CUDA and HIP branches are selected by the enabled language: a project enables at most one of them
+macro(cuda_rdc_check_languages)
+  if(CMAKE_CUDA_COMPILER AND CMAKE_HIP_COMPILER)
+    message(FATAL_ERROR "CudaRdcUtils version ${CUDA_RDC_VERSION} does not support enabling both CUDA and HIP")
+  endif()
+endmacro()
+cuda_rdc_check_languages()
+
 cmake_policy(VERSION 3.24...3.31)
 # 3.19 is needed for set properties in INTERFACE libraries.
 # 3.24 is needed to be able to mark the final library as always `-Wl,-no-as-needed`
@@ -405,6 +413,7 @@ endfunction()
 # (i.e. request "Relocatable device code")
 #
 function(cuda_rdc_add_library target)
+  cuda_rdc_check_languages()
 
   cuda_rdc_get_sources_and_options(_sources _cmake_options _options ${ARGN})
 
@@ -1443,7 +1452,8 @@ function(cuda_rdc_hip_add_library target)
     target_compile_options(${_lib} INTERFACE ${_rdc})
   endforeach()
 
-  # Final: the device link
+  # Final: a HIP library without HIP sources. Its link by the clang driver (C++ link language) is the device link,
+  # with the options of cuda_rdc_hip_device_link and the device parts set by cuda_rdc_hip_target_link_libraries
   set(_emptyfilename "${CMAKE_CURRENT_BINARY_DIR}/${target}_final.cpp")
   file(CONFIGURE OUTPUT "${_emptyfilename}" CONTENT "// Device link of ${target}\n")
   add_library(${target}_final SHARED "${_emptyfilename}")
@@ -1468,7 +1478,7 @@ function(cuda_rdc_hip_add_library target)
 endfunction()
 
 # Static archive targets of the shared relocatable libraries `target` depends on.
-# Archives of static relocatable libraries are on the link line already.
+# Static relocatable libraries are linked by cuda_rdc_hip_link_static_dependencies.
 function(cuda_rdc_hip_dependency_archives OUTVAR target)
   cuda_rdc_cuda_gather_dependencies(_deps ${target})
   set(_targets "")
@@ -1528,6 +1538,21 @@ function(cuda_rdc_hip_device_part_archive OUTFILE OUTTARGET static)
   set(${OUTTARGET} "${_custom}" PARENT_SCOPE)
 endfunction()
 
+# Link to `target`, whose device link takes them from their archives, the static relocatable libraries `from` depends
+# on: a PRIVATE dependency of a shared library does not reach the targets linking that library
+function(cuda_rdc_hip_link_static_dependencies target from)
+  cuda_rdc_cuda_gather_dependencies(_deps ${from})
+  foreach(_dep IN LISTS _deps)
+    cuda_rdc_strip_alias(_adep ${_dep})
+    if(TARGET ${_adep})
+      get_target_property(_deptype ${_adep} CUDA_RDC_LIBRARY_TYPE)
+      if(_deptype STREQUAL "Static")
+        target_link_libraries(${target} PRIVATE ${_adep})
+      endif()
+    endif()
+  endforeach()
+endfunction()
+
 # Set the device-part archives of the given static archive targets as the device link inputs of `target`
 function(cuda_rdc_hip_set_device_parts target)
   set(_files "")
@@ -1574,6 +1599,7 @@ function(cuda_rdc_hip_target_link_libraries target)
       cuda_rdc_strip_alias(_final ${_final})
       cuda_rdc_hip_dependency_archives(_archives ${_middle})
       cuda_rdc_hip_set_device_parts(${_final} ${_static} ${_archives})
+      cuda_rdc_hip_link_static_dependencies(${_final} ${_middle})
     endif()
     return()
   endif()
@@ -1610,6 +1636,7 @@ function(cuda_rdc_hip_consumer_link target)
   elseif(_contains_device OR _final_count GREATER 1)
     cuda_rdc_hip_dependency_archives(_archives ${target})
     cuda_rdc_hip_set_device_parts(${target} ${_archives})
+    cuda_rdc_hip_link_static_dependencies(${target} ${target})
     get_target_property(_done ${target} CUDA_RDC_HIP_DEVICE_LINK_SET)
     if(NOT _done)
       cuda_rdc_hip_device_link(${target})
@@ -1628,6 +1655,8 @@ function(cuda_rdc_hip_target_sources target)
       return()
     endif()
   endif()
+  # Not made by cuda_rdc_add_library: a consumer (executable, shared or module library), whose added device sources
+  # may change whether it links the final library or does its own device link
   target_sources(${target} ${ARGN})
   cuda_rdc_hip_consumer_link(${target})
 endfunction()
