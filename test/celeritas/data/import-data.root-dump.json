@@ -1,0 +1,205 @@
+{
+  "_typename" : "celeritas::ImportData",
+  "isotopes" : [{
+    "_typename" : "celeritas::ImportIsotope",
+    "name" : "H1",
+    "atomic_number" : 1,
+    "atomic_mass_number" : 1,
+    "binding_energy" : 0,
+    "proton_loss_energy" : 0,
+    "neutron_loss_energy" : 0,
+    "nuclear_mass" : 938.272
+  }],
+  "elements" : [{
+    "_typename" : "celeritas::ImportElement",
+    "name" : "H",
+    "atomic_number" : 1,
+    "atomic_mass" : 1.008,
+    "isotopes_fractions" : [{
+      "_typename" : "pair<unsigned int,double>",
+      "first" : 0,
+      "second" : 1
+    }]
+  }],
+  "geo_materials" : [{
+    "_typename" : "celeritas::ImportGeoMaterial",
+    "name" : "hydrogen",
+    "state" : 3,
+    "temperature" : 293,
+    "number_density" : 100000000000000000000,
+    "elements" : [{
+      "_typename" : "celeritas::ImportMatElemComponent",
+      "element_id" : 0,
+      "number_fraction" : 1
+    }]
+  }],
+  "phys_materials" : [{
+    "_typename" : "celeritas::ImportPhysMaterial",
+    "geo_material_id" : 0,
+    "optical_material_id" : 4294967295,
+    "pdg_cutoffs" : [{"$pair" : "pair<int,celeritas::ImportProductionCut>", "first" : 22, "second" : {
+      "_typename" : "celeritas::ImportProductionCut",
+      "energy" : 0.1,
+      "range" : 0.2
+    }}]
+  }],
+  "volumes" : [],
+  "particles" : [{
+    "_typename" : "celeritas::inp::Particle",
+    "name" : "gamma",
+    "pdg" : {
+      "_typename" : "celeritas::PDGNumber",
+      "value_" : 22
+    },
+    "mass" : {
+      "_typename" : "celeritas::Quantity<celeritas::units::MevPerCsq,double>",
+      "value_" : 0
+    },
+    "charge" : {
+      "_typename" : "celeritas::Quantity<celeritas::units::EElectron,double>",
+      "value_" : 0
+    },
+    "decay_constant" : 0
+  }],
+  "processes" : [{
+    "_typename" : "celeritas::ImportProcess",
+    "particle_pdg" : 22,
+    "secondary_pdg" : 11,
+    "process_type" : 2,
+    "process_class" : 10,
+    "models" : [],
+    "lambda" : {
+      "_typename" : "celeritas::ImportPhysicsTable",
+      "x_units" : 1,
+      "y_units" : 4,
+      "grids" : [{
+        "_typename" : "celeritas::inp::UniformGrid",
+        "x" : {
+          "_typename" : "celeritas::EnumArray<celeritas::Bound,double>",
+          "data_" : [0.01, 100]
+        },
+        "y" : [0.5, 0.25, 0.125],
+        "interpolation" : {
+          "_typename" : "celeritas::inp::Interpolation",
+          "type" : 0,
+          "order" : 1,
+          "bc" : 2
+        }
+      }]
+    },
+    "lambda_prim" : {
+      "_typename" : "celeritas::ImportPhysicsTable",
+      "x_units" : 0,
+      "y_units" : 0,
+      "grids" : []
+    },
+    "dedx" : {
+      "_typename" : "celeritas::ImportPhysicsTable",
+      "x_units" : 0,
+      "y_units" : 0,
+      "grids" : []
+    },
+    "applies_at_rest" : false
+  }],
+  "msc_models" : [],
+  "em_params" : {
+    "_typename" : "celeritas::ImportEmParameters",
+    "energy_loss_fluct" : false,
+    "lpm" : true,
+    "integral_approach" : true,
+    "linear_loss_limit" : 0.01,
+    "lowest_electron_energy" : 0.001,
+    "lowest_muhad_energy" : 0.001,
+    "fluorescence" : false,
+    "auger" : false,
+    "msc_step_algorithm" : 1,
+    "msc_muhad_step_algorithm" : 0,
+    "msc_displaced" : 1,
+    "msc_muhad_displaced" : 0,
+    "msc_range_factor" : 0.04,
+    "msc_muhad_range_factor" : 0.2,
+    "msc_safety_factor" : 0.6,
+    "msc_lambda_limit" : 0.1,
+    "msc_theta_limit" : 3.14159265358979,
+    "apply_cuts" : false,
+    "screening_factor" : 1,
+    "angle_limit_factor" : 1,
+    "form_factor" : 2,
+    "interpolation" : {
+      "_typename" : "celeritas::inp::Interpolation",
+      "type" : 0,
+      "order" : 1,
+      "bc" : 2
+    }
+  },
+  "trans_params" : {
+    "_typename" : "celeritas::ImportTransParameters",
+    "looping" : [],
+    "max_substeps" : 1000
+  },
+  "optical_materials" : [],
+  "units" : "cgs",
+  "livermore_photo" : {
+    "_typename" : "celeritas::inp::LivermorePhotoModel",
+    "atomic_xs" : []
+  },
+  "mu_production" : {
+    "_typename" : "celeritas::inp::MuPairProductionModel",
+    "muppet_table" : {
+      "_typename" : "celeritas::inp::MuPairProductionEnergyTransferTable",
+      "atomic_number" : [],
+      "grids" : []
+    }
+  },
+  "seltzer_berger" : {
+    "_typename" : "celeritas::inp::SeltzerBergerModel",
+    "atomic_xs" : []
+  },
+  "atomic_relaxation" : {
+    "_typename" : "celeritas::inp::AtomicRelaxation",
+    "atomic_xs" : []
+  },
+  "decay_physics" : {
+    "_typename" : "celeritas::inp::DecayPhysics",
+    "muon" : {
+      "_typename" : "celeritas::inp::MuonDecay",
+      "parents" : []
+    }
+  },
+  "mucf_physics" : {
+    "_typename" : "celeritas::inp::MucfPhysics",
+    "scalars" : {
+      "_typename" : "celeritas::inp::MucfScalars",
+      "protium" : {
+        "_typename" : "celeritas::Quantity<celeritas::units::Amu,double>",
+        "value_" : 0
+      },
+      "deuterium" : {
+        "_typename" : "celeritas::Quantity<celeritas::units::Amu,double>",
+        "value_" : 0
+      },
+      "tritium" : {
+        "_typename" : "celeritas::Quantity<celeritas::units::Amu,double>",
+        "value_" : 0
+      },
+      "liquid_hydrogen_density" : {
+        "_typename" : "celeritas::Quantity<celeritas::units::InvCentimeterCubed,double>",
+        "value_" : 0
+      }
+    },
+    "muon_energy_cdf" : {
+      "_typename" : "celeritas::inp::Grid",
+      "x" : [],
+      "y" : [],
+      "interpolation" : {
+        "_typename" : "celeritas::inp::Interpolation",
+        "type" : 0,
+        "order" : 1,
+        "bc" : 2
+      }
+    },
+    "cycle_rates" : [],
+    "atom_transfer" : [],
+    "atom_spin_flip" : []
+  }
+}

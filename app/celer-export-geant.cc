@@ -26,7 +26,6 @@
 #include "celeritas/ext/RootExporter.hh"
 #include "celeritas/ext/RootJsonDumper.hh"
 #include "celeritas/ext/ScopedRootErrorHandler.hh"
-#include "celeritas/io/ImportDataTrimmer.hh"
 
 #include "CliUtils.hh"
 #include "CLI/CLI.hpp"
@@ -63,14 +62,14 @@ GeantPhysicsOptions load_options(std::string const& option_filename)
 void run(std::string const& gdml_filename,
          std::string const& opts_filename,
          std::string const& out_filename,
-         bool gen_test)
+         bool no_reader_data)
 {
     // TODO: expose data selection to JSON users?
     GeantImporter::DataSelection selection;
     selection.particles = GeantImporter::DataSelection::em
                           | GeantImporter::DataSelection::optical;
     selection.processes = selection.particles;
-    selection.reader_data = !gen_test;
+    selection.reader_data = !no_reader_data;
 
     // Construct options, set up Geant4, read data
     auto imported = [&] {
@@ -79,22 +78,7 @@ void run(std::string const& gdml_filename,
         return import(selection);
     }();
 
-    // TODO: expose trim data rather than bool 'gen_test'
-    if (gen_test)
-    {
-        ImportDataTrimmer::Input options;
-        options.mupp = true;
-        options.max_size = 16;
-        ImportDataTrimmer trim(options);
-        trim(imported);
-    }
-
     ScopedRootErrorHandler scoped_root_error;
-
-    if (gen_test)
-    {
-        CELER_LOG(info) << "Trimming data for testing";
-    }
 
     if (ends_with(out_filename, ".root"))
     {
@@ -144,13 +128,15 @@ int main(int argc, char* argv[])
     cli.description("Export Geant4 data to ROOT or JSON");
 
     bool dump_default = false;
-    bool gen_test = false;
+    bool no_reader_data = false;
     std::string gdml_filename;
     std::string opts_filename;
     std::string out_filename;
 
     cli.add_flag("--dump-default", dump_default, "Dump default options");
-    cli.add_flag("--gen-test", gen_test, "Generate test data");
+    cli.add_flag("--no-reader-data",
+                 no_reader_data,
+                 "Skip loading data files (Seltzer-Berger, Livermore, etc.)");
     cli.add_option("gdml", gdml_filename, "Input GDML file")->check(CLI::ExistingFile);
     cli.add_option("physopt", opts_filename, "Geant physics options JSON")
         ->check(CLI::ExistingFile | dash_validator()
@@ -159,7 +145,7 @@ int main(int argc, char* argv[])
                    out_filename,
                    R"(Output file (ROOT or JSON or '-' for stdout JSON))");
 
-    cli.get_option("--gen-test")->needs(cli.get_option("gdml"));
+    cli.get_option("--no-reader-data")->needs(cli.get_option("gdml"));
     cli.get_option("gdml")->needs(cli.get_option("physopt"));
     cli.get_option("gdml")->needs(cli.get_option("output"));
 
@@ -173,5 +159,5 @@ int main(int argc, char* argv[])
         return run_safely(run_dump_default);
     }
     return run_safely(
-        run, gdml_filename, opts_filename, out_filename, gen_test);
+        run, gdml_filename, opts_filename, out_filename, no_reader_data);
 }
