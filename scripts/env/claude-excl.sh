@@ -2,7 +2,16 @@
 # Settings for apptainer-based Claude on ExCL: the dunesw spack view (CUDA or
 # HIP) is selected by the env script that the user sourced beforehand.
 
-export CELER_DISABLE_DEVICE=1
+# Disable device code at runtime only if no usable GPU is visible (e.g.
+# apptainer launched without --nv/--rocm, or a host without a GPU)
+if nvidia-smi -L >/dev/null 2>&1; then
+  :
+elif [ -e /dev/kfd ] && rocm-smi --showid >/dev/null 2>&1; then
+  :
+else
+  echo "note: no GPU detected; setting CELER_DISABLE_DEVICE=1" >&2
+  export CELER_DISABLE_DEVICE=1
+fi
 export CXX=/usr/bin/g++-13
 export CC=/usr/bin/gcc-13
 export CUDAARCHS="70;80;90;120"

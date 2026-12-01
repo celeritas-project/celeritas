@@ -140,6 +140,23 @@
       }
     },
     {
+      "name": ".celer-cuda",
+      "hidden": true,
+      "cacheVariables": {
+        "CELERITAS_USE_LArSoft": {
+          "type": "BOOL",
+          "value": "OFF"
+        },
+        "CMAKE_MODULE_PATH": "/auto/projects/celeritas/view/cuda/share/root/cmake/modules",
+        "CMAKE_CUDA_ARCHITECTURES": "60"
+      }
+    },
+    {
+      "name": "release-orange-celer-cuda",
+      "displayName": "Build with full optimizations for sm_60 against the celer-cuda view (ORANGE, CUDA)",
+      "inherits": [".celer-cuda", "release-orange-cuda"]
+    },
+    {
       "name": "reldeb-orange",
       "displayName": "Build with optimizations, but enable host debugging (ORANGE)",
       "inherits": [".orange", ".base", ".reldeb"]
@@ -200,6 +217,11 @@
       "nativeToolOptions": ["-k0"]
     },
     {
+      "name": "release-orange-celer-cuda",
+      "configurePreset": "release-orange-celer-cuda",
+      "inherits": ".base"
+    },
+    {
       "name": "release-orange-cuda",
       "configurePreset": "release-orange-cuda",
       "inherits": ".base"
@@ -252,6 +274,11 @@
         "stopOnFailure": false,
         "jobs": 8
       }
+    },
+    {
+      "name": "release-orange-celer-cuda",
+      "configurePreset": "release-orange-celer-cuda",
+      "inherits": ".base"
     },
     {
       "name": "release-orange-cuda",
