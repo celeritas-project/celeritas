@@ -31,10 +31,9 @@ NAMES, ENTRIES, OFFLOADING = (
     "llvm_offload_entries",
     ".llvm.offloading",
 )
-EM_X86_64, R_X86_64_64 = (
-    62,
-    1,
-)  # the registration entries are read with the x86-64 relocations
+# Host architecture: the registration entries are read with the x86-64 relocations
+EM_X86_64 = 62
+R_X86_64_64 = 1
 # Registration entry layout (llvm::offloading::EntryTy, version 1): uint64 reserved; uint16 version; uint16 kind;
 # uint32 flags; address at +16; name at +24; size at +32 (0 for kernels); data; auxiliary address: 56 bytes.
 # Supported (version, kind) pairs; kind 4 is HIP. A compiler writing another layout must be added here explicitly.
@@ -56,7 +55,7 @@ def main(path, out):
     (machine,) = struct.unpack_from("<H", data, 0x12)
     if machine != EM_X86_64:
         sys.exit(
-            f"{path}: ELF machine {machine} is not x86-64, the only host architecture supported so far"
+            f"{path}: ELF machine {machine} is not x86-64, the only supported host"
         )
     (shoff,) = struct.unpack_from("<Q", data, 0x28)
     shentsize, shnum, shstrndx = struct.unpack_from("<HHH", data, 0x3A)
