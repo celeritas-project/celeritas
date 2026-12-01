@@ -167,8 +167,5 @@ constexpr Version::Version(size_type major, size_type minor, size_type patch)
 {
 }
 
-// Get the Celeritas version as an object
-Version celer_version();
-
 //---------------------------------------------------------------------------//
 }  // namespace celeritas
