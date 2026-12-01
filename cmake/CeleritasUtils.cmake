@@ -226,6 +226,29 @@ function(celeritas_get_disable_device var)
       set(_DISABLE TRUE)
     endif()
     set(CELERITAS_DISABLE_DEVICE "${_DISABLE}" CACHE INTERNAL "Whether to disable GPU when testing")
+  else()
+    # Warn (once per configure) if the environment changed since caching
+    get_property(_checked GLOBAL PROPERTY CELERITAS_DISABLE_DEVICE_CHECKED)
+    if(NOT _checked AND (CELERITAS_USE_CUDA OR CELERITAS_USE_HIP))
+      set_property(GLOBAL PROPERTY CELERITAS_DISABLE_DEVICE_CHECKED TRUE)
+      set(_env_disable FALSE)
+      if("$ENV{CELER_DISABLE_DEVICE}")
+        set(_env_disable TRUE)
+      endif()
+      if(CELERITAS_DISABLE_DEVICE AND NOT _env_disable)
+        message(WARNING
+          "GPU testing is disabled because CELER_DISABLE_DEVICE was set when "
+          "first configured, but it is no longer set: reconfigure with "
+          "'-U CELERITAS_DISABLE_DEVICE' to enable GPU testing"
+        )
+      elseif(NOT CELERITAS_DISABLE_DEVICE AND _env_disable)
+        message(WARNING
+          "GPU testing is enabled, but CELER_DISABLE_DEVICE is now set in "
+          "the environment: unset it before testing, or reconfigure with "
+          "'-U CELERITAS_DISABLE_DEVICE' to disable GPU testing"
+        )
+      endif()
+    endif()
   endif()
   set(${var} "${CELERITAS_DISABLE_DEVICE}" PARENT_SCOPE)
 endfunction()
