@@ -30,6 +30,7 @@ change:
 
 import argparse
 import json
+import math
 import re
 import sys
 from pathlib import Path
@@ -72,18 +73,35 @@ class Enums:
         self.form = parse_enum("Types.hh", "NuclearFormFactorType")
 
 
+class Exact(float):
+    """A value emitted at full precision.
+
+    Used for grid bounds (log energies), which msc parameters compare exactly
+    across particles, and for the lambda continuity fix in join_lambda.
+    """
+
+
+def rnd(x):
+    """Round to the precision that num() will emit."""
+    return float("%.5e" % x)
+
+
 def num(x):
     """Format a number as a C++ literal."""
+    if isinstance(x, Exact):
+        return repr(float(x))
     if isinstance(x, bool):
         return "true" if x else "false"
     if isinstance(x, int) and abs(x) < 2**31:
         return str(x)
-    r = repr(float(x))
-    if r.endswith(".0"):
-        r = r[:-2]
-    if r == "inf":
+    x = float(x)
+    if x == float("inf"):
         return "std::numeric_limits<double>::infinity()"
-    return r
+    # Six significant digits: test data need not reproduce Geant4 exactly
+    mant, exp = ("%.5e" % x).split("e")
+    if "." in mant:
+        mant = mant.rstrip("0").rstrip(".")
+    return mant + "e" + exp if int(exp) else mant
 
 
 def wrap(values, indent):
@@ -134,8 +152,8 @@ class Generator:
         lo, hi = g["x"]["data_"]
         y = resample(g["y"], skip_below=skip_below) if thin else g["y"]
         return "ugrid(%s, %s, {\n%s    %s})" % (
-            num(lo),
-            num(hi),
+            num(Exact(lo)),
+            num(Exact(hi)),
             ind,
             wrap(y, ind + "    "),
         )
@@ -163,8 +181,24 @@ class Generator:
         return "model_material(%s, %s, {\n%s    %s})" % (num(lo), num(hi), ind, inner)
 
     # PROCESSES
+    def join_lambda(self, p):
+        """Keep lambda and lambda_prim continuous after rounding.
+
+        ImportedProcessAdapter asserts that the first value of the upper
+        (lambda_prim) grid equals the last of the lower grid times the
+        exponential of the junction energy, to 1e-12. Rounded data would
+        violate that, so recompute the one upper value at full precision.
+        """
+        lo, up = p["lambda"]["grids"], p["lambda_prim"]["grids"]
+        for gl, gu in zip(lo, up):
+            if not gl["y"] or not gu["y"]:
+                continue
+            xlo = float(gu["x"]["data_"][0])
+            gu["y"][0] = Exact(rnd(gl["y"][-1]) * math.exp(xlo))
+
     def process(self, p):
         e = self.e
+        self.join_lambda(p)
         name = "%s_%s" % (
             PDG_NAMES[p["particle_pdg"]],
             e.proc_class[p["process_class"]],

@@ -41,6 +41,8 @@ the physics is to change the Geant4 options, re-export, and regenerate.
    ```
    python3 scripts/dev/gen-import-data.py $TMP/data.json test/celeritas/FourSteelSlabsData.cc
    ```
+   The script writes floats with six significant digits (`%.5e`, trailing
+   zeros stripped): test data need not reproduce Geant4 exactly.
    Check that the diff only contains what you intended to change. If you
    need a different thinning policy, change the script (constants at the top,
    `resample`, `clip_wentzel`), not the generated code.

@@ -233,18 +233,18 @@ TEST_F(MuPairProductionTest, distribution)
         9999703.2353964,
     };
     static double const expected_avg_energy[] = {
-        12.148754330065,
-        45.665967948448,
-        243.31630789761,
-        1279.7335410937,
-        7358.1314752558,
+        12.1492139688667,
+        45.6617623156985,
+        243.365940644209,
+        1280.19790624621,
+        7358.94713650865,
     };
     static double const expected_avg_energy_fraction[] = {
-        0.50429497393593,
-        0.50115041133448,
-        0.49766845280768,
-        0.50538811954701,
-        0.50103695784851,
+        0.504294973177648,
+        0.501150411353128,
+        0.497668453686176,
+        0.505388119196418,
+        0.501036957859935,
     };
     EXPECT_VEC_SOFT_EQ(expected_loge_pdf, loge_pdf);
     EXPECT_VEC_SOFT_EQ(expected_min_energy, min_energy);
@@ -299,10 +299,10 @@ TEST_F(MuPairProductionTest, basic)
 
     // Note: these are "gold" values based on the host RNG.
     static double const expected_pair_energy[] = {
-        5.1311067125276,
-        21.903923980597,
-        39.995160329371,
-        1.1082877253446,
+        5.13109441041665,
+        21.9038364961021,
+        39.9948809612634,
+        1.10828752844935,
     };
     static double const expected_costheta[] = {
         0.99992128683238,
@@ -391,22 +391,22 @@ TEST_F(MuPairProductionTest, stress_test)
     // Gold values for average number of calls to RNG
     static double const expected_avg_engine_samples[] = {10, 10, 10, 10, 10};
     static double const expected_avg_electron_energy[] = {
-        6.2671424254736,
-        22.292080917046,
-        108.811722526,
-        655.76251562425,
-        3518.4863012497,
+        6.26750230851616,
+        22.2899679781881,
+        108.810115297759,
+        655.786423016087,
+        3518.85819799955,
     };
     static double const expected_avg_positron_energy[] = {
-        6.1776039365314,
-        23.043952554342,
-        112.08652533233,
-        641.71066741456,
-        3493.7386821574,
+        6.17787100250191,
+        23.0427160420096,
+        112.085854744839,
+        641.714524489872,
+        3494.10609051366,
     };
     static double const expected_avg_costheta[] = {
-        0.9417828007411,
-        0.99880165162526,
+        0.941782800868858,
+        0.998801651617201,
         0.99998776687485,
         0.99999983141391,
         0.99999999832285,
