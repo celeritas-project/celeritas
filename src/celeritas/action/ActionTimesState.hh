@@ -19,18 +19,23 @@
 namespace celeritas
 {
 //---------------------------------------------------------------------------//
-template<MemSpace M>
-class ActionTimer;
-
-//---------------------------------------------------------------------------//
 /*!
  * Accumulated action times on a stream, independent of memory space.
  *
- * The accumulated times [s] are indexed by action ID. Times are recorded only
- * through a temporary \c ActionTimer created by the class that loops over the
- * step actions. Derived classes may also hold \em pending times (from
- * asynchronous device intervals) that are flushed into the accumulated times
- * before they are read.
+ * The accumulated times [s] are indexed by action ID. Times are recorded by
+ * the class that loops over the step actions (\c ActionSequence ,
+ * \c optical::Transporter ): it calls \c begin_step at the start of each
+ * step, then passes a pointer to the state (null if timing is disabled) to
+ * \c execute_step_actions , which calls \c stop with the action ID after
+ * launching each action. If untimed work (e.g., debug checking) is done
+ * between actions, \c start begins a new interval that excludes it.
+ *
+ * The recording functions are virtual so that the interface is the same for
+ * both memory spaces, but the memory-space-specific classes are \c final :
+ * callers hold the derived type, so the calls are not dispatched virtually.
+ * Derived classes may also hold \em pending times (from asynchronous device
+ * intervals) that are flushed into the accumulated times before they are
+ * read.
  *
  * There are two ways to read the times, through \c ActionTimes :
  * - \c get_times (via \c ActionTimes::get_action_times ) flushes the pending
@@ -59,6 +64,17 @@ class ActionTimesStateBase : public AuxStateInterface
     //!@}
 
   public:
+    //!@{
+    //! \name Recording
+
+    //! Start timing a step
+    virtual void begin_step() = 0;
+    //! Begin a new interval, excluding work since the last stop
+    virtual void start() = 0;
+    //! End the interval and attribute it to an action
+    virtual void stop(ActionId id) = 0;
+    //!@}
+
     // Flush pending times and get the accumulated times [s]
     VecDbl const& get_times();
 
@@ -83,8 +99,8 @@ class ActionTimesStateBase : public AuxStateInterface
 /*!
  * Accumulated action times for a memory space.
  *
- * Each specialization provides private \c begin_step , \c start , and \c stop
- * functions, which are called only by \c ActionTimer .
+ * Each specialization implements the recording functions of
+ * \c ActionTimesStateBase for its memory space.
  */
 template<MemSpace M>
 class ActionTimesState;
@@ -104,17 +120,16 @@ class ActionTimesState<MemSpace::host> final : public ActionTimesStateBase
     // Construct with the number of actions
     explicit ActionTimesState(size_type num_actions);
 
-  private:
-    friend class ActionTimer<MemSpace::host>;
+    //! Start timing a step
+    void begin_step() final { this->start(); }
+    //! Begin a new interval
+    void start() final { get_time_ = {}; }
+    // End the interval and attribute it to an action
+    void stop(ActionId id) final;
 
+  private:
     Stopwatch get_time_;
 
-    //! Start timing a step
-    void begin_step() { this->start(); }
-    //! Begin a new interval
-    void start() { get_time_ = {}; }
-    // End the interval and attribute it to an action
-    void stop(ActionId id);
     //! No times are pending on host
     void flush_pending() final {}
 };
@@ -137,17 +152,16 @@ class ActionTimesState<MemSpace::device> final : public ActionTimesStateBase
     // Construct with the number of actions and the stream to time
     ActionTimesState(size_type num_actions, StreamId sid);
 
-  private:
-    friend class ActionTimer<MemSpace::device>;
+    // Flush the previous step's intervals and start timing
+    void begin_step() final;
+    // Begin a new interval, excluding work since the last marker
+    void start() final;
+    // End the interval and attribute it to an action
+    void stop(ActionId id) final;
 
+  private:
     StreamTimer timer_;
 
-    // Flush the previous step's intervals and start timing
-    void begin_step();
-    // Begin a new interval, excluding work since the last marker
-    void start();
-    // End the interval and attribute it to an action
-    void stop(ActionId id);
     // Move pending times into the accumulated times
     void flush_pending() final;
 };

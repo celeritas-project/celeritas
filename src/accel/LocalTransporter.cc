@@ -542,8 +542,7 @@ void LocalTransporter::reset_local_state()
     {
         // Geant4 navigation states *MUST* be deallocated on the thread in
         // which they're allocated
-        auto state = std::dynamic_pointer_cast<CoreState<MemSpace::host>>(
-            step_->sp_state());
+        auto* state = dynamic_cast<CoreState<MemSpace::host>*>(&step_->state());
         CELER_ASSERT(state);
 #if CELERITAS_CORE_GEO == CELERITAS_CORE_GEO_GEANT4
         state->ref().geometry.reset();
@@ -842,7 +841,7 @@ auto LocalTransporter::GetActionTime() const -> MapStrDbl
     CELER_EXPECT(*this);
 
     auto const& action_seq = step_->actions();
-    auto& aux = step_->sp_state()->aux();
+    auto& aux = step_->state().aux();
     MapStrDbl result = action_seq.get_action_times(aux);
     if (optical_)
     {
@@ -876,9 +875,7 @@ CoreStateInterface& LocalTransporter::GetState()
 {
     CELER_EXPECT(*this);
 
-    // NOTE: the Stepper will be removed in the near term in a major refactor
-    // of the shared params and state, so we allow this as a convenience hack
-    return const_cast<CoreStateInterface&>(step_->state());
+    return step_->state();
 }
 
 //---------------------------------------------------------------------------//

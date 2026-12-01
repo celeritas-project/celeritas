@@ -80,7 +80,7 @@ void ActionSequence::begin_run(CoreParams const& params, CoreState<M>& state)
  * If action timers are enabled (and the state is not warming up), each
  * action's time is accumulated into the state's \c ActionTimesState . On
  * device, the actions are timed asynchronously with CUDA/HIP events, so the
- * stream is not synchronized: see \c ActionTimer . The \c sync_stream
+ * stream is not synchronized: see \c ActionTimesState . The \c sync_stream
  * debugging option synchronizes after every action.
  *
  * \todo Step times still use a host \c Stopwatch and synchronize the stream
@@ -94,10 +94,12 @@ void ActionSequence::step(CoreParams const& params, CoreState<M>& state)
     Stopwatch get_step_time;
 
     // Time each action if requested
-    ActionTimer<M> timer;
+    ActionTimesStatePtr<M> times;
     if (options_.action_times && !state.warming_up())
     {
-        timer = ActionTimer<M>{options_.action_times->state<M>(state.aux())};
+        times = ActionTimesStatePtr<M>{
+            &options_.action_times->state<M>(state.aux())};
+        times->begin_step();
     }
 
     // When running a single track slot on host, we can preemptively skip
@@ -122,13 +124,16 @@ void ActionSequence::step(CoreParams const& params, CoreState<M>& state)
         if (CELER_UNLIKELY(status_checker_))
         {
             status_checker_->step(action.action_id(), params, state);
-            // Exclude the checker from the next action's time
-            timer.start();
+            if (times)
+            {
+                // Exclude the checker from the next action's time
+                times->start();
+            }
         }
     };
 
     execute_step_actions(
-        actions_, params, state, timer, skip_post_action, debug_action);
+        actions_, params, state, times, skip_post_action, debug_action);
 
     // Record the step time
     if (options_.step_times && !state.warming_up())

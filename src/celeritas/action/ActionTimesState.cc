@@ -106,6 +106,9 @@ void ActionTimesState<MemSpace::device>::start()
 //---------------------------------------------------------------------------//
 /*!
  * End the interval and attribute it to an action.
+ *
+ * \todo Allow \c id_cast to cast between opaque IDs with different tags, and
+ * use it here to convert the action ID to a timer ID.
  */
 void ActionTimesState<MemSpace::device>::stop(ActionId id)
 {

@@ -305,7 +305,7 @@ class ActionTimesTest : public SimpleComptonTest
     {
         Stepper<M> step(this->make_timed_stepper_input(64));
         auto const& actions = step.actions();
-        auto& aux = step.sp_state()->aux();
+        auto& aux = step.state().aux();
 
         // Warmup steps are not timed
         step.warm_up();

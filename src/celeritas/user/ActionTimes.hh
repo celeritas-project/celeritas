@@ -31,6 +31,11 @@ class AuxParamsRegistry;
  * class.
  *
  * \todo Add an end-gather action to merge across states?
+ *
+ * \todo Move these files to \c celeritas/action , since nothing here depends
+ * on \c celeritas/user . Then move all of \c celeritas/action to
+ * \c corecel/action , along with the action components now in
+ * \c corecel/sys (e.g., \c ActionGroups , \c ActionRegistry ).
  */
 class ActionTimes : public AuxParamsInterface
 {
@@ -68,7 +73,7 @@ class ActionTimes : public AuxParamsInterface
     // Flush pending times and map action label to accumulated time
     MapStrDbl get_action_times(AuxStateVec&) const;
 
-    // Get the accumulated times and reset them
+    // Flush, get, and reset the accumulated times
     MapStrDbl exchange_action_times(AuxStateVec&) const;
 
   private:

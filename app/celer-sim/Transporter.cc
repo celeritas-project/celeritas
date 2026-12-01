@@ -204,7 +204,7 @@ auto Transporter<M>::operator()(SpanConstPrimary primaries)
     // Get optical counters
     if (optical_)
     {
-        auto& aux = stepper_->sp_state()->aux();
+        auto& aux = stepper_->state().aux();
         auto counters = optical_->exchange_counters(aux);
         CELER_ASSERT(counters.generators.size() == 1);
 
@@ -239,7 +239,7 @@ void Transporter<M>::accum_action_times(MapStrDouble* result) const
 {
     // Flush and add action times if timers are enabled
     auto const& action_seq = stepper_->actions();
-    auto& aux = stepper_->sp_state()->aux();
+    auto& aux = stepper_->state().aux();
 
     auto times = action_seq.get_action_times(aux);
     for (auto&& [label, time] : times)

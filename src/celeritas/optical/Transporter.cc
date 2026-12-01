@@ -62,8 +62,8 @@ void Transporter::operator()(CoreStateBase& state) const
  * decide whether to start the next step. The actions within a step do not
  * synchronize, even when action timers are enabled: on device, timing events
  * are recorded asynchronously and read at the start of the next step (see
- * \c ActionTimer ). The \c sync_stream debugging option synchronizes after
- * every action. When this returns, the snapshot matches the state's
+ * \c ActionTimesState ). The \c sync_stream debugging option synchronizes
+ * after every action. When this returns, the snapshot matches the state's
  * counters.
  */
 template<MemSpace M>
@@ -108,13 +108,14 @@ void Transporter::transport_impl(CoreState<M>& state) const
         Stopwatch get_step_time;
 
         // Loop through actions, timing them asynchronously if requested
-        ActionTimer<M> timer;
+        ActionTimesStatePtr<M> times;
         if (input_.action_times)
         {
-            timer = ActionTimer<M>{input_.action_times->state<M>(aux)};
+            times = ActionTimesStatePtr<M>{&input_.action_times->state<M>(aux)};
+            times->begin_step();
         }
         execute_step_actions(
-            *actions_, *this->params(), state, timer, NeverSkipAction{}, sync);
+            *actions_, *this->params(), state, times, NeverSkipAction{}, sync);
 
         // Copy the counters at the end of the step and wait for them
         state.async_copy_counters();

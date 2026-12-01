@@ -8,13 +8,19 @@
 #pragma once
 
 #include "corecel/Types.hh"
+#include "corecel/data/ObserverPtr.hh"
 #include "corecel/sys/ActionGroups.hh"
 #include "corecel/sys/ScopedProfiling.hh"
 
-#include "ActionTimer.hh"
+#include "ActionTimesState.hh"
 
 namespace celeritas
 {
+//---------------------------------------------------------------------------//
+//! Nullable pointer to the action times of a state
+template<MemSpace M>
+using ActionTimesStatePtr = ObserverPtr<ActionTimesState<M>, MemSpace::host>;
+
 //---------------------------------------------------------------------------//
 //! Default predicate: never skip an action
 struct NeverSkipAction
@@ -44,17 +50,19 @@ struct NoPostAction
  * \c optical::Transporter , which operate on different track types (core and
  * optical) and so are templated on the params/state classes.
  *
- * Each action is wrapped in a profiling range and its time is recorded by
- * \c timer (a null-op if the timer is null): see \c ActionTimer for the
- * host/device timing semantics.
+ * Each action is wrapped in a profiling range and, if \c times is not null,
+ * its time is recorded: see \c ActionTimesStateBase for how the caller
+ * records times and \c ActionTimesState for the host/device timing
+ * semantics.
  *
  * \param actions Action groups whose step actions are executed in order
  * \param params Shared problem data passed to each action
  * \param state Stream-local state passed to each action
- * \param timer Timer for the memory space of the state (possibly null)
+ * \param times Action times for the memory space of the state, on which
+ *   \c begin_step has been called (null if timing is disabled)
  * \param skip Predicate: return \c true to skip the given action
  * \param post Callback after each executed action (outside the timed
- *   interval if it calls \c timer.start() before returning)
+ *   interval if it calls \c times->start() before returning)
  */
 template<class P,
          template<MemSpace> class S,
@@ -64,7 +72,7 @@ template<class P,
 void execute_step_actions(ActionGroups<P, S> const& actions,
                           P const& params,
                           S<M>& state,
-                          ActionTimer<M>& timer,
+                          ActionTimesStatePtr<M> times,
                           SkipF skip = {},
                           PostF post = {})
 {
@@ -77,7 +85,10 @@ void execute_step_actions(ActionGroups<P, S> const& actions,
         }
         ScopedProfiling profile_this{action.label()};
         action.step(params, state);
-        timer.stop(action.action_id());
+        if (times)
+        {
+            times->stop(action.action_id());
+        }
         post(action);
     }
 }

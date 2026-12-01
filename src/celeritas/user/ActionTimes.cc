@@ -78,7 +78,7 @@ auto ActionTimes::get_action_times(AuxStateVec& aux) const -> MapStrDbl
 
 //---------------------------------------------------------------------------//
 /*!
- * Get the accumulated times and reset them.
+ * Flush, get, and reset the accumulated times.
  *
  * Like \c get_action_times , this flushes the pending device times first.
  */
