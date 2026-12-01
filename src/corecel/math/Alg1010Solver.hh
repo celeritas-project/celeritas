@@ -56,7 +56,6 @@ namespace celeritas
  * CPU performance and accuracy of solutions.
  *
  * Made referencing an existing implementation in OpenMC.
- *
  */
 class Alg1010Solver
 {
