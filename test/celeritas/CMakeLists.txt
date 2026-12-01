@@ -505,7 +505,11 @@ celeritas_add_test(optical/SurfacePhysicsRoughnessIntegration.test.cc
   ${_needs_geant4} ${_needs_surf_norm})
 celeritas_add_test(optical/SurfacePhysicsReflectivityIntegration.test.cc
   ${_needs_geant4} ${_needs_surf_norm})
-celeritas_add_test(optical/SurfaceImporter.test.cc ${_needs_geant4})
+celeritas_add_test(optical/SurfaceImporter.test.cc ${_needs_geant4}
+  FILTER
+    "SurfaceImporterTest.*"
+    "InvalidSurfaceImporterTest.*"
+)
 celeritas_add_test(optical/gen/GeneratorCounterState.test.cc)
 
 #-----------------------------------------------------------------------------#

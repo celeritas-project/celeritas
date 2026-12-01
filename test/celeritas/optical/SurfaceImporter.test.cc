@@ -5,8 +5,14 @@
 //! \file celeritas/optical/SurfaceImporter.test.cc
 //---------------------------------------------------------------------------//
 
+#include <algorithm>
 #include <iostream>
+#include <string>
+#include <utility>
+#include <vector>
 
+#include "corecel/ScopedLogStorer.hh"
+#include "corecel/io/Logger.hh"
 #include "geocel/SurfaceParams.hh"
 #include "celeritas/GeantTestBase.hh"
 #include "celeritas/ext/GeantImporter.hh"
@@ -186,8 +192,10 @@ TEST_F(SurfaceImporterTest, full_optical_surfaces)
 
     GridReflection refl{
         Grid{{1e-06, 1e-05}, {1, 1}}, Grid::from_constant(0), Grid{}};
-    GridReflection unit_refl{
-        Grid::from_constant(1), Grid::from_constant(0), Grid{}};
+
+    GridReflection explicit_refl{Grid{{1e-06, 1e-05}, {0.5, 0.5}},
+                                 Grid{{1e-06, 1e-05}, {0.4, 0.4}},
+                                 Grid{{1e-06, 1e-05}, {0.3, 0.3}}};
 
     using Mode = optical::ReflectionMode;
     ReflectionForm unified_ground;
@@ -327,20 +335,10 @@ TEST_F(SurfaceImporterTest, full_optical_surfaces)
     }
     {
         ++surf;
-        // UNIFIED dielectric-dielectric polished with only efficiency:
-        // reflectivity defaults to unity as in Geant4
+        // UNIFIED dielectric-metal polished with all reflectivity grids
         MATERIALS({});
         ROUGHNESS(polished, NoRoughness{});
-        REFLECTIVITY(grid, unit_refl);
-        INTERACTION(dielectric, from_dielectric(from_spike()));
-    }
-    {
-        ++surf;
-        // UNIFIED dielectric-metal polished with only transmittance, which
-        // is ignored
-        MATERIALS({});
-        ROUGHNESS(polished, NoRoughness{});
-        REFLECTIVITY(grid, unit_refl);
+        REFLECTIVITY(grid, explicit_refl);
         INTERACTION(dielectric, from_metal(from_spike()));
     }
     {
@@ -358,6 +356,72 @@ TEST_F(SurfaceImporterTest, full_optical_surfaces)
 #undef INTERACTION
 
     check_input(expected_input, this->imported_data().optical_physics.surfaces);
+}
+
+//---------------------------------------------------------------------------//
+class InvalidSurfaceImporterTest : public SurfaceImporterTest
+{
+  public:
+    std::string_view gdml_basename() const override
+    {
+        return "invalid-optical-surfaces";
+    }
+};
+
+// All invalid surfaces should be reported by a single import. The surfaces
+// have the same roughness type to check that a failed surface does not cause
+// spurious errors in the next one.
+TEST_F(InvalidSurfaceImporterTest, errors)
+{
+    ScopedLogStorer scoped_log{&celeritas::self_logger(), LogLevel::critical};
+    EXPECT_THROW(this->imported_data(), RuntimeError);
+
+    static std::pair<char const*, std::vector<std::string>> const expected[] = {
+        {"eff_only", {"EFFICIENCY is ambiguous"}},
+        {"tra_only", {"TRANSMITTANCE is ambiguous"}},
+        {"tra_and_eff",
+         {"TRANSMITTANCE is ambiguous", "EFFICIENCY is ambiguous"}},
+        {"complex_only",
+         {"REALRINDEX is not supported", "IMAGINARYRINDEX is not supported"}},
+        {"complex_and_refl",
+         {"REALRINDEX is not supported", "IMAGINARYRINDEX is not supported"}},
+        {"complex_and_tra",
+         {"REALRINDEX is not supported",
+          "IMAGINARYRINDEX is not supported",
+          "TRANSMITTANCE is ambiguous"}},
+    };
+
+    auto const& messages = scoped_log.messages();
+    EXPECT_EQ(std::size(expected), messages.size()) << scoped_log;
+
+    // Surface order may depend on the Geant4 version
+    for (auto const& [name, errors] : expected)
+    {
+        auto iter = std::find_if(
+            messages.begin(), messages.end(), [n = name](auto const& msg) {
+                return msg.find(n) != std::string::npos;
+            });
+        if (iter == messages.end())
+        {
+            ADD_FAILURE() << "missing error for " << name << ":\n"
+                          << scoped_log;
+            continue;
+        }
+
+        // Check for exactly the expected errors
+        std::vector<std::string> actual;
+        for (char const* err : {"REALRINDEX is not supported",
+                                "IMAGINARYRINDEX is not supported",
+                                "TRANSMITTANCE is ambiguous",
+                                "EFFICIENCY is ambiguous"})
+        {
+            if (iter->find(err) != std::string::npos)
+            {
+                actual.push_back(err);
+            }
+        }
+        EXPECT_EQ(errors, actual) << *iter;
+    }
 }
 
 //---------------------------------------------------------------------------//
