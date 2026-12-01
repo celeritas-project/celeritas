@@ -69,6 +69,11 @@ ro_path() {
   printf "%s:%s:ro" "$1" "$1"
 }
 
+# Set CPU availability
+if [ -z "$SLURM_CPUS_ON_NODE" ]; then
+  SLURM_CPUS_ON_NODE=$(squeue --me -h -w $(hostname -s) -o %C | head -1)
+fi
+
 # Run
 exec apptainer run \
   --containall \
@@ -81,6 +86,7 @@ exec apptainer run \
   --env CCACHE_DIR="/ccache" \
   --bind "$CLAUDE_CCACHE:/ccache" \
   --env CLAUDE_CODE_TMPDIR=/scratch \
+  --env SLURM_CPUS_ON_NODE=$SLURM_CPUS_ON_NODE \
   --bind "$CLAUDE_SCRATCH:/scratch" \
   --bind "$CLAUDE_RUN:/work/run" \
   --bind "$CLAUDE_SRC:/work/src" \
