@@ -89,6 +89,8 @@ CHECK_DECL(inp::FresnelReflection)
 CHECK_DECL(inp::GridReflection)
 {
     check_input(expected.reflectivity, actual.reflectivity);
+    check_input(expected.transmittance, actual.transmittance);
+    check_input(expected.efficiency, actual.efficiency);
 }
 
 CHECK_DECL(inp::ReflectionForm)
@@ -184,6 +186,8 @@ TEST_F(SurfaceImporterTest, full_optical_surfaces)
 
     GridReflection refl{
         Grid{{1e-06, 1e-05}, {1, 1}}, Grid::from_constant(0), Grid{}};
+    GridReflection unit_refl{
+        Grid::from_constant(1), Grid::from_constant(0), Grid{}};
 
     using Mode = optical::ReflectionMode;
     ReflectionForm unified_ground;
@@ -327,15 +331,16 @@ TEST_F(SurfaceImporterTest, full_optical_surfaces)
         // reflectivity defaults to unity as in Geant4
         MATERIALS({});
         ROUGHNESS(polished, NoRoughness{});
-        REFLECTIVITY(fresnel, FresnelReflection{});
+        REFLECTIVITY(grid, unit_refl);
         INTERACTION(dielectric, from_dielectric(from_spike()));
     }
     {
         ++surf;
-        // UNIFIED dielectric-metal polished with only transmittance
+        // UNIFIED dielectric-metal polished with only transmittance, which
+        // is ignored
         MATERIALS({});
         ROUGHNESS(polished, NoRoughness{});
-        REFLECTIVITY(fresnel, FresnelReflection{});
+        REFLECTIVITY(grid, unit_refl);
         INTERACTION(dielectric, from_metal(from_spike()));
     }
     {

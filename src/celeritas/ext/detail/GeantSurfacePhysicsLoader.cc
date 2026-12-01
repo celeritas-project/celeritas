@@ -389,9 +389,11 @@ void GeantSurfacePhysicsLoader::insert_unified(
  *
  * As in Geant4's \c G4OpBoundaryProcess, a missing \c REFLECTIVITY property
  * means unit reflectivity: every photon proceeds to the surface interaction,
- * so \c TRANSMITTANCE and \c EFFICIENCY have no effect. This is equivalent
- * to the analytic (Fresnel) reflectivity model. A missing \c TRANSMITTANCE
- * defaults to zero.
+ * so \c TRANSMITTANCE and \c EFFICIENCY have no effect. If either is given
+ * without \c REFLECTIVITY, use a unit reflectivity grid with zero
+ * transmittance: the grid model samples transmission \em before interaction,
+ * and the probabilities cannot sum to more than one. If none are given, use
+ * the analytic (Fresnel) model. A missing \c TRANSMITTANCE defaults to zero.
  */
 void GeantSurfacePhysicsLoader::insert_reflectivity(
     GeantSurfacePhysicsHelper const& helper)
@@ -411,10 +413,12 @@ void GeantSurfacePhysicsLoader::insert_reflectivity(
     }
 
     inp::Grid temp;
+    bool has_ignored{false};
     for (char const* name : {"TRANSMITTANCE", "EFFICIENCY"})
     {
         if (helper.get_property(temp, name))
         {
+            has_ignored = true;
             CELER_LOG(warning)
                 << "Ignoring optical surface property '" << name << "' for "
                 << helper << ": it has no effect without REFLECTIVITY";
@@ -431,7 +435,17 @@ void GeantSurfacePhysicsLoader::insert_reflectivity(
                    "implemented";
         }
     }
-    this->emplace(reflectivity.fresnel, inp::FresnelReflection{});
+
+    if (has_ignored)
+    {
+        refl_grid.reflectivity = inp::Grid::from_constant(1);
+        refl_grid.transmittance = inp::Grid::from_constant(0);
+        this->emplace(reflectivity.grid, std::move(refl_grid));
+    }
+    else
+    {
+        this->emplace(reflectivity.fresnel, inp::FresnelReflection{});
+    }
 }
 
 //---------------------------------------------------------------------------//
