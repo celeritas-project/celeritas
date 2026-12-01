@@ -51,7 +51,8 @@ struct Complex
 
     CELER_FUNCTION friend Complex sqrt(Complex const& c)
     {
-        real_type a = c.real, b = c.imag;
+        real_type a = c.real;
+        real_type b = c.imag;
         real_type absv = abs(c);
         return Complex{
             std::sqrt(static_cast<real_type>(0.5) * (absv + a)),
