@@ -129,10 +129,6 @@ class ActionTimesState<MemSpace::host> final : public ActionTimesStateBase
  * wait for the step's counters before starting the next step, so in practice
  * this does not block. The intervals of the final step are flushed when the
  * times are read (see \c ActionTimesStateBase ).
- *
- * The stream is looked up from the stream ID each time it is used rather than
- * stored, since the device streams may be recreated (e.g., between tests)
- * during the lifetime of the state.
  */
 template<>
 class ActionTimesState<MemSpace::device> final : public ActionTimesStateBase
@@ -145,7 +141,6 @@ class ActionTimesState<MemSpace::device> final : public ActionTimesStateBase
     friend class ActionTimer<MemSpace::device>;
 
     StreamTimer timer_;
-    StreamId stream_id_;
 
     // Flush the previous step's intervals and start timing
     void begin_step();

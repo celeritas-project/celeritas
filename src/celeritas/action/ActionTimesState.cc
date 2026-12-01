@@ -80,11 +80,8 @@ void ActionTimesState<MemSpace::host>::stop(ActionId id)
  */
 ActionTimesState<MemSpace::device>::ActionTimesState(size_type num_actions,
                                                      StreamId sid)
-    : ActionTimesStateBase{num_actions}
-    , timer_{celeritas::device()}
-    , stream_id_{sid}
+    : ActionTimesStateBase{num_actions}, timer_{celeritas::device(), sid}
 {
-    CELER_EXPECT(stream_id_);
 }
 
 //---------------------------------------------------------------------------//
@@ -103,7 +100,7 @@ void ActionTimesState<MemSpace::device>::begin_step()
  */
 void ActionTimesState<MemSpace::device>::start()
 {
-    this->timer_.start(celeritas::device().stream(stream_id_));
+    this->timer_.start();
 }
 
 //---------------------------------------------------------------------------//
@@ -113,8 +110,7 @@ void ActionTimesState<MemSpace::device>::start()
 void ActionTimesState<MemSpace::device>::stop(ActionId id)
 {
     CELER_EXPECT(id < this->accum_time().size());
-    this->timer_.stop(celeritas::device().stream(stream_id_),
-                      TimerId{id.unchecked_get()});
+    this->timer_.stop(TimerId{id.unchecked_get()});
 }
 
 //---------------------------------------------------------------------------//
