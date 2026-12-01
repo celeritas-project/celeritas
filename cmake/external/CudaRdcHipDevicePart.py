@@ -23,6 +23,9 @@ import subprocess
 import sys
 import tempfile
 
+# Version of the CudaRdcUtils bundle this helper belongs to: CudaRdcUtils.cmake requires its own _CUDA_RDC_VERSION
+CUDA_RDC_VERSION = 15
+
 NAMES, ENTRIES, OFFLOADING = (
     ".llvm.rodata.offloading",
     "llvm_offload_entries",

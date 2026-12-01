@@ -137,7 +137,7 @@ relocatable device code and most importantly linking against those libraries.
 
 #]=======================================================================]
 
-set(_CUDA_RDC_VERSION 16)
+set(_CUDA_RDC_VERSION 15)
 if(CUDA_RDC_VERSION GREATER _CUDA_RDC_VERSION)
   # A newer version has already been loaded
   message(VERBOSE "Ignoring CUDA_RDC_VERSION ${_CUDA_RDC_VERSION}: "
@@ -958,9 +958,6 @@ endfunction()
 
 
 #-----------------------------------------------------------------------------#
-# Replacement for target_link_libraries that is aware of
-# the 3 libraries (static, middle, final) libraries needed
-# for a separatable CUDA library
 # Without a device compiler a consumer has no device code: an executable or module links the final library of its
 # relocatable dependencies; a shared library leaves it to the program that loads it, as with a device compiler
 function(cuda_rdc_host_consumer_link target)
@@ -969,7 +966,8 @@ function(cuda_rdc_host_consumer_link target)
   if(NOT _type MATCHES "^(EXECUTABLE|MODULE_LIBRARY)$" OR CMAKE_VERSION VERSION_LESS "3.24")
     return()
   endif()
-  # Drop a final library chosen by an earlier call
+  # Called after each cuda_rdc_target_link_libraries: the final library is recomputed from all the dependencies
+  # linked so far, so first remove the one appended by the previous call
   get_target_property(_libs ${target} LINK_LIBRARIES)
   if(_libs)
     list(FILTER _libs EXCLUDE REGEX "^\\$<LINK_LIBRARY:rdc_no_as_needed,")
@@ -987,6 +985,10 @@ function(cuda_rdc_host_consumer_link target)
   endif()
 endfunction()
 
+#-----------------------------------------------------------------------------#
+# Replacement for target_link_libraries that is aware of
+# the 3 libraries (static, middle, final) libraries needed
+# for a separatable CUDA library
 function(cuda_rdc_target_link_libraries target)
   if(NOT CMAKE_CUDA_COMPILER AND CMAKE_HIP_COMPILER)
     cuda_rdc_hip_target_link_libraries(${ARGV})
@@ -1235,7 +1237,7 @@ function(cuda_rdc_target_sources target)
     target_sources(${ARGV})
     return()
   endif()
-  if(NOT CMAKE_CUDA_COMPILER)
+  if(CMAKE_HIP_COMPILER AND NOT CMAKE_CUDA_COMPILER)
     cuda_rdc_hip_target_sources(${ARGV})
     return()
   endif()
@@ -1367,7 +1369,7 @@ endfunction()
 # holding only the device code and the registration entries, which refer to the
 # kernel handles and device variable shadows of the host libraries.
 
-# Helper writing the device parts of an archive, installed next to this file
+# Helper writing the device parts of an archive, installed next to this file; it carries the same CUDA_RDC_VERSION
 set(_CUDA_RDC_HIP_DEVICE_PART "${CMAKE_CURRENT_LIST_DIR}/CudaRdcHipDevicePart.py")
 
 # Link options doing the device link at the link of the target they are added to
@@ -1502,6 +1504,11 @@ function(cuda_rdc_hip_device_part_archive OUTFILE OUTTARGET static)
     if(NOT Python3_EXECUTABLE)
       find_package(Python3 COMPONENTS Interpreter REQUIRED)
     endif()
+    file(STRINGS "${_CUDA_RDC_HIP_DEVICE_PART}" _version REGEX "^CUDA_RDC_VERSION = ")
+    if(NOT _version STREQUAL "CUDA_RDC_VERSION = ${CUDA_RDC_VERSION}")
+      message(FATAL_ERROR "${_CUDA_RDC_HIP_DEVICE_PART} does not belong to CUDA_RDC_VERSION ${CUDA_RDC_VERSION} "
+        "(found '${_version}'): install it together with CudaRdcUtils.cmake")
+    endif()
     set(_depends "$<TARGET_FILE:${static}>" "${_CUDA_RDC_HIP_DEVICE_PART}")
     get_target_property(_imported ${static} IMPORTED)
     if(NOT _imported)
@@ -1584,7 +1591,7 @@ function(cuda_rdc_hip_consumer_link target)
     # Object and static libraries: the device link happens where they are linked
     return()
   endif()
-  # Drop a final library chosen by an earlier call
+  # The decision is redone at each call: first remove the final library appended by the previous call
   get_target_property(_libs ${target} LINK_LIBRARIES)
   if(_libs)
     list(FILTER _libs EXCLUDE REGEX "^\\$<LINK_LIBRARY:rdc_no_as_needed,")
