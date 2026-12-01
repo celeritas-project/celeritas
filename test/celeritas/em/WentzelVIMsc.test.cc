@@ -61,10 +61,54 @@ class WentzelVIMscTest : public MscTestBase
     }
 
   protected:
+    struct XsResult
+    {
+        std::vector<real_type> xs;
+        std::vector<real_type> costheta_limit;
+    };
+
+    // Calculate cross sections at several angles for each energy [MeV]
+    XsResult calc_total_xs(PDGNumber pdg, std::vector<real_type> const&);
+
     std::shared_ptr<WentzelVIMscParams const> msc_params_;
     std::shared_ptr<WentzelOKVIParams const> wentzel_params_;
     PhysMatId mat_id_;
 };
+
+auto WentzelVIMscTest::calc_total_xs(
+    PDGNumber pdg, std::vector<real_type> const& energies) -> XsResult
+{
+    auto const& data = msc_params_->host_ref();
+    auto const& wentzel = wentzel_params_->host_ref();
+
+    MaterialView material = this->material()->get(mat_id_);
+
+    XsResult result;
+    for (real_type energy : energies)
+    {
+        ParticleTrackView particle
+            = this->make_par_view(pdg, MevEnergy{energy});
+        // Like the interactors, always use the electron production cutoff
+        MevEnergy cutoff = this->cutoff()->get(mat_id_).energy(
+            this->particle()->find(pdg::electron()));
+
+        result.costheta_limit.push_back(
+            1
+            - wentzel.params.a_sq_factor * wentzel.inv_mass_cbrt_sq[mat_id_]
+                  / value_as<units::MevMomentumSq>(particle.momentum_sq()));
+
+        // The cross section is zero if cos(theta) is above the maximum of the
+        // cosine of the polar angle limit (i.e. if single Coulomb scattering
+        // is used) and \c 1 - a_sq_factor * inv_mass_cbrt_sq / momentum_sq
+        for (real_type theta : {0.0, 1e-5, 1e-4, 1e-3, 0.01, 0.1, 0.15})
+        {
+            WentzelMacroXsCalculator calc_xs(
+                particle, material, data, wentzel, cutoff);
+            result.xs.push_back(to_inv_cm(calc_xs(std::cos(theta))));
+        }
+    }
+    return result;
+}
 
 //---------------------------------------------------------------------------//
 // TESTS
@@ -76,7 +120,8 @@ TEST_F(WentzelVIMscTest, params)
     EXPECT_SOFT_EQ(1e2, value_as<MevEnergy>(data.params.low_energy_limit));
     EXPECT_SOFT_EQ(1e8, value_as<MevEnergy>(data.params.high_energy_limit));
     EXPECT_EQ(1.25, data.params.single_scattering_factor);
-    EXPECT_EQ(4, data.xs.size());
+    // Electron, positron, mu-, and mu+ in each of two materials
+    EXPECT_EQ(8, data.xs.size());
 
     auto const& wentzel = wentzel_params_->host_ref();
     EXPECT_TRUE(wentzel.params.is_combined);
@@ -95,36 +140,10 @@ TEST_F(WentzelVIMscTest, params)
 
 TEST_F(WentzelVIMscTest, TEST_IF_CELERITAS_DOUBLE(total_xs))
 {
-    auto const& data = msc_params_->host_ref();
-    auto const& wentzel = wentzel_params_->host_ref();
-
-    MaterialView material = this->material()->get(mat_id_);
-
-    std::vector<real_type> xs;
-    std::vector<real_type> costheta_limit;
-
-    for (real_type energy : {1e2, 1e3, 1e4, 1e6, 1e8})
-    {
-        ParticleTrackView particle
-            = this->make_par_view(pdg::electron(), MevEnergy{energy});
-        MevEnergy cutoff
-            = this->cutoff()->get(mat_id_).energy(particle.particle_id());
-
-        costheta_limit.push_back(
-            1
-            - wentzel.params.a_sq_factor * wentzel.inv_mass_cbrt_sq[mat_id_]
-                  / value_as<units::MevMomentumSq>(particle.momentum_sq()));
-
-        // The cross section is zero if cos(theta) is above the maximum of the
-        // cosine of the polar angle limit (i.e. if single Coulomb scattering
-        // is used) and \c 1 - a_sq_factor * inv_mass_cbrt_sq / momentum_sq
-        for (real_type theta : {0.0, 1e-5, 1e-4, 1e-3, 0.01, 0.1, 0.15})
-        {
-            WentzelMacroXsCalculator calc_xs(
-                particle, material, data, wentzel, cutoff);
-            xs.push_back(to_inv_cm(calc_xs(std::cos(theta))));
-        }
-    }
+    auto result
+        = this->calc_total_xs(pdg::electron(), {1e2, 1e3, 1e4, 1e6, 1e8});
+    auto const& xs = result.xs;
+    auto const& costheta_limit = result.costheta_limit;
 
     static double const expected_costheta_limit[] = {
         0.86727876568524,
@@ -172,6 +191,42 @@ TEST_F(WentzelVIMscTest, TEST_IF_CELERITAS_DOUBLE(total_xs))
     };
     EXPECT_VEC_SOFT_EQ(expected_costheta_limit, costheta_limit);
     EXPECT_VEC_SOFT_EQ(expected_xs, xs);
+}
+
+TEST_F(WentzelVIMscTest, TEST_IF_CELERITAS_DOUBLE(total_xs_muon))
+{
+    auto result = this->calc_total_xs(pdg::mu_minus(), {1e2, 1e4, 1e6});
+
+    static double const expected_costheta_limit[] = {
+        0.95693208108755,
+        0.99998686970096,
+        0.99999999865951,
+    };
+    static double const expected_xs[] = {
+        69298.587276781,
+        68604.253004122,
+        34444.101423506,
+        677.63787742365,
+        6.5645008242005,
+        0.03663581099972,
+        0,
+        52951.542166145,
+        1493.4386919685,
+        14.925184379667,
+        0.14236229780151,
+        0,
+        0,
+        0,
+        52946.367961478,
+        0.14544188268216,
+        0,
+        0,
+        0,
+        0,
+        0,
+    };
+    EXPECT_VEC_SOFT_EQ(expected_costheta_limit, result.costheta_limit);
+    EXPECT_VEC_SOFT_EQ(expected_xs, result.xs);
 }
 
 //---------------------------------------------------------------------------//

@@ -16,5 +16,6 @@ OPTIONS:
   -h,     --help              Print this help message and exit
   -v,     --version           Display program version information and exit
           --dump-default      Dump default options
-          --gen-test Needs: gdml
-                              Generate test data
+          --no-reader-data Needs: gdml
+                              Skip loading data files (Seltzer-Berger,
+                              Livermore, etc.)
