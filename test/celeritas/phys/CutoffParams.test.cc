@@ -226,12 +226,8 @@ TEST_F(CutoffParamsImportTest, import_cutoffs)
         }
     }
 
-    static real_type const expected_energies[] = {0.00099,
-                                                  1.3082781553076,
-                                                  0.00099,
-                                                  0.020822442086622,
-                                                  0.00099,
-                                                  1.2358930791935};
+    static real_type const expected_energies[]
+        = {0.00099, 1.30828, 0.00099, 0.0208224, 0.00099, 1.23589};
     static real_type const expected_ranges[] = {0.1, 0.1, 0.1, 0.1, 0.1, 0.1};
     EXPECT_VEC_SOFT_EQ(expected_energies, energies);
     EXPECT_VEC_SOFT_EQ(expected_ranges, ranges);

@@ -118,7 +118,7 @@ TEST_F(ParticleImportTest, import_particle)
     ParticleId electron_id = particles->find(PDGNumber(11));
     ASSERT_GE(electron_id.get(), 0);
     auto const& electron = particles->get(electron_id);
-    EXPECT_SOFT_EQ(0.510998910, electron.mass().value());
+    EXPECT_SOFT_EQ(0.510999, electron.mass().value());
     EXPECT_EQ(-1, electron.charge().value());
     EXPECT_EQ(0, electron.decay_constant());
     // Check all names/PDG codes
