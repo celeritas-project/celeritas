@@ -66,11 +66,20 @@ if(CELERITAS_USE_Geant4)
   celeritas_get_g4env(CELER_G4ENV)
 endif()
 
+# Some tests require GPU for any meaningful testing
+celeritas_get_disable_device(CELER_DISABLE_DEVICE)
+
 #-----------------------------------------------------------------------------#
 
 add_subdirectory(corecel)
 add_subdirectory(geocel)
 add_subdirectory(orange)
+
+if(CELERITAS_USE_Geant4)
+  # Set up support for G4 executable tests
+  include(CeleritasG4Tests)
+endif()
+
 add_subdirectory(celeritas)
 
 if(CELERITAS_USE_Geant4)

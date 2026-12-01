@@ -119,7 +119,18 @@ TEST_F(GroupVelocityCalculatorTest, host)
     }
 
     EXPECT_VEC_NEAR(
-        expected_group_velocity_over_c, actual_group_velocity_over_c, 1e-3);
+        expected_group_velocity_over_c, actual_group_velocity_over_c, 1e-3_r);
+}
+
+//---------------------------------------------------------------------------//
+// A refractive index needs at least two points to define dn/dE
+TEST_F(GroupVelocityCalculatorTest, single_point)
+{
+    inp::Grid rindex;
+    rindex.x = {3e-6};
+    rindex.y = {1.33};
+    rindex.interpolation.type = InterpolationType::linear;
+    EXPECT_THROW(this->make_material(std::move(rindex)), RuntimeError);
 }
 
 //---------------------------------------------------------------------------//

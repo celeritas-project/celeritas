@@ -30,9 +30,7 @@ namespace test
 // Reference results:
 // - Double precision
 // - XORWOW
-constexpr bool reference_configuration
-    = ((CELERITAS_REAL_TYPE == CELERITAS_REAL_TYPE_DOUBLE)
-       && CELERITAS_CORE_RNG == CELERITAS_CORE_RNG_XORWOW);
+// - track slots
 
 //---------------------------------------------------------------------------//
 // TEST FIXTURES
@@ -155,7 +153,7 @@ TEST_F(LArSphereGeneratorTest, primary)
     run.insert();
     auto result = run();
 
-    if (reference_configuration)
+    if (Test::is_reference_rng)
     {
         EXPECT_EQ(68884, result.counters.steps);
         EXPECT_EQ(6, result.counters.step_iters);
@@ -165,7 +163,7 @@ TEST_F(LArSphereGeneratorTest, primary)
 
     auto const& gen = result.counters.generators.front();
     EXPECT_EQ(0, gen.buffer_size);
-    EXPECT_EQ(0, gen.num_pending);
+    EXPECT_EQ(gen.num_generated, gen.num_pending);
     EXPECT_EQ(65536, gen.num_generated);
 }
 
@@ -219,7 +217,7 @@ TEST_F(LArSphereGeneratorTest, direct)
     run.insert(make_span(inits));
     auto result = run();
 
-    if (reference_configuration
+    if (Test::is_reference_rng
         && CELERITAS_CORE_GEO != CELERITAS_CORE_GEO_GEANT4)
     {
         EXPECT_EQ(135, result.counters.steps);
@@ -230,8 +228,36 @@ TEST_F(LArSphereGeneratorTest, direct)
 
     auto const& gen = result.counters.generators.front();
     EXPECT_EQ(128, gen.buffer_size);
-    EXPECT_EQ(0, gen.num_pending);
+    EXPECT_EQ(gen.num_generated, gen.num_pending);
     EXPECT_EQ(128, gen.num_generated);
+}
+
+// Photons that start in a volume without an optical material (here, the
+// vacuum world) must be flagged as errored rather than crashing
+TEST_F(LArSphereGeneratorTest, direct_nonoptical_volume)
+{
+    osi_.problem.generator = inp::OpticalDirectGenerator{};
+    osi_.problem.capacity.tracks = 32;
+
+    auto make_init = [](Real3 const& pos) {
+        return optical::TrackInitializer{units::MevEnergy{1e-5},
+                                         pos,
+                                         Real3{1, 0, 0},
+                                         Real3{0, 1, 0},
+                                         0,
+                                         {},  // primary
+                                         ImplVolumeId{0}};
+    };
+    std::vector<optical::TrackInitializer> inits(8, make_init({0, 0, 0}));
+    inits[3] = make_init({500, 0, 0});  // world: vacuum, no optical material
+
+    optical::Runner run(std::move(osi_));
+    run.insert(make_span(inits));
+    auto result = run();
+
+    EXPECT_EQ(1, result.counters.num_errored);
+    ASSERT_EQ(1, result.counters.generators.size());
+    EXPECT_EQ(8, result.counters.generators.front().num_generated);
 }
 
 TEST_F(LArSphereGeneratorTest, offload)
@@ -240,6 +266,8 @@ TEST_F(LArSphereGeneratorTest, offload)
     osi_.problem.generator = inp::OpticalOffloadGenerator{};
     osi_.geant_setup.cherenkov = CherenkovPhysicsOptions{};
     osi_.geant_setup.scintillation = ScintillationPhysicsOptions{};
+    // Use the scintillation rise times from the geometry
+    osi_.geant_setup.scintillation->finite_rise_time = true;
 
     // Set number of track slots and number of distributions
     osi_.problem.capacity.tracks = 4096;
@@ -262,9 +290,9 @@ TEST_F(LArSphereGeneratorTest, offload)
 
     auto const& gen = result.counters.generators.front();
     EXPECT_EQ(512, gen.buffer_size);
-    EXPECT_EQ(0, gen.num_pending);
+    EXPECT_EQ(gen.num_generated, gen.num_pending);
 
-    if (reference_configuration)
+    if (Test::is_reference_rng)
     {
         EXPECT_EQ(51226, gen.num_generated);
         EXPECT_EQ(53439, result.counters.steps);
@@ -291,6 +319,36 @@ TEST_F(LArSphereGeneratorTest, offload)
         "tracking-cut",
     };
     EXPECT_VEC_EQ(expected_labels, labels);
+}
+
+// Scintillation with identical pre- and post-step times (delta distribution)
+// is valid: all photons are emitted at the pre-step time
+TEST_F(LArSphereGeneratorTest, offload_scint_delta_time)
+{
+    osi_.problem.generator = inp::OpticalOffloadGenerator{};
+    osi_.geant_setup.scintillation = ScintillationPhysicsOptions{};
+    osi_.problem.capacity.generators = 64;
+
+    auto host_data
+        = this->make_distributions(*osi_.problem.capacity.generators);
+    for (auto& d : host_data)
+    {
+        d.type = GeneratorType::scintillation;
+        d.points[StepPoint::pre].speed = units::LightSpeed{0};
+        d.points[StepPoint::post].speed = units::LightSpeed{0};
+        d.points[StepPoint::post].time = d.points[StepPoint::pre].time;
+        EXPECT_TRUE(d);
+    }
+
+    optical::Runner run(std::move(osi_));
+    run.insert(make_span(host_data));
+    auto result = run();
+
+    ASSERT_EQ(1, result.counters.generators.size());
+    auto const& gen = result.counters.generators.front();
+    EXPECT_GT(gen.num_generated, 0);
+    EXPECT_EQ(gen.num_generated, gen.num_pending);
+    EXPECT_EQ(0, result.counters.num_errored);
 }
 
 TEST_F(DuneGeneratorTest, offload)
@@ -356,7 +414,7 @@ TEST_F(WlsGeneratorTest, primary)
     run.insert();
     auto result = run();
 
-    if (reference_configuration)
+    if (Test::is_reference_rng)
     {
         EXPECT_EQ(221260, result.counters.steps);
         EXPECT_EQ(22, result.counters.step_iters);
@@ -368,10 +426,10 @@ TEST_F(WlsGeneratorTest, primary)
         GeneratorId gen_id(0);
         auto const& gen = result.counters.generators[gen_id.get()];
         EXPECT_EQ("wls-generate", run.params()->gen_reg()->at(gen_id)->label());
-        EXPECT_EQ(0, gen.buffer_size);
-        EXPECT_EQ(0, gen.num_pending);
-        if (reference_configuration)
+        EXPECT_EQ(gen.num_generated, gen.num_pending);
+        if (Test::is_reference_rng)
         {
+            EXPECT_EQ(101082, gen.buffer_size);
             EXPECT_EQ(155587, gen.num_generated);
         }
     }
@@ -381,7 +439,7 @@ TEST_F(WlsGeneratorTest, primary)
         EXPECT_EQ("primary-generate",
                   run.params()->gen_reg()->at(gen_id)->label());
         EXPECT_EQ(0, gen.buffer_size);
-        EXPECT_EQ(0, gen.num_pending);
+        EXPECT_EQ(gen.num_generated, gen.num_pending);
         EXPECT_EQ(65536, gen.num_generated);
     }
 
@@ -409,6 +467,98 @@ TEST_F(WlsGeneratorTest, primary)
         "wls2",
     };
     EXPECT_VEC_EQ(expected_labels, labels);
+}
+
+TEST_F(WlsGeneratorTest, abort_early)
+{
+    size_type const num_photons = 1024;
+    size_type const num_track_slots = 64;
+
+    osi_.problem.capacity.tracks = num_track_slots;
+    osi_.problem.capacity.generators = 2 * num_track_slots;
+
+    // Abort the loop before all the photons can be generated
+    osi_.problem.limits.step_iters = 8;
+
+    osi_.geant_setup.wavelength_shifting.emplace();
+    osi_.geant_setup.wavelength_shifting2.emplace();
+    osi_.geant_setup.rayleigh_scattering = true;
+
+    osi_.problem.generator = [] {
+        inp::OpticalPrimaryGenerator gen;
+        gen.primaries = num_photons;
+        gen.energy = inp::MonoenergeticDistribution{9.5e-6};
+        gen.angle = inp::IsotropicDistribution{};
+        gen.shape = inp::PointDistribution{{0, 0, 0}};
+        return gen;
+    }();
+
+    // Construct the runner and transport optical primaries
+    optical::Runner run(std::move(osi_));
+    run.insert();
+    auto result = run();
+
+    // Photons were queued by both generators but not all were generated. Cut
+    // photons include those not generated and any that were in flight
+    if (Test::is_reference_rng)
+    {
+        EXPECT_EQ(868, result.counters.num_cut);
+    }
+    EXPECT_EQ(1, result.counters.flushes);
+    EXPECT_EQ(8, result.counters.step_iters);
+    EXPECT_EQ(0, result.counters.num_errored);
+    ASSERT_EQ(2, result.counters.generators.size());
+
+    {
+        GeneratorId gen_id(0);
+        auto const& gen = result.counters.generators[gen_id.get()];
+        EXPECT_EQ("wls-generate", run.params()->gen_reg()->at(gen_id)->label());
+        if (Test::is_reference_rng)
+        {
+            EXPECT_EQ(241, gen.buffer_size);
+            EXPECT_EQ(355, gen.num_pending);
+            EXPECT_EQ(318, gen.num_generated);
+        }
+    }
+    {
+        GeneratorId gen_id(1);
+        auto const& gen = result.counters.generators[gen_id.get()];
+        EXPECT_EQ("primary-generate",
+                  run.params()->gen_reg()->at(gen_id)->label());
+        EXPECT_EQ(0, gen.buffer_size);
+        EXPECT_EQ(num_photons, gen.num_pending);
+        if (Test::is_reference_rng)
+        {
+            EXPECT_EQ(193, gen.num_generated);
+        }
+    }
+
+    // Insert more primaries and transport again. Work left over when the
+    // previous loop aborted should be cleared and not generated in this run
+    run.insert();
+    result = run();
+
+    if (Test::is_reference_rng)
+    {
+        EXPECT_EQ(866, result.counters.num_cut);
+    }
+    EXPECT_EQ(1, result.counters.flushes);
+    EXPECT_EQ(8, result.counters.step_iters);
+    EXPECT_EQ(0, result.counters.num_errored);
+    ASSERT_EQ(2, result.counters.generators.size());
+
+    auto const& primary = result.counters.generators[1];
+    EXPECT_EQ(0, primary.buffer_size);
+    EXPECT_EQ(num_photons, primary.num_pending);
+    if (Test::is_reference_rng)
+    {
+        EXPECT_EQ(198, primary.num_generated);
+
+        auto const& wls = result.counters.generators[0];
+        EXPECT_EQ(240, wls.buffer_size);
+        EXPECT_EQ(354, wls.num_pending);
+        EXPECT_EQ(314, wls.num_generated);
+    }
 }
 
 //---------------------------------------------------------------------------//

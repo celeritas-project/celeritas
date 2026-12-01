@@ -47,6 +47,12 @@ endif()
 celeritas_optional_package(covfie "Use Covfie field integrator")
 celeritas_optional_package(DD4hep "Enable DD4hep integration")
 celeritas_optional_package(Geant4 "Enable Geant4 adapter tools")
+if(CELERITAS_USE_Geant4 AND NOT Geant4_FOUND)
+  # Load Geant4 before probing other packages as its config file sets cache
+  # variables for its own dependencies and warns if they were
+  # already found at a different path (e.g., ZLIB through PNG in a Spack view)
+  find_package(Geant4 REQUIRED)
+endif()
 celeritas_optional_package(HepMC3 "Enable HepMC3 event record reader")
 celeritas_optional_package(LArSoft "Build LArSoft data interfaces")
 celeritas_optional_package(MPI "Enable distributed memory parallelism")
@@ -91,6 +97,16 @@ cmake_dependent_option(CELERITAS_DEVICE_DEBUG
   "_celeritas_use_device;CELERITAS_DEBUG" OFF
 )
 
+# Build CTest tree by default when building GoogleTest tests
+# or, if Celeritas is the main project, when CTest BUILD_TESTING option
+# is given (for backward compatibility)
+if(CELERITAS_BUILD_TESTS OR (BUILD_TESTING AND PROJECT_IS_TOP_LEVEL))
+  set(_default_test ON)
+else()
+  set(_default_test OFF)
+endif()
+option(CELERITAS_ENABLE_TESTING "Enable CTest testing" "${_default_test}")
+
 # Secondary testing options (only applies to CTest)
 if(NOT CELERITAS_DEBUG OR CELERITAS_USE_VecGeom)
   set(_default_lock ON)
@@ -99,13 +115,13 @@ else()
 endif()
 cmake_dependent_option(CELERITAS_TEST_RESOURCE_LOCK
   "Only run one GPU-enabled test at a time" "${_default_lock}"
-  "CELERITAS_BUILD_TESTS" OFF
+  "CELERITAS_ENABLE_TESTING" OFF
 )
 cmake_dependent_option(CELERITAS_TEST_VERBOSE
   "Increase logging level for tests" "${CELERITAS_DEBUG}"
-  "CELERITAS_BUILD_TESTS" OFF
+  "CELERITAS_ENABLE_TESTING" OFF
 )
-if(CELERITAS_BUILD_TESTS)
+if(CELERITAS_ENABLE_TESTING)
   # NOTE: CMake "normalizes" this path by stripping trailing directory
   # separators, so this *must* be a directory.
   set(CELERITAS_TEST_XML "" CACHE PATH
@@ -120,7 +136,8 @@ else()
   set(_needs_g4vg OFF)
 endif()
 
-if(BUILD_TESTING OR CELERITAS_BUILD_DOCS OR CELERITAS_BUILD_TESTS)
+if((CELERITAS_ENABLE_TESTING AND CELERITAS_BUILD_APPS)
+   OR CELERITAS_BUILD_DOCS)
   set(_needs_python ON)
 else()
   set(_needs_python OFF)
@@ -297,8 +314,6 @@ celeritas_set_default(CMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY FALSE)
 
 ### Build flags ###
 
-# Default to building CTest tree if using Celeritas tests
-celeritas_set_default(BUILD_TESTING ${CELERITAS_BUILD_TESTS})
 # Default to debug or released based on value of CELERITAS_DEBUG
 if(DEFINED CMAKE_BUILD_TYPE AND NOT CMAKE_BUILD_TYPE)
   if(CELERITAS_DEBUG)
@@ -413,9 +428,9 @@ if(CELERITAS_USE_CLI11)
   celeritas_find_or_builtin_package(CLI11 2.4)
 endif()
 
-if(BUILD_TESTING)
+if(CELERITAS_ENABLE_TESTING)
   # Build the test tree for unit and/or app tests
-  include(CTest)
+  enable_testing()
 endif()
 
 if(CELERITAS_USE_LArSoft)
@@ -458,6 +473,8 @@ if(CELERITAS_USE_CUDA)
   endif()
   find_package(CUB)
   find_package(Thrust)
+  # NVTX headers are part of the toolkit but may be packaged separately
+  find_package(NVTX REQUIRED)
 elseif(CELERITAS_USE_HIP)
   enable_language(HIP)
   find_package(hip) # Enable hip API in host code, and support version diagnostics
@@ -484,6 +501,29 @@ elseif(CELERITAS_USE_HIP)
       OFF
     )
   endif()
+
+  # Clang treats deduction guides as host+device only since LLVM PR #168711,
+  # which some "Clang 22" ROCm compilers (e.g. ROCm 7.2) do not include:
+  # check whether guides must be annotated (see CELER_CTAD_FUNCTION)
+  if(NOT DEFINED CELERITAS_HIP_ANNOTATE_CTAD)
+    set(_saved_try_type "${CMAKE_TRY_COMPILE_TARGET_TYPE}")
+    set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+    try_compile(CELERITAS_TRY_HIP_CTAD
+      # NOTE: the line below is required for CMake < 3.25
+      "${CMAKE_BINARY_DIR}/CMakeFiles/CMakeScratch/hipctad"
+      SOURCES "${PROJECT_SOURCE_DIR}/cmake/try-hip-ctad.hip"
+    )
+    set(CMAKE_TRY_COMPILE_TARGET_TYPE "${_saved_try_type}")
+    if(CELERITAS_TRY_HIP_CTAD)
+      set(_annotate OFF)
+    else()
+      set(_annotate ON)
+    endif()
+    set(CELERITAS_HIP_ANNOTATE_CTAD ${_annotate} CACHE INTERNAL
+      "HIP deduction guides need host/device annotations"
+    )
+    message(STATUS "Annotate HIP deduction guides: ${_annotate}")
+  endif()
 endif()
 # Unconditionally set availability for downstream configuration
 foreach(_pkg IN ITEMS CUB Thrust hipcub hiprand rocthrust roctracer)
@@ -491,9 +531,7 @@ foreach(_pkg IN ITEMS CUB Thrust hipcub hiprand rocthrust roctracer)
 endforeach()
 
 if(CELERITAS_USE_Geant4)
-  if(NOT Geant4_FOUND)
-    find_package(Geant4 REQUIRED)
-  endif()
+  # Note: Geant4 was loaded with the package options above
   if(Geant4_usolids_FOUND AND Geant4_VERSION VERSION_LESS 10.6)
     celeritas_error_incompatible_option(
       "Geant4 with USolids requires Geant4 10.6 or newer"
@@ -587,15 +625,7 @@ if(CELERITAS_USE_covfie)
 endif()
 
 if(CELERITAS_USE_VecGeom)
-  if(CELERITAS_USE_CUDA)
-    # 1.2.10 is needed due to the `no-as-needed` link feature
-    # requiring VecGeom to be build with a distinct object
-    # and final libraries
-    set(_min_vecgeom_version 1.2.10)
-  else()
-    # 1.2.8 is needed due to G4VG, which needs the logger.
-    set(_min_vecgeom_version 1.2.8)
-  endif()
+  set(_min_vecgeom_version 1.2.11)
   if(NOT VecGeom_FOUND)
     find_package(VecGeom ${_min_vecgeom_version} REQUIRED)
   elseif(VecGeom_VERSION VERSION_LESS _min_vecgeom_version)
@@ -610,7 +640,7 @@ if(CELERITAS_USE_VecGeom)
       AND VecGeom_VERSION VERSION_LESS 2.2)
     # 2.2 is needed for the NavView navigation interface
     celeritas_error_incompatible_option(
-      "VecGeom version \"${VecGeom_VERSION}\" at \"${VecGeom_DIR}\" is not supported by Celeritas: you must use VecGeom 1.2 or update to 2.2 or higher"
+      "VecGeom version \"${VecGeom_VERSION}\" at \"${VecGeom_DIR}\" is not supported by Celeritas: you must use VecGeom 1.2.11 or update to 2.2 or higher"
       CELERITAS_USE_VecGeom
       OFF
     )
@@ -645,6 +675,14 @@ if(CELERITAS_USE_VecGeom)
         "runtime errors may result"
       )
     endif()
+  elseif(VecGeom_CUDA_FOUND)
+    # Only the CUDA RDC link wrappers resolve the device symbols of a
+    # CUDA-enabled VecGeom
+    celeritas_error_incompatible_option(
+      "VecGeom installation at \"${VecGeom_DIR}\" is CUDA-enabled: Celeritas must also use CUDA"
+      CELERITAS_USE_CUDA
+      "${VecGeom_CUDA_FOUND}"
+    )
   endif()
   if(CELERITAS_REAL_TYPE STREQUAL "float" AND NOT VecGeom_single_precision_FOUND)
     celeritas_error_incompatible_option(
@@ -811,12 +849,15 @@ if(CELERITAS_BUILD_APPS)
   add_subdirectory(app)
 else()
   # Replacement for running celer-config
-  add_custom_target("get-config"
+  add_custom_target("print-config"
     COMMAND ${CMAKE_COMMAND} -E echo
-      "'get-config' unavailable: rebuild with CELERITAS_BUILD_APPS=ON"
+      "'print-config' unavailable: rebuild with CELERITAS_BUILD_APPS=ON"
     VERBATIM
   )
 endif()
+set_target_properties("print-config" PROPERTIES
+  FOLDER "bin"
+)
 
 #----------------------------------------------------------------------------#
 # DOCUMENTATION
