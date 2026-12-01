@@ -144,7 +144,7 @@ celeritas_add_test(sys/ActionRegistry.test.cc)
 celeritas_add_test(sys/Device.test.cc GPU
   LINK_LIBRARIES nlohmann_json::nlohmann_json
 )
-celeritas_add_test(sys/DeviceEvent.test.cc GPU _needs_device)
+celeritas_add_test(sys/DeviceEvent.test.cc GPU)
 celeritas_add_test(sys/Environment.test.cc
   ENVIRONMENT "ENVTEST_ONE=1;ENVTEST_ZERO=0;ENVTEST_EMPTY="
   LINK_LIBRARIES nlohmann_json::nlohmann_json
@@ -158,7 +158,7 @@ celeritas_add_test(sys/ScopedSignalHandler.test.cc)
 celeritas_add_test(sys/ScopeExit.test.cc)
 celeritas_add_test(sys/Stopwatch.test.cc ADDED_TESTS _stopwatch)
 set_tests_properties(${_stopwatch} PROPERTIES LABELS "nomemcheck")
-celeritas_add_test(sys/StreamTimer.test.cc GPU)
+celeritas_add_test(sys/StreamTimer.test.cc GPU ${_needs_device})
 celeritas_add_test(sys/Version.test.cc)
 
 
