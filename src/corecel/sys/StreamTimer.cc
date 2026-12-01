@@ -19,11 +19,15 @@ namespace celeritas
 {
 //---------------------------------------------------------------------------//
 /*!
- * Construct with an active device.
+ * Construct with an active device and one of its streams.
+ *
+ * All markers are recorded on \c d.stream(sid) .
  */
-StreamTimer::StreamTimer(Device const& d) : device_{&d}
+StreamTimer::StreamTimer(Device const& d, StreamId sid)
+    : device_{&d}, stream_id_{sid}
 {
     CELER_EXPECT(d);
+    CELER_EXPECT(sid < d.num_streams());
 }
 
 //---------------------------------------------------------------------------//
@@ -33,9 +37,9 @@ StreamTimer::StreamTimer(Device const& d) : device_{&d}
  * Any work enqueued on the stream between the previous marker and this one
  * is not attributed to any timer ID.
  */
-void StreamTimer::start(Stream const& s)
+void StreamTimer::start()
 {
-    this->record(s, TimerId{});
+    this->record(TimerId{});
 }
 
 //---------------------------------------------------------------------------//
@@ -44,11 +48,11 @@ void StreamTimer::start(Stream const& s)
  *
  * \pre \c start must have been called since the last \c flush or \c clear .
  */
-void StreamTimer::stop(Stream const& s, TimerId id)
+void StreamTimer::stop(TimerId id)
 {
     CELER_EXPECT(!ids_.empty());
     CELER_EXPECT(id);
-    this->record(s, id);
+    this->record(id);
     ++num_pending_;
     end_id_ = std::max(end_id_, id.unchecked_get() + 1);
 }
@@ -133,10 +137,11 @@ void StreamTimer::clear()
 
 //---------------------------------------------------------------------------//
 /*!
- * Record a marker on the stream, creating a new event if needed.
+ * Record a marker on the timer's stream, creating a new event if needed.
  */
-void StreamTimer::record(Stream const& s, TimerId id)
+void StreamTimer::record(TimerId id)
 {
+    Stream const& s = device_->stream(stream_id_);
     auto i = ids_.size();
     if (i == events_.size())
     {

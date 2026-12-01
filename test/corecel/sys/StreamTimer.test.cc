@@ -42,9 +42,11 @@ class StreamTimerTest : public ::celeritas::test::Test
 
 TEST_F(StreamTimerTest, TEST_IF_CELER_DEVICE(device))
 {
-    Stream s(device());
+    device().create_streams(1);
+    StreamId const sid{0};
+    Stream& s = device().stream(sid);
     ASSERT_TRUE(s);
-    StreamTimer timer{device()};
+    StreamTimer timer{device(), sid};
 
     // Lifetime must exceed the asynchronous host function calls
     static int const long_ms = 40;
@@ -55,18 +57,18 @@ TEST_F(StreamTimerTest, TEST_IF_CELER_DEVICE(device))
     Stopwatch get_record_time;
     for (int step = 0; step < 2; ++step)
     {
-        timer.start(s);
+        timer.start();
         // Index 2: long
         s.launch_host_func(sleep_host_kernel, const_cast<int*>(&long_ms));
-        timer.stop(s, TimerId{2});
+        timer.stop(TimerId{2});
         // Index 0: short, back-to-back with the previous interval
         s.launch_host_func(sleep_host_kernel, const_cast<int*>(&short_ms));
-        timer.stop(s, TimerId{0});
+        timer.stop(TimerId{0});
         // Untimed work between intervals
         s.launch_host_func(sleep_host_kernel, const_cast<int*>(&untimed_ms));
-        timer.start(s);
+        timer.start();
         // Index 2 again: no work
-        timer.stop(s, TimerId{2});
+        timer.stop(TimerId{2});
         EXPECT_EQ(3 * (step + 1), timer.num_pending());
     }
     // Recording should not have blocked: 300 ms of work is enqueued
@@ -96,9 +98,9 @@ TEST_F(StreamTimerTest, TEST_IF_CELER_DEVICE(device))
     EXPECT_VEC_SOFT_EQ(expected, accum);
 
     // Events are reused after flushing
-    timer.start(s);
+    timer.start();
     s.launch_host_func(sleep_host_kernel, const_cast<int*>(&short_ms));
-    timer.stop(s, TimerId{1});
+    timer.stop(TimerId{1});
     EXPECT_EQ(1, timer.num_pending());
     timer.clear();
     EXPECT_EQ(0, timer.num_pending());
@@ -107,9 +109,9 @@ TEST_F(StreamTimerTest, TEST_IF_CELER_DEVICE(device))
 
     // A shorter sequence reuses the first events of the pool: flushing must
     // wait on its last marker rather than the last event in the pool
-    timer.start(s);
+    timer.start();
     s.launch_host_func(sleep_host_kernel, const_cast<int*>(&short_ms));
-    timer.stop(s, TimerId{1});
+    timer.stop(TimerId{1});
     timer.flush(make_span(accum));
     EXPECT_SOFT_NEAR(short_ms * ms_to_s, accum[1], tol);
     s.sync();

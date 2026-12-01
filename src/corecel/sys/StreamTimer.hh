@@ -19,7 +19,6 @@ namespace celeritas
 {
 //---------------------------------------------------------------------------//
 class Device;
-class Stream;
 
 //! Index of an accumulated time in a \c StreamTimer
 using TimerId = OpaqueId<struct Timer_>;
@@ -29,7 +28,7 @@ using TimerId = OpaqueId<struct Timer_>;
  * Asynchronously accumulate the device time of labeled intervals on a stream.
  *
  * The timer records a chain of timing-enabled \c DeviceEvent markers on a
- * stream without synchronizing. Each \c stop marker ends an interval that
+ * single stream without synchronizing. Each \c stop marker ends an interval that
  * began at the previous marker and attributes the elapsed device time between
  * them to a \c TimerId (e.g., corresponding to an action ID). A \c start
  * marker begins a new interval without attributing time, which excludes any
@@ -54,25 +53,34 @@ using TimerId = OpaqueId<struct Timer_>;
  * between them (e.g., if the host was slow to launch the next kernel) but
  * excludes host time that overlaps with earlier device work.
  *
+ * All markers are recorded on the execution stream given at construction
+ * (\c Device::stream ), so intervals only measure work ordered on that
+ * stream. Work on another stream (e.g., an asynchronous copy on the
+ * corresponding \c Device::memcpy_stream ) is included in an interval only
+ * if the timed stream waits on it (e.g., with \c Stream::wait ) before the
+ * interval's \c stop marker. The stream is looked up by ID at each marker
+ * rather than stored, since the device's streams may be recreated while the
+ * timer is alive.
+ *
  * \par Example
  * \code
-  StreamTimer timer{device()};
+  StreamTimer timer{device(), stream_id};
   std::vector<double> accum(num_actions);
   for (auto step : range(num_steps))
   {
       timer.flush(make_span(accum));  // Previous step is already complete
-      timer.start(stream);
+      timer.start();
       for (auto const& action : actions)
       {
-          action.launch_async(stream);
-          timer.stop(stream, TimerId{action.id()});
+          action.launch_async(device().stream(stream_id));
+          timer.stop(TimerId{action.id()});
       }
       wait_for_step_results();
   }
   timer.flush(make_span(accum));  // Final step
  * \endcode
  *
- * The device must be active to construct a timer.
+ * The device must be active and its streams created to construct a timer.
  *
  * \todo Accumulate into a \c Quantity -like time type rather than raw
  * seconds (see \c query_elapsed_time ).
@@ -86,14 +94,14 @@ class StreamTimer
     //!@}
 
   public:
-    // Construct with an active device
-    explicit StreamTimer(Device const& d);
+    // Construct with an active device and one of its streams
+    StreamTimer(Device const& d, StreamId sid);
 
     // Begin a new interval at the current point in the stream
-    void start(Stream const& s);
+    void start();
 
     // End the interval since the last marker and attribute it to an ID
-    void stop(Stream const& s, TimerId id);
+    void stop(TimerId id);
 
     // Number of stop markers whose time has not been flushed
     inline size_type num_pending() const;
@@ -106,6 +114,7 @@ class StreamTimer
 
   private:
     Device const* device_;
+    StreamId stream_id_;
     std::vector<DeviceEvent> events_;
     //! Timer ID of each recorded marker (null for a start marker)
     std::vector<TimerId> ids_;
@@ -113,7 +122,7 @@ class StreamTimer
     //! One past the largest pending timer ID
     size_type end_id_{0};
 
-    void record(Stream const& s, TimerId id);
+    void record(TimerId id);
 };
 
 //---------------------------------------------------------------------------//
