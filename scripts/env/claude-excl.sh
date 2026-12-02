@@ -29,7 +29,7 @@ fi
 export CCACHE_TEMPDIR="${TMPDIR}/ccache"
 mkdir -p "${CCACHE_TEMPDIR}"
 # Share cache hits regardless of source/build location
-export CCACHE_BASEDIR="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+export CCACHE_BASEDIR="$(git rev-parse --show-toplevel 2>/dev/null || $HOME)"
 export CCACHE_NOHASHDIR=1
 
 # Require that the user has already sourced one of the view environment
