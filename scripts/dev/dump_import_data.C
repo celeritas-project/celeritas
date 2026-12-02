@@ -1,13 +1,11 @@
 // Copyright Celeritas contributors: see top-level COPYRIGHT file for details
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //
-// Dump a ROOT file written by celer-export-geant as full-precision JSON.
+// Dump a ROOT file written by celer-export-geant as JSON.
 //
 //   root -l -b -q 'dump_import_data.C("in.root", "out.json")'
 //
-// Run with libceleritas in the library path. The default ROOT JSON float
-// format has only 15 significant digits, which is not enough for tests that
-// compare to 1e-12.
+// Run with libceleritas in the library path.
 #include <fstream>
 #include <TBufferJSON.h>
 #include <TClass.h>
@@ -24,7 +22,6 @@ void dump_import_data(char const* in, char const* out)
     void* p = cls->New();
     t->GetBranch("ImportData")->SetAddress(&p);
     t->GetEntry(0);
-    TBufferJSON::SetFloatFormat("%.17g");
     std::ofstream os(out);
     os << TBufferJSON::ConvertToJSON(p, cls);
 }

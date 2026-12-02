@@ -12,17 +12,22 @@ unit tests. Everything between `// BEGIN GENERATED` and `// END GENERATED` is
 produced by a script; never edit it by hand. The only supported way to change
 the physics is to change the Geant4 options, re-export, and regenerate.
 
+The data come from the *reference physics* version of Geant4 (see
+`is_reference_phys` in `test/Test.hh`), currently 11.3.2. Export with that
+version so that the data and the reference test results stay consistent.
+
 ## Requirements
 
 - A build with Geant4 and ROOT (e.g. `reldeb-orange-nodevice`, not release),
-  with `celer-export-geant` built. Use the environment/preset described in the
-  `configure-local` skill. `-j` comes from the Slurm allocation, not `nproc`.
-- Python 3 (standard library only).
+  with `celer-export-geant` built, using Geant4 11.3.2. Use the
+  environment/preset described in the `configure-local` skill.
+- Python 3.12 or later (standard library only).
 
 ## Procedure
 
-1. Edit the Geant4 physics options in
-   `test/celeritas/data/four-steel-slabs.geant.json`. Field names are those of
+1. Only when adding or changing physics: edit the Geant4 physics options in
+   `test/celeritas/data/four-steel-slabs.geant.json`. (To merely change the
+   trimming or formatting, skip to step 2 or reuse a previous export.) Field names are those of
    `GeantPhysicsOptions` (`src/celeritas/ext/GeantPhysicsOptions.hh`); the
    `muon` block is `GeantMuonPhysicsOptions`.
 2. Export from Geant4 without the file-based reader data (Seltzer-Berger,
@@ -31,9 +36,8 @@ the physics is to change the Geant4 options, re-export, and regenerate.
    celer-export-geant test/geocel/data/four-steel-slabs.gdml \
      test/celeritas/data/four-steel-slabs.geant.json $TMP/data.root --no-reader-data
    ```
-3. Dump the ROOT file as full-precision JSON (the default ROOT JSON has only
-   15 digits, which breaks 1e-12 comparisons). Run from the source directory
-   with `libceleritas` on the library path:
+3. Dump the ROOT file as JSON. Run from the source directory with
+   `libceleritas` on the library path:
    ```
    root -l -b -q 'scripts/dev/dump_import_data.C("'$TMP'/data.root","'$TMP'/data.json")'
    ```
@@ -56,7 +60,7 @@ the physics is to change the Geant4 options, re-export, and regenerate.
 
 ## Constraints and gotchas
 
-- Pre-commit rejects files over 100 KB; the generated file is about 98 KB.
+- Pre-commit rejects files over 100 KB; the generated file is about 60 KB.
   Raise `MUPP_NX`/`MUPP_NY` or the resampling factor in the script only if
   there is room; otherwise trim more.
 - Units: tables are stored in CGS (`data.units = "cgs"`) and converted by
@@ -66,17 +70,19 @@ the physics is to change the Geant4 options, re-export, and regenerate.
   (`dedx`) and msc tables. `dedx` is NOT thinned: `RangeGridCalculator` always
   integrates the range with cubic splines when there are 5 or more points, and
   on a coarse grid the spline oscillates to negative values ("negative value in
-  range calculation"). Making `PhysicsParams` honor the grid's (linear)
-  interpolation avoids this but changes the range in every Geant4-based test,
-  so it was not adopted. \todo Replace the uniform dedx grid with a nonuniform
-  grid that is dense only where `dedx` varies quickly.
+  range calculation"). See the `\todo` in `RangeGridCalculator.cc`.
 - `WentzelVIMscParams` requires the same energy bounds for all particles, but
   Geant4 builds muon Wentzel VI tables over the full range while e-/e+ use
   Urban below 100 MeV. The script clips muon Wentzel VI tables to the e-/e+
   bounds (exact at a grid node). With `muon.msc` = `urban`, the Urban tables
   likewise do not match the e-/e+ bounds, and `urban_wentzelvi` is not
-  supported for muons by `EmStandardPhysics`.
+  supported for muons by `EmStandardPhysics`. This mismatch may be a
+  limitation or bug in the main Celeritas code rather than the test data.
 - Wentzel macroscopic cross sections always use the electron production cutoff;
   muons have no cutoff in `CutoffParams`.
+- The file-based reader data (Seltzer-Berger, Livermore, ...) is not exported
+  (`--no-reader-data`) because tests load it on demand. In the future this
+  restriction may be relaxed by reading the Geant4 low-energy data during
+  import and saving a trimmed version in the export.
 - Tests using the data that read Geant4 data files must be registered with
   `${_needs_geant4}`, so the minimal (no Geant4/ROOT) build still passes.
