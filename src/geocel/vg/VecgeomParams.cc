@@ -10,7 +10,6 @@
 #include <vector>
 #include <VecGeom/base/Config.h>
 #include <VecGeom/base/Cuda.h>
-#include <VecGeom/base/Version.h>
 #include <VecGeom/management/ABBoxManager.h>
 #include <VecGeom/management/BVHManager.h>
 #include <VecGeom/management/GeoManager.h>
@@ -23,7 +22,7 @@
 
 #include "corecel/Assert.hh"
 #ifdef VECGEOM_ENABLE_CUDA
-#    if VECGEOM_VERSION >= 0x020300
+#    if CELERITAS_VECGEOM_VERSION >= 0x020300
 #        include <VecGeom/management/DeviceManager.h>
 #    else
 #        include <VecGeom/management/CudaManager.h>
@@ -63,9 +62,9 @@
 static_assert(std::is_same_v<celeritas::real_type, vecgeom::Precision>,
               "Celeritas and VecGeom real types do not match");
 
-using vecgeom::cxx::BVHManager;
+using vecgeom::BVHManager;
 #ifdef VECGEOM_ENABLE_CUDA
-#    if VECGEOM_VERSION >= 0x020300
+#    if CELERITAS_VECGEOM_VERSION >= 0x020300
 using VgDeviceManager = vecgeom::DeviceManager;
 #    else
 using VgDeviceManager = vecgeom::cxx::CudaManager;
@@ -91,7 +90,7 @@ namespace
 // HELPER TYPES
 //---------------------------------------------------------------------------//
 
-#if VECGEOM_VERSION >= 0x020000
+#if CELERITAS_VECGEOM_VERSION >= 0x020000
 using ABBoxManager_t = vecgeom::ABBoxManager<vecgeom::Precision>;
 #else
 using ABBoxManager_t = vecgeom::ABBoxManager;
@@ -240,7 +239,7 @@ vecgeom::VPlacedVolume const& get_placed_volume(vecgeom::GeoManager const& geo,
 {
     CELER_EXPECT(ivi_id);
 
-#if VECGEOM_VERSION >= 0x020000
+#if CELERITAS_VECGEOM_VERSION >= 0x020000
 #    define VG_GETPLACEDVOLUME GetPlacedVolume
 #else
 #    define VG_GETPLACEDVOLUME FindPlacedVolume

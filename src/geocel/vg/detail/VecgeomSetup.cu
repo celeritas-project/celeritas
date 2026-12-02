@@ -6,10 +6,11 @@
 //---------------------------------------------------------------------------//
 #include "VecgeomSetup.hh"
 
-#include <VecGeom/base/Version.h>
 #include <VecGeom/management/BVHManager.h>
 
-#if VECGEOM_VERSION >= 0x020000
+#include "corecel/Config.hh"
+
+#if CELERITAS_VECGEOM_VERSION >= 0x020000
 #    include <VecGeom/management/DeviceGlobals.h>
 #endif
 
@@ -73,7 +74,7 @@ struct LogicalVolumesGetter
     __device__ void operator()(ThreadId tid)
     {
         CELER_EXPECT(tid == ThreadId{0});
-#if VECGEOM_VERSION >= 0x020000
+#if CELERITAS_VECGEOM_VERSION >= 0x020000
         *dest = vecgeom::globaldevicegeomdata::gDeviceLogicalVolumes;
 #else
         *dest = nullptr;
@@ -93,7 +94,7 @@ struct PlacedVolumesGetter
     __device__ void operator()(ThreadId tid)
     {
         CELER_EXPECT(tid == ThreadId{0});
-#if VECGEOM_VERSION >= 0x020000
+#if CELERITAS_VECGEOM_VERSION >= 0x020000
         *dest = vecgeom::globaldevicegeomdata::gCompactPlacedVolBuffer;
 #else
         *dest = nullptr;
@@ -146,7 +147,7 @@ CudaPointers<CudaBVH_t const> bvh_pointers_device()
     // Copy from symbol using runtime API
     CELER_DEVICE_API_CALL(
         MemcpyFromSymbol(static_cast<void*>(&result.symbol),
-#if VECGEOM_VERSION >= 0x020000
+#if CELERITAS_VECGEOM_VERSION >= 0x020000
                          vgdevice::dBVH<vgbvh_real_type>,
                          sizeof(vgdevice::dBVH<vgbvh_real_type>),
 #else
@@ -185,7 +186,7 @@ CudaPointers<VgNavIndex const> navindex_pointers_device()
 
 void check_other_device_pointers()
 {
-    if constexpr (VECGEOM_VERSION >= 0x020000)
+    if constexpr (CELERITAS_VECGEOM_VERSION >= 0x020000)
     {
         CELER_VALIDATE(get_device_pointer<LogicalVolumesGetter>() != nullptr,
                        << "failed to copy VG logical volumes to GPU");

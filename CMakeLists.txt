@@ -710,9 +710,9 @@ if(CELERITAS_USE_VecGeom)
     set(VecGeom_LIBRARIES VecGeom::vecgeom)
   endif()
   if(CELERITAS_USE_Geant4)
-    # Enforce minimum version: VecGeom 2.3 volume types need G4VG 1.0.9
+    # Enforce minimum version: VecGeom 2.3 volume types need G4VG 1.1.0
     if(VecGeom_VERSION VERSION_GREATER_EQUAL 2.3)
-      set(_g4vg_min 1.0.9)
+      set(_g4vg_min 1.1.0)
     else()
       set(_g4vg_min 1.0.3)
     endif()

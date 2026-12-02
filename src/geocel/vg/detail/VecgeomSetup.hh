@@ -14,6 +14,8 @@
 #    include <VecGeom/base/BVH.h>
 #endif
 
+#include "corecel/Config.hh"
+
 #include "corecel/Assert.hh"
 #include "corecel/cont/Span.hh"
 #include "corecel/sys/ThreadId.hh"
@@ -24,7 +26,7 @@ namespace celeritas
 namespace detail
 {
 //---------------------------------------------------------------------------//
-#if VECGEOM_VERSION >= 0x020300
+#if CELERITAS_VECGEOM_VERSION >= 0x020300
 // Since VecGeom 2.3 there is no separate namespace for the device types
 namespace vgdevice = ::vecgeom;
 #else
@@ -33,7 +35,7 @@ namespace vgdevice = ::vecgeom::cuda;
 
 #if defined(VECGEOM_NAVIGATION_INDEXED_BVH)
 using CudaBVH_t = vgdevice::IndexedBVH<vgbvh_real_type>;
-#elif VECGEOM_VERSION >= 0x020000
+#elif CELERITAS_VECGEOM_VERSION >= 0x020000
 using CudaBVH_t = vgdevice::BVH<vgbvh_real_type>;
 #else
 using CudaBVH_t = vgdevice::BVH;

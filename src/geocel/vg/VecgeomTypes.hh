@@ -9,15 +9,17 @@
 #include <type_traits>
 #include <VecGeom/base/Cuda.h>
 #include <VecGeom/base/Global.h>
-#include <VecGeom/base/Version.h>
 #include <VecGeom/navigation/NavStateFwd.h>
 #include <VecGeom/volumes/PlacedVolume.h>
-#if VECGEOM_VERSION >= 0x020300
-#    include <VecGeom/volumes/VolumesFwd.h>
-#endif
+
+#include "corecel/Config.hh"
 
 #include "corecel/OpaqueId.hh"
 #include "corecel/Types.hh"
+
+#if CELERITAS_VECGEOM_VERSION >= 0x020300
+#    include <VecGeom/volumes/VolumesFwd.h>
+#endif
 
 #define CELER_VGNAV_TUPLE 1
 #define CELER_VGNAV_INDEX 2
@@ -39,12 +41,12 @@ static_assert(CELERITAS_REAL_TYPE == CELERITAS_REAL_TYPE_DOUBLE);
 
 namespace vecgeom
 {
-#if VECGEOM_VERSION >= 0x020000
+#if CELERITAS_VECGEOM_VERSION >= 0x020000
 template<vecgeom::uint MD>
 struct NavTuple;
 class NavStateTuple;
 #endif
-#if VECGEOM_VERSION < 0x020300
+#if CELERITAS_VECGEOM_VERSION < 0x020300
 VECGEOM_HOST_FORWARD_DECLARE(class LogicalVolume;);
 VECGEOM_DEVICE_FORWARD_DECLARE(class LogicalVolume;);
 VECGEOM_HOST_FORWARD_DECLARE(class VPlacedVolume;);
@@ -60,7 +62,7 @@ namespace celeritas
 
 using VgPlacedVolumeInt = int;
 
-#if VECGEOM_VERSION >= 0x020000
+#if CELERITAS_VECGEOM_VERSION >= 0x020000
 using vg_real_type = vecgeom::Precision;
 #else
 using vg_real_type = ::Precision;
@@ -72,7 +74,7 @@ using vgbvh_real_type = float;
 using vgbvh_real_type = double;
 #endif
 
-#if VECGEOM_VERSION >= 0x020000
+#if CELERITAS_VECGEOM_VERSION >= 0x020000
 // Allow trivial copying of tuple between device/host
 template<vecgeom::uint MD>
 struct IsTriviallyCopyable<vecgeom::NavTuple<MD>> : std::true_type
@@ -98,7 +100,7 @@ using VgVolumeInstanceId = OpaqueId<struct VecgeomPlacedVolume_,
 // VOLUME/VECTOR TYPES
 //---------------------------------------------------------------------------//
 
-#if VECGEOM_VERSION >= 0x020300
+#if CELERITAS_VECGEOM_VERSION >= 0x020300
 // Since VecGeom 2.3 the volume classes are templates on the memory space and
 // vectors have the same type on host and device
 template<MemSpace M>
@@ -135,7 +137,7 @@ using VgReal3 = VgVector3<vg_real_type, MemSpace::native>;
 // NAVIGATION TYPES
 //---------------------------------------------------------------------------//
 
-#if VECGEOM_VERSION >= 0x020000
+#if CELERITAS_VECGEOM_VERSION >= 0x020000
 using VgNavIndex = vecgeom::NavIndex_t;
 #else
 using VgNavIndex = ::NavIndex_t;
