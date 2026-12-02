@@ -53,8 +53,8 @@ Miscellaneous utility functions.
 
 .. command:: celeritas_get_disable_device
 
-  Set a variable based on the CELER_DISABLE_DEVICE environment, which
-  can be used to disable GPU tests::
+  Set a variable based on the cached CELER_DISABLE_DEVICE env var, which
+  will disable GPU tests::
 
     celeritas_get_disable_device(<var>)
 
@@ -240,12 +240,6 @@ function(celeritas_get_disable_device var)
           "GPU testing is disabled because CELER_DISABLE_DEVICE was set when "
           "first configured, but it is no longer set: reconfigure with "
           "'-U CELERITAS_DISABLE_DEVICE' to enable GPU testing"
-        )
-      elseif(NOT CELERITAS_DISABLE_DEVICE AND _env_disable)
-        message(WARNING
-          "GPU testing is enabled, but CELER_DISABLE_DEVICE is now set in "
-          "the environment: unset it before testing, or reconfigure with "
-          "'-U CELERITAS_DISABLE_DEVICE' to disable GPU testing"
         )
       endif()
     endif()
