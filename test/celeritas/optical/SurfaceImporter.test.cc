@@ -376,26 +376,21 @@ TEST_F(InvalidSurfaceImporterTest, errors)
     ScopedLogStorer scoped_log{&celeritas::self_logger(), LogLevel::critical};
     EXPECT_THROW(this->imported_data(), RuntimeError);
 
-    static std::pair<char const*, std::vector<std::string>> const expected[] = {
-        {"eff_only", {"EFFICIENCY is ambiguous"}},
-        {"tra_only", {"TRANSMITTANCE is ambiguous"}},
-        {"tra_and_eff",
-         {"TRANSMITTANCE is ambiguous", "EFFICIENCY is ambiguous"}},
-        {"complex_only",
-         {"REALRINDEX is not supported", "IMAGINARYRINDEX is not supported"}},
-        {"complex_and_refl",
-         {"REALRINDEX is not supported", "IMAGINARYRINDEX is not supported"}},
-        {"complex_and_tra",
-         {"REALRINDEX is not supported",
-          "IMAGINARYRINDEX is not supported",
-          "TRANSMITTANCE is ambiguous"}},
+    // Surface name and the error it should give
+    static std::pair<char const*, char const*> const expected[] = {
+        {"eff_only", "missing REFLECTIVITY"},
+        {"tra_only", "missing REFLECTIVITY"},
+        {"tra_and_eff", "missing REFLECTIVITY"},
+        {"complex_only", "unsupported optical 'REALRINDEX'"},
+        {"complex_and_refl", "unsupported optical 'REALRINDEX'"},
+        {"complex_and_tra", "unsupported optical 'REALRINDEX'"},
     };
 
     auto const& messages = scoped_log.messages();
     EXPECT_EQ(std::size(expected), messages.size()) << scoped_log;
 
     // Surface order may depend on the Geant4 version
-    for (auto const& [name, errors] : expected)
+    for (auto const& [name, error] : expected)
     {
         auto iter = std::find_if(
             messages.begin(), messages.end(), [n = name](auto const& msg) {
@@ -407,20 +402,7 @@ TEST_F(InvalidSurfaceImporterTest, errors)
                           << scoped_log;
             continue;
         }
-
-        // Check for exactly the expected errors
-        std::vector<std::string> actual;
-        for (char const* err : {"REALRINDEX is not supported",
-                                "IMAGINARYRINDEX is not supported",
-                                "TRANSMITTANCE is ambiguous",
-                                "EFFICIENCY is ambiguous"})
-        {
-            if (iter->find(err) != std::string::npos)
-            {
-                actual.push_back(err);
-            }
-        }
-        EXPECT_EQ(errors, actual) << *iter;
+        EXPECT_NE(std::string::npos, iter->find(error)) << *iter;
     }
 }
 

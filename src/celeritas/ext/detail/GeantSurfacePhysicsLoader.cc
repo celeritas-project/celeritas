@@ -6,15 +6,14 @@
 //---------------------------------------------------------------------------//
 #include "GeantSurfacePhysicsLoader.hh"
 
+#include <sstream>
 #include <string>
-#include <vector>
 #include <G4LogicalSurface.hh>
 #include <G4OpticalSurface.hh>
 #include <G4Version.hh>
 
 #include "corecel/Assert.hh"
 #include "corecel/inp/Grid.hh"
-#include "corecel/io/Join.hh"
 #include "corecel/io/Logger.hh"
 
 #include "GeantSurfacePhysicsHelper.hh"
@@ -235,6 +234,7 @@ void GeantSurfacePhysicsLoader::operator()(SurfaceId sid)
     auto const model = surf.GetModel();
     try
     {
+        this->check_unimplemented_properties(helper);
         switch (model)
         {
             case G4OSM::glisur:
@@ -279,13 +279,18 @@ void GeantSurfacePhysicsLoader::check_unimplemented_properties(
     GeantSurfacePhysicsHelper const& helper) const
 {
     inp::Grid temp;
-    for (std::string name : {"GROUPVEL"})
+    // Geant4 calculates the reflectivity of metals from a complex refractive
+    // index. (GROUPVEL is not checked: Geant4 adds it whenever RINDEX is
+    // given, as for back-painted surfaces.)
+    for (std::string name : {"REALRINDEX", "IMAGINARYRINDEX"})
     {
         // Check if the property exists on the surface
         if (helper.get_property(temp, name))
         {
-            CELER_NOT_IMPLEMENTED(
-                "unsupported optical '" + name + "' surface property");
+            std::ostringstream os;
+            os << "unsupported optical '" << name << "' surface property on "
+               << helper;
+            CELER_NOT_IMPLEMENTED(os.str());
         }
     }
 }
@@ -393,17 +398,11 @@ void GeantSurfacePhysicsLoader::insert_unified(
 /*!
  * Insert grid or analytic reflectivity into \c models_ .
  *
- * If \c REFLECTIVITY is given, use the grid model with a default
- * \c TRANSMITTANCE of zero. Otherwise, use the analytic (Fresnel) model.
- *
- * To avoid silently differing from Geant4's \c G4OpBoundaryProcess, these
- * inputs are prohibited, and all the errors for a surface are reported
- * together:
- * - Reflectivity from a complex refractive index is not implemented. Geant4
- *   uses it when \c REFLECTIVITY is missing and, for metals, for repeated
- *   reflections even if \c REFLECTIVITY is given.
- * - \c TRANSMITTANCE and \c EFFICIENCY are ambiguous without \c REFLECTIVITY,
- *   which Geant4 sets to unity if there is no complex refractive index.
+ * If none of \c REFLECTIVITY, \c TRANSMITTANCE, or \c EFFICIENCY is given,
+ * use the analytic (Fresnel) model. Otherwise use the grid model, which
+ * requires \c REFLECTIVITY: without it Geant4's \c G4OpBoundaryProcess uses a
+ * reflectivity of unity, so \c TRANSMITTANCE and \c EFFICIENCY alone are
+ * ambiguous. \c TRANSMITTANCE defaults to zero.
  */
 void GeantSurfacePhysicsLoader::insert_reflectivity(
     GeantSurfacePhysicsHelper const& helper)
@@ -416,40 +415,17 @@ void GeantSurfacePhysicsLoader::insert_reflectivity(
     bool const has_eff
         = helper.get_property(refl_grid.efficiency, "EFFICIENCY");
 
-    std::vector<std::string> errors;
-    inp::Grid temp;
-    for (std::string name : {"REALRINDEX", "IMAGINARYRINDEX"})
-    {
-        if (helper.get_property(temp, name))
-        {
-            errors.push_back(name
-                             + " is not supported (remove it and define "
-                               "REFLECTIVITY explicitly)");
-        }
-    }
-    if (has_trans && !has_refl)
-    {
-        errors.push_back(
-            "TRANSMITTANCE is ambiguous without REFLECTIVITY (define "
-            "REFLECTIVITY explicitly, with REFLECTIVITY + TRANSMITTANCE <= 1, "
-            "or remove TRANSMITTANCE if it is not meant to apply)");
-    }
-    if (has_eff && !has_refl)
-    {
-        errors.push_back(
-            "EFFICIENCY is ambiguous without REFLECTIVITY (define "
-            "REFLECTIVITY explicitly, or remove EFFICIENCY if it is not meant "
-            "to apply)");
-    }
-    CELER_VALIDATE(errors.empty(),
-                   << "invalid reflectivity for optical surface " << helper
-                   << ": " << join(errors.begin(), errors.end(), "; "));
-
-    if (!has_refl)
+    if (!(has_refl || has_trans || has_eff))
     {
         this->emplace(models_.reflectivity.fresnel, inp::FresnelReflection{});
         return;
     }
+
+    CELER_VALIDATE(has_refl,
+                   << "optical surface " << helper
+                   << " is missing REFLECTIVITY, which the grid-reflectivity "
+                      "model requires when TRANSMITTANCE or EFFICIENCY is "
+                      "given");
     if (!has_trans)
     {
         refl_grid.transmittance = inp::Grid::from_constant(0);
