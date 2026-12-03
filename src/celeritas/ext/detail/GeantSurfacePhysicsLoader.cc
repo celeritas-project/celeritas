@@ -215,6 +215,12 @@ GeantSurfacePhysicsLoader::GeantSurfacePhysicsLoader(
 //---------------------------------------------------------------------------//
 /*!
  * Populate surface physics data for a given \c SurfaceId .
+ *
+ * On return, \c current_surface_ is the first physics surface ID not yet
+ * used. This also holds if loading the surface throws: the counter is moved
+ * past any data the failed surface already inserted, so that the caller,
+ * which collects the errors from all surfaces before rethrowing, can load the
+ * next surface without a spurious duplicate-ID assertion.
  */
 void GeantSurfacePhysicsLoader::operator()(SurfaceId sid)
 {
@@ -255,8 +261,9 @@ void GeantSurfacePhysicsLoader::operator()(SurfaceId sid)
                          << to_cstring(surf.GetType())
                          << " finish/type and model '"
                          << to_cstring(surf.GetModel()) << "'";
-        // Skip partially inserted data so that the caller can continue
-        // checking subsequent surfaces for errors
+        // Move past any data this surface already inserted (e.g. roughness
+        // before a reflectivity error) so that the next surface's data does
+        // not collide with it and its own error is reported
         ++current_surface_;
         throw;
     }
@@ -407,30 +414,33 @@ void GeantSurfacePhysicsLoader::insert_unified(
 void GeantSurfacePhysicsLoader::insert_reflectivity(
     GeantSurfacePhysicsHelper const& helper)
 {
+    auto& reflectivity = models_.reflectivity;
     inp::GridReflection refl_grid;
-    bool const has_refl
-        = helper.get_property(refl_grid.reflectivity, "REFLECTIVITY");
-    bool const has_trans
+
+    bool has_refl = helper.get_property(refl_grid.reflectivity, "REFLECTIVITY");
+    bool has_trans
         = helper.get_property(refl_grid.transmittance, "TRANSMITTANCE");
-    bool const has_eff
-        = helper.get_property(refl_grid.efficiency, "EFFICIENCY");
+    bool has_eff = helper.get_property(refl_grid.efficiency, "EFFICIENCY");
 
-    if (!(has_refl || has_trans || has_eff))
+    if (has_refl || has_trans || has_eff)
     {
-        this->emplace(models_.reflectivity.fresnel, inp::FresnelReflection{});
-        return;
-    }
+        CELER_VALIDATE(has_refl,
+                       << "optical surface " << helper
+                       << " is missing REFLECTIVITY, which the "
+                          "grid-reflectivity model requires when "
+                          "TRANSMITTANCE or EFFICIENCY is given");
+        if (!has_trans)
+        {
+            // Default to no transmission
+            refl_grid.transmittance = inp::Grid::from_constant(0);
+        }
 
-    CELER_VALIDATE(has_refl,
-                   << "optical surface " << helper
-                   << " is missing REFLECTIVITY, which the grid-reflectivity "
-                      "model requires when TRANSMITTANCE or EFFICIENCY is "
-                      "given");
-    if (!has_trans)
-    {
-        refl_grid.transmittance = inp::Grid::from_constant(0);
+        this->emplace(reflectivity.grid, std::move(refl_grid));
     }
-    this->emplace(models_.reflectivity.grid, std::move(refl_grid));
+    else
+    {
+        this->emplace(reflectivity.fresnel, inp::FresnelReflection{});
+    }
 }
 
 //---------------------------------------------------------------------------//
