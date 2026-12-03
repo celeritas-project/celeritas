@@ -47,6 +47,12 @@ endif()
 celeritas_optional_package(covfie "Use Covfie field integrator")
 celeritas_optional_package(DD4hep "Enable DD4hep integration")
 celeritas_optional_package(Geant4 "Enable Geant4 adapter tools")
+if(CELERITAS_USE_Geant4 AND NOT Geant4_FOUND)
+  # Load Geant4 before probing other packages as its config file sets cache
+  # variables for its own dependencies and warns if they were
+  # already found at a different path (e.g., ZLIB through PNG in a Spack view)
+  find_package(Geant4 REQUIRED)
+endif()
 celeritas_optional_package(HepMC3 "Enable HepMC3 event record reader")
 celeritas_optional_package(LArSoft "Build LArSoft data interfaces")
 celeritas_optional_package(MPI "Enable distributed memory parallelism")
@@ -467,6 +473,8 @@ if(CELERITAS_USE_CUDA)
   endif()
   find_package(CUB)
   find_package(Thrust)
+  # NVTX headers are part of the toolkit but may be packaged separately
+  find_package(NVTX REQUIRED)
 elseif(CELERITAS_USE_HIP)
   enable_language(HIP)
   find_package(hip) # Enable hip API in host code, and support version diagnostics
@@ -523,9 +531,7 @@ foreach(_pkg IN ITEMS CUB Thrust hipcub hiprand rocthrust roctracer)
 endforeach()
 
 if(CELERITAS_USE_Geant4)
-  if(NOT Geant4_FOUND)
-    find_package(Geant4 REQUIRED)
-  endif()
+  # Note: Geant4 was loaded with the package options above
   if(Geant4_usolids_FOUND AND Geant4_VERSION VERSION_LESS 10.6)
     celeritas_error_incompatible_option(
       "Geant4 with USolids requires Geant4 10.6 or newer"

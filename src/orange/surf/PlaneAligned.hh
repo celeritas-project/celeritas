@@ -6,6 +6,8 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <cmath>
+
 #include "corecel/Macros.hh"
 #include "corecel/Types.hh"
 #include "corecel/cont/Array.hh"
@@ -14,6 +16,7 @@
 #include "orange/SenseUtils.hh"
 
 #include "detail/IntersectionSolver.hh"
+#include "detail/Quantity.hh"
 
 namespace celeritas
 {
@@ -29,6 +32,7 @@ class PlaneAligned
     //! \name Type aliases
     using Intersections = Array<real_type, 1>;
     using StorageSpan = Span<real_type const, 1>;
+    using Gradient = detail::ScaledReal3<detail::Linear>;
     //@}
 
     //// CLASS ATTRIBUTES ////
@@ -38,9 +42,6 @@ class PlaneAligned
 
     //! Safety is intersection along surface normal
     static CELER_CONSTEXPR_FUNCTION bool simple_safety() { return true; }
-
-    //! Gradient has unit length
-    static CELER_CONSTEXPR_FUNCTION bool normalized_gradient() { return true; }
 
   public:
     //// CONSTRUCTORS ////
@@ -93,7 +94,10 @@ class PlaneAligned
     inline CELER_FUNCTION Real3 calc_normal(Real3 const& pos) const;
 
     // Evaluate the gradient at a point
-    inline CELER_FUNCTION Real3 calc_gradient(Real3 const& pos) const;
+    inline CELER_FUNCTION Gradient calc_gradient(Real3 const& pos) const;
+
+    // Calculate the distance to the nearest point on the surface
+    inline CELER_FUNCTION real_type calc_safety(Real3 const& pos) const;
 
   private:
     //! Intersection with the axis
@@ -224,7 +228,7 @@ CELER_FUNCTION auto PlaneAligned<T>::calc_intersection_planar(
 template<Axis T>
 CELER_FUNCTION Real3 PlaneAligned<T>::calc_normal(Real3 const&) const
 {
-    return this->calc_gradient({});
+    return this->calc_gradient({}).value();
 }
 
 //---------------------------------------------------------------------------//
@@ -232,9 +236,23 @@ CELER_FUNCTION Real3 PlaneAligned<T>::calc_normal(Real3 const&) const
  * Calculate the gradient at a point.
  */
 template<Axis T>
-CELER_FUNCTION Real3 PlaneAligned<T>::calc_gradient(Real3 const&) const
+CELER_FUNCTION auto PlaneAligned<T>::calc_gradient(Real3 const&) const
+    -> Gradient
 {
-    return this->calc_normal();
+    return Gradient{this->calc_normal()};
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Calculate the distance to the nearest point on the surface.
+ *
+ * This is the magnitude of the displacement along the normal:
+ * \f$ |\hat{n} \cdot \mathbf{x} - d| \f$.
+ */
+template<Axis T>
+CELER_FUNCTION real_type PlaneAligned<T>::calc_safety(Real3 const& pos) const
+{
+    return std::fabs(this->calc_value(pos));
 }
 
 //---------------------------------------------------------------------------//
