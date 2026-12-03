@@ -34,6 +34,9 @@ class GeantSurfacePhysicsLoader
     inp::OpticalSurfacePhysics& models_;  // Populated by operator()
     std::vector<ImportOpticalMaterial>& materials_;  // Populated by operator()
 
+    // Physics surface ID that the next inserted data is assigned to. Each
+    // geometric surface uses one ID, plus one more for each back-painted gap
+    // material; operator() leaves it at the next unused ID even on failure.
     PhysSurfaceId current_surface_{0};
 
     //// HELPER FUNCTIONS ////
