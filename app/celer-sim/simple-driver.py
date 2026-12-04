@@ -216,7 +216,10 @@ def validate_output(j: dict, inp: dict, use_device: bool) -> None:
     time = run_output["time"].copy()
     steps = time.pop("steps")
     if use_device:
-        assert len(steps[0]) == run_output["num_step_iterations"][0], steps[0]
+        # Step times accumulate over all events (and streams) in the run
+        num_step_times = sum(len(s) for s in steps)
+        num_iters = sum(run_output["num_step_iterations"])
+        assert num_step_times == num_iters, steps
     else:
         # Step times disabled on CPU from input
         assert len(steps[0]) == 0, steps

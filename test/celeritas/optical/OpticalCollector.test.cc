@@ -40,7 +40,7 @@ namespace test
 constexpr bool reference_configuration
     = ((CELERITAS_REAL_TYPE == CELERITAS_REAL_TYPE_DOUBLE)
        && (CELERITAS_CORE_GEO != CELERITAS_CORE_GEO_VECGEOM)
-       && Test::is_reference_rng);
+       && Test::is_reference_rng && Test::is_reference_phys);
 
 //---------------------------------------------------------------------------//
 // TEST FIXTURES
@@ -216,7 +216,7 @@ auto LArSphereOffloadTest::run(
     auto const* aux
         = dynamic_cast<AuxParamsInterface const*>(gen_reg.at(gen_id).get());
     CELER_ASSERT(aux);
-    auto& aux_state = step.sp_state()->aux();
+    auto& aux_state = step.state().aux();
     gen_reg.at(gen_id)->counters(aux_state).sync_counters();
     auto const& state
         = get<optical::GeneratorState<M>>(aux_state, aux->aux_id());
@@ -247,7 +247,7 @@ auto LArSphereOffloadTest::run(
         EXPECT_GT(dist.step_length, 0);
         EXPECT_EQ(0, dist.material.get());
     }
-    result.accum = collector_->exchange_counters(step.sp_state()->aux());
+    result.accum = collector_->exchange_counters(step.state().aux());
 
     return result;
 }
@@ -291,7 +291,7 @@ TEST_F(LArSphereOffloadTest, host_distributions)
     static real_type const expected_scintillation_charge[] = {-1, 0, 1};
     EXPECT_VEC_EQ(expected_scintillation_charge, result.scintillation.charge);
 
-    if (Test::is_reference_rng)
+    if (Test::is_reference_rng && Test::is_reference_phys)
     {
         EXPECT_EQ(229929,
                   result.cherenkov.total_num_photons
@@ -357,7 +357,7 @@ TEST_F(LArSphereOffloadTest, TEST_IF_CELER_DEVICE(device_distributions))
     static real_type const expected_scintillation_charge[] = {-1, 0, 1};
     EXPECT_VEC_EQ(expected_scintillation_charge, result.scintillation.charge);
 
-    if (Test::is_reference_rng)
+    if (Test::is_reference_rng && Test::is_reference_phys)
     {
         EXPECT_EQ(416523,
                   result.cherenkov.total_num_photons
@@ -426,7 +426,7 @@ TEST_F(LArSphereOffloadTest, cherenkov_distributiona)
     EXPECT_EQ(0, result.scintillation.total_num_photons);
     EXPECT_EQ(0, result.scintillation.num_photons.size());
 
-    if (Test::is_reference_rng)
+    if (Test::is_reference_rng && Test::is_reference_phys)
     {
         EXPECT_EQ(19970, result.cherenkov.total_num_photons);
         EXPECT_EQ(38, result.cherenkov.num_photons.size());
@@ -448,7 +448,7 @@ TEST_F(LArSphereOffloadTest, scintillation_distributions)
     EXPECT_EQ(0, result.cherenkov.total_num_photons);
     EXPECT_EQ(0, result.cherenkov.num_photons.size());
 
-    if (Test::is_reference_rng)
+    if (Test::is_reference_rng && Test::is_reference_phys)
     {
         EXPECT_EQ(167499, result.scintillation.total_num_photons);
         EXPECT_EQ(48, result.scintillation.num_photons.size());

@@ -287,6 +287,7 @@ list(APPEND SOURCES
   sys/Environment.cc
   # Stream.cc must be listed before KernelRegistry.cc for ordering in Unity builds.
   sys/Stream.cc
+  sys/StreamTimer.cc
   sys/KernelRegistry.cc
   sys/KernelRegistryIO.json.cc
   sys/ScopedSignalHandler.cc
