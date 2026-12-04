@@ -10,9 +10,8 @@
 
 #include "corecel/cont/Array.hh"
 #include "corecel/data/StateDataStore.hh"
+#include "celeritas/FourSteelSlabsData.hh"
 #include "celeritas/Quantities.hh"
-#include "celeritas/ext/RootImporter.hh"
-#include "celeritas/ext/ScopedRootErrorHandler.hh"
 #include "celeritas/io/ImportData.hh"
 #include "celeritas/phys/ParticleData.hh"
 #include "celeritas/phys/ParticleParams.hh"
@@ -106,20 +105,12 @@ TEST_F(ParticleTest, output)
 class ParticleImportTest : public Test
 {
   protected:
-    void SetUp() override
-    {
-        root_filename_
-            = this->test_data_path("celeritas", "four-steel-slabs.root");
-        RootImporter import_from_root(root_filename_.c_str());
-        data_ = import_from_root();
-    }
-    std::string root_filename_;
-    ImportData data_;
+    void SetUp() override { data_ = four_steel_slabs_import_data(); }
 
-    ScopedRootErrorHandler scoped_root_error_;
+    ImportData data_;
 };
 
-TEST_F(ParticleImportTest, TEST_IF_CELERITAS_USE_ROOT(import_particle))
+TEST_F(ParticleImportTest, import_particle)
 {
     auto const particles = ParticleParams::from_import(data_);
 
