@@ -217,14 +217,30 @@ CELER_FUNCTION real_type WentzelDistribution::operator()(Engine& rng) const
  * Calculate the ratio of the spin-corrected to the Rutherford cross section.
  *
  * For electrons and positrons this is the Mott ratio (see \c
- * MottRatioCalculator). For heavier particles, this is the approximation in
- * \c G4WentzelOKandVIxSection::SampleSingleScattering,
+ * MottRatioCalculator). For heavier particles, this is the McKinley-Feshbach
+ * approximation (Eq. 7 of \citet{mckinley-mott-1948,
+ * https://doi.org/10.1103/PhysRev.74.1759}) with a target recoil factor:
  * \f[
-   \frac{1 - s \beta^2 (1 - \cos\theta) + \frac{\pi \alpha}{2} Z
-   \sqrt{s \beta^2 (1 - \cos\theta)} (1 + \cos\theta)}
-   {1 + (1 - \cos\theta) p / M} \,,
+   \frac{1 - \beta^2 \sin^2(\theta/2) - \pi \alpha z Z \beta \sin(\theta/2)
+   [1 - \sin(\theta/2)]}{1 + (1 - \cos\theta) p / M} \,.
  * \f]
- * with spin \f$ s \f$, momentum \f$ p \f$ and target mass \f$ M \f$.
+ * Here \f$ \alpha \f$ is the fine-structure constant, \f$ \theta \f$ is the
+ * lab-frame scattering angle, \f$ z \f$ is the signed projectile charge
+ * number, \f$ Z \f$ is the target atomic number, \f$ p \f$ is the projectile
+ * momentum, and \f$ M \f$ is the target nuclear mass (in natural units).
+ *
+ * The numerator assumes a pointlike spin-1/2 projectile and is derived for
+ * relativistic electrons with \f$ Z \alpha \lesssim 0.2 \f$. Unlike Geant4's
+ * implementation in \c G4WentzelOKandVIxSection::SampleSingleScattering, it
+ * uses the angular dependence of McKinley and Feshbach rather than Mott's
+ * original approximation and accounts for the projectile charge sign.
+ *
+ * The recoil factor inherited from Geant4 corresponds to the lab-frame
+ * correction in Eq. 36 of \citet{hofstadter-electron-1956,
+ * https://doi.org/10.1103/RevModPhys.28.214} in the ultrarelativistic limit.
+ * Applying this correction to nonrelativistic projectiles is an additional
+ * approximation, particularly when the projectile and target masses are
+ * comparable.
  *
  * \todo The particle spin isn't available, so this assumes spin 1/2 (muons,
  * protons), which is wrong for spin-0 hadrons such as pions.
@@ -240,17 +256,22 @@ CELER_FUNCTION real_type WentzelDistribution::calc_spin_correction(
                                    std::sqrt(particle_.beta_sq()))(cos_t);
     }
 
-    constexpr real_type spin = 0.5_r;
-    constexpr real_type half_pi_alpha = static_cast<real_type>(
-        0.5 * constants::pi * constants::alpha_fine_structure);
+    constexpr real_type pi_alpha = static_cast<real_type>(
+        constants::pi * constants::alpha_fine_structure);
 
-    real_type one_minus_costheta = 1 - cos_t;
-    real_type spin_term = spin * particle_.beta_sq() * one_minus_costheta;
-    real_type recoil = one_minus_costheta
-                       * value_as<units::MevMomentum>(particle_.momentum())
-                       / value_as<Mass>(target_.nuclear_mass());
-    real_type coulomb_term = half_pi_alpha * helper_.atomic_number().get()
-                             * std::sqrt(spin_term) * (1 + cos_t);
+    real_type const sin_half_sq = 0.5_r * (1 - cos_t);
+    real_type const spin_term = particle_.beta_sq() * sin_half_sq;
+
+    // Higher-order Coulomb correction (positive for negative projectiles)
+    real_type const coulomb_term
+        = -pi_alpha * value_as<units::ElementaryCharge>(particle_.charge())
+          * helper_.atomic_number().get() * std::sqrt(spin_term)
+          * (1 - std::sqrt(sin_half_sq));
+
+    // Approximate target recoil correction
+    real_type const recoil
+        = (1 - cos_t) * value_as<units::MevMomentum>(particle_.momentum())
+          / value_as<Mass>(target_.nuclear_mass());
 
     return (1 - spin_term + coulomb_term) / (1 + recoil);
 }
