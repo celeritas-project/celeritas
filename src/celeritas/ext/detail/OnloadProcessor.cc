@@ -160,7 +160,7 @@ void OnloadProcessor::process_local_steps(OnloadStepOutput const& steps)
 {
     if (steps)
     {
-        num_hits_ += steps.size();
+        num_steps_ += steps.size();
         (*this)(steps);
     }
 }
@@ -173,10 +173,8 @@ void OnloadProcessor::operator()(OnloadStepOutput const& out, size_type i) const
 {
     CELER_EXPECT(i < out.size());
 
-    // TODO: reconstruct tracks and IDs if particles were provided
-
-    // TODO: invoke poststep processes
-    std::cout << "Call PostStep" << std::endl;
+    // TODO: reconstruct tracks and IDs if particles were provided and invoke
+    // poststep processes
 }
 
 //---------------------------------------------------------------------------//

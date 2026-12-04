@@ -91,7 +91,7 @@ class OnloadProcessor
     void operator()(OnloadStepOutput const& out, size_type i) const;
 
     // Get and reset the steps counted (generally once per event)
-    inline size_type exchange_hits();
+    inline size_type exchange_steps();
 
     //! Access local Geant4 track metadata reconstruction
     std::shared_ptr<GeantTrackReconstruction> const& track_reconstruction() const
@@ -117,7 +117,7 @@ class OnloadProcessor
     std::unique_ptr<TouchableUpdaterInterface> update_touchable_;
 
     //! Accumulated number of steps
-    size_type num_hits_{0};
+    size_type num_steps_{0};
 
     // Process steps already copied into temporary CPU storage
     void process_local_steps(OnloadStepOutput const&);
@@ -134,11 +134,11 @@ extern template class StepTransfer<OnloadStepOutput,
 /*!
  * Get and reset number of steps counted (generally once per event).
  */
-size_type OnloadProcessor::exchange_hits()
+size_type OnloadProcessor::exchange_steps()
 {
     using namespace celeritas::literals;
     CELER_EXPECT(!this->has_pending_steps());
-    return std::exchange(num_hits_, 0_sz);
+    return std::exchange(num_steps_, 0_sz);
 }
 
 //---------------------------------------------------------------------------//
