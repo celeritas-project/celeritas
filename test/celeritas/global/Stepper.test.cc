@@ -31,6 +31,7 @@
 #include "celeritas/track/SimParams.hh"
 #include "celeritas/track/SimTrackView.hh"
 #include "celeritas/track/TrackInitParams.hh"
+#include "celeritas/user/ActionTimes.hh"
 
 #include "DummyAction.hh"
 #include "StepperTestBase.hh"
@@ -278,6 +279,103 @@ class AsyncStepperTest : public SimpleComptonTest
 {
   public:
     void SetUp() { this->disable_status_checker(); }
+};
+
+class ActionTimesTest : public SimpleComptonTest
+{
+  public:
+    using MapStrDbl = ActionTimes::MapStrDbl;
+
+    //! Construct stepper input with action timers
+    StepperInput make_timed_stepper_input(size_type tracks)
+    {
+        auto result = this->make_stepper_input(tracks);
+        ActionSequence::Options opts;
+        action_times_ = ActionTimes::make_and_insert(
+            this->action_reg(), this->aux_reg(), "action-times");
+        opts.action_times = action_times_;
+        result.actions = std::make_shared<ActionSequence>(*this->action_reg(),
+                                                          std::move(opts));
+        return result;
+    }
+
+    //! Run until completion, checking timers along the way
+    template<MemSpace M>
+    MapStrDbl run_timed()
+    {
+        Stepper<M> step(this->make_timed_stepper_input(64));
+        auto const& actions = step.actions();
+        auto& aux = step.state().aux();
+
+        // Warmup steps are not timed
+        step.warm_up();
+        EXPECT_TRUE(actions.get_action_times(aux).empty());
+
+        // Start the first step without waiting for it: reading the action
+        // times must wait for (only) the pending device events
+        auto primaries = this->make_primaries(8);
+        step.async(make_span(primaries));
+        auto first_times = actions.get_action_times(aux);
+        EXPECT_FALSE(first_times.empty());
+        auto counters = step.get();
+
+        // Run to completion
+        size_type num_steps = 1;
+        while (counters && num_steps < 1000)
+        {
+            counters = step();
+            ++num_steps;
+        }
+        EXPECT_FALSE(counters);
+        EXPECT_GT(num_steps, 2);
+
+        auto result = actions.get_action_times(aux);
+        // Reading (and flushing) must not change the accumulated times
+        EXPECT_EQ(result, actions.get_action_times(aux));
+
+        // Times must increase monotonically from the first step
+        for (auto const& [label, time] : first_times)
+        {
+            auto iter = result.find(label);
+            if (iter == result.end())
+            {
+                ADD_FAILURE() << "missing action time for " << label;
+                continue;
+            }
+            EXPECT_GE(iter->second, time) << label;
+        }
+
+        // Exchanging returns all times and resets them
+        EXPECT_EQ(result, action_times_->exchange_action_times(aux));
+        EXPECT_TRUE(actions.get_action_times(aux).empty());
+
+        return result;
+    }
+
+    static void check_labels(MapStrDbl const& times)
+    {
+        for (char const* label : {"extend-from-primaries",
+                                  "initialize-tracks",
+                                  "pre-step",
+                                  "along-step-neutral",
+                                  "physics-discrete-select",
+                                  "scat-klein-nishina",
+                                  "geo-boundary",
+                                  "extend-from-secondaries"})
+        {
+            auto iter = times.find(label);
+            if (iter == times.end())
+            {
+                ADD_FAILURE() << "missing action time for " << label;
+                continue;
+            }
+            EXPECT_GT(iter->second, 0) << label;
+            EXPECT_LT(iter->second, 60) << label;
+        }
+    }
+
+  private:
+    std::shared_ptr<ActionTimes> action_times_;
 };
 
 #define BadGeometryTest TEST_IF_CELERITAS_ORANGE(BadGeometryTest)
@@ -734,6 +832,20 @@ TEST_F(SimpleComptonTest, max_steps)
               scoped_log.messages()[0]);
     EXPECT_TRUE(scoped_log.messages()[2].find("\"num_steps\":2")
                 != std::string::npos);
+}
+
+//---------------------------------------------------------------------------//
+
+TEST_F(ActionTimesTest, host)
+{
+    auto times = this->run_timed<MemSpace::host>();
+    this->check_labels(times);
+}
+
+TEST_F(ActionTimesTest, TEST_IF_CELER_DEVICE(device))
+{
+    auto times = this->run_timed<MemSpace::device>();
+    this->check_labels(times);
 }
 
 //---------------------------------------------------------------------------//

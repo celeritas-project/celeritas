@@ -216,7 +216,7 @@ auto LArSphereOffloadTest::run(
     auto const* aux
         = dynamic_cast<AuxParamsInterface const*>(gen_reg.at(gen_id).get());
     CELER_ASSERT(aux);
-    auto& aux_state = step.sp_state()->aux();
+    auto& aux_state = step.state().aux();
     gen_reg.at(gen_id)->counters(aux_state).sync_counters();
     auto const& state
         = get<optical::GeneratorState<M>>(aux_state, aux->aux_id());
@@ -247,7 +247,7 @@ auto LArSphereOffloadTest::run(
         EXPECT_GT(dist.step_length, 0);
         EXPECT_EQ(0, dist.material.get());
     }
-    result.accum = collector_->exchange_counters(step.sp_state()->aux());
+    result.accum = collector_->exchange_counters(step.state().aux());
 
     return result;
 }
