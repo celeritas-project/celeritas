@@ -9,13 +9,12 @@ Major development version 0.7 can be cited through its Zenodo code release
 
 .. _release_v0.7.1:
 
-.. _release_v0.7.1:
-
 Version 0.7.1
 -------------
-*Released 2026/12/03*
+*Released 2026/12/04*
 
 Version 0.7.1 is a substantial bug fix update with additional performance improvements.
+Special thanks to our new contributors @Aerosane and @DanielChahine004 !
 
 New features include:
 
@@ -32,6 +31,7 @@ Numerous bug fixes are now incorporated:
 - **Build and platform compatibility:** Restore HIP 5 support, fix HIP deduction-guide detection, support CUDA header discovery for unusual builds, improve GCC/CUDA compatibility, and fix single-precision Larceler builds (#2564, #2652, #2653, #2659, #2680, #2685).
 
 Note the new minimum supported VecGeom version is 1.2.11. Version 0.8 will require 2.2 or newer.
+
 
 Changes since v0.7.0 follow.
 
