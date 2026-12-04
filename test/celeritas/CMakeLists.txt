@@ -245,6 +245,9 @@ if(CELERITAS_USE_Geant4)
   celeritas_add_test(ext/detail/HitProcessor.test.cc GPU
     LINK_LIBRARIES testcel_celeritas_g4 ${_g4_run_lib}
     ENVIRONMENT "${CELER_G4ENV}")
+  celeritas_add_test(ext/detail/OnloadProcessor.test.cc GPU
+    LINK_LIBRARIES testcel_celeritas_g4
+    ENVIRONMENT "${CELER_G4ENV}")
   celeritas_add_test(ext/GeantTrackReconstruction.test.cc
     LINK_LIBRARIES testcel_celeritas_g4
     ENVIRONMENT "${CELER_G4ENV}")
@@ -579,6 +582,7 @@ if(CELERITAS_CORE_GEO STREQUAL "Geant4")
 endif()
 
 celeritas_add_test(user/DetectorSteps.test.cc GPU)
+celeritas_add_test(user/OnloadSteps.test.cc GPU)
 celeritas_add_test(user/Diagnostic.test.cc
   GPU NT 1 ${_optional_geant4_env} ${_fails_g4geo}
   FILTER ${_diagnostic_filter}
