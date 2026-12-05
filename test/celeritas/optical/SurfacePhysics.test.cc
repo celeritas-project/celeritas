@@ -184,6 +184,8 @@ class SurfacePhysicsTest : public OpticalMockTestBase
             },
             {},
             {},
+            {},
+            {},
         };
 
         return std::make_shared<SurfacePhysicsParams const>(
