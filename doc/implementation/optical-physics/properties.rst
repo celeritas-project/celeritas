@@ -242,7 +242,10 @@ used: the tables are valid for the material pair they were computed for.
 
 Geant4's DAVIS tables are converted to 90 one-degree bins. Each reflectivity
 entry is paired with the angular data block that holds its incidence angle,
-which differs from Geant4 11.4.3 for some finishes. The conversion of Geant4's
+which differs from Geant4 11.4.3 for some finishes. Where a Geant4 table has
+no transmitted directions for a bin (above the critical angle of a polished
+surface the files hold placeholders), the bin takes the transmitted directions
+of the nearest lower-angle bin that has them. The conversion of Geant4's
 tables assumes the layout of the RealSurface 2.2 data files.
 
 Surfaces of this type are imported, but the interaction model is not yet
