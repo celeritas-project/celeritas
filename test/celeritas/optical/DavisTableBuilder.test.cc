@@ -242,11 +242,10 @@ TEST_F(DavisTableBuilderTest, invalid_input)
                                        make_span(short_refl),
                                        pairs),
                      RuntimeError);
-        EXPECT_THROW(build_davis_table(DavisFinish::rough,
-                                       make_span(lut),
-                                       make_span(refl),
-                                       pairs + 1),
-                     RuntimeError);
+        EXPECT_THROW(
+            build_davis_table(
+                DavisFinish::rough, make_span(lut), make_span(refl), pairs + 1),
+            RuntimeError);
     }
 }
 

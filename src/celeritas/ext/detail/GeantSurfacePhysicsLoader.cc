@@ -210,8 +210,8 @@ optical::DavisFinish to_davis_finish(G4OpticalSurfaceFinish value)
 /*!
  * Read the DAVIS look-up table of an optical surface from Geant4.
  */
-inp::DavisLookupTable
-load_davis_table(G4OpticalSurface const& surf, optical::DavisFinish finish)
+inp::DavisLookupTable load_davis_table(G4OpticalSurface const& surf,
+                                       optical::DavisFinish finish)
 {
     constexpr int num_lut = 182 * 20000 * 2;
     constexpr int num_refl = 90;
@@ -228,8 +228,7 @@ load_davis_table(G4OpticalSurface const& surf, optical::DavisFinish finish)
     {
         refl[i] = static_cast<float>(g4surf->GetReflectivityLUTValue(i));
     }
-    return optical::build_davis_table(
-        finish, make_span(lut), make_span(refl));
+    return optical::build_davis_table(finish, make_span(lut), make_span(refl));
 }
 
 //---------------------------------------------------------------------------//
@@ -504,8 +503,8 @@ void GeantSurfacePhysicsLoader::insert_davis(
 
     auto const finish = to_davis_finish(surf.GetFinish());
     CELER_VALIDATE(finish != optical::DavisFinish::size_,
-                   << "invalid surface finish "
-                   << to_cstring(surf.GetFinish()) << " for DAVIS model");
+                   << "invalid surface finish " << to_cstring(surf.GetFinish())
+                   << " for DAVIS model");
 
     inp::DavisInteraction interaction;
     interaction.finish = finish;

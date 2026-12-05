@@ -33,8 +33,8 @@ constexpr double max_trans_cos = -1e-6;
  * For transmission blocks, also drop any pair that does not point below the
  * surface: such pairs are placeholders (e.g. elevation pi/2).
  */
-inp::DavisLookupTable::AngleBin
-extract_block(Span<float const> block, bool is_transmission)
+inp::DavisLookupTable::AngleBin extract_block(Span<float const> block,
+                                              bool is_transmission)
 {
     CELER_EXPECT(block.size() % 2 == 0);
     inp::DavisLookupTable::AngleBin result;
@@ -60,8 +60,8 @@ extract_block(Span<float const> block, bool is_transmission)
 /*!
  * Check a reflection block and return it, or raise a validation error.
  */
-inp::DavisLookupTable::AngleBin
-reflection_block(Span<float const> block_data, size_type block)
+inp::DavisLookupTable::AngleBin reflection_block(Span<float const> block_data,
+                                                 size_type block)
 {
     auto bin = extract_block(block_data, false);
     CELER_VALIDATE(!bin.empty(),
@@ -191,8 +191,7 @@ inp::DavisLookupTable build_davis_table(DavisFinish finish,
         }
         CELER_ASSERT(block < num_section_blocks);
 
-        result.reflection.push_back(
-            reflection_block(get_block(block), block));
+        result.reflection.push_back(reflection_block(get_block(block), block));
         trans.push_back(
             extract_block(get_block(num_section_blocks + block), true));
     }

@@ -418,15 +418,13 @@ TEST_F(InvalidSurfaceImporterTest, errors)
 class DavisSurfaceImporterTest : public SurfaceImporterTest
 {
   public:
-    std::string_view gdml_basename() const override
-    {
-        return "optical-davis";
-    }
+    std::string_view gdml_basename() const override { return "optical-davis"; }
 
     void SetUp() override
     {
         char const* dir = std::getenv("G4REALSURFACEDATA");
-        if (!dir || !std::filesystem::exists(
+        if (!dir
+            || !std::filesystem::exists(
                 std::filesystem::path(dir) / "Polished_LUT.z"))
         {
             GTEST_SKIP() << "Geant4 RealSurface data is not available "
