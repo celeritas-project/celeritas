@@ -492,11 +492,22 @@ struct DielectricInteraction
 /*!
  * Look-up tables of the DAVIS surface model for one surface finish.
  *
- * Each outer vector has one entry per whole degree of incidence angle
- * (0..89). Angles are in radians, as (azimuth, elevation) pairs: azimuth is
- * measured from the forward in-plane direction, and elevation from the
- * surface normal pointing into the incident medium. Padding has been removed.
- * Surfaces with the same finish share a table.
+ * Each outer vector has one entry \f$ i \f$ per whole degree of incidence
+ * angle (0..89). An entry holds the probability of reflection \f$ R_i \f$
+ * and equally likely samples of the outgoing direction after reflection and
+ * after transmission. A photon arriving in entry \f$ i \f$ is reflected with
+ * probability \f$ R_i \f$ into a direction drawn uniformly from
+ * \c reflection[i]; otherwise it is transmitted into a direction drawn
+ * uniformly from \c transmission[i], or absorbed if the table has no
+ * transmission data or the surface has a detection efficiency (see \c
+ * DavisInteraction ). The wavelength does not change and the tables do not
+ * depend on it.
+ *
+ * Angles are in radians, as (azimuth, elevation) pairs: azimuth is measured
+ * from the forward in-plane direction, and elevation from the surface normal
+ * pointing into the incident medium. Padding has been removed. Surfaces with
+ * the same finish share a table. The kernel and references are in
+ * \rstref{DAVIS Model,optical_davis_model} .
  */
 struct DavisLookupTable
 {
@@ -526,8 +537,10 @@ struct DavisLookupTable
 /*!
  * Interaction of a surface using the DAVIS look-up-table model.
  *
- * The detection efficiency grid is optional: if it is empty, no photons are
- * detected.
+ * A photon that is not reflected is transmitted if the efficiency grid is
+ * empty and the table of the finish has transmission data. Otherwise it is
+ * absorbed at the surface, and detected with the probability given by the
+ * efficiency grid at its energy (never, if the grid is empty).
  */
 struct DavisInteraction
 {

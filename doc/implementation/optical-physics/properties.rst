@@ -188,13 +188,50 @@ material property table.
 DAVIS Model
 ^^^^^^^^^^^
 
-Geant4 selects the look-up-table routine of Davis et al. by surface *type*
-(``dielectric_LUTDAVIS``) regardless of the model. The ``*_LUT`` finish
-selects one of the measured tables read from the Geant4 ``RealSurface`` data.
+The DAVIS model (named after the University of California, Davis, where it was
+developed; it is not an acronym) replaces an analytic surface description with
+tables computed from the measured three-dimensional topography of LYSO crystal
+surfaces :cite:`roncali-simulationlight-2013`, with a reflector attached to
+the crystal for some finishes :cite:`roncali-integratedmodel-2017`. Geant4
+ships the tables in its ``RealSurface`` data and selects the model by surface
+*type* (``dielectric_LUTDAVIS``) regardless of the model name
+:cite:`stockhoff-advancedoptical-2017`. The ``*_LUT`` finish selects the table.
+
+A table is defined on a grid of incidence angles :math:`\theta_i`, one per
+degree. The incidence angle :math:`\theta` between the photon direction
+:math:`\mathbf{\Omega}` and the surface normal selects the grid entry
+:math:`i`. Each entry holds a reflectivity :math:`R_i` and two sets of
+outgoing directions, :math:`\{\mathbf{\Omega}^R_{i,k}\}` for reflection and
+:math:`\{\mathbf{\Omega}^T_{i,k}\}` for transmission, which are equally likely
+samples of the outgoing distribution. The directions are stored as (azimuth,
+elevation) pairs relative to the surface normal and the plane of incidence.
+The surface kernel is
+
+.. math::
+
+   p_s(\mathbf{\Omega} \to \mathbf{\Omega}', \lambda \to \lambda')
+   = \delta(\lambda' - \lambda) \left[
+     R_i \, f^R_i(\mathbf{\Omega}')
+     + (1 - R_i) \, t \, f^T_i(\mathbf{\Omega}')
+   \right],
+   \qquad
+   f^X_i(\mathbf{\Omega}') = \frac{1}{N^X_i} \sum_{k=1}^{N^X_i}
+     \delta(\mathbf{\Omega}' - \mathbf{\Omega}^X_{i,k}) \,,
+
+where :math:`t = 1` for a surface that transmits and :math:`t = 0` for a
+surface that has a detection efficiency :math:`\varepsilon(\lambda)` or a
+table without transmission data. With :math:`t = 0` the remaining probability
+:math:`1 - R_i` is absorption at the surface, and an absorbed photon is
+detected with probability :math:`\varepsilon(\lambda)`. The tables do not
+depend on the wavelength, the kernel has no separate refraction term (the
+transmitted directions already include refraction by the rough surface), and
+the refractive indices of the adjacent materials are not used: the tables are
+valid for the material pair they were computed for.
+
 Surfaces of this type are imported, but the interaction model is not yet
 available: building surface physics with a DAVIS surface raises a
-"not implemented" error. The LBNL look-up-table type (``dielectric_LUT`` with model ``LUT``) is not
-supported.
+"not implemented" error. The LBNL look-up-table type (``dielectric_LUT`` with
+model ``LUT``) is not supported.
 
 .. table:: Mapping of DAVIS surfaces to Celeritas inputs (in the ``celeritas::inp`` namespace).
 
