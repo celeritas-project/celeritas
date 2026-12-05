@@ -388,7 +388,7 @@ TEST_F(InvalidSurfaceImporterTest, errors)
         {"complex_only", "unsupported optical 'REALRINDEX'"},
         {"complex_and_refl", "unsupported optical 'REALRINDEX'"},
         {"complex_and_tra", "unsupported optical 'REALRINDEX'"},
-        {"davis_wrong_model", "only for model DAVIS"},
+        {"davis_wrong_model", "only for the Davis model"},
         {"davis_wrong_type", "expected dielectric_LUTDAVIS"},
     };
 
