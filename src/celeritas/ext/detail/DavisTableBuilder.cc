@@ -8,10 +8,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <vector>
 
 #include "corecel/Assert.hh"
-#include "celeritas/Constants.hh"
 
 namespace celeritas
 {
@@ -20,10 +21,36 @@ namespace detail
 namespace
 {
 //---------------------------------------------------------------------------//
-constexpr size_type num_angles = davis_num_angles;
-constexpr size_type num_section_blocks = davis_num_section_blocks;
 //! Transmitted directions must point into the far medium by more than this
 constexpr double max_trans_cos = -1e-6;
+
+//---------------------------------------------------------------------------//
+/*!
+ * Convert a float to the double nearest its shortest decimal representation.
+ *
+ * This avoids values such as 0.123456999999999 from a naive float-to-double
+ * cast: the result converts back to exactly the original float.
+ */
+double to_nearest_decimal(float value)
+{
+    if (!std::isfinite(value))
+    {
+        return static_cast<double>(value);
+    }
+    char buf[32];
+    for (int digits = 1; digits <= 9; ++digits)
+    {
+        std::snprintf(
+            buf, sizeof(buf), "%.*g", digits, static_cast<double>(value));
+        if (std::strtof(buf, nullptr) == value)
+        {
+            break;
+        }
+    }
+    double const result = std::strtod(buf, nullptr);
+    CELER_ENSURE(static_cast<float>(result) == value);
+    return result;
+}
 
 //---------------------------------------------------------------------------//
 /*!
@@ -50,7 +77,8 @@ inp::SurfaceLookupTable::AngleBin extract_block(Span<float const> block,
         {
             continue;
         }
-        result.push_back({azimuth, elevation});
+        result.push_back(
+            {to_nearest_decimal(azimuth), to_nearest_decimal(elevation)});
     }
     return result;
 }
@@ -64,11 +92,11 @@ inp::SurfaceLookupTable::AngleBin reflection_block(
 {
     auto bin = extract_block(block_data, false);
     CELER_VALIDATE(!bin.empty(),
-                   << "DAVIS reflection block " << block << " is empty");
+                   << "Davis reflection block " << block << " is empty");
     for (auto const& angles : bin)
     {
         CELER_VALIDATE(std::cos(angles[1]) > 0,
-                       << "DAVIS reflection block " << block
+                       << "Davis reflection block " << block
                        << " has a direction below the surface");
     }
     return bin;
@@ -96,7 +124,7 @@ bool fill_transmission(std::vector<inp::SurfaceLookupTable::AngleBin>& trans)
         if (trans[i].empty())
         {
             CELER_VALIDATE(i > 0 && !trans[i - 1].empty(),
-                           << "DAVIS transmission data are missing at "
+                           << "Davis transmission data are missing at "
                               "low incidence angle "
                            << i << " deg");
             trans[i] = trans[i - 1];
@@ -116,7 +144,7 @@ bool fill_transmission(std::vector<inp::SurfaceLookupTable::AngleBin>& trans)
  * section. The offset is a per-finish property of the RealSurface 2.2 data:
  * the conversion of Geant4's tables assumes the layout of those data files.
  */
-int davis_block_shift(G4OpticalSurfaceFinish finish)
+int DavisTableBuilder::block_shift(G4OpticalSurfaceFinish finish)
 {
     using G4OSF = G4OpticalSurfaceFinish;
     switch (finish)
@@ -135,62 +163,68 @@ int davis_block_shift(G4OpticalSurfaceFinish finish)
         default:
             CELER_VALIDATE(false,
                            << "invalid surface finish "
-                           << static_cast<int>(finish) << " for DAVIS model");
+                           << static_cast<int>(finish) << " for Davis model");
     }
     CELER_ASSERT_UNREACHABLE();
 }
 
 //---------------------------------------------------------------------------//
 /*!
- * Build the per-degree DAVIS tables from raw RealSurface data.
- *
- * The \c lut input has 182 blocks of \c pairs_per_block (azimuth, elevation)
- * pairs in radians: blocks 0..90 are reflection and 91..181 transmission. The
- * \c refl input has at least 90 reflectivities. Padding and placeholder
- * pairs are removed; empty transmission blocks take the data of the nearest
- * lower angle, and a finish with no transmission data at all gets an empty
- * \c transmission table.
+ * Construct with the data file layout.
  */
-inp::SurfaceLookupTable build_davis_table(G4OpticalSurfaceFinish finish,
-                                          Span<float const> lut,
-                                          Span<float const> refl,
-                                          size_type pairs_per_block)
+DavisTableBuilder::DavisTableBuilder(size_type num_angles,
+                                     size_type num_section_blocks,
+                                     size_type pairs_per_block)
+    : num_angles_{num_angles}
+    , num_section_blocks_{num_section_blocks}
+    , pairs_per_block_{pairs_per_block}
 {
-    CELER_VALIDATE(pairs_per_block > 0, << "invalid DAVIS block size");
-    CELER_VALIDATE(lut.size() == davis_lut_size(pairs_per_block),
-                   << "invalid size " << lut.size()
-                   << " of DAVIS angular distribution table: expected "
-                   << davis_lut_size(pairs_per_block));
-    CELER_VALIDATE(refl.size() >= num_angles,
-                   << "invalid size " << refl.size()
-                   << " of DAVIS reflectivity table: expected at least "
-                   << num_angles);
+    CELER_VALIDATE(num_angles_ > 0, << "invalid number of Davis angles");
+    CELER_VALIDATE(num_section_blocks_ > num_angles_,
+                   << "invalid number of Davis data blocks");
+    CELER_VALIDATE(pairs_per_block_ > 0, << "invalid Davis block size");
+}
 
-    int const shift = davis_block_shift(finish);
-    size_type const block_size = 2 * pairs_per_block;
+//---------------------------------------------------------------------------//
+/*!
+ * Build the per-degree Davis tables from raw RealSurface data.
+ */
+inp::SurfaceLookupTable DavisTableBuilder::operator()(
+    G4OpticalSurfaceFinish finish,
+    Span<float const> lut,
+    Span<float const> refl) const
+{
+    CELER_VALIDATE(lut.size() == this->lut_size(),
+                   << "invalid size " << lut.size()
+                   << " of Davis angular distribution table: expected "
+                   << this->lut_size());
+    CELER_VALIDATE(refl.size() >= num_angles_,
+                   << "invalid size " << refl.size()
+                   << " of Davis reflectivity table: expected at least "
+                   << num_angles_);
+
+    int const shift = DavisTableBuilder::block_shift(finish);
+    size_type const block_size = 2 * pairs_per_block_;
     auto get_block = [&](size_type block) {
         return lut.subspan(block * block_size, block_size);
     };
 
     inp::SurfaceLookupTable result;
-    result.incidence_angle.reserve(num_angles + 1);
-    for (size_type i = 0; i <= num_angles; ++i)
-    {
-        result.incidence_angle.push_back(
-            static_cast<double>(i) * constants::pi / 180);
-    }
-    result.reflectivity.reserve(num_angles);
-    result.reflection.reserve(num_angles);
+    // Uniform bins from zero to a quarter turn
+    result.incident_polar_grid.bounds[Bound::lo] = inp::AngleGrid::Turn{0};
+    result.incident_polar_grid.bounds[Bound::hi] = inp::AngleGrid::Turn{0.25};
+    result.incident_polar_grid.size = num_angles_ + 1;
+    result.reflectivity.reserve(num_angles_);
+    result.reflection.reserve(num_angles_);
     std::vector<inp::SurfaceLookupTable::AngleBin> trans;
-    trans.reserve(num_angles);
+    trans.reserve(num_angles_);
 
-    for (size_type i = 0; i < num_angles; ++i)
+    for (size_type i = 0; i < num_angles_; ++i)
     {
-        double const r = refl[i];
-        CELER_VALIDATE(r >= 0 && r <= 1,
-                       << "DAVIS reflectivity " << r << " at index " << i
+        CELER_VALIDATE(refl[i] >= 0 && refl[i] <= 1,
+                       << "Davis reflectivity " << refl[i] << " at index " << i
                        << " is outside [0, 1]");
-        result.reflectivity.push_back(r);
+        result.reflectivity.push_back(to_nearest_decimal(refl[i]));
 
         // The last block of the polished-like data duplicates its neighbor
         size_type block = i + shift;
@@ -198,11 +232,11 @@ inp::SurfaceLookupTable build_davis_table(G4OpticalSurfaceFinish finish,
         {
             block = 89;
         }
-        CELER_ASSERT(block < num_section_blocks);
+        CELER_ASSERT(block < num_section_blocks_);
 
         result.reflection.push_back(reflection_block(get_block(block), block));
         trans.push_back(
-            extract_block(get_block(num_section_blocks + block), true));
+            extract_block(get_block(num_section_blocks_ + block), true));
     }
 
     if (fill_transmission(trans))

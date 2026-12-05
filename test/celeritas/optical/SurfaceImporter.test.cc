@@ -18,7 +18,6 @@
 #include "corecel/cont/Range.hh"
 #include "corecel/io/Logger.hh"
 #include "geocel/SurfaceParams.hh"
-#include "celeritas/Constants.hh"
 #include "celeritas/GeantTestBase.hh"
 #include "celeritas/ext/GeantImporter.hh"
 #include "celeritas/global/CoreParams.hh"
@@ -415,7 +414,7 @@ TEST_F(InvalidSurfaceImporterTest, errors)
 
 //---------------------------------------------------------------------------//
 /*!
- * Import DAVIS surfaces, which needs the Geant4 RealSurface data files.
+ * Import Davis surfaces, which needs the Geant4 RealSurface data files.
  *
  * The test is skipped (before the geometry is loaded) unless the environment
  * variable \c G4REALSURFACEDATA points to a directory with the data.
@@ -440,22 +439,11 @@ class DavisSurfaceImporterTest : public SurfaceImporterTest
 TEST_F(DavisSurfaceImporterTest, import)
 {
     // The geometry and data are loaded once per process, by this first call
-    ScopedLogStorer scoped_log{&celeritas::world_logger(), LogLevel::warning};
     auto const& surfaces = this->imported_data().optical_physics.surfaces;
     auto const& interaction = surfaces.interaction;
     ASSERT_EQ(3, interaction.lookup_table.size());
 
-    // The unused REFLECTIVITY property of one surface is reported
-    EXPECT_EQ(1,
-              std::count_if(scoped_log.messages().begin(),
-                            scoped_log.messages().end(),
-                            [](std::string const& msg) {
-                                return msg.find("Ignoring 'REFLECTIVITY'")
-                                       != std::string::npos;
-                            }))
-        << scoped_log;
-
-    // Each DAVIS surface is also covered by the other surface sub-steps
+    // Each Davis surface is also covered by the other surface sub-steps
     EXPECT_EQ(interaction.lookup_table.size() + 1,
               surfaces.roughness.polished.size());
     EXPECT_EQ(interaction.lookup_table.size() + 1,
@@ -497,9 +485,11 @@ TEST_F(DavisSurfaceImporterTest, import)
 
     auto const& polished = interaction.lookup_tables[polished_id];
     ASSERT_TRUE(polished);
-    ASSERT_EQ(91, polished.incidence_angle.size());
-    EXPECT_SOFT_EQ(0.0, polished.incidence_angle.front());
-    EXPECT_SOFT_EQ(constants::pi / 2, polished.incidence_angle.back());
+    EXPECT_EQ(91, polished.incident_polar_grid.size);
+    EXPECT_EQ(90, polished.incident_polar_grid.num_bins());
+    EXPECT_SOFT_EQ(0.0, polished.incident_polar_grid.bounds[Bound::lo].value());
+    EXPECT_SOFT_EQ(0.25,
+                   polished.incident_polar_grid.bounds[Bound::hi].value());
     ASSERT_EQ(90, polished.reflectivity.size());
     ASSERT_EQ(90, polished.reflection.size());
     ASSERT_EQ(90, polished.transmission.size());
@@ -525,10 +515,36 @@ TEST_F(DavisSurfaceImporterTest, import)
 
     auto const& detector = interaction.lookup_tables[detector_id];
     ASSERT_TRUE(detector);
-    ASSERT_EQ(91, detector.incidence_angle.size());
+    EXPECT_EQ(91, detector.incident_polar_grid.size);
     EXPECT_EQ(90, detector.reflection.size());
     EXPECT_FALSE(detector.has_transmission());
     EXPECT_TRUE(detector.transmission.empty());
+}
+
+//---------------------------------------------------------------------------//
+// A Davis surface with a REFLECTIVITY property (which the model would ignore)
+// is a user error
+class InvalidDavisSurfaceImporterTest : public DavisSurfaceImporterTest
+{
+  public:
+    std::string_view gdml_basename() const override
+    {
+        return "invalid-optical-davis";
+    }
+};
+
+TEST_F(InvalidDavisSurfaceImporterTest, reflectivity)
+{
+    ScopedLogStorer scoped_log{&celeritas::self_logger(), LogLevel::critical};
+    EXPECT_THROW(this->imported_data(), RuntimeError);
+
+    auto const& messages = scoped_log.messages();
+    ASSERT_EQ(1, messages.size()) << scoped_log;
+    EXPECT_NE(std::string::npos, messages.front().find("'REFLECTIVITY'"))
+        << messages.front();
+    EXPECT_NE(std::string::npos,
+              messages.front().find("davis_with_reflectivity"))
+        << messages.front();
 }
 
 //---------------------------------------------------------------------------//

@@ -5,7 +5,6 @@
     <matrix name="RI_vacuum" coldim="2" values="1e-06 1 1e-05 1"/>
     <matrix name="RI_water" coldim="2" values="1e-07 1 5e-07 1 1.5e-06 1.3333 2.5e-06 1.3333 3.5e-06 2 1e-05 2"/>
     <matrix name="ABS" coldim="2" values="1e-06 1e8 1e-05 1e8"/>
-    <matrix name="Surface_Ref" coldim="2" values="1e-06 0.3 2e-05 0.3"/>
     <matrix name="Surface_Eff" coldim="2" values="1e-06 0.5 2e-05 0.5"/>
   </define>
 
@@ -34,15 +33,12 @@
     <box lunit="cm" name="small_box" x="1" y="1" z="1"/>
     <box lunit="cm" name="world_box" x="30" y="30" z="30"/>
 
-    <!-- DAVIS look-up-table surfaces: needs RealSurface data at import -->
+    <!-- Davis look-up-table surfaces: needs RealSurface data at import -->
     <opticalsurface name="davis_polished" model="DAVIS" finish="Polished_LUT" type="dielectric_LUTDAVIS" value="1"/>
     <opticalsurface name="davis_polished_eff" model="DAVIS" finish="Polished_LUT" type="dielectric_LUTDAVIS" value="1">
       <property name="EFFICIENCY" ref="Surface_Eff"/>
     </opticalsurface>
-    <!-- REFLECTIVITY is ignored with a warning -->
-    <opticalsurface name="davis_detector" model="DAVIS" finish="Detector_LUT" type="dielectric_LUTDAVIS" value="1">
-      <property name="REFLECTIVITY" ref="Surface_Ref"/>
-    </opticalsurface>
+    <opticalsurface name="davis_detector" model="DAVIS" finish="Detector_LUT" type="dielectric_LUTDAVIS" value="1"/>
   </solids>
 
   <structure>

@@ -72,7 +72,7 @@
       <property name="REALRINDEX" ref="Surface_Real"/>
       <property name="IMAGINARYRINDEX" ref="Surface_Imag"/>
     </opticalsurface>
-    <!-- Geant4 loads DAVIS tables only for model DAVIS -->
+    <!-- Geant4 loads Davis tables only for model DAVIS -->
     <opticalsurface name="davis_wrong_model" model="glisur" finish="Polished_LUT" type="dielectric_LUTDAVIS" value="1"/>
     <opticalsurface name="davis_wrong_type" model="DAVIS" finish="Polished_LUT" type="dielectric_dielectric" value="1"/>
   </solids>

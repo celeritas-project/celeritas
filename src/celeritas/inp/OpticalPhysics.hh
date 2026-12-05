@@ -14,9 +14,12 @@
 #include <vector>
 
 #include "corecel/cont/Array.hh"
+#include "corecel/cont/EnumArray.hh"
 #include "corecel/cont/Range.hh"
+#include "corecel/grid/GridTypes.hh"
 #include "corecel/inp/Distributions.hh"
 #include "corecel/inp/Grid.hh"
+#include "corecel/math/Turn.hh"
 #include "celeritas/Quantities.hh"
 #include "celeritas/Types.hh"
 #include "celeritas/io/ImportOpticalMaterial.hh"
@@ -491,14 +494,43 @@ struct DielectricInteraction
 
 //---------------------------------------------------------------------------//
 /*!
+ * Uniform grid of angles.
+ *
+ * Like \c UniformGridData , \c size is the number of grid points (bin
+ * edges), so a grid with \em N bins has \c size of \em N + 1 . The first and
+ * last points are the \c bounds , and the points are equally spaced.
+ */
+struct AngleGrid
+{
+    using Turn = Turn_t<double>;
+    using GridBound = EnumArray<Bound, Turn>;
+
+    //! Angle of the first and last grid points
+    GridBound bounds;
+    //! Number of grid points (bin edges)
+    size_type size{};
+
+    //! Number of bins between grid points
+    size_type num_bins() const { return size > 0 ? size - 1 : 0; }
+
+    //! Whether the grid is assigned and valid
+    explicit operator bool() const
+    {
+        return size >= 2 && bounds[Bound::lo] < bounds[Bound::hi];
+    }
+};
+
+//---------------------------------------------------------------------------//
+/*!
  * Look-up table for a surface interaction.
  *
- * The incidence angle (between the photon direction and the surface normal)
- * is divided into bins by \c incidence_angle , which holds \em N + 1 strictly
- * increasing bin edges in radians from 0 to \f$ \pi/2 \f$ . Entry \f$ i \f$
- * of \c reflectivity, \c reflection , and \c transmission applies to
- * incidence angles in \f$ [\theta_i, \theta_{i+1}) \f$ , except that the last
- * bin also includes \f$ \theta = \pi/2 \f$ . An entry holds the
+ * The incidence angle \f$ \theta \f$ (polar angle between the photon
+ * direction and the surface normal, not its cosine) is divided into \em N
+ * uniform bins by \c incident_polar_grid , which has \em N + 1 grid points
+ * (bin edges) from \f$ 0 \f$ to a quarter turn (\f$ \pi/2 \f$ ). Entry
+ * \f$ i \f$ of \c reflectivity, \c reflection , and \c transmission applies
+ * to incidence angles in \f$ [\theta_i, \theta_{i+1}) \f$ , except that the
+ * last bin also includes \f$ \theta = \pi/2 \f$ . An entry holds the
  * probability of reflection \f$ R_i \f$ and equally likely samples of the
  * outgoing direction after reflection and after transmission. A photon in bin
  * \f$ i \f$ is reflected with probability \f$ R_i \f$ into a direction drawn
@@ -512,18 +544,18 @@ struct DielectricInteraction
  * from the forward in-plane direction, and elevation from the surface normal
  * pointing into the incident medium. Reflected directions must have an
  * elevation below \f$ \pi/2 \f$ and transmitted directions an elevation above
- * \f$ \pi/2 \f$ . Surfaces may share a table. Geant4 DAVIS
+ * \f$ \pi/2 \f$ . Surfaces may share a table. Geant4 Davis
  * surfaces are imported into this form. The kernel and references are in
  * \rstref{Look-up-table model,optical_lookup_table_model} .
  */
 struct SurfaceLookupTable
 {
-    using AngleBin = std::vector<Array<float, 2>>;
+    using AngleBin = std::vector<Array<double, 2>>;
 
     //! Description of the table origin
     std::string label;
-    //! Incidence angle bin edges [rad]
-    std::vector<double> incidence_angle;
+    //! Incidence polar angle bins
+    AngleGrid incident_polar_grid;
     //! Reflectivity for each incidence angle bin
     std::vector<double> reflectivity;
     //! Angular distribution of reflected photons for each bin
@@ -537,8 +569,8 @@ struct SurfaceLookupTable
     // Whether the data are assigned
     explicit operator bool() const
     {
-        return !reflectivity.empty()
-               && incidence_angle.size() == reflectivity.size() + 1
+        return incident_polar_grid
+               && reflectivity.size() == incident_polar_grid.num_bins()
                && reflection.size() == reflectivity.size()
                && (transmission.empty()
                    || transmission.size() == reflectivity.size());

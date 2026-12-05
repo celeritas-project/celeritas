@@ -175,12 +175,13 @@ bool is_probability(inp::Grid const& grid)
 
 //---------------------------------------------------------------------------//
 /*!
- * Read the DAVIS look-up table of an optical surface from Geant4.
+ * Read the Davis look-up table of an optical surface from Geant4.
  */
 inp::SurfaceLookupTable load_davis_table(G4OpticalSurface const& surf)
 {
-    constexpr size_type num_lut = davis_lut_size();
-    constexpr size_type num_refl = davis_num_angles;
+    DavisTableBuilder const build_table;
+    size_type const num_lut = build_table.lut_size();
+    size_type const num_refl = build_table.num_angles();
 
     // Copy from double (G4's accessor) to float (the file's precision)
     auto* g4surf = const_cast<G4OpticalSurface*>(&surf);
@@ -196,7 +197,7 @@ inp::SurfaceLookupTable load_davis_table(G4OpticalSurface const& surf)
         refl[i] = static_cast<float>(
             g4surf->GetReflectivityLUTValue(static_cast<int>(i)));
     }
-    return build_davis_table(surf.GetFinish(), make_span(lut), make_span(refl));
+    return build_table(surf.GetFinish(), make_span(lut), make_span(refl));
 }
 
 //---------------------------------------------------------------------------//
@@ -268,14 +269,14 @@ void GeantSurfacePhysicsLoader::operator()(SurfaceId sid)
     try
     {
         this->check_unimplemented_properties(helper);
-        // Geant4 reads the DAVIS look-up tables only when the model is DAVIS
+        // Geant4 reads the Davis look-up tables only when the model is DAVIS
         CELER_VALIDATE(
             surf.GetType() != G4ST::dielectric_LUTDAVIS
                 || model == G4OSM::DAVIS,
             << "optical surface '" << surf.GetName()
             << "' (surface id=" << sid.unchecked_get() << ") has type "
             << to_cstring(surf.GetType()) << " but model '" << to_cstring(model)
-            << "': Geant4 loads the DAVIS look-up tables only for "
+            << "': Geant4 loads the Davis look-up tables only for "
                "model DAVIS, so set model=\"DAVIS\" on the surface");
         switch (model)
         {
@@ -442,11 +443,11 @@ void GeantSurfacePhysicsLoader::insert_unified(
 
 //---------------------------------------------------------------------------//
 /*!
- * Insert DAVIS look-up-table model surface.
+ * Insert Davis look-up-table model surface.
  *
  * The surface is polished with analytic (Fresnel) reflectivity as far as the
  * roughness and reflectivity steps are concerned, so that every sub-step
- * covers the surface; the DAVIS interaction itself samples reflection,
+ * covers the surface; the Davis interaction itself samples reflection,
  * absorption, and transmission from the tables of the surface's finish. The
  * tables are read from Geant4 (RealSurface data) once per finish.
  */
@@ -456,11 +457,11 @@ void GeantSurfacePhysicsLoader::insert_davis(
     auto const& surf = helper.surface();
     CELER_VALIDATE(surf.GetType() == G4ST::dielectric_LUTDAVIS,
                    << "invalid surface type " << to_cstring(surf.GetType())
-                   << " for DAVIS model on '" << surf.GetName()
+                   << " for Davis model on '" << surf.GetName()
                    << "' (surface id=" << helper.surface_id().unchecked_get()
                    << "): expected dielectric_LUTDAVIS");
     // Reject an unsupported finish before reading any Geant4 table
-    davis_block_shift(surf.GetFinish());
+    DavisTableBuilder::block_shift(surf.GetFinish());
 
     inp::LookupTableInteraction interaction;
     helper.get_property(interaction.efficiency, "EFFICIENCY");
@@ -468,13 +469,13 @@ void GeantSurfacePhysicsLoader::insert_davis(
     inp::Grid temp;
     for (std::string name : {"REFLECTIVITY", "TRANSMITTANCE"})
     {
-        if (helper.get_property(temp, name))
-        {
-            CELER_LOG(warning) << "Ignoring '" << name
-                               << "' property, which is not used by the "
-                                  "DAVIS model, on "
-                               << helper;
-        }
+        CELER_VALIDATE(!helper.get_property(temp, name),
+                       << "unsupported property '" << name
+                       << "' on Davis surface '" << surf.GetName()
+                       << "' (surface id="
+                       << helper.surface_id().unchecked_get()
+                       << "): the Davis model takes reflectivity and "
+                          "transmission from its look-up table");
     }
 
     // Build the table for this finish if needed

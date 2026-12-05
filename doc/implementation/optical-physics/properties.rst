@@ -190,8 +190,8 @@ Look-up-table model
 
 The look-up-table model replaces an analytic surface description with tables
 of reflectivity and outgoing directions. Geant4 provides such tables through
-its DAVIS model (named after the University of California, Davis, where it was
-developed; it is not an acronym), which uses tables computed from the measured
+its Davis lookup table (LUT) model (named after the University of California,
+Davis, where it was developed; it is not an acronym), which uses tables computed from the measured
 three-dimensional topography of LYSO crystal surfaces
 :cite:`roncali-simulationlight-2013`, with a reflector attached to the crystal
 for some finishes :cite:`roncali-integratedmodel-2017`. Geant4 ships the tables
@@ -200,9 +200,12 @@ in its ``RealSurface`` data and loads them only for a surface with type
 :cite:`stockhoff-advancedoptical-2017`; the finish selects the table. A surface
 with that type but another model has no tables and is rejected on import.
 
-A table is defined on a grid of incidence-angle bin edges
-:math:`\theta_0 = 0 < \theta_1 < \dots < \theta_N = \pi/2`. The incidence
-angle :math:`\theta` between the photon direction :math:`\mathbf{\Omega}` and
+A table is defined on a uniform grid of :math:`N` bins in the incidence angle
+(not its cosine), with bin edges
+:math:`\theta_i = i \pi / (2N)` for :math:`i = 0, \dots, N`, spanning zero to a
+quarter turn. In the input (``inp::AngleGrid``) the grid is given by its two
+bounds and its number of points :math:`N + 1`, as for ``UniformGridData``. The
+incidence angle :math:`\theta` between the photon direction :math:`\mathbf{\Omega}` and
 the surface normal selects the bin :math:`i` for which
 :math:`\theta_i \le \theta < \theta_{i+1}`, with the last bin also including
 :math:`\theta = \pi/2`. Each bin holds a reflectivity
@@ -240,7 +243,7 @@ refraction term (the transmitted directions already include refraction by the
 rough surface), and the refractive indices of the adjacent materials are not
 used: the tables are valid for the material pair they were computed for.
 
-Geant4's DAVIS tables are converted to 90 one-degree bins. Each reflectivity
+Geant4's Davis tables are converted to 90 one-degree bins. Each reflectivity
 entry is paired with the angular data block that holds its incidence angle,
 which differs from Geant4 11.4.3 for some finishes. Where a Geant4 table has
 no transmitted directions for a bin (above the critical angle of a polished
@@ -253,7 +256,7 @@ available: building surface physics with a look-up-table surface raises a
 "not implemented" error. The LBNL look-up-table type (``dielectric_LUT`` with
 model ``LUT``) is not supported.
 
-.. table:: Mapping of DAVIS surfaces to Celeritas inputs (in the ``celeritas::inp`` namespace).
+.. table:: Mapping of Davis surfaces to Celeritas inputs (in the ``celeritas::inp`` namespace).
 
    +----------------------------------------+-------------------------------------------------------------+
    | Geant4                                 | Celeritas                                                   |
