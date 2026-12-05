@@ -106,7 +106,7 @@ TEST_F(DavisTableBuilderTest, block_shift)
 TEST_F(DavisTableBuilderTest, angle_bins)
 {
     auto table = this->build(G4OpticalSurfaceFinish::Detector_LUT);
-    EXPECT_EQ("Detector_LUT", table.label);
+    EXPECT_TRUE(table.label.empty());
     ASSERT_EQ(91, table.incidence_angle.size());
     for (size_type i = 0; i < table.incidence_angle.size(); ++i)
     {
@@ -114,9 +114,6 @@ TEST_F(DavisTableBuilderTest, angle_bins)
                        table.incidence_angle[i]);
     }
     EXPECT_EQ(table.reflectivity.size() + 1, table.incidence_angle.size());
-
-    EXPECT_EQ("PolishedESR_LUT",
-              this->build(G4OpticalSurfaceFinish::PolishedESR_LUT).label);
 }
 
 TEST_F(DavisTableBuilderTest, invalid_finish)

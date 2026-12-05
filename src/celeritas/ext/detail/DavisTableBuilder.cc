@@ -13,7 +13,6 @@
 #include "corecel/Assert.hh"
 #include "celeritas/Constants.hh"
 
-#include "GeantSurfaceNames.hh"
 
 namespace celeritas
 {
@@ -137,7 +136,7 @@ int davis_block_shift(G4OpticalSurfaceFinish finish)
             break;
     }
     CELER_VALIDATE(false,
-                   << "invalid surface finish " << to_cstring(finish)
+                   << "invalid surface finish " << static_cast<int>(finish)
                    << " for DAVIS model");
     CELER_ASSERT_UNREACHABLE();
 }
@@ -175,7 +174,6 @@ inp::SurfaceLookupTable build_davis_table(G4OpticalSurfaceFinish finish,
     };
 
     inp::SurfaceLookupTable result;
-    result.label = to_cstring(finish);
     result.incidence_angle.reserve(num_angles + 1);
     for (size_type i = 0; i <= num_angles; ++i)
     {
