@@ -126,8 +126,7 @@ inp::SurfaceLookupTable load_davis_table(G4OpticalSurface const& surf)
     {
         refl[i] = static_cast<float>(g4surf->GetReflectivityLUTValue(i));
     }
-    return build_davis_table(
-        surf.GetFinish(), make_span(lut), make_span(refl));
+    return build_davis_table(surf.GetFinish(), make_span(lut), make_span(refl));
 }
 
 //---------------------------------------------------------------------------//

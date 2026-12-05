@@ -35,7 +35,7 @@ constexpr double max_trans_cos = -1e-6;
  * surface: such pairs are placeholders (e.g. elevation pi/2).
  */
 inp::SurfaceLookupTable::AngleBin extract_block(Span<float const> block,
-                                              bool is_transmission)
+                                                bool is_transmission)
 {
     CELER_EXPECT(block.size() % 2 == 0);
     inp::SurfaceLookupTable::AngleBin result;
@@ -61,8 +61,8 @@ inp::SurfaceLookupTable::AngleBin extract_block(Span<float const> block,
 /*!
  * Check a reflection block and return it, or raise a validation error.
  */
-inp::SurfaceLookupTable::AngleBin reflection_block(Span<float const> block_data,
-                                                 size_type block)
+inp::SurfaceLookupTable::AngleBin reflection_block(
+    Span<float const> block_data, size_type block)
 {
     auto bin = extract_block(block_data, false);
     CELER_VALIDATE(!bin.empty(),
@@ -179,8 +179,8 @@ inp::SurfaceLookupTable build_davis_table(G4OpticalSurfaceFinish finish,
     result.incidence_angle.reserve(num_angles + 1);
     for (size_type i = 0; i <= num_angles; ++i)
     {
-        result.incidence_angle.push_back(static_cast<double>(i) * constants::pi
-                                         / 180);
+        result.incidence_angle.push_back(
+            static_cast<double>(i) * constants::pi / 180);
     }
     result.reflectivity.reserve(num_angles);
     result.reflection.reserve(num_angles);

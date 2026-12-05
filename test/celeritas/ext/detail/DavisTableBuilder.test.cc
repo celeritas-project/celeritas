@@ -7,7 +7,6 @@
 #include "celeritas/ext/detail/DavisTableBuilder.hh"
 
 #include <vector>
-
 #include <G4OpticalSurface.hh>
 
 #include "corecel/math/Algorithms.hh"
@@ -95,7 +94,8 @@ TEST_F(DavisTableBuilderTest, block_shift)
     EXPECT_EQ(1, davis_block_shift(G4OpticalSurfaceFinish::Polished_LUT));
     EXPECT_EQ(1, davis_block_shift(G4OpticalSurfaceFinish::PolishedTeflon_LUT));
     EXPECT_EQ(1, davis_block_shift(G4OpticalSurfaceFinish::PolishedESR_LUT));
-    EXPECT_EQ(1, davis_block_shift(G4OpticalSurfaceFinish::PolishedESRGrease_LUT));
+    EXPECT_EQ(
+        1, davis_block_shift(G4OpticalSurfaceFinish::PolishedESRGrease_LUT));
     EXPECT_EQ(1, davis_block_shift(G4OpticalSurfaceFinish::RoughESR_LUT));
     EXPECT_EQ(1, davis_block_shift(G4OpticalSurfaceFinish::RoughESRGrease_LUT));
     EXPECT_EQ(0, davis_block_shift(G4OpticalSurfaceFinish::Rough_LUT));
@@ -146,18 +146,28 @@ TEST_F(DavisTableBuilderTest, shifted)
     }
 
     // Entry i uses block i + 1, except entry 87 which uses block 89
-    EXPECT_SOFT_NEAR(0.02, static_cast<double>(table.reflection[0][0][0]), 1e-6);
-    EXPECT_SOFT_NEAR(0.04, static_cast<double>(table.reflection[0][1][0]), 1e-6);
+    EXPECT_SOFT_NEAR(
+        0.02, static_cast<double>(table.reflection[0][0][0]), 1e-6);
+    EXPECT_SOFT_NEAR(
+        0.04, static_cast<double>(table.reflection[0][1][0]), 1e-6);
     EXPECT_SOFT_NEAR(0.5, static_cast<double>(table.reflection[0][0][1]), 1e-6);
     EXPECT_SOFT_NEAR(0.6, static_cast<double>(table.reflection[0][1][1]), 1e-6);
-    EXPECT_SOFT_NEAR(0.04, static_cast<double>(table.reflection[2][0][0]), 1e-6);
-    EXPECT_SOFT_NEAR(0.88, static_cast<double>(table.reflection[86][0][0]), 1e-6);
-    EXPECT_SOFT_NEAR(0.90, static_cast<double>(table.reflection[87][0][0]), 1e-6);
-    EXPECT_SOFT_NEAR(0.90, static_cast<double>(table.reflection[88][0][0]), 1e-6);
-    EXPECT_SOFT_NEAR(0.91, static_cast<double>(table.reflection[89][0][0]), 1e-6);
-    EXPECT_SOFT_NEAR(0.02, static_cast<double>(table.transmission[0][0][0]), 1e-6);
-    EXPECT_SOFT_NEAR(0.90, static_cast<double>(table.transmission[87][0][0]), 1e-6);
-    EXPECT_SOFT_NEAR(2.5, static_cast<double>(table.transmission[87][0][1]), 1e-6);
+    EXPECT_SOFT_NEAR(
+        0.04, static_cast<double>(table.reflection[2][0][0]), 1e-6);
+    EXPECT_SOFT_NEAR(
+        0.88, static_cast<double>(table.reflection[86][0][0]), 1e-6);
+    EXPECT_SOFT_NEAR(
+        0.90, static_cast<double>(table.reflection[87][0][0]), 1e-6);
+    EXPECT_SOFT_NEAR(
+        0.90, static_cast<double>(table.reflection[88][0][0]), 1e-6);
+    EXPECT_SOFT_NEAR(
+        0.91, static_cast<double>(table.reflection[89][0][0]), 1e-6);
+    EXPECT_SOFT_NEAR(
+        0.02, static_cast<double>(table.transmission[0][0][0]), 1e-6);
+    EXPECT_SOFT_NEAR(
+        0.90, static_cast<double>(table.transmission[87][0][0]), 1e-6);
+    EXPECT_SOFT_NEAR(
+        2.5, static_cast<double>(table.transmission[87][0][1]), 1e-6);
 }
 
 TEST_F(DavisTableBuilderTest, unshifted)
@@ -165,10 +175,14 @@ TEST_F(DavisTableBuilderTest, unshifted)
     auto table = this->build(G4OpticalSurfaceFinish::Rough_LUT);
     ASSERT_EQ(90, table.reflection.size());
     ASSERT_EQ(90, table.transmission.size());
-    EXPECT_SOFT_NEAR(0.01, static_cast<double>(table.reflection[0][0][0]), 1e-6);
-    EXPECT_SOFT_NEAR(0.88, static_cast<double>(table.reflection[87][0][0]), 1e-6);
-    EXPECT_SOFT_NEAR(0.90, static_cast<double>(table.reflection[89][0][0]), 1e-6);
-    EXPECT_SOFT_NEAR(0.88, static_cast<double>(table.transmission[87][0][0]), 1e-6);
+    EXPECT_SOFT_NEAR(
+        0.01, static_cast<double>(table.reflection[0][0][0]), 1e-6);
+    EXPECT_SOFT_NEAR(
+        0.88, static_cast<double>(table.reflection[87][0][0]), 1e-6);
+    EXPECT_SOFT_NEAR(
+        0.90, static_cast<double>(table.reflection[89][0][0]), 1e-6);
+    EXPECT_SOFT_NEAR(
+        0.88, static_cast<double>(table.transmission[87][0][0]), 1e-6);
 }
 
 TEST_F(DavisTableBuilderTest, placeholder_transmission)
@@ -225,34 +239,41 @@ TEST_F(DavisTableBuilderTest, invalid_input)
     {
         auto saved = refl;
         refl[10] = 1.01f;
-        EXPECT_THROW(this->build(G4OpticalSurfaceFinish::Polished_LUT), RuntimeError);
+        EXPECT_THROW(this->build(G4OpticalSurfaceFinish::Polished_LUT),
+                     RuntimeError);
         refl = saved;
         refl[10] = -0.1f;
-        EXPECT_THROW(this->build(G4OpticalSurfaceFinish::Polished_LUT), RuntimeError);
+        EXPECT_THROW(this->build(G4OpticalSurfaceFinish::Polished_LUT),
+                     RuntimeError);
     }
     this->reset_data();
     // Reflected direction below the surface
     {
         this->set_pair(4, 1, 0.3f, 2.0f);
-        EXPECT_THROW(this->build(G4OpticalSurfaceFinish::Rough_LUT), RuntimeError);
+        EXPECT_THROW(this->build(G4OpticalSurfaceFinish::Rough_LUT),
+                     RuntimeError);
         // Elevation of exactly 90 degrees is also invalid
         this->set_pair(4, 1, 0.3f, static_cast<float>(constants::pi / 2));
-        EXPECT_THROW(this->build(G4OpticalSurfaceFinish::Rough_LUT), RuntimeError);
+        EXPECT_THROW(this->build(G4OpticalSurfaceFinish::Rough_LUT),
+                     RuntimeError);
     }
     this->reset_data();
     // Empty reflection block
     {
         this->clear_block(7);
-        EXPECT_THROW(this->build(G4OpticalSurfaceFinish::Rough_LUT), RuntimeError);
+        EXPECT_THROW(this->build(G4OpticalSurfaceFinish::Rough_LUT),
+                     RuntimeError);
         // Block 7 is used by entry 6 when polished
-        EXPECT_THROW(this->build(G4OpticalSurfaceFinish::Polished_LUT), RuntimeError);
+        EXPECT_THROW(this->build(G4OpticalSurfaceFinish::Polished_LUT),
+                     RuntimeError);
     }
     this->reset_data();
     // Unused block is not checked: block 88 is skipped when shifted
     {
         this->clear_block(88);
         EXPECT_NO_THROW(this->build(G4OpticalSurfaceFinish::Polished_LUT));
-        EXPECT_THROW(this->build(G4OpticalSurfaceFinish::Rough_LUT), RuntimeError);
+        EXPECT_THROW(this->build(G4OpticalSurfaceFinish::Rough_LUT),
+                     RuntimeError);
     }
     this->reset_data();
     // Wrong sizes
@@ -269,10 +290,11 @@ TEST_F(DavisTableBuilderTest, invalid_input)
                                        make_span(short_refl),
                                        pairs),
                      RuntimeError);
-        EXPECT_THROW(
-            build_davis_table(
-                G4OpticalSurfaceFinish::Rough_LUT, make_span(lut), make_span(refl), pairs + 1),
-            RuntimeError);
+        EXPECT_THROW(build_davis_table(G4OpticalSurfaceFinish::Rough_LUT,
+                                       make_span(lut),
+                                       make_span(refl),
+                                       pairs + 1),
+                     RuntimeError);
     }
 }
 

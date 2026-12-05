@@ -26,8 +26,8 @@ constexpr size_type davis_num_section_blocks = 91;
 constexpr size_type davis_pairs_per_block = 20000;
 
 //! Size of the angular distribution table: two sections of two floats/pair
-constexpr size_type
-davis_lut_size(size_type pairs_per_block = davis_pairs_per_block)
+constexpr size_type davis_lut_size(
+    size_type pairs_per_block = davis_pairs_per_block)
 {
     return 2 * davis_num_section_blocks * 2 * pairs_per_block;
 }
@@ -36,11 +36,11 @@ davis_lut_size(size_type pairs_per_block = davis_pairs_per_block)
 int davis_block_shift(G4OpticalSurfaceFinish finish);
 
 // Build the per-degree DAVIS tables from raw RealSurface data
-inp::SurfaceLookupTable build_davis_table(G4OpticalSurfaceFinish finish,
-                                          Span<float const> lut,
-                                          Span<float const> refl,
-                                          size_type pairs_per_block
-                                          = davis_pairs_per_block);
+inp::SurfaceLookupTable build_davis_table(
+    G4OpticalSurfaceFinish finish,
+    Span<float const> lut,
+    Span<float const> refl,
+    size_type pairs_per_block = davis_pairs_per_block);
 
 //---------------------------------------------------------------------------//
 }  // namespace detail
