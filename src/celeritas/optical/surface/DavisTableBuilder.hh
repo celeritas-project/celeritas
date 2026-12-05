@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
 //! \file celeritas/optical/surface/DavisTableBuilder.hh
+//! \sa celeritas/optical/DavisTableBuilder.test.cc
 //---------------------------------------------------------------------------//
 #pragma once
 

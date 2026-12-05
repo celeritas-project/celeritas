@@ -7,7 +7,7 @@
 
 #include <algorithm>
 #include <cstdlib>
-#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string>
 #include <utility>
@@ -423,9 +423,7 @@ class DavisSurfaceImporterTest : public SurfaceImporterTest
     void SetUp() override
     {
         char const* dir = std::getenv("G4REALSURFACEDATA");
-        if (!dir
-            || !std::filesystem::exists(
-                std::filesystem::path(dir) / "Polished_LUT.z"))
+        if (!dir || !std::ifstream(std::string(dir) + "/Polished_LUT.z"))
         {
             GTEST_SKIP() << "Geant4 RealSurface data is not available "
                             "(G4REALSURFACEDATA)";
