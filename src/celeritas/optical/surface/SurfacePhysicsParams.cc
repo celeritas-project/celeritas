@@ -139,6 +139,12 @@ auto SurfacePhysicsParams::build_models(
 {
     SurfaceStepModels step_models;
 
+    // TODO: DAVIS model (tables are imported but not yet used)
+    if (!input.interaction.davis.empty())
+    {
+        CELER_NOT_IMPLEMENTED("DAVIS surface interaction model");
+    }
+
     for (auto step : range(SurfacePhysicsOrder::size_))
     {
         // Build models

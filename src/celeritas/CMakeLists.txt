@@ -143,6 +143,7 @@ list(APPEND SOURCES
   optical/action/LocateVacanciesAction.cc
   optical/detail/GroupVelocityGridBuilder.cc
   optical/detail/OpticalLaunchAction.cc
+  optical/surface/DavisTableBuilder.cc
   optical/surface/SurfacePhysicsParams.cc
   optical/surface/SurfaceSteppingAction.cc
   phys/CutoffParams.cc

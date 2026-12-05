@@ -486,6 +486,7 @@ add_g4_optical_tests(optical/GeneratorCounters WlsSlabGeneratorCountersTest prim
 
 celeritas_add_test(optical/Absorption.test.cc)
 celeritas_add_test(optical/Cherenkov.test.cc)
+celeritas_add_test(optical/DavisTableBuilder.test.cc)
 celeritas_add_test(optical/GroupVelocityCalculator.test.cc)
 celeritas_add_test(optical/Mie.test.cc)
 celeritas_add_test(optical/OpticalCollector.test.cc
@@ -515,6 +516,7 @@ celeritas_add_test(optical/SurfaceImporter.test.cc ${_needs_geant4}
   FILTER
     "SurfaceImporterTest.*"
     "InvalidSurfaceImporterTest.*"
+    "DavisSurfaceImporterTest.*"
 )
 celeritas_add_test(optical/gen/GeneratorCounterState.test.cc)
 

@@ -1,0 +1,256 @@
+//------------------------------- -*- C++ -*- -------------------------------//
+// Copyright Celeritas contributors: see top-level COPYRIGHT file for details
+// SPDX-License-Identifier: (Apache-2.0 OR MIT)
+//---------------------------------------------------------------------------//
+//! \file celeritas/optical/DavisTableBuilder.test.cc
+//---------------------------------------------------------------------------//
+#include "celeritas/optical/surface/DavisTableBuilder.hh"
+
+#include <vector>
+
+#include "corecel/math/Algorithms.hh"
+#include "celeritas/Constants.hh"
+
+#include "celeritas_test.hh"
+
+namespace celeritas
+{
+namespace optical
+{
+namespace test
+{
+//---------------------------------------------------------------------------//
+/*!
+ * Test fixture with a tiny synthetic table of three pairs per block.
+ *
+ * Reflection block \c b has two valid pairs with azimuths 0.01 (b + 1) and
+ * 0.02 (b + 1), and one padding pair. Transmission block \c b (file block
+ * 91 + b) has one valid pair with azimuth 0.01 (b + 1), one padding pair, and
+ * one placeholder pair (0, pi/2).
+ */
+class DavisTableBuilderTest : public ::celeritas::test::Test
+{
+  protected:
+    static constexpr size_type pairs = 3;
+    static constexpr size_type num_blocks = 182;
+
+    void SetUp() override
+    {
+        lut.assign(num_blocks * pairs * 2, 0.f);
+        refl.assign(91, 0.5f);
+        for (size_type b = 0; b < 91; ++b)
+        {
+            float const az = 0.01f * static_cast<float>(b + 1);
+            this->set_pair(b, 0, az, 0.5f);
+            this->set_pair(b, 1, 2 * az, 0.6f);
+            this->set_pair(91 + b, 0, az, 2.5f);
+            this->set_pair(91 + b, 2, 0.f, placeholder());
+        }
+    }
+
+    static float placeholder()
+    {
+        return static_cast<float>(constants::pi / 2);
+    }
+
+    void set_pair(size_type block, size_type pair, float az, float el)
+    {
+        lut[(block * pairs + pair) * 2] = az;
+        lut[(block * pairs + pair) * 2 + 1] = el;
+    }
+
+    void clear_block(size_type block)
+    {
+        for (size_type p = 0; p < pairs; ++p)
+        {
+            this->set_pair(block, p, 0.f, 0.f);
+        }
+    }
+
+    void placeholder_block(size_type block)
+    {
+        for (size_type p = 0; p < pairs; ++p)
+        {
+            this->set_pair(block, p, 0.f, placeholder());
+        }
+    }
+
+    inp::DavisLookupTable build(DavisFinish finish) const
+    {
+        return build_davis_table(
+            finish, make_span(lut), make_span(refl), pairs);
+    }
+
+    std::vector<float> lut;
+    std::vector<float> refl;
+};
+
+//---------------------------------------------------------------------------//
+TEST_F(DavisTableBuilderTest, block_shift)
+{
+    EXPECT_EQ(1, davis_block_shift(DavisFinish::polished));
+    EXPECT_EQ(1, davis_block_shift(DavisFinish::polished_teflon));
+    EXPECT_EQ(1, davis_block_shift(DavisFinish::polished_esr));
+    EXPECT_EQ(1, davis_block_shift(DavisFinish::polished_esr_grease));
+    EXPECT_EQ(1, davis_block_shift(DavisFinish::rough_esr));
+    EXPECT_EQ(1, davis_block_shift(DavisFinish::rough_esr_grease));
+    EXPECT_EQ(0, davis_block_shift(DavisFinish::rough));
+    EXPECT_EQ(0, davis_block_shift(DavisFinish::rough_teflon));
+    EXPECT_EQ(0, davis_block_shift(DavisFinish::detector));
+}
+
+TEST_F(DavisTableBuilderTest, shifted)
+{
+    refl[3] = 0.25f;
+    auto table = this->build(DavisFinish::polished);
+    ASSERT_EQ(90, table.reflectivity.size());
+    ASSERT_EQ(90, table.reflection.size());
+    ASSERT_EQ(90, table.transmission.size());
+    EXPECT_TRUE(table);
+    EXPECT_TRUE(table.has_transmission());
+    EXPECT_SOFT_EQ(0.5, table.reflectivity[0]);
+    EXPECT_SOFT_EQ(0.25, table.reflectivity[3]);
+
+    // Padding removed: two reflection pairs and one transmission pair
+    for (size_type i = 0; i < 90; ++i)
+    {
+        EXPECT_EQ(2, table.reflection[i].size()) << i;
+        EXPECT_EQ(1, table.transmission[i].size()) << i;
+    }
+
+    // Entry i uses block i + 1, except entry 87 which uses block 89
+    EXPECT_FLOAT_EQ(0.02f, table.reflection[0][0][0]);
+    EXPECT_FLOAT_EQ(0.04f, table.reflection[0][1][0]);
+    EXPECT_FLOAT_EQ(0.5f, table.reflection[0][0][1]);
+    EXPECT_FLOAT_EQ(0.6f, table.reflection[0][1][1]);
+    EXPECT_FLOAT_EQ(0.04f, table.reflection[2][0][0]);
+    EXPECT_FLOAT_EQ(0.88f, table.reflection[86][0][0]);
+    EXPECT_FLOAT_EQ(0.90f, table.reflection[87][0][0]);
+    EXPECT_FLOAT_EQ(0.90f, table.reflection[88][0][0]);
+    EXPECT_FLOAT_EQ(0.91f, table.reflection[89][0][0]);
+    EXPECT_FLOAT_EQ(0.02f, table.transmission[0][0][0]);
+    EXPECT_FLOAT_EQ(0.90f, table.transmission[87][0][0]);
+    EXPECT_FLOAT_EQ(2.5f, table.transmission[87][0][1]);
+}
+
+TEST_F(DavisTableBuilderTest, unshifted)
+{
+    auto table = this->build(DavisFinish::rough);
+    ASSERT_EQ(90, table.reflection.size());
+    ASSERT_EQ(90, table.transmission.size());
+    EXPECT_FLOAT_EQ(0.01f, table.reflection[0][0][0]);
+    EXPECT_FLOAT_EQ(0.88f, table.reflection[87][0][0]);
+    EXPECT_FLOAT_EQ(0.90f, table.reflection[89][0][0]);
+    EXPECT_FLOAT_EQ(0.88f, table.transmission[87][0][0]);
+}
+
+TEST_F(DavisTableBuilderTest, placeholder_transmission)
+{
+    // Entries 5 and 6 (blocks 5, 6 with no shift) have only placeholders
+    this->placeholder_block(91 + 5);
+    this->placeholder_block(91 + 6);
+    auto table = this->build(DavisFinish::rough);
+    ASSERT_EQ(90, table.transmission.size());
+    EXPECT_EQ(1, table.transmission[5].size());
+    EXPECT_EQ(table.transmission[4], table.transmission[5]);
+    EXPECT_EQ(table.transmission[4], table.transmission[6]);
+    EXPECT_NE(table.transmission[4], table.transmission[7]);
+
+    // A transmission block with all-zero padding is also empty
+    this->clear_block(91 + 8);
+    table = this->build(DavisFinish::rough);
+    EXPECT_EQ(table.transmission[7], table.transmission[8]);
+}
+
+TEST_F(DavisTableBuilderTest, no_transmission)
+{
+    for (size_type b = 91; b < num_blocks; ++b)
+    {
+        this->clear_block(b);
+    }
+    auto table = this->build(DavisFinish::detector);
+    EXPECT_TRUE(table);
+    EXPECT_FALSE(table.has_transmission());
+    EXPECT_TRUE(table.transmission.empty());
+    EXPECT_EQ(90, table.reflection.size());
+
+    // Placeholder-only transmission also means no transmission
+    for (size_type b = 91; b < num_blocks; ++b)
+    {
+        this->placeholder_block(b);
+    }
+    table = this->build(DavisFinish::detector);
+    EXPECT_TRUE(table.transmission.empty());
+}
+
+TEST_F(DavisTableBuilderTest, leading_empty_transmission)
+{
+    // Leading empty transmission with later data
+    this->clear_block(91 + 0);
+    EXPECT_THROW(this->build(DavisFinish::rough), RuntimeError);
+    // ... but the shifted finishes skip block 0
+    EXPECT_NO_THROW(this->build(DavisFinish::polished));
+}
+
+TEST_F(DavisTableBuilderTest, invalid_input)
+{
+    // Reflectivity out of range
+    {
+        auto saved = refl;
+        refl[10] = 1.01f;
+        EXPECT_THROW(this->build(DavisFinish::polished), RuntimeError);
+        refl = saved;
+        refl[10] = -0.1f;
+        EXPECT_THROW(this->build(DavisFinish::polished), RuntimeError);
+    }
+    SetUp();
+    // Reflected direction below the surface
+    {
+        this->set_pair(4, 1, 0.3f, 2.0f);
+        EXPECT_THROW(this->build(DavisFinish::rough), RuntimeError);
+        // Elevation of exactly 90 degrees is also invalid
+        this->set_pair(4, 1, 0.3f, static_cast<float>(constants::pi / 2));
+        EXPECT_THROW(this->build(DavisFinish::rough), RuntimeError);
+    }
+    SetUp();
+    // Empty reflection block
+    {
+        this->clear_block(7);
+        EXPECT_THROW(this->build(DavisFinish::rough), RuntimeError);
+        // Block 7 is used by entry 6 when polished
+        EXPECT_THROW(this->build(DavisFinish::polished), RuntimeError);
+    }
+    SetUp();
+    // Unused block is not checked: block 88 is skipped when shifted
+    {
+        this->clear_block(88);
+        EXPECT_NO_THROW(this->build(DavisFinish::polished));
+        EXPECT_THROW(this->build(DavisFinish::rough), RuntimeError);
+    }
+    SetUp();
+    // Wrong sizes
+    {
+        std::vector<float> short_lut(lut.begin(), lut.end() - 2);
+        EXPECT_THROW(build_davis_table(DavisFinish::rough,
+                                       make_span(short_lut),
+                                       make_span(refl),
+                                       pairs),
+                     RuntimeError);
+        std::vector<float> short_refl(89, 0.5f);
+        EXPECT_THROW(build_davis_table(DavisFinish::rough,
+                                       make_span(lut),
+                                       make_span(short_refl),
+                                       pairs),
+                     RuntimeError);
+        EXPECT_THROW(build_davis_table(DavisFinish::rough,
+                                       make_span(lut),
+                                       make_span(refl),
+                                       pairs + 1),
+                     RuntimeError);
+    }
+}
+
+//---------------------------------------------------------------------------//
+}  // namespace test
+}  // namespace optical
+}  // namespace celeritas
