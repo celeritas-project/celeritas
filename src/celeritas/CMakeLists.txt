@@ -9,6 +9,7 @@ set(PRIVATE_DEPS
   nlohmann_json::nlohmann_json
   Celeritas::ExtMPI
   Celeritas::ExtOpenMP
+  Celeritas::ExtStdFilesystem
   Celeritas::ExtThrust
 )
 set(PUBLIC_DEPS

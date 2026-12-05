@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #include "SeltzerBergerReader.hh"
 
+#include <filesystem>
 #include <fstream>
 #include <vector>
 
@@ -25,7 +26,7 @@ SeltzerBergerReader::SeltzerBergerReader()
     CELER_VALIDATE(!dir.empty(),
                    << "environment variable G4LEDATA is not defined (needed "
                       "to locate Seltzer-Berger data)");
-    path_ = dir + "/brem_SB";
+    path_ = (std::filesystem::path(dir) / "brem_SB").string();
 }
 
 //---------------------------------------------------------------------------//
@@ -37,12 +38,7 @@ SeltzerBergerReader::SeltzerBergerReader()
 SeltzerBergerReader::SeltzerBergerReader(std::string path)
     : path_(std::move(path))
 {
-    CELER_VALIDATE(!path_.empty(), << "no path specified for SB data");
-    if (path_.back() == '/')
-    {
-        path_.pop_back();
-    }
-}
+    CELER_VALIDATE(!path_.empty(), << "no path specified for SB data");}
 
 //---------------------------------------------------------------------------//
 /*!
@@ -59,7 +55,8 @@ SeltzerBergerReader::result_type SeltzerBergerReader::operator()(
     result_type result;
 
     // Open file for given atomic number
-    std::string file = path_ + "/br" + z_str;
+    std::string file
+        = (std::filesystem::path(path_) / ("br" + z_str)).string();
     std::ifstream input_stream(file.c_str());
     CELER_VALIDATE(input_stream,
                    << "failed to open '" << file

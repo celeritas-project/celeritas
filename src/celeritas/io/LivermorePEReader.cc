@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #include "LivermorePEReader.hh"
 
+#include <filesystem>
 #include <fstream>
 #include <vector>
 
@@ -29,7 +30,8 @@ LivermorePEReader::LivermorePEReader(inp::Interpolation interpolation)
     CELER_VALIDATE(!dir.empty(),
                    << "environment variable G4LEDATA is not defined (needed "
                       "to locate Livermore data)");
-    path_ = dir + "/livermore/phot_epics2014";
+    path_ = (std::filesystem::path(dir) / "livermore" / "phot_epics2014")
+                .string();
 }
 
 //---------------------------------------------------------------------------//
@@ -40,12 +42,7 @@ LivermorePEReader::LivermorePEReader(char const* path,
                                      inp::Interpolation interpolation)
     : path_(path), interpolation_(interpolation)
 {
-    CELER_EXPECT(!path_.empty());
-    if (path_.back() == '/')
-    {
-        path_.pop_back();
-    }
-}
+    CELER_EXPECT(!path_.empty());}
 
 //---------------------------------------------------------------------------//
 /*!
@@ -62,7 +59,9 @@ LivermorePEReader::result_type LivermorePEReader::operator()(
     // Read photoelectric effect total cross section above K-shell energy but
     // below energy limit for parameterization
     {
-        std::string filename = path_ + "/pe-cs-" + z_str + ".dat";
+        std::string filename = (std::filesystem::path(path_)
+                                / ("pe-cs-" + z_str + ".dat"))
+                                   .string();
         std::ifstream infile(filename);
         CELER_VALIDATE(infile,
                        << "failed to open '" << filename
@@ -89,7 +88,9 @@ LivermorePEReader::result_type LivermorePEReader::operator()(
 
     // Read photoelectric effect total cross section below K-shell energy
     {
-        std::string filename = path_ + "/pe-le-cs-" + z_str + ".dat";
+        std::string filename = (std::filesystem::path(path_)
+                                / ("pe-le-cs-" + z_str + ".dat"))
+                                   .string();
         std::ifstream infile(filename);
         CELER_VALIDATE(infile,
                        << "failed to open '" << filename
@@ -126,7 +127,9 @@ LivermorePEReader::result_type LivermorePEReader::operator()(
 
     // Read subshell cross section fit parameters in low energy interval
     {
-        std::string filename = path_ + "/pe-low-" + z_str + ".dat";
+        std::string filename = (std::filesystem::path(path_)
+                                / ("pe-low-" + z_str + ".dat"))
+                                   .string();
         std::ifstream infile(filename);
         CELER_VALIDATE(infile,
                        << "failed to open '" << filename
@@ -154,7 +157,9 @@ LivermorePEReader::result_type LivermorePEReader::operator()(
 
     // Read subshell cross section fit parameters in high energy interval
     {
-        std::string filename = path_ + "/pe-high-" + z_str + ".dat";
+        std::string filename = (std::filesystem::path(path_)
+                                / ("pe-high-" + z_str + ".dat"))
+                                   .string();
         std::ifstream infile(filename);
         CELER_VALIDATE(infile,
                        << "failed to open '" << filename
@@ -184,7 +189,9 @@ LivermorePEReader::result_type LivermorePEReader::operator()(
 
     // Read tabulated subshell cross sections
     {
-        std::string filename = path_ + "/pe-ss-cs-" + z_str + ".dat";
+        std::string filename = (std::filesystem::path(path_)
+                                / ("pe-ss-cs-" + z_str + ".dat"))
+                                   .string();
         std::ifstream infile(filename);
         CELER_VALIDATE(infile,
                        << "failed to open '" << filename
