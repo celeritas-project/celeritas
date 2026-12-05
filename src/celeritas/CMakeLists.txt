@@ -9,13 +9,13 @@ set(PRIVATE_DEPS
   nlohmann_json::nlohmann_json
   Celeritas::ExtMPI
   Celeritas::ExtOpenMP
-  Celeritas::ExtStdFilesystem
   Celeritas::ExtThrust
 )
 set(PUBLIC_DEPS
   Celeritas::BuildFlags
   Celeritas::corecel
   Celeritas::geocel
+  Celeritas::ExtStdFilesystem
 )
 
 # Core data has transient includes

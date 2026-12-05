@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <filesystem>
 #include <string>
 
 #include "corecel/inp/Grid.hh"
@@ -43,7 +44,7 @@ class GammaNuclearXsReader
 
   private:
     // Directory containing the gamma-nuclear cross section data
-    std::string path_;
+    std::filesystem::path path_;
 };
 
 //---------------------------------------------------------------------------//

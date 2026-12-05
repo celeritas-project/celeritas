@@ -29,7 +29,7 @@ GammaNuclearXsReader::GammaNuclearXsReader()
     CELER_VALIDATE(!dir.empty(),
                    << "environment variable G4PARTICLEXSDATA is not defined "
                       "(needed to locate gamma-nuclear cross section data)");
-    path_ = (std::filesystem::path(dir) / "gamma").string();
+    path_ = std::filesystem::path(dir) / "gamma";
 }
 
 //---------------------------------------------------------------------------//
@@ -57,11 +57,10 @@ GammaNuclearXsReader::result_type GammaNuclearXsReader::operator()(
 
     // Read gamma-nuclear cross section data for the given atomic_number
     {
-        std::string filename
-            = (std::filesystem::path(path_) / ("inel" + z_str)).string();
+        auto filename = path_ / ("inel" + z_str);
         std::ifstream infile(filename);
         CELER_VALIDATE(infile,
-                       << "failed to open '" << filename
+                       << "failed to open '" << filename.string()
                        << "' (should contain cross section data)");
 
         // Read tabulated energies and cross sections

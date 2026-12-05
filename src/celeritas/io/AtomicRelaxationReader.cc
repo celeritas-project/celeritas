@@ -30,8 +30,8 @@ AtomicRelaxationReader::AtomicRelaxationReader()
     CELER_VALIDATE(!dir.empty(),
                    << "environment variable G4LEDATA is not defined (needed "
                       "to locate atomic relaxation data)");
-    fluor_path_ = (std::filesystem::path(dir) / "fluor").string();
-    auger_path_ = (std::filesystem::path(dir) / "auger").string();
+    fluor_path_ = std::filesystem::path(dir) / "fluor";
+    auger_path_ = std::filesystem::path(dir) / "auger";
 }
 
 //---------------------------------------------------------------------------//
@@ -74,12 +74,10 @@ AtomicRelaxationReader::result_type AtomicRelaxationReader::operator()(
     // transition probability, and transition energy. A row of -1 marks the end
     // of the shell data, and -2 marks the end of the file.
     {
-        std::string filename = (std::filesystem::path(fluor_path_)
-                                / ("fl-tr-pr-" + z_str + ".dat"))
-                                   .string();
+        auto filename = fluor_path_ / ("fl-tr-pr-" + z_str + ".dat");
         std::ifstream infile(filename);
         CELER_VALIDATE(infile,
-                       << "failed to open '" << filename
+                       << "failed to open '" << filename.string()
                        << "' (should contain fluorescence data)");
 
         int des = 0;
@@ -122,12 +120,10 @@ AtomicRelaxationReader::result_type AtomicRelaxationReader::operator()(
     // shell, transition probability, and transition energy. A row of -1 marks
     // the end of the shell data, and -2 marks the end of the file.
     {
-        std::string filename = (std::filesystem::path(auger_path_)
-                                / ("au-tr-pr-" + z_str + ".dat"))
-                                   .string();
+        auto filename = auger_path_ / ("au-tr-pr-" + z_str + ".dat");
         std::ifstream infile(filename);
         CELER_VALIDATE(infile,
-                       << "failed to open '" << filename
+                       << "failed to open '" << filename.string()
                        << "' (should contain Auger transition data)");
 
         int des = 0;
