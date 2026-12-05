@@ -40,7 +40,7 @@ jobs:
             image: "ubuntu-rocm" # Debug device code breaks HIP optimizer
 
     env:
-      CELER_DISABLE_DEVICE: 1 # REQUIRED for GHA runners
+      CELER_DISABLE_DEVICE: 1 # REQUIRED for GHA runners without GPUs
       CELER_CMAKE_PRESET: >-
         ${{format('{0}-{1}',
                 matrix.buildtype,
