@@ -13,7 +13,6 @@
 #include "corecel/Assert.hh"
 #include "celeritas/Constants.hh"
 
-
 namespace celeritas
 {
 namespace detail
