@@ -441,7 +441,7 @@ TEST_F(DavisSurfaceImporterTest, import)
     // The geometry and data are loaded once per process, by this first call
     auto const& surfaces = this->imported_data().optical_physics.surfaces;
     auto const& interaction = surfaces.interaction;
-    ASSERT_EQ(3, interaction.lookup_table.size());
+    ASSERT_EQ(2, interaction.lookup_table.size());
 
     // Each Davis surface is also covered by the other surface sub-steps
     EXPECT_EQ(interaction.lookup_table.size() + 1,
@@ -450,41 +450,19 @@ TEST_F(DavisSurfaceImporterTest, import)
               surfaces.reflectivity.fresnel.size());
     EXPECT_TRUE(interaction.dielectric.size() == 1);
 
-    // One table per finish, shared by surfaces
-    ASSERT_EQ(2, interaction.lookup_tables.size());
-    std::map<std::string, unsigned int> ids;
-    for (auto i : range(interaction.lookup_tables.size()))
-    {
-        ids[interaction.lookup_tables[i].label] = i;
-    }
-    ASSERT_EQ(1, ids.count("Polished_LUT"));
-    ASSERT_EQ(1, ids.count("Detector_LUT"));
-    unsigned int const polished_id = ids["Polished_LUT"];
-    unsigned int const detector_id = ids["Detector_LUT"];
-    EXPECT_NE(polished_id, detector_id);
-
-    // Count surfaces using each table
-    std::map<unsigned int, int> num_surfaces;
-    int num_efficiency = 0;
+    // Both surfaces share the one table of their finish
+    ASSERT_EQ(1, interaction.lookup_tables.size());
     for (auto const& [surf, lut] : interaction.lookup_table)
     {
         EXPECT_TRUE(lut);
-        ASSERT_LT(lut.table.get(), interaction.lookup_tables.size());
-        ++num_surfaces[lut.table.get()];
-        num_efficiency += static_cast<bool>(lut.efficiency);
-        if (lut.efficiency)
-        {
-            EXPECT_EQ(polished_id, lut.table.get());
-            EXPECT_VEC_SOFT_EQ((std::vector<double>{0.5, 0.5}),
-                               lut.efficiency.y);
-        }
+        EXPECT_EQ(0, lut.table.get());
+        ASSERT_TRUE(lut.efficiency);
+        EXPECT_VEC_SOFT_EQ((std::vector<double>{0.5, 0.5}), lut.efficiency.y);
     }
-    EXPECT_EQ(2, num_surfaces[polished_id]);
-    EXPECT_EQ(1, num_surfaces[detector_id]);
-    EXPECT_EQ(1, num_efficiency);
 
-    auto const& polished = interaction.lookup_tables[polished_id];
+    auto const& polished = interaction.lookup_tables.front();
     ASSERT_TRUE(polished);
+    EXPECT_EQ("Polished_LUT", polished.label);
     EXPECT_EQ(91, polished.incident_polar_grid.size);
     EXPECT_EQ(90, polished.incident_polar_grid.num_bins());
     EXPECT_SOFT_EQ(0.0, polished.incident_polar_grid.bounds[Bound::lo].value());
@@ -512,9 +490,34 @@ TEST_F(DavisSurfaceImporterTest, import)
     EXPECT_EQ(20000, polished.transmission[0].size());
     // Empty transmission blocks are filled from lower angles
     EXPECT_FALSE(polished.transmission[40].empty());
+}
 
-    auto const& detector = interaction.lookup_tables[detector_id];
+//---------------------------------------------------------------------------//
+// A second finish, in its own geometry: Geant4 takes seconds to read the table
+// files of each optical surface
+class DavisDetectorSurfaceImporterTest : public DavisSurfaceImporterTest
+{
+  public:
+    std::string_view gdml_basename() const override
+    {
+        return "optical-davis-detector";
+    }
+};
+
+TEST_F(DavisDetectorSurfaceImporterTest, import)
+{
+    auto const& interaction
+        = this->imported_data().optical_physics.surfaces.interaction;
+    ASSERT_EQ(1, interaction.lookup_table.size());
+    auto const& lut = interaction.lookup_table.begin()->second;
+    EXPECT_TRUE(lut);
+    EXPECT_EQ(0, lut.table.get());
+    EXPECT_FALSE(lut.efficiency);
+
+    ASSERT_EQ(1, interaction.lookup_tables.size());
+    auto const& detector = interaction.lookup_tables.front();
     ASSERT_TRUE(detector);
+    EXPECT_EQ("Detector_LUT", detector.label);
     EXPECT_EQ(91, detector.incident_polar_grid.size);
     EXPECT_EQ(90, detector.reflection.size());
     EXPECT_FALSE(detector.has_transmission());
