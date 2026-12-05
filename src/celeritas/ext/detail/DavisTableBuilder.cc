@@ -135,8 +135,7 @@ int davis_block_shift(G4OpticalSurfaceFinish finish)
         default:
             CELER_VALIDATE(false,
                            << "invalid surface finish "
-                           << static_cast<int>(finish)
-                           << " for DAVIS model");
+                           << static_cast<int>(finish) << " for DAVIS model");
     }
     CELER_ASSERT_UNREACHABLE();
 }
