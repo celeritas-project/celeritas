@@ -41,7 +41,8 @@ NeutronXsReader::NeutronXsReader(NeutronXsType type) : type_(type)
 NeutronXsReader::NeutronXsReader(NeutronXsType type, char const* path)
     : type_(type), path_(path)
 {
-    CELER_EXPECT(!path_.empty());}
+    CELER_EXPECT(!path_.empty());
+}
 
 //---------------------------------------------------------------------------//
 /*!
@@ -61,8 +62,7 @@ NeutronXsReader::result_type NeutronXsReader::operator()(
     // Read neutron elastic cross section data for the given atomic_number
     {
         std::string filename
-            = (std::filesystem::path(path_) / (to_cstring(type_) + z_str))
-                  .string();
+            = (std::filesystem::path(path_) / (to_cstring(type_) + z_str)).string();
         std::ifstream infile(filename);
         CELER_VALIDATE(infile,
                        << "failed to open '" << filename

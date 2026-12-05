@@ -38,7 +38,8 @@ SeltzerBergerReader::SeltzerBergerReader()
 SeltzerBergerReader::SeltzerBergerReader(std::string path)
     : path_(std::move(path))
 {
-    CELER_VALIDATE(!path_.empty(), << "no path specified for SB data");}
+    CELER_VALIDATE(!path_.empty(), << "no path specified for SB data");
+}
 
 //---------------------------------------------------------------------------//
 /*!
@@ -55,8 +56,7 @@ SeltzerBergerReader::result_type SeltzerBergerReader::operator()(
     result_type result;
 
     // Open file for given atomic number
-    std::string file
-        = (std::filesystem::path(path_) / ("br" + z_str)).string();
+    std::string file = (std::filesystem::path(path_) / ("br" + z_str)).string();
     std::ifstream input_stream(file.c_str());
     CELER_VALIDATE(input_stream,
                    << "failed to open '" << file

@@ -38,7 +38,8 @@ GammaNuclearXsReader::GammaNuclearXsReader()
  */
 GammaNuclearXsReader::GammaNuclearXsReader(char const* path) : path_(path)
 {
-    CELER_EXPECT(!path_.empty());}
+    CELER_EXPECT(!path_.empty());
+}
 
 //---------------------------------------------------------------------------//
 /*!
