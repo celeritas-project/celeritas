@@ -8,6 +8,7 @@
 
 #include "corecel/io/Logger.hh"
 #include "corecel/sys/Environment.hh"
+#include "celeritas/FourSteelSlabsData.hh"
 #include "celeritas/em/process/BremsstrahlungProcess.hh"
 #include "celeritas/em/process/ComptonProcess.hh"
 #include "celeritas/em/process/CoulombScatteringProcess.hh"
@@ -20,8 +21,6 @@
 #include "celeritas/em/process/MuIonizationProcess.hh"
 #include "celeritas/em/process/PhotoelectricProcess.hh"
 #include "celeritas/em/process/RayleighProcess.hh"
-#include "celeritas/ext/RootImporter.hh"
-#include "celeritas/ext/ScopedRootErrorHandler.hh"
 #include "celeritas/io/ImportData.hh"
 #include "celeritas/io/LivermorePEReader.hh"
 #include "celeritas/io/NeutronXsReader.hh"
@@ -65,11 +64,8 @@ class ProcessBuilderTest : public Test
 
     static void SetUpTestCase()
     {
-        ScopedRootErrorHandler scoped_root_error_;
-        RootImporter import_from_root(
-            Test::test_data_path("celeritas", "four-steel-slabs.root").c_str());
         ImportData& imported = import_data();
-        imported = import_from_root();
+        imported = four_steel_slabs_import_data();
         try
         {
             setup::physics_from(inp::PhysicsFromGeantFiles{}, imported);
