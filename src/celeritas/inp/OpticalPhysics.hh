@@ -497,19 +497,22 @@ struct DielectricInteraction
  * is divided into bins by \c incidence_angle , which holds \em N + 1 strictly
  * increasing bin edges in radians from 0 to \f$ \pi/2 \f$ . Entry \f$ i \f$
  * of \c reflectivity, \c reflection , and \c transmission applies to
- * incidence angles in \f$ [\theta_i, \theta_{i+1}) \f$ . An entry holds the
+ * incidence angles in \f$ [\theta_i, \theta_{i+1}) \f$ , except that the last
+ * bin also includes \f$ \theta = \pi/2 \f$ . An entry holds the
  * probability of reflection \f$ R_i \f$ and equally likely samples of the
  * outgoing direction after reflection and after transmission. A photon in bin
  * \f$ i \f$ is reflected with probability \f$ R_i \f$ into a direction drawn
- * uniformly from \c reflection[i] ; otherwise it is transmitted into a
- * direction drawn uniformly from \c transmission[i] , or absorbed if the table
- * has no transmission data or the surface has a detection efficiency (see \c
- * LookupTableInteraction ). The wavelength does not change and the tables do
- * not depend on it.
+ * uniformly from \c reflection[i] . Otherwise it is transmitted into a
+ * direction drawn uniformly from \c transmission[i] , or absorbed if the
+ * table has no transmission data or the surface efficiency at the photon
+ * energy is positive (see \c LookupTableInteraction ). The wavelength does not
+ * change and the tables do not depend on it.
  *
  * Directions are (azimuth, elevation) pairs in radians: azimuth is measured
  * from the forward in-plane direction, and elevation from the surface normal
- * pointing into the incident medium. Surfaces may share a table. Geant4 DAVIS
+ * pointing into the incident medium. Reflected directions must have an
+ * elevation below \f$ \pi/2 \f$ and transmitted directions an elevation above
+ * \f$ \pi/2 \f$ . Surfaces may share a table. Geant4 DAVIS
  * surfaces are imported into this form. The kernel and references are in
  * \rstref{Look-up-table model,optical_lookup_table_model} .
  */
@@ -546,10 +549,13 @@ struct SurfaceLookupTable
 /*!
  * Interaction of a surface using a look-up table.
  *
- * A photon that is not reflected is transmitted if the efficiency grid is
- * empty and the table has transmission data. Otherwise it is absorbed at the
- * surface, and detected with the probability given by the efficiency grid at
- * its energy (never, if the grid is empty).
+ * A photon that is not reflected is absorbed if the efficiency evaluated at
+ * the photon energy is greater than zero or the table has no transmission
+ * data; otherwise it is transmitted. An absorbed photon is "detected" with
+ * probability equal to that efficiency (never, if the grid is empty). A
+ * detected photon is passed on as a transmission through the surface
+ * unchanged, as in \c GridReflectivityModel (Geant4 instead kills it at the
+ * surface); an undetected photon is killed.
  */
 struct LookupTableInteraction
 {

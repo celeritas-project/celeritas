@@ -55,9 +55,6 @@ class GeantSurfacePhysicsLoader
     void check_unimplemented_properties(
         GeantSurfacePhysicsHelper const& helper) const;
 
-    // Insert a surface according to its optical surface model
-    void insert_by_model(GeantSurfacePhysicsHelper const& helper);
-
     // Insert GLISUR model surface
     void insert_glisur(GeantSurfacePhysicsHelper const& helper);
 

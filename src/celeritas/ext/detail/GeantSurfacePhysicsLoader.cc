@@ -179,20 +179,22 @@ bool is_probability(inp::Grid const& grid)
  */
 inp::SurfaceLookupTable load_davis_table(G4OpticalSurface const& surf)
 {
-    constexpr int num_lut = davis_lut_size();
-    constexpr int num_refl = davis_num_angles;
+    constexpr size_type num_lut = davis_lut_size();
+    constexpr size_type num_refl = davis_num_angles;
 
     // Copy from double (G4's accessor) to float (the file's precision)
     auto* g4surf = const_cast<G4OpticalSurface*>(&surf);
     std::vector<float> lut(num_lut);
-    for (int i = 0; i < num_lut; ++i)
+    for (size_type i = 0; i < num_lut; ++i)
     {
-        lut[i] = static_cast<float>(g4surf->GetAngularDistributionValueLUT(i));
+        lut[i] = static_cast<float>(
+            g4surf->GetAngularDistributionValueLUT(static_cast<int>(i)));
     }
     std::vector<float> refl(num_refl);
-    for (int i = 0; i < num_refl; ++i)
+    for (size_type i = 0; i < num_refl; ++i)
     {
-        refl[i] = static_cast<float>(g4surf->GetReflectivityLUTValue(i));
+        refl[i] = static_cast<float>(
+            g4surf->GetReflectivityLUTValue(static_cast<int>(i)));
     }
     return build_davis_table(surf.GetFinish(), make_span(lut), make_span(refl));
 }
@@ -266,15 +268,30 @@ void GeantSurfacePhysicsLoader::operator()(SurfaceId sid)
     try
     {
         this->check_unimplemented_properties(helper);
-        if (surf.GetType() == G4ST::dielectric_LUTDAVIS)
+        // Geant4 reads the DAVIS look-up tables only when the model is DAVIS
+        CELER_VALIDATE(surf.GetType() != G4ST::dielectric_LUTDAVIS
+                           || model == G4OSM::DAVIS,
+                       << "optical surface '" << surf.GetName()
+                       << "' (surface id=" << sid.unchecked_get()
+                       << ") has type "
+                       << to_cstring(surf.GetType()) << " but model '"
+                       << to_cstring(model)
+                       << "': Geant4 loads the DAVIS look-up tables only for "
+                          "model DAVIS, so set model=\"DAVIS\" on the surface");
+        switch (model)
         {
-            // Geant4 selects the DAVIS routine by surface type, regardless
-            // of the model
-            this->insert_davis(helper);
-        }
-        else
-        {
-            this->insert_by_model(helper);
+            case G4OSM::glisur:
+                this->insert_glisur(helper);
+                break;
+            case G4OSM::unified:
+                this->insert_unified(helper);
+                break;
+            case G4OSM::DAVIS:
+                this->insert_davis(helper);
+                break;
+            default:
+                CELER_NOT_IMPLEMENTED(
+                    std::string{"Model "} + to_cstring(model));
         }
     }
     catch (std::exception const& e)
@@ -336,31 +353,6 @@ void GeantSurfacePhysicsLoader::emplace(std::map<PhysSurfaceId, T>& m,
     auto result = m.emplace(current_surface_, std::forward<T>(value));
     // Duplicate surfaces are prohibited
     CELER_ASSERT(result.second);
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Insert a surface according to its optical surface model.
- */
-void GeantSurfacePhysicsLoader::insert_by_model(
-    GeantSurfacePhysicsHelper const& helper)
-{
-    auto const model = helper.surface().GetModel();
-    switch (model)
-    {
-        case G4OSM::glisur:
-            this->insert_glisur(helper);
-            break;
-        case G4OSM::unified:
-            this->insert_unified(helper);
-            break;
-        case G4OSM::DAVIS:
-            // Rejected unless the surface type is also DAVIS
-            this->insert_davis(helper);
-            break;
-        default:
-            CELER_NOT_IMPLEMENTED(std::string{"Model "} + to_cstring(model));
-    }
 }
 
 //---------------------------------------------------------------------------//
@@ -465,7 +457,11 @@ void GeantSurfacePhysicsLoader::insert_davis(
     auto const& surf = helper.surface();
     CELER_VALIDATE(surf.GetType() == G4ST::dielectric_LUTDAVIS,
                    << "invalid surface type " << to_cstring(surf.GetType())
-                   << " for DAVIS model: expected dielectric_LUTDAVIS");
+                   << " for DAVIS model on '" << surf.GetName()
+                   << "' (surface id=" << helper.surface_id().unchecked_get()
+                   << "): expected dielectric_LUTDAVIS");
+    // Reject an unsupported finish before reading any Geant4 table
+    davis_block_shift(surf.GetFinish());
 
     inp::LookupTableInteraction interaction;
     helper.get_property(interaction.efficiency, "EFFICIENCY");
@@ -487,7 +483,7 @@ void GeantSurfacePhysicsLoader::insert_davis(
     auto iter = davis_tables_.find(finish);
     if (iter == davis_tables_.end())
     {
-        // Build first: an invalid finish raises before any state changes
+        // Build first: an invalid table raises before any state changes
         auto table = load_davis_table(surf);
         auto& tables = models_.interaction.lookup_tables;
         iter = davis_tables_

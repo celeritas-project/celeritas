@@ -139,7 +139,7 @@ auto SurfacePhysicsParams::build_models(
 {
     SurfaceStepModels step_models;
 
-    // TODO: look-up-table model (tables are imported but not yet used)
+    // Tables are imported but no model uses them yet
     if (!input.interaction.lookup_table.empty())
     {
         CELER_NOT_IMPLEMENTED("surface look-up-table interaction model");

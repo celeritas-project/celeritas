@@ -389,6 +389,8 @@ TEST_F(InvalidSurfaceImporterTest, errors)
         {"complex_only", "unsupported optical 'REALRINDEX'"},
         {"complex_and_refl", "unsupported optical 'REALRINDEX'"},
         {"complex_and_tra", "unsupported optical 'REALRINDEX'"},
+        {"davis_wrong_model", "only for model DAVIS"},
+        {"davis_wrong_type", "expected dielectric_LUTDAVIS"},
     };
 
     auto const& messages = scoped_log.messages();
@@ -425,6 +427,7 @@ class DavisSurfaceImporterTest : public SurfaceImporterTest
 
     void SetUp() override
     {
+        SurfaceImporterTest::SetUp();
         char const* dir = std::getenv("G4REALSURFACEDATA");
         if (!dir || !std::ifstream(std::string(dir) + "/Polished_LUT.z"))
         {
@@ -436,9 +439,21 @@ class DavisSurfaceImporterTest : public SurfaceImporterTest
 
 TEST_F(DavisSurfaceImporterTest, import)
 {
+    // The geometry and data are loaded once per process, by this first call
+    ScopedLogStorer scoped_log{&celeritas::world_logger(), LogLevel::warning};
     auto const& surfaces = this->imported_data().optical_physics.surfaces;
     auto const& interaction = surfaces.interaction;
-    ASSERT_EQ(4, interaction.lookup_table.size());
+    ASSERT_EQ(3, interaction.lookup_table.size());
+
+    // The unused REFLECTIVITY property of one surface is reported
+    EXPECT_EQ(1,
+              std::count_if(scoped_log.messages().begin(),
+                            scoped_log.messages().end(),
+                            [](std::string const& msg) {
+                                return msg.find("Ignoring 'REFLECTIVITY'")
+                                       != std::string::npos;
+                            }))
+        << scoped_log;
 
     // Each DAVIS surface is also covered by the other surface sub-steps
     EXPECT_EQ(interaction.lookup_table.size() + 1,
@@ -476,8 +491,7 @@ TEST_F(DavisSurfaceImporterTest, import)
                                lut.efficiency.y);
         }
     }
-    // One surface has the type but not the model DAVIS
-    EXPECT_EQ(3, num_surfaces[polished_id]);
+    EXPECT_EQ(2, num_surfaces[polished_id]);
     EXPECT_EQ(1, num_surfaces[detector_id]);
     EXPECT_EQ(1, num_efficiency);
 

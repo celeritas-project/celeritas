@@ -5,6 +5,7 @@
     <matrix name="RI_vacuum" coldim="2" values="1e-06 1 1e-05 1"/>
     <matrix name="RI_water" coldim="2" values="1e-07 1 5e-07 1 1.5e-06 1.3333 2.5e-06 1.3333 3.5e-06 2 1e-05 2"/>
     <matrix name="ABS" coldim="2" values="1e-06 1e8 1e-05 1e8"/>
+    <matrix name="Surface_Ref" coldim="2" values="1e-06 0.3 2e-05 0.3"/>
     <matrix name="Surface_Eff" coldim="2" values="1e-06 0.5 2e-05 0.5"/>
   </define>
 
@@ -38,9 +39,10 @@
     <opticalsurface name="davis_polished_eff" model="DAVIS" finish="Polished_LUT" type="dielectric_LUTDAVIS" value="1">
       <property name="EFFICIENCY" ref="Surface_Eff"/>
     </opticalsurface>
-    <opticalsurface name="davis_detector" model="DAVIS" finish="Detector_LUT" type="dielectric_LUTDAVIS" value="1"/>
-    <!-- Selected by surface type, not by model -->
-    <opticalsurface name="davis_glisur_model" model="glisur" finish="Polished_LUT" type="dielectric_LUTDAVIS" value="1"/>
+    <!-- REFLECTIVITY is ignored with a warning -->
+    <opticalsurface name="davis_detector" model="DAVIS" finish="Detector_LUT" type="dielectric_LUTDAVIS" value="1">
+      <property name="REFLECTIVITY" ref="Surface_Ref"/>
+    </opticalsurface>
   </solids>
 
   <structure>
@@ -53,11 +55,6 @@
       <materialref ref="Water"/>
     </volume>
     <volume name="detector_box">
-      <solidref ref="small_box"/>
-      <materialref ref="Water"/>
-    </volume>
-
-    <volume name="glisur_box">
       <solidref ref="small_box"/>
       <materialref ref="Water"/>
     </volume>
@@ -77,10 +74,6 @@
         <volumeref ref="detector_box"/>
         <position name="detector_pos" unit="cm" x="3" y="0" z="0"/>
       </physvol>
-      <physvol name="glisur_pv">
-        <volumeref ref="glisur_box"/>
-        <position name="glisur_pos" unit="cm" x="6" y="0" z="0"/>
-      </physvol>
     </volume>
 
     <skinsurface name="polished_skin" surfaceproperty="davis_polished">
@@ -88,9 +81,6 @@
     </skinsurface>
     <skinsurface name="polished_eff_skin" surfaceproperty="davis_polished_eff">
       <volumeref ref="polished_eff_box"/>
-    </skinsurface>
-    <skinsurface name="glisur_skin" surfaceproperty="davis_glisur_model">
-      <volumeref ref="glisur_box"/>
     </skinsurface>
     <skinsurface name="detector_skin" surfaceproperty="davis_detector">
       <volumeref ref="detector_box"/>

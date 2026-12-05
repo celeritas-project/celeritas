@@ -113,7 +113,8 @@ bool fill_transmission(std::vector<inp::SurfaceLookupTable::AngleBin>& trans)
  * Get the offset from reflectivity entry to angular data block.
  *
  * Reflectivity entry \em i belongs with data block \em i + shift of each
- * section. The offset is a per-finish property of the RealSurface 2.2 data.
+ * section. The offset is a per-finish property of the RealSurface 2.2 data:
+ * the conversion of Geant4's tables assumes the layout of those data files.
  */
 int davis_block_shift(G4OpticalSurfaceFinish finish)
 {
@@ -132,11 +133,11 @@ int davis_block_shift(G4OpticalSurfaceFinish finish)
         case G4OSF::Detector_LUT:
             return 0;
         default:
-            break;
+            CELER_VALIDATE(false,
+                           << "invalid surface finish "
+                           << static_cast<int>(finish)
+                           << " for DAVIS model");
     }
-    CELER_VALIDATE(false,
-                   << "invalid surface finish " << static_cast<int>(finish)
-                   << " for DAVIS model");
     CELER_ASSERT_UNREACHABLE();
 }
 
