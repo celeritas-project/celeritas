@@ -10,7 +10,9 @@
 #include <map>
 #include <optional>
 #include <variant>
+#include <vector>
 
+#include "corecel/cont/Array.hh"
 #include "corecel/cont/Range.hh"
 #include "corecel/inp/Distributions.hh"
 #include "corecel/inp/Grid.hh"
@@ -488,6 +490,61 @@ struct DielectricInteraction
 
 //---------------------------------------------------------------------------//
 /*!
+ * Look-up tables of the DAVIS surface model for one surface finish.
+ *
+ * Each outer vector has one entry per whole degree of incidence angle
+ * (0..89). Angles are in radians, as (azimuth, elevation) pairs: azimuth is
+ * measured from the forward in-plane direction, and elevation from the
+ * surface normal pointing into the incident medium. Padding has been removed.
+ * Surfaces with the same finish share a table.
+ */
+struct DavisLookupTable
+{
+    using AngleBin = std::vector<Array<float, 2>>;
+
+    //! Reflectivity for each degree of incidence
+    std::vector<double> reflectivity;
+    //! Angular distribution of reflected photons for each degree
+    std::vector<AngleBin> reflection;
+    //! Angular distribution of transmitted photons (empty: no transmission)
+    std::vector<AngleBin> transmission;
+
+    //! Whether the finish allows transmission
+    bool has_transmission() const { return !transmission.empty(); }
+
+    // Whether the data are assigned
+    explicit operator bool() const
+    {
+        return !reflectivity.empty()
+               && reflection.size() == reflectivity.size()
+               && (transmission.empty()
+                   || transmission.size() == reflectivity.size());
+    }
+};
+
+//---------------------------------------------------------------------------//
+/*!
+ * Interaction of a surface using the DAVIS look-up-table model.
+ *
+ * The detection efficiency grid is optional: if it is empty, no photons are
+ * detected.
+ */
+struct DavisInteraction
+{
+    //! Finish selecting the table in \c InteractionModels::davis_tables
+    optical::DavisFinish finish{optical::DavisFinish::size_};
+    //! Probability that an absorbed photon is detected (optional)
+    Grid efficiency;
+
+    // Whether the data are assigned
+    explicit operator bool() const
+    {
+        return finish != optical::DavisFinish::size_;
+    }
+};
+
+//---------------------------------------------------------------------------//
+/*!
  * Surface roughness description.
  */
 struct RoughnessModels
@@ -541,11 +598,17 @@ struct InteractionModels
     //! Strictly reflective interactions of a single type
     std::map<PhysSurfaceId, optical::ReflectionMode> only_reflection;
 
+    //! DAVIS look-up-table interactions
+    std::map<PhysSurfaceId, DavisInteraction> davis;
+
+    //! Look-up tables for DAVIS surfaces, shared by surfaces of one finish
+    std::map<optical::DavisFinish, DavisLookupTable> davis_tables;
+
     // Whether any models are present
     explicit operator bool() const
     {
         return !dielectric.empty() || !trivial.empty()
-               || !only_reflection.empty();
+               || !only_reflection.empty() || !davis.empty();
     }
 };
 

@@ -49,11 +49,17 @@ class GeantSurfacePhysicsLoader
     void check_unimplemented_properties(
         GeantSurfacePhysicsHelper const& helper) const;
 
+    // Insert a surface according to its optical surface model
+    void insert_by_model(GeantSurfacePhysicsHelper const& helper);
+
     // Insert GLISUR model surface
     void insert_glisur(GeantSurfacePhysicsHelper const& helper);
 
     // Insert Unified model surface
     void insert_unified(GeantSurfacePhysicsHelper const& helper);
+
+    // Insert DAVIS look-up-table model surface
+    void insert_davis(GeantSurfacePhysicsHelper const& helper);
 
     // Insert grid or analytic reflectivity into models_
     void insert_reflectivity(GeantSurfacePhysicsHelper const& helper);

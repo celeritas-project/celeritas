@@ -73,6 +73,21 @@ enum class ReflectionMode
     size_ = diffuse_lobe,
 };
 
+//! Finishes of the DAVIS look-up-table surface model (RealSurface 2.2 data)
+enum class DavisFinish
+{
+    rough,
+    rough_teflon,
+    rough_esr,
+    rough_esr_grease,
+    polished,
+    polished_teflon,
+    polished_esr,
+    polished_esr_grease,
+    detector,
+    size_
+};
+
 //! Trivial interaction modes
 enum class TrivialInteractionMode
 {
@@ -106,6 +121,7 @@ enum class WlsDistribution
 char const* to_cstring(GeneratorType);
 char const* to_cstring(SurfacePhysicsOrder);
 char const* to_cstring(ReflectionMode);
+char const* to_cstring(DavisFinish);
 char const* to_cstring(WlsDistribution);
 
 //! Convert sub-surface direction to a sign (+1/-1 for forward/reverse resp.)

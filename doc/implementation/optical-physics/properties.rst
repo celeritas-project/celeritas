@@ -182,3 +182,31 @@ material property table.
    +-------------------------+--------------------------------------+----------------------------+
    | ``groundbackpainted``   | UNIFIED dielectric-dielectric ground | Ground front-painted       |
    +-------------------------+--------------------------------------+----------------------------+
+
+.. _optical_davis_model:
+
+DAVIS Model
+^^^^^^^^^^^
+
+Geant4 selects the look-up-table routine of Davis et al. by surface *type*
+(``dielectric_LUTDAVIS``) regardless of the model. The ``*_LUT`` finish
+selects one of the measured tables read from the Geant4 ``RealSurface`` data.
+Surfaces of this type are imported, but the interaction model is not yet
+available: building surface physics with a DAVIS surface raises a
+"not implemented" error. The LBNL look-up-table type (``dielectric_LUT`` with model ``LUT``) is not
+supported.
+
+.. table:: Mapping of DAVIS surfaces to Celeritas inputs (in the ``celeritas::inp`` namespace).
+
+   +----------------------------------------+-------------------------------------------------------------+
+   | Geant4                                 | Celeritas                                                   |
+   +========================================+=============================================================+
+   | ``dielectric_LUTDAVIS`` type           | :code:`DavisInteraction` (polished, Fresnel reflectivity)   |
+   +----------------------------------------+-------------------------------------------------------------+
+   | ``*_LUT`` finish                       | :code:`DavisInteraction::finish`: one shared                |
+   |                                        | :code:`DavisLookupTable` per finish                         |
+   +----------------------------------------+-------------------------------------------------------------+
+   | ``EFFICIENCY`` property                | :code:`DavisInteraction::efficiency`                        |
+   +----------------------------------------+-------------------------------------------------------------+
+   | ``dielectric_LUT`` type, ``LUT`` model | Not supported                                               |
+   +----------------------------------------+-------------------------------------------------------------+
