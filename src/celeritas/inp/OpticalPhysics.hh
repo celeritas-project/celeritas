@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <map>
 #include <optional>
+#include <string>
 #include <variant>
 #include <vector>
 
@@ -490,43 +491,51 @@ struct DielectricInteraction
 
 //---------------------------------------------------------------------------//
 /*!
- * Look-up tables of the DAVIS surface model for one surface finish.
+ * Look-up table for a surface interaction.
  *
- * Each outer vector has one entry \f$ i \f$ per whole degree of incidence
- * angle (0..89). An entry holds the probability of reflection \f$ R_i \f$
- * and equally likely samples of the outgoing direction after reflection and
- * after transmission. A photon arriving in entry \f$ i \f$ is reflected with
- * probability \f$ R_i \f$ into a direction drawn uniformly from
- * \c reflection[i]; otherwise it is transmitted into a direction drawn
- * uniformly from \c transmission[i], or absorbed if the table has no
- * transmission data or the surface has a detection efficiency (see \c
- * DavisInteraction ). The wavelength does not change and the tables do not
- * depend on it.
+ * The incidence angle (between the photon direction and the surface normal)
+ * is divided into bins by \c incidence_angle , which holds \em N + 1 strictly
+ * increasing bin edges in radians from 0 to \f$ \pi/2 \f$ . Entry \f$ i \f$
+ * of \c reflectivity, \c reflection , and \c transmission applies to
+ * incidence angles in \f$ [\theta_i, \theta_{i+1}) \f$ . An entry holds the
+ * probability of reflection \f$ R_i \f$ and equally likely samples of the
+ * outgoing direction after reflection and after transmission. A photon in bin
+ * \f$ i \f$ is reflected with probability \f$ R_i \f$ into a direction drawn
+ * uniformly from \c reflection[i] ; otherwise it is transmitted into a
+ * direction drawn uniformly from \c transmission[i] , or absorbed if the table
+ * has no transmission data or the surface has a detection efficiency (see \c
+ * LookupTableInteraction ). The wavelength does not change and the tables do
+ * not depend on it.
  *
- * Angles are in radians, as (azimuth, elevation) pairs: azimuth is measured
+ * Directions are (azimuth, elevation) pairs in radians: azimuth is measured
  * from the forward in-plane direction, and elevation from the surface normal
- * pointing into the incident medium. Padding has been removed. Surfaces with
- * the same finish share a table. The kernel and references are in
- * \rstref{DAVIS Model,optical_davis_model} .
+ * pointing into the incident medium. Surfaces may share a table. Geant4 DAVIS
+ * surfaces are imported into this form. The kernel and references are in
+ * \rstref{Look-up-table model,optical_lookup_table_model} .
  */
-struct DavisLookupTable
+struct SurfaceLookupTable
 {
     using AngleBin = std::vector<Array<float, 2>>;
 
-    //! Reflectivity for each degree of incidence
+    //! Description of the table origin
+    std::string label;
+    //! Incidence angle bin edges [rad]
+    std::vector<double> incidence_angle;
+    //! Reflectivity for each incidence angle bin
     std::vector<double> reflectivity;
-    //! Angular distribution of reflected photons for each degree
+    //! Angular distribution of reflected photons for each bin
     std::vector<AngleBin> reflection;
     //! Angular distribution of transmitted photons (empty: no transmission)
     std::vector<AngleBin> transmission;
 
-    //! Whether the finish allows transmission
+    //! Whether the table allows transmission
     bool has_transmission() const { return !transmission.empty(); }
 
     // Whether the data are assigned
     explicit operator bool() const
     {
         return !reflectivity.empty()
+               && incidence_angle.size() == reflectivity.size() + 1
                && reflection.size() == reflectivity.size()
                && (transmission.empty()
                    || transmission.size() == reflectivity.size());
@@ -535,25 +544,22 @@ struct DavisLookupTable
 
 //---------------------------------------------------------------------------//
 /*!
- * Interaction of a surface using the DAVIS look-up-table model.
+ * Interaction of a surface using a look-up table.
  *
  * A photon that is not reflected is transmitted if the efficiency grid is
- * empty and the table of the finish has transmission data. Otherwise it is
- * absorbed at the surface, and detected with the probability given by the
- * efficiency grid at its energy (never, if the grid is empty).
+ * empty and the table has transmission data. Otherwise it is absorbed at the
+ * surface, and detected with the probability given by the efficiency grid at
+ * its energy (never, if the grid is empty).
  */
-struct DavisInteraction
+struct LookupTableInteraction
 {
-    //! Finish selecting the table in \c InteractionModels::davis_tables
-    optical::DavisFinish finish{optical::DavisFinish::size_};
+    //! Table in \c InteractionModels::lookup_tables
+    optical::LookupTableId table;
     //! Probability that an absorbed photon is detected (optional)
     Grid efficiency;
 
     // Whether the data are assigned
-    explicit operator bool() const
-    {
-        return finish != optical::DavisFinish::size_;
-    }
+    explicit operator bool() const { return static_cast<bool>(table); }
 };
 
 //---------------------------------------------------------------------------//
@@ -611,17 +617,17 @@ struct InteractionModels
     //! Strictly reflective interactions of a single type
     std::map<PhysSurfaceId, optical::ReflectionMode> only_reflection;
 
-    //! DAVIS look-up-table interactions
-    std::map<PhysSurfaceId, DavisInteraction> davis;
+    //! Look-up-table interactions
+    std::map<PhysSurfaceId, LookupTableInteraction> lookup_table;
 
-    //! Look-up tables for DAVIS surfaces, shared by surfaces of one finish
-    std::map<optical::DavisFinish, DavisLookupTable> davis_tables;
+    //! Look-up tables, shared by surfaces
+    std::vector<SurfaceLookupTable> lookup_tables;
 
     // Whether any models are present
     explicit operator bool() const
     {
         return !dielectric.empty() || !trivial.empty()
-               || !only_reflection.empty() || !davis.empty();
+               || !only_reflection.empty() || !lookup_table.empty();
     }
 };
 

@@ -183,29 +183,33 @@ material property table.
    | ``groundbackpainted``   | UNIFIED dielectric-dielectric ground | Ground front-painted       |
    +-------------------------+--------------------------------------+----------------------------+
 
-.. _optical_davis_model:
+.. _optical_lookup_table_model:
 
-DAVIS Model
-^^^^^^^^^^^
+Look-up-table model
+^^^^^^^^^^^^^^^^^^^
 
-The DAVIS model (named after the University of California, Davis, where it was
-developed; it is not an acronym) replaces an analytic surface description with
-tables computed from the measured three-dimensional topography of LYSO crystal
-surfaces :cite:`roncali-simulationlight-2013`, with a reflector attached to
-the crystal for some finishes :cite:`roncali-integratedmodel-2017`. Geant4
-ships the tables in its ``RealSurface`` data and selects the model by surface
-*type* (``dielectric_LUTDAVIS``) regardless of the model name
+The look-up-table model replaces an analytic surface description with tables
+of reflectivity and outgoing directions. Geant4 provides such tables through
+its DAVIS model (named after the University of California, Davis, where it was
+developed; it is not an acronym), which uses tables computed from the measured
+three-dimensional topography of LYSO crystal surfaces
+:cite:`roncali-simulationlight-2013`, with a reflector attached to the crystal
+for some finishes :cite:`roncali-integratedmodel-2017`. Geant4 ships the tables
+in its ``RealSurface`` data and selects the model by surface *type*
+(``dielectric_LUTDAVIS``) regardless of the model name
 :cite:`stockhoff-advancedoptical-2017`. The ``*_LUT`` finish selects the table.
 
-A table is defined on a grid of incidence angles :math:`\theta_i`, one per
-degree. The incidence angle :math:`\theta` between the photon direction
-:math:`\mathbf{\Omega}` and the surface normal selects the grid entry
-:math:`i`. Each entry holds a reflectivity :math:`R_i` and two sets of
-outgoing directions, :math:`\{\mathbf{\Omega}^R_{i,k}\}` for reflection and
+A table is defined on a grid of incidence-angle bin edges
+:math:`\theta_0 = 0 < \theta_1 < \dots < \theta_N = \pi/2`. The incidence
+angle :math:`\theta` between the photon direction :math:`\mathbf{\Omega}` and
+the surface normal selects the bin :math:`i` for which
+:math:`\theta_i \le \theta < \theta_{i+1}`. Each bin holds a reflectivity
+:math:`R_i` and two sets of outgoing directions,
+:math:`\{\mathbf{\Omega}^R_{i,k}\}` for reflection and
 :math:`\{\mathbf{\Omega}^T_{i,k}\}` for transmission, which are equally likely
 samples of the outgoing distribution. The directions are stored as (azimuth,
 elevation) pairs relative to the surface normal and the plane of incidence.
-The surface kernel is
+For incidence in bin :math:`i` the surface kernel is
 
 .. math::
 
@@ -218,18 +222,22 @@ The surface kernel is
    f^X_i(\mathbf{\Omega}') = \frac{1}{N^X_i} \sum_{k=1}^{N^X_i}
      \delta(\mathbf{\Omega}' - \mathbf{\Omega}^X_{i,k}) \,,
 
-where :math:`t = 1` for a surface that transmits and :math:`t = 0` for a
-surface that has a detection efficiency :math:`\varepsilon(\lambda)` or a
-table without transmission data. With :math:`t = 0` the remaining probability
-:math:`1 - R_i` is absorption at the surface, and an absorbed photon is
-detected with probability :math:`\varepsilon(\lambda)`. The tables do not
-depend on the wavelength, the kernel has no separate refraction term (the
-transmitted directions already include refraction by the rough surface), and
-the refractive indices of the adjacent materials are not used: the tables are
-valid for the material pair they were computed for.
+with absorption probability :math:`(1 - R_i)(1 - t)`, so that the kernel is a
+sum of reflection, transmission, and absorption terms. Here :math:`t = 1` for
+a surface that transmits and :math:`t = 0` for a surface that has a detection
+efficiency :math:`\varepsilon(\lambda)` or a table without transmission data.
+An absorbed photon is detected with probability :math:`\varepsilon(\lambda)`.
+The tables do not depend on the wavelength, the kernel has no separate
+refraction term (the transmitted directions already include refraction by the
+rough surface), and the refractive indices of the adjacent materials are not
+used: the tables are valid for the material pair they were computed for.
+
+Geant4's DAVIS tables are converted to 90 one-degree bins. Each reflectivity
+entry is paired with the angular data block that holds its incidence angle,
+which differs from Geant4 11.4.3 for some finishes.
 
 Surfaces of this type are imported, but the interaction model is not yet
-available: building surface physics with a DAVIS surface raises a
+available: building surface physics with a look-up-table surface raises a
 "not implemented" error. The LBNL look-up-table type (``dielectric_LUT`` with
 model ``LUT``) is not supported.
 
@@ -238,12 +246,13 @@ model ``LUT``) is not supported.
    +----------------------------------------+-------------------------------------------------------------+
    | Geant4                                 | Celeritas                                                   |
    +========================================+=============================================================+
-   | ``dielectric_LUTDAVIS`` type           | :code:`DavisInteraction` (polished, Fresnel reflectivity)   |
+   | ``dielectric_LUTDAVIS`` type           | :code:`LookupTableInteraction` (polished, Fresnel           |
+   |                                        | reflectivity)                                               |
    +----------------------------------------+-------------------------------------------------------------+
-   | ``*_LUT`` finish                       | :code:`DavisInteraction::finish`: one shared                |
-   |                                        | :code:`DavisLookupTable` per finish                         |
+   | ``*_LUT`` finish                       | :code:`LookupTableInteraction::table`: one shared           |
+   |                                        | :code:`SurfaceLookupTable` per finish                       |
    +----------------------------------------+-------------------------------------------------------------+
-   | ``EFFICIENCY`` property                | :code:`DavisInteraction::efficiency`                        |
+   | ``EFFICIENCY`` property                | :code:`LookupTableInteraction::efficiency`                  |
    +----------------------------------------+-------------------------------------------------------------+
    | ``dielectric_LUT`` type, ``LUT`` model | Not supported                                               |
    +----------------------------------------+-------------------------------------------------------------+

@@ -6,6 +6,9 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <map>
+#include <G4OpticalSurface.hh>
+
 #include "celeritas/inp/OpticalPhysics.hh"
 #include "celeritas/io/ImportOpticalMaterial.hh"
 
@@ -38,6 +41,9 @@ class GeantSurfacePhysicsLoader
     // geometric surface uses one ID, plus one more for each back-painted gap
     // material; operator() leaves it at the next unused ID even on failure.
     PhysSurfaceId current_surface_{0};
+
+    // Look-up table built for each DAVIS finish
+    std::map<G4OpticalSurfaceFinish, optical::LookupTableId> davis_tables_;
 
     //// HELPER FUNCTIONS ////
 

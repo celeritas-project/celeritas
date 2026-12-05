@@ -2,11 +2,13 @@
 // Copyright Celeritas contributors: see top-level COPYRIGHT file for details
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
-//! \file celeritas/optical/DavisTableBuilder.test.cc
+//! \file celeritas/ext/detail/DavisTableBuilder.test.cc
 //---------------------------------------------------------------------------//
-#include "celeritas/optical/surface/DavisTableBuilder.hh"
+#include "celeritas/ext/detail/DavisTableBuilder.hh"
 
 #include <vector>
+
+#include <G4OpticalSurface.hh>
 
 #include "corecel/math/Algorithms.hh"
 #include "celeritas/Constants.hh"
@@ -15,7 +17,7 @@
 
 namespace celeritas
 {
-namespace optical
+namespace detail
 {
 namespace test
 {
@@ -34,7 +36,9 @@ class DavisTableBuilderTest : public ::celeritas::test::Test
     static constexpr size_type pairs = 3;
     static constexpr size_type num_blocks = 182;
 
-    void SetUp() override
+    void SetUp() override { this->reset_data(); }
+
+    void reset_data()
     {
         lut.assign(num_blocks * pairs * 2, 0.f);
         refl.assign(91, 0.5f);
@@ -75,7 +79,7 @@ class DavisTableBuilderTest : public ::celeritas::test::Test
         }
     }
 
-    inp::DavisLookupTable build(DavisFinish finish) const
+    inp::SurfaceLookupTable build(G4OpticalSurfaceFinish finish) const
     {
         return build_davis_table(
             finish, make_span(lut), make_span(refl), pairs);
@@ -88,21 +92,44 @@ class DavisTableBuilderTest : public ::celeritas::test::Test
 //---------------------------------------------------------------------------//
 TEST_F(DavisTableBuilderTest, block_shift)
 {
-    EXPECT_EQ(1, davis_block_shift(DavisFinish::polished));
-    EXPECT_EQ(1, davis_block_shift(DavisFinish::polished_teflon));
-    EXPECT_EQ(1, davis_block_shift(DavisFinish::polished_esr));
-    EXPECT_EQ(1, davis_block_shift(DavisFinish::polished_esr_grease));
-    EXPECT_EQ(1, davis_block_shift(DavisFinish::rough_esr));
-    EXPECT_EQ(1, davis_block_shift(DavisFinish::rough_esr_grease));
-    EXPECT_EQ(0, davis_block_shift(DavisFinish::rough));
-    EXPECT_EQ(0, davis_block_shift(DavisFinish::rough_teflon));
-    EXPECT_EQ(0, davis_block_shift(DavisFinish::detector));
+    EXPECT_EQ(1, davis_block_shift(G4OpticalSurfaceFinish::Polished_LUT));
+    EXPECT_EQ(1, davis_block_shift(G4OpticalSurfaceFinish::PolishedTeflon_LUT));
+    EXPECT_EQ(1, davis_block_shift(G4OpticalSurfaceFinish::PolishedESR_LUT));
+    EXPECT_EQ(1, davis_block_shift(G4OpticalSurfaceFinish::PolishedESRGrease_LUT));
+    EXPECT_EQ(1, davis_block_shift(G4OpticalSurfaceFinish::RoughESR_LUT));
+    EXPECT_EQ(1, davis_block_shift(G4OpticalSurfaceFinish::RoughESRGrease_LUT));
+    EXPECT_EQ(0, davis_block_shift(G4OpticalSurfaceFinish::Rough_LUT));
+    EXPECT_EQ(0, davis_block_shift(G4OpticalSurfaceFinish::RoughTeflon_LUT));
+    EXPECT_EQ(0, davis_block_shift(G4OpticalSurfaceFinish::Detector_LUT));
+}
+
+TEST_F(DavisTableBuilderTest, angle_bins)
+{
+    auto table = this->build(G4OpticalSurfaceFinish::Detector_LUT);
+    EXPECT_EQ("Detector_LUT", table.label);
+    ASSERT_EQ(91, table.incidence_angle.size());
+    for (size_type i = 0; i < table.incidence_angle.size(); ++i)
+    {
+        EXPECT_SOFT_EQ(static_cast<double>(i) * constants::pi / 180,
+                       table.incidence_angle[i]);
+    }
+    EXPECT_EQ(table.reflectivity.size() + 1, table.incidence_angle.size());
+
+    EXPECT_EQ("PolishedESR_LUT",
+              this->build(G4OpticalSurfaceFinish::PolishedESR_LUT).label);
+}
+
+TEST_F(DavisTableBuilderTest, invalid_finish)
+{
+    EXPECT_THROW(davis_block_shift(G4OpticalSurfaceFinish::polished),
+                 RuntimeError);
+    EXPECT_THROW(this->build(G4OpticalSurfaceFinish::ground), RuntimeError);
 }
 
 TEST_F(DavisTableBuilderTest, shifted)
 {
     refl[3] = 0.25f;
-    auto table = this->build(DavisFinish::polished);
+    auto table = this->build(G4OpticalSurfaceFinish::Polished_LUT);
     ASSERT_EQ(90, table.reflectivity.size());
     ASSERT_EQ(90, table.reflection.size());
     ASSERT_EQ(90, table.transmission.size());
@@ -119,29 +146,29 @@ TEST_F(DavisTableBuilderTest, shifted)
     }
 
     // Entry i uses block i + 1, except entry 87 which uses block 89
-    EXPECT_FLOAT_EQ(0.02f, table.reflection[0][0][0]);
-    EXPECT_FLOAT_EQ(0.04f, table.reflection[0][1][0]);
-    EXPECT_FLOAT_EQ(0.5f, table.reflection[0][0][1]);
-    EXPECT_FLOAT_EQ(0.6f, table.reflection[0][1][1]);
-    EXPECT_FLOAT_EQ(0.04f, table.reflection[2][0][0]);
-    EXPECT_FLOAT_EQ(0.88f, table.reflection[86][0][0]);
-    EXPECT_FLOAT_EQ(0.90f, table.reflection[87][0][0]);
-    EXPECT_FLOAT_EQ(0.90f, table.reflection[88][0][0]);
-    EXPECT_FLOAT_EQ(0.91f, table.reflection[89][0][0]);
-    EXPECT_FLOAT_EQ(0.02f, table.transmission[0][0][0]);
-    EXPECT_FLOAT_EQ(0.90f, table.transmission[87][0][0]);
-    EXPECT_FLOAT_EQ(2.5f, table.transmission[87][0][1]);
+    EXPECT_SOFT_NEAR(0.02, static_cast<double>(table.reflection[0][0][0]), 1e-6);
+    EXPECT_SOFT_NEAR(0.04, static_cast<double>(table.reflection[0][1][0]), 1e-6);
+    EXPECT_SOFT_NEAR(0.5, static_cast<double>(table.reflection[0][0][1]), 1e-6);
+    EXPECT_SOFT_NEAR(0.6, static_cast<double>(table.reflection[0][1][1]), 1e-6);
+    EXPECT_SOFT_NEAR(0.04, static_cast<double>(table.reflection[2][0][0]), 1e-6);
+    EXPECT_SOFT_NEAR(0.88, static_cast<double>(table.reflection[86][0][0]), 1e-6);
+    EXPECT_SOFT_NEAR(0.90, static_cast<double>(table.reflection[87][0][0]), 1e-6);
+    EXPECT_SOFT_NEAR(0.90, static_cast<double>(table.reflection[88][0][0]), 1e-6);
+    EXPECT_SOFT_NEAR(0.91, static_cast<double>(table.reflection[89][0][0]), 1e-6);
+    EXPECT_SOFT_NEAR(0.02, static_cast<double>(table.transmission[0][0][0]), 1e-6);
+    EXPECT_SOFT_NEAR(0.90, static_cast<double>(table.transmission[87][0][0]), 1e-6);
+    EXPECT_SOFT_NEAR(2.5, static_cast<double>(table.transmission[87][0][1]), 1e-6);
 }
 
 TEST_F(DavisTableBuilderTest, unshifted)
 {
-    auto table = this->build(DavisFinish::rough);
+    auto table = this->build(G4OpticalSurfaceFinish::Rough_LUT);
     ASSERT_EQ(90, table.reflection.size());
     ASSERT_EQ(90, table.transmission.size());
-    EXPECT_FLOAT_EQ(0.01f, table.reflection[0][0][0]);
-    EXPECT_FLOAT_EQ(0.88f, table.reflection[87][0][0]);
-    EXPECT_FLOAT_EQ(0.90f, table.reflection[89][0][0]);
-    EXPECT_FLOAT_EQ(0.88f, table.transmission[87][0][0]);
+    EXPECT_SOFT_NEAR(0.01, static_cast<double>(table.reflection[0][0][0]), 1e-6);
+    EXPECT_SOFT_NEAR(0.88, static_cast<double>(table.reflection[87][0][0]), 1e-6);
+    EXPECT_SOFT_NEAR(0.90, static_cast<double>(table.reflection[89][0][0]), 1e-6);
+    EXPECT_SOFT_NEAR(0.88, static_cast<double>(table.transmission[87][0][0]), 1e-6);
 }
 
 TEST_F(DavisTableBuilderTest, placeholder_transmission)
@@ -149,7 +176,7 @@ TEST_F(DavisTableBuilderTest, placeholder_transmission)
     // Entries 5 and 6 (blocks 5, 6 with no shift) have only placeholders
     this->placeholder_block(91 + 5);
     this->placeholder_block(91 + 6);
-    auto table = this->build(DavisFinish::rough);
+    auto table = this->build(G4OpticalSurfaceFinish::Rough_LUT);
     ASSERT_EQ(90, table.transmission.size());
     EXPECT_EQ(1, table.transmission[5].size());
     EXPECT_EQ(table.transmission[4], table.transmission[5]);
@@ -158,7 +185,7 @@ TEST_F(DavisTableBuilderTest, placeholder_transmission)
 
     // A transmission block with all-zero padding is also empty
     this->clear_block(91 + 8);
-    table = this->build(DavisFinish::rough);
+    table = this->build(G4OpticalSurfaceFinish::Rough_LUT);
     EXPECT_EQ(table.transmission[7], table.transmission[8]);
 }
 
@@ -168,7 +195,7 @@ TEST_F(DavisTableBuilderTest, no_transmission)
     {
         this->clear_block(b);
     }
-    auto table = this->build(DavisFinish::detector);
+    auto table = this->build(G4OpticalSurfaceFinish::Detector_LUT);
     EXPECT_TRUE(table);
     EXPECT_FALSE(table.has_transmission());
     EXPECT_TRUE(table.transmission.empty());
@@ -179,7 +206,7 @@ TEST_F(DavisTableBuilderTest, no_transmission)
     {
         this->placeholder_block(b);
     }
-    table = this->build(DavisFinish::detector);
+    table = this->build(G4OpticalSurfaceFinish::Detector_LUT);
     EXPECT_TRUE(table.transmission.empty());
 }
 
@@ -187,9 +214,9 @@ TEST_F(DavisTableBuilderTest, leading_empty_transmission)
 {
     // Leading empty transmission with later data
     this->clear_block(91 + 0);
-    EXPECT_THROW(this->build(DavisFinish::rough), RuntimeError);
+    EXPECT_THROW(this->build(G4OpticalSurfaceFinish::Rough_LUT), RuntimeError);
     // ... but the shifted finishes skip block 0
-    EXPECT_NO_THROW(this->build(DavisFinish::polished));
+    EXPECT_NO_THROW(this->build(G4OpticalSurfaceFinish::Polished_LUT));
 }
 
 TEST_F(DavisTableBuilderTest, invalid_input)
@@ -198,58 +225,58 @@ TEST_F(DavisTableBuilderTest, invalid_input)
     {
         auto saved = refl;
         refl[10] = 1.01f;
-        EXPECT_THROW(this->build(DavisFinish::polished), RuntimeError);
+        EXPECT_THROW(this->build(G4OpticalSurfaceFinish::Polished_LUT), RuntimeError);
         refl = saved;
         refl[10] = -0.1f;
-        EXPECT_THROW(this->build(DavisFinish::polished), RuntimeError);
+        EXPECT_THROW(this->build(G4OpticalSurfaceFinish::Polished_LUT), RuntimeError);
     }
-    SetUp();
+    this->reset_data();
     // Reflected direction below the surface
     {
         this->set_pair(4, 1, 0.3f, 2.0f);
-        EXPECT_THROW(this->build(DavisFinish::rough), RuntimeError);
+        EXPECT_THROW(this->build(G4OpticalSurfaceFinish::Rough_LUT), RuntimeError);
         // Elevation of exactly 90 degrees is also invalid
         this->set_pair(4, 1, 0.3f, static_cast<float>(constants::pi / 2));
-        EXPECT_THROW(this->build(DavisFinish::rough), RuntimeError);
+        EXPECT_THROW(this->build(G4OpticalSurfaceFinish::Rough_LUT), RuntimeError);
     }
-    SetUp();
+    this->reset_data();
     // Empty reflection block
     {
         this->clear_block(7);
-        EXPECT_THROW(this->build(DavisFinish::rough), RuntimeError);
+        EXPECT_THROW(this->build(G4OpticalSurfaceFinish::Rough_LUT), RuntimeError);
         // Block 7 is used by entry 6 when polished
-        EXPECT_THROW(this->build(DavisFinish::polished), RuntimeError);
+        EXPECT_THROW(this->build(G4OpticalSurfaceFinish::Polished_LUT), RuntimeError);
     }
-    SetUp();
+    this->reset_data();
     // Unused block is not checked: block 88 is skipped when shifted
     {
         this->clear_block(88);
-        EXPECT_NO_THROW(this->build(DavisFinish::polished));
-        EXPECT_THROW(this->build(DavisFinish::rough), RuntimeError);
+        EXPECT_NO_THROW(this->build(G4OpticalSurfaceFinish::Polished_LUT));
+        EXPECT_THROW(this->build(G4OpticalSurfaceFinish::Rough_LUT), RuntimeError);
     }
-    SetUp();
+    this->reset_data();
     // Wrong sizes
     {
         std::vector<float> short_lut(lut.begin(), lut.end() - 2);
-        EXPECT_THROW(build_davis_table(DavisFinish::rough,
+        EXPECT_THROW(build_davis_table(G4OpticalSurfaceFinish::Rough_LUT,
                                        make_span(short_lut),
                                        make_span(refl),
                                        pairs),
                      RuntimeError);
         std::vector<float> short_refl(89, 0.5f);
-        EXPECT_THROW(build_davis_table(DavisFinish::rough,
+        EXPECT_THROW(build_davis_table(G4OpticalSurfaceFinish::Rough_LUT,
                                        make_span(lut),
                                        make_span(short_refl),
                                        pairs),
                      RuntimeError);
         EXPECT_THROW(
             build_davis_table(
-                DavisFinish::rough, make_span(lut), make_span(refl), pairs + 1),
+                G4OpticalSurfaceFinish::Rough_LUT, make_span(lut), make_span(refl), pairs + 1),
             RuntimeError);
     }
 }
 
 //---------------------------------------------------------------------------//
 }  // namespace test
-}  // namespace optical
+}  // namespace detail
 }  // namespace celeritas

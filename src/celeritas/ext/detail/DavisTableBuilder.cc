@@ -2,7 +2,7 @@
 // Copyright Celeritas contributors: see top-level COPYRIGHT file for details
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
-//! \file celeritas/optical/surface/DavisTableBuilder.cc
+//! \file celeritas/ext/detail/DavisTableBuilder.cc
 //---------------------------------------------------------------------------//
 #include "DavisTableBuilder.hh"
 
@@ -11,18 +11,19 @@
 #include <vector>
 
 #include "corecel/Assert.hh"
+#include "celeritas/Constants.hh"
+
+#include "GeantSurfaceNames.hh"
 
 namespace celeritas
 {
-namespace optical
+namespace detail
 {
 namespace
 {
 //---------------------------------------------------------------------------//
-//! Number of whole-degree incidence angles in the tables
-constexpr size_type num_angles = 90;
-//! Number of data blocks in each of the reflection and transmission sections
-constexpr size_type num_section_blocks = 91;
+constexpr size_type num_angles = davis_num_angles;
+constexpr size_type num_section_blocks = davis_num_section_blocks;
 //! Transmitted directions must point into the far medium by more than this
 constexpr double max_trans_cos = -1e-6;
 
@@ -33,11 +34,11 @@ constexpr double max_trans_cos = -1e-6;
  * For transmission blocks, also drop any pair that does not point below the
  * surface: such pairs are placeholders (e.g. elevation pi/2).
  */
-inp::DavisLookupTable::AngleBin extract_block(Span<float const> block,
+inp::SurfaceLookupTable::AngleBin extract_block(Span<float const> block,
                                               bool is_transmission)
 {
     CELER_EXPECT(block.size() % 2 == 0);
-    inp::DavisLookupTable::AngleBin result;
+    inp::SurfaceLookupTable::AngleBin result;
     result.reserve(block.size() / 2);
     for (size_type i = 0; i < block.size(); i += 2)
     {
@@ -60,7 +61,7 @@ inp::DavisLookupTable::AngleBin extract_block(Span<float const> block,
 /*!
  * Check a reflection block and return it, or raise a validation error.
  */
-inp::DavisLookupTable::AngleBin reflection_block(Span<float const> block_data,
+inp::SurfaceLookupTable::AngleBin reflection_block(Span<float const> block_data,
                                                  size_type block)
 {
     auto bin = extract_block(block_data, false);
@@ -82,7 +83,7 @@ inp::DavisLookupTable::AngleBin reflection_block(Span<float const> block_data,
  * Return false (leaving the input unchanged) if no bin has data, i.e. the
  * finish does not transmit.
  */
-bool fill_transmission(std::vector<inp::DavisLookupTable::AngleBin>& trans)
+bool fill_transmission(std::vector<inp::SurfaceLookupTable::AngleBin>& trans)
 {
     bool const any_trans
         = std::any_of(trans.begin(), trans.end(), [](auto const& bin) {
@@ -116,24 +117,28 @@ bool fill_transmission(std::vector<inp::DavisLookupTable::AngleBin>& trans)
  * Reflectivity entry \em i belongs with data block \em i + shift of each
  * section. The offset is a per-finish property of the RealSurface 2.2 data.
  */
-int davis_block_shift(DavisFinish finish)
+int davis_block_shift(G4OpticalSurfaceFinish finish)
 {
+    using G4OSF = G4OpticalSurfaceFinish;
     switch (finish)
     {
-        case DavisFinish::polished:
-        case DavisFinish::polished_teflon:
-        case DavisFinish::polished_esr:
-        case DavisFinish::polished_esr_grease:
-        case DavisFinish::rough_esr:
-        case DavisFinish::rough_esr_grease:
+        case G4OSF::PolishedTeflon_LUT:
+        case G4OSF::Polished_LUT:
+        case G4OSF::PolishedESR_LUT:
+        case G4OSF::PolishedESRGrease_LUT:
+        case G4OSF::RoughESR_LUT:
+        case G4OSF::RoughESRGrease_LUT:
             return 1;
-        case DavisFinish::rough:
-        case DavisFinish::rough_teflon:
-        case DavisFinish::detector:
+        case G4OSF::Rough_LUT:
+        case G4OSF::RoughTeflon_LUT:
+        case G4OSF::Detector_LUT:
             return 0;
-        case DavisFinish::size_:
+        default:
             break;
     }
+    CELER_VALIDATE(false,
+                   << "invalid surface finish " << to_cstring(finish)
+                   << " for DAVIS model");
     CELER_ASSERT_UNREACHABLE();
 }
 
@@ -148,16 +153,16 @@ int davis_block_shift(DavisFinish finish)
  * lower angle, and a finish with no transmission data at all gets an empty
  * \c transmission table.
  */
-inp::DavisLookupTable build_davis_table(DavisFinish finish,
-                                        Span<float const> lut,
-                                        Span<float const> refl,
-                                        size_type pairs_per_block)
+inp::SurfaceLookupTable build_davis_table(G4OpticalSurfaceFinish finish,
+                                          Span<float const> lut,
+                                          Span<float const> refl,
+                                          size_type pairs_per_block)
 {
     CELER_VALIDATE(pairs_per_block > 0, << "invalid DAVIS block size");
-    CELER_VALIDATE(lut.size() == 2 * pairs_per_block * 2 * num_section_blocks,
+    CELER_VALIDATE(lut.size() == davis_lut_size(pairs_per_block),
                    << "invalid size " << lut.size()
                    << " of DAVIS angular distribution table: expected "
-                   << 2 * pairs_per_block * 2 * num_section_blocks);
+                   << davis_lut_size(pairs_per_block));
     CELER_VALIDATE(refl.size() >= num_angles,
                    << "invalid size " << refl.size()
                    << " of DAVIS reflectivity table: expected at least "
@@ -169,10 +174,17 @@ inp::DavisLookupTable build_davis_table(DavisFinish finish,
         return lut.subspan(block * block_size, block_size);
     };
 
-    inp::DavisLookupTable result;
+    inp::SurfaceLookupTable result;
+    result.label = to_cstring(finish);
+    result.incidence_angle.reserve(num_angles + 1);
+    for (size_type i = 0; i <= num_angles; ++i)
+    {
+        result.incidence_angle.push_back(static_cast<double>(i) * constants::pi
+                                         / 180);
+    }
     result.reflectivity.reserve(num_angles);
     result.reflection.reserve(num_angles);
-    std::vector<inp::DavisLookupTable::AngleBin> trans;
+    std::vector<inp::SurfaceLookupTable::AngleBin> trans;
     trans.reserve(num_angles);
 
     for (size_type i = 0; i < num_angles; ++i)
@@ -206,5 +218,5 @@ inp::DavisLookupTable build_davis_table(DavisFinish finish,
 }
 
 //---------------------------------------------------------------------------//
-}  // namespace optical
+}  // namespace detail
 }  // namespace celeritas

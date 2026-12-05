@@ -15,8 +15,9 @@
 #include "corecel/Assert.hh"
 #include "corecel/inp/Grid.hh"
 #include "corecel/io/Logger.hh"
-#include "celeritas/optical/surface/DavisTableBuilder.hh"
 
+#include "DavisTableBuilder.hh"
+#include "GeantSurfaceNames.hh"
 #include "GeantSurfacePhysicsHelper.hh"
 
 using G4ST = G4SurfaceType;
@@ -93,75 +94,6 @@ char const* to_cstring(G4SurfaceType value)
 
 //---------------------------------------------------------------------------//
 /*!
- * Get a string corresponding to the \c G4OpticalSurfaceFinish selection.
- */
-char const* to_cstring(G4OpticalSurfaceFinish value)
-{
-#define GSPL_OSF_PAIR(ENUMVALUE) \
-    { \
-        G4OSF::ENUMVALUE, #ENUMVALUE \
-    }
-
-    static std::unordered_map<G4OSF, char const*> const names = {
-        GSPL_OSF_PAIR(polished),
-        GSPL_OSF_PAIR(polishedfrontpainted),
-        GSPL_OSF_PAIR(polishedbackpainted),
-
-        GSPL_OSF_PAIR(ground),
-        GSPL_OSF_PAIR(groundfrontpainted),
-        GSPL_OSF_PAIR(groundbackpainted),
-
-        GSPL_OSF_PAIR(polishedlumirrorair),
-        GSPL_OSF_PAIR(polishedlumirrorglue),
-        GSPL_OSF_PAIR(polishedair),
-        GSPL_OSF_PAIR(polishedteflonair),
-        GSPL_OSF_PAIR(polishedtioair),
-        GSPL_OSF_PAIR(polishedtyvekair),
-        GSPL_OSF_PAIR(polishedvm2000air),
-        GSPL_OSF_PAIR(polishedvm2000glue),
-
-        GSPL_OSF_PAIR(etchedlumirrorair),
-        GSPL_OSF_PAIR(etchedlumirrorglue),
-        GSPL_OSF_PAIR(etchedair),
-        GSPL_OSF_PAIR(etchedteflonair),
-        GSPL_OSF_PAIR(etchedtioair),
-        GSPL_OSF_PAIR(etchedtyvekair),
-        GSPL_OSF_PAIR(etchedvm2000air),
-        GSPL_OSF_PAIR(etchedvm2000glue),
-
-        GSPL_OSF_PAIR(groundlumirrorair),
-        GSPL_OSF_PAIR(groundlumirrorglue),
-        GSPL_OSF_PAIR(groundair),
-        GSPL_OSF_PAIR(groundteflonair),
-        GSPL_OSF_PAIR(groundtioair),
-        GSPL_OSF_PAIR(groundtyvekair),
-        GSPL_OSF_PAIR(groundvm2000air),
-        GSPL_OSF_PAIR(groundvm2000glue),
-
-        GSPL_OSF_PAIR(Rough_LUT),
-        GSPL_OSF_PAIR(RoughTeflon_LUT),
-        GSPL_OSF_PAIR(RoughESR_LUT),
-        GSPL_OSF_PAIR(RoughESRGrease_LUT),
-
-        GSPL_OSF_PAIR(Polished_LUT),
-        GSPL_OSF_PAIR(PolishedTeflon_LUT),
-        GSPL_OSF_PAIR(PolishedESR_LUT),
-        GSPL_OSF_PAIR(PolishedESRGrease_LUT),
-
-        GSPL_OSF_PAIR(Detector_LUT),
-    };
-
-    if (auto iter = names.find(value); iter != names.end())
-    {
-        return names.find(value)->second;
-    }
-    return "UNKNOWN";
-
-#undef GSPL_OSF_PAIR
-}
-
-//---------------------------------------------------------------------------//
-/*!
  * Verify that all elements of a grid are within range [0, 1].
  *
  * Used to verify that \c ReflectionForm Grids are within the expected range.
@@ -175,46 +107,12 @@ bool is_probability(inp::Grid const& grid)
 
 //---------------------------------------------------------------------------//
 /*!
- * Convert a look-up-table finish to a DAVIS finish.
- */
-optical::DavisFinish to_davis_finish(G4OpticalSurfaceFinish value)
-{
-    using DF = optical::DavisFinish;
-    switch (value)
-    {
-        case G4OSF::Rough_LUT:
-            return DF::rough;
-        case G4OSF::RoughTeflon_LUT:
-            return DF::rough_teflon;
-        case G4OSF::RoughESR_LUT:
-            return DF::rough_esr;
-        case G4OSF::RoughESRGrease_LUT:
-            return DF::rough_esr_grease;
-        case G4OSF::Polished_LUT:
-            return DF::polished;
-        case G4OSF::PolishedTeflon_LUT:
-            return DF::polished_teflon;
-        case G4OSF::PolishedESR_LUT:
-            return DF::polished_esr;
-        case G4OSF::PolishedESRGrease_LUT:
-            return DF::polished_esr_grease;
-        case G4OSF::Detector_LUT:
-            return DF::detector;
-        default:
-            break;
-    }
-    return DF::size_;
-}
-
-//---------------------------------------------------------------------------//
-/*!
  * Read the DAVIS look-up table of an optical surface from Geant4.
  */
-inp::DavisLookupTable load_davis_table(G4OpticalSurface const& surf,
-                                       optical::DavisFinish finish)
+inp::SurfaceLookupTable load_davis_table(G4OpticalSurface const& surf)
 {
-    constexpr int num_lut = 182 * 20000 * 2;
-    constexpr int num_refl = 90;
+    constexpr int num_lut = davis_lut_size();
+    constexpr int num_refl = davis_num_angles;
 
     // Copy from double (G4's accessor) to float (the file's precision)
     auto* g4surf = const_cast<G4OpticalSurface*>(&surf);
@@ -228,7 +126,8 @@ inp::DavisLookupTable load_davis_table(G4OpticalSurface const& surf,
     {
         refl[i] = static_cast<float>(g4surf->GetReflectivityLUTValue(i));
     }
-    return optical::build_davis_table(finish, make_span(lut), make_span(refl));
+    return build_davis_table(
+        surf.GetFinish(), make_span(lut), make_span(refl));
 }
 
 //---------------------------------------------------------------------------//
@@ -501,13 +400,7 @@ void GeantSurfacePhysicsLoader::insert_davis(
                    << "invalid surface type " << to_cstring(surf.GetType())
                    << " for DAVIS model: expected dielectric_LUTDAVIS");
 
-    auto const finish = to_davis_finish(surf.GetFinish());
-    CELER_VALIDATE(finish != optical::DavisFinish::size_,
-                   << "invalid surface finish " << to_cstring(surf.GetFinish())
-                   << " for DAVIS model");
-
-    inp::DavisInteraction interaction;
-    interaction.finish = finish;
+    inp::LookupTableInteraction interaction;
     helper.get_property(interaction.efficiency, "EFFICIENCY");
 
     inp::Grid temp;
@@ -523,15 +416,23 @@ void GeantSurfacePhysicsLoader::insert_davis(
     }
 
     // Build the table for this finish if needed
-    auto& tables = models_.interaction.davis_tables;
-    if (tables.find(finish) == tables.end())
+    auto const finish = surf.GetFinish();
+    auto iter = davis_tables_.find(finish);
+    if (iter == davis_tables_.end())
     {
-        tables.emplace(finish, load_davis_table(surf, finish));
+        // Build first: an invalid finish raises before any state changes
+        auto table = load_davis_table(surf);
+        auto& tables = models_.interaction.lookup_tables;
+        iter = davis_tables_
+                   .emplace(finish, optical::LookupTableId(tables.size()))
+                   .first;
+        tables.push_back(std::move(table));
     }
+    interaction.table = iter->second;
 
     this->emplace(models_.roughness.polished, inp::NoRoughness{});
     this->emplace(models_.reflectivity.fresnel, inp::FresnelReflection{});
-    this->emplace(models_.interaction.davis, std::move(interaction));
+    this->emplace(models_.interaction.lookup_table, std::move(interaction));
 }
 
 //---------------------------------------------------------------------------//

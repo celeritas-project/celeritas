@@ -143,7 +143,6 @@ list(APPEND SOURCES
   optical/action/LocateVacanciesAction.cc
   optical/detail/GroupVelocityGridBuilder.cc
   optical/detail/OpticalLaunchAction.cc
-  optical/surface/DavisTableBuilder.cc
   optical/surface/SurfacePhysicsParams.cc
   optical/surface/SurfaceSteppingAction.cc
   phys/CutoffParams.cc
@@ -262,6 +261,7 @@ if(CELERITAS_USE_Geant4)
     ext/GeantStepView.cc
     ext/GeantTrackReconstruction.cc
     ext/HadronicInteractor.cc
+    ext/detail/DavisTableBuilder.cc
     ext/detail/EmStandardPhysics.cc
     ext/detail/GeantMicroXsCalculator.cc
     ext/detail/GeantModelImporter.cc
@@ -269,6 +269,7 @@ if(CELERITAS_USE_Geant4)
     ext/detail/GeantPhysicsLoader.cc
     ext/detail/GeantProcessImporter.cc
     ext/detail/GeantScintillationLoader.cc
+    ext/detail/GeantSurfaceNames.cc
     ext/detail/GeantSurfacePhysicsLoader.cc
     ext/detail/HitProcessor.cc
     ext/detail/LevelTouchableUpdater.cc

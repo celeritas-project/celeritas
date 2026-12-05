@@ -9,13 +9,16 @@
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "corecel/ScopedLogStorer.hh"
+#include "corecel/cont/Range.hh"
 #include "corecel/io/Logger.hh"
 #include "geocel/SurfaceParams.hh"
+#include "celeritas/Constants.hh"
 #include "celeritas/GeantTestBase.hh"
 #include "celeritas/ext/GeantImporter.hh"
 #include "celeritas/global/CoreParams.hh"
@@ -433,46 +436,56 @@ class DavisSurfaceImporterTest : public SurfaceImporterTest
 
 TEST_F(DavisSurfaceImporterTest, import)
 {
-    using optical::DavisFinish;
-
     auto const& surfaces = this->imported_data().optical_physics.surfaces;
     auto const& interaction = surfaces.interaction;
-    ASSERT_EQ(4, interaction.davis.size());
+    ASSERT_EQ(4, interaction.lookup_table.size());
 
     // Each DAVIS surface is also covered by the other surface sub-steps
-    EXPECT_EQ(interaction.davis.size() + 1, surfaces.roughness.polished.size());
-    EXPECT_EQ(interaction.davis.size() + 1,
+    EXPECT_EQ(interaction.lookup_table.size() + 1,
+              surfaces.roughness.polished.size());
+    EXPECT_EQ(interaction.lookup_table.size() + 1,
               surfaces.reflectivity.fresnel.size());
     EXPECT_TRUE(interaction.dielectric.size() == 1);
 
     // One table per finish, shared by surfaces
-    ASSERT_EQ(2, interaction.davis_tables.size());
-    ASSERT_EQ(1, interaction.davis_tables.count(DavisFinish::polished));
-    ASSERT_EQ(1, interaction.davis_tables.count(DavisFinish::detector));
-
-    int num_polished = 0;
-    int num_detector = 0;
-    int num_efficiency = 0;
-    for (auto const& [surf, davis] : interaction.davis)
+    ASSERT_EQ(2, interaction.lookup_tables.size());
+    std::map<std::string, unsigned int> ids;
+    for (auto i : range(interaction.lookup_tables.size()))
     {
-        EXPECT_TRUE(davis);
-        num_polished += davis.finish == DavisFinish::polished;
-        num_detector += davis.finish == DavisFinish::detector;
-        num_efficiency += static_cast<bool>(davis.efficiency);
-        if (davis.efficiency)
+        ids[interaction.lookup_tables[i].label] = i;
+    }
+    ASSERT_EQ(1, ids.count("Polished_LUT"));
+    ASSERT_EQ(1, ids.count("Detector_LUT"));
+    unsigned int const polished_id = ids["Polished_LUT"];
+    unsigned int const detector_id = ids["Detector_LUT"];
+    EXPECT_NE(polished_id, detector_id);
+
+    // Count surfaces using each table
+    std::map<unsigned int, int> num_surfaces;
+    int num_efficiency = 0;
+    for (auto const& [surf, lut] : interaction.lookup_table)
+    {
+        EXPECT_TRUE(lut);
+        ASSERT_LT(lut.table.get(), interaction.lookup_tables.size());
+        ++num_surfaces[lut.table.get()];
+        num_efficiency += static_cast<bool>(lut.efficiency);
+        if (lut.efficiency)
         {
-            EXPECT_EQ(DavisFinish::polished, davis.finish);
+            EXPECT_EQ(polished_id, lut.table.get());
             EXPECT_VEC_SOFT_EQ((std::vector<double>{0.5, 0.5}),
-                               davis.efficiency.y);
+                               lut.efficiency.y);
         }
     }
     // One surface has the type but not the model DAVIS
-    EXPECT_EQ(3, num_polished);
-    EXPECT_EQ(1, num_detector);
+    EXPECT_EQ(3, num_surfaces[polished_id]);
+    EXPECT_EQ(1, num_surfaces[detector_id]);
     EXPECT_EQ(1, num_efficiency);
 
-    auto const& polished = interaction.davis_tables.at(DavisFinish::polished);
+    auto const& polished = interaction.lookup_tables[polished_id];
     ASSERT_TRUE(polished);
+    ASSERT_EQ(91, polished.incidence_angle.size());
+    EXPECT_SOFT_EQ(0.0, polished.incidence_angle.front());
+    EXPECT_SOFT_EQ(constants::pi / 2, polished.incidence_angle.back());
     ASSERT_EQ(90, polished.reflectivity.size());
     ASSERT_EQ(90, polished.reflection.size());
     ASSERT_EQ(90, polished.transmission.size());
@@ -496,8 +509,9 @@ TEST_F(DavisSurfaceImporterTest, import)
     // Empty transmission blocks are filled from lower angles
     EXPECT_FALSE(polished.transmission[40].empty());
 
-    auto const& detector = interaction.davis_tables.at(DavisFinish::detector);
+    auto const& detector = interaction.lookup_tables[detector_id];
     ASSERT_TRUE(detector);
+    ASSERT_EQ(91, detector.incidence_angle.size());
     EXPECT_EQ(90, detector.reflection.size());
     EXPECT_FALSE(detector.has_transmission());
     EXPECT_TRUE(detector.transmission.empty());
