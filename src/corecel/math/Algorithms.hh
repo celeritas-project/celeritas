@@ -81,10 +81,10 @@ CELER_FORCEINLINE_FUNCTION void trivial_swap(T& a, T& b) noexcept
  * This has a similar signature to atomic updates.
  */
 template<class T, class U = T>
-CELER_FORCEINLINE_FUNCTION T exchange(T& dst, U&& src)
+CELER_CONSTEXPR_FUNCTION T exchange(T& dst, U&& src)
 {
-    T orig = std::move(dst);
-    dst = std::forward<U>(src);
+    T orig = ::celeritas::move(dst);
+    dst = ::celeritas::forward<U>(src);
     return orig;
 }
 
