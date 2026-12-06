@@ -26,8 +26,13 @@ auto FourSteelSlabsTestBase::imported_data() const -> ImportData const&
 {
     static PersistentSP<ImportData const> pid{"four steel slabs data"};
 
-    // The cache key is the test class, since fixups may differ
-    pid.lazy_update(typeid(*this).name(), [&] {
+    // Get filename based on unit test name
+    ::testing::TestInfo const* const test_info
+        = ::testing::UnitTest::GetInstance()->current_test_info();
+    CELER_ASSERT(test_info);
+
+    // The cache key is the test suite name, since fixups may differ
+    pid.lazy_update(test_info->name(), [&] {
         auto result = four_steel_slabs_import_data();
 
         // Delete unwanted data that could cause physics readers to try to load

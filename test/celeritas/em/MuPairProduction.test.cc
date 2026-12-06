@@ -33,6 +33,8 @@ class MuPairProductionTest : public InteractorHostBase,
                              public FourSteelSlabsTestBase
 {
   protected:
+    //! \note These tests use a heavily trimmed MuPPET so will not
+    //! produce high-quality physical results.
     void fixup_data(ImportData& imported) const override
     {
         // Keep only the mu pair production process
