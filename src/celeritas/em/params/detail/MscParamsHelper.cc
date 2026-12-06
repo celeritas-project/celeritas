@@ -119,35 +119,39 @@ void MscParamsHelper::build_xs(XsValues* scaled_xs, Values* reals) const
 
 //---------------------------------------------------------------------------//
 /*!
- * Get the cross section table energy grid bounds.
+ * Build the energy limits of the model for each particle.
  *
- * This expects the grid bounds to be the same for all particles and materials.
+ * The limits are the cross section table energy grid bounds, which may differ
+ * between particles but must be the same across materials.
  */
-auto MscParamsHelper::energy_grid_bounds() const -> EnergyBounds
+void MscParamsHelper::build_energy_limits(EnergyLimitValues& limits) const
 {
-    auto x = [this] {
-        // Get initial high/low energy limits
-        CELER_ASSERT(!xs_tables_[0]->grids.empty());
-        auto const& grid = xs_tables_[0]->grids[0];
-        CELER_ASSERT(grid);
-        return grid.x;
-    }();
+    using Energy = units::MevEnergy;
+
+    CollectionBuilder build(&limits);
+    build.reserve(par_ids_.size());
     for (size_type par_idx : range(par_ids_.size()))
     {
-        auto const& phys_vectors = xs_tables_[par_idx]->grids;
-        for (auto const& grid : phys_vectors)
+        auto const& grids = xs_tables_[par_idx]->grids;
+        CELER_ASSERT(!grids.empty());
+        auto const& x = grids.front().x;
+        for (auto const& grid : grids)
         {
-            // Check that the limits are the same for all materials and
-            // particles; otherwise we need to change \c *Msc::is_applicable to
-            // look up the particle and material
+            // The MSC is_applicable methods look up limits by particle only,
+            // so they must be the same for all materials
             CELER_VALIDATE(
                 x[Bound::lo] == grid.x[Bound::lo]
                     && x[Bound::hi] == grid.x[Bound::hi],
-                << "multiple scattering cross section energy limits are "
-                   "inconsistent across particles and/or materials");
+                << "multiple scattering cross section energy limits for "
+                << particles_.id_to_label(par_ids_[par_idx])
+                << " are inconsistent across materials");
         }
+        MscEnergyLimits par_limits;
+        par_limits[Bound::lo] = Energy(std::exp(x[Bound::lo]));
+        par_limits[Bound::hi] = Energy(std::exp(x[Bound::hi]));
+        build.push_back(par_limits);
     }
-    return {Energy(std::exp(x[Bound::lo])), Energy(std::exp(x[Bound::hi]))};
+    CELER_ENSURE(limits.size() == par_ids_.size());
 }
 
 //---------------------------------------------------------------------------//
