@@ -6,12 +6,16 @@
 //---------------------------------------------------------------------------//
 
 #include <algorithm>
+#include <cstdlib>
+#include <fstream>
 #include <iostream>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "corecel/ScopedLogStorer.hh"
+#include "corecel/cont/Range.hh"
 #include "corecel/io/Logger.hh"
 #include "geocel/SurfaceParams.hh"
 #include "celeritas/GeantTestBase.hh"
@@ -384,6 +388,8 @@ TEST_F(InvalidSurfaceImporterTest, errors)
         {"complex_only", "unsupported optical 'REALRINDEX'"},
         {"complex_and_refl", "unsupported optical 'REALRINDEX'"},
         {"complex_and_tra", "unsupported optical 'REALRINDEX'"},
+        {"davis_wrong_model", "only for the Davis model"},
+        {"davis_wrong_type", "expected dielectric_LUTDAVIS"},
     };
 
     auto const& messages = scoped_log.messages();
@@ -404,6 +410,144 @@ TEST_F(InvalidSurfaceImporterTest, errors)
         }
         EXPECT_NE(std::string::npos, iter->find(error)) << *iter;
     }
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Import Davis surfaces, which needs the Geant4 RealSurface data files.
+ *
+ * The test is skipped (before the geometry is loaded) unless the environment
+ * variable \c G4REALSURFACEDATA points to a directory with the data.
+ */
+class DavisSurfaceImporterTest : public SurfaceImporterTest
+{
+  public:
+    std::string_view gdml_basename() const override { return "optical-davis"; }
+
+    void SetUp() override
+    {
+        SurfaceImporterTest::SetUp();
+        char const* dir = std::getenv("G4REALSURFACEDATA");
+        if (!dir || !std::ifstream(std::string(dir) + "/Polished_LUT.z"))
+        {
+            GTEST_SKIP() << "Geant4 RealSurface data is not available "
+                            "(G4REALSURFACEDATA)";
+        }
+    }
+};
+
+TEST_F(DavisSurfaceImporterTest, import)
+{
+    // The geometry and data are loaded once per process, by this first call
+    auto const& surfaces = this->imported_data().optical_physics.surfaces;
+    auto const& interaction = surfaces.interaction;
+    ASSERT_EQ(2, interaction.lookup_table.size());
+
+    // Each Davis surface is also covered by the other surface sub-steps
+    EXPECT_EQ(interaction.lookup_table.size() + 1,
+              surfaces.roughness.polished.size());
+    EXPECT_EQ(interaction.lookup_table.size() + 1,
+              surfaces.reflectivity.fresnel.size());
+    EXPECT_TRUE(interaction.dielectric.size() == 1);
+
+    // Both surfaces share the one table of their finish
+    ASSERT_EQ(1, interaction.lookup_tables.size());
+    for (auto const& [surf, lut] : interaction.lookup_table)
+    {
+        EXPECT_TRUE(lut);
+        EXPECT_EQ(0, lut.table.get());
+        ASSERT_TRUE(lut.efficiency);
+        EXPECT_VEC_SOFT_EQ((std::vector<double>{0.5, 0.5}), lut.efficiency.y);
+    }
+
+    auto const& polished = interaction.lookup_tables.front();
+    ASSERT_TRUE(polished);
+    EXPECT_EQ("Polished_LUT", polished.label);
+    EXPECT_EQ(91, polished.incident_polar_grid.size);
+    EXPECT_EQ(90, polished.incident_polar_grid.num_bins());
+    EXPECT_SOFT_EQ(0.0, polished.incident_polar_grid.bounds[Bound::lo].value());
+    EXPECT_SOFT_EQ(0.25,
+                   polished.incident_polar_grid.bounds[Bound::hi].value());
+    ASSERT_EQ(90, polished.reflectivity.size());
+    ASSERT_EQ(90, polished.reflection.size());
+    ASSERT_EQ(90, polished.transmission.size());
+    for (auto r : polished.reflectivity)
+    {
+        EXPECT_GE(r, 0);
+        EXPECT_LE(r, 1);
+    }
+    EXPECT_TRUE(polished.has_transmission());
+    EXPECT_SOFT_NEAR(0.087875, polished.reflectivity[0], 1e-6);
+    EXPECT_SOFT_NEAR(0.082768, polished.reflectivity[1], 1e-6);
+    EXPECT_SOFT_NEAR(0.083924, polished.reflectivity[2], 1e-6);
+
+    // Padding is removed; entry 87 uses data block 89
+    EXPECT_EQ(16872, polished.reflection[0].size());
+    EXPECT_EQ(15760, polished.reflection[1].size());
+    EXPECT_EQ(20000, polished.reflection[40].size());
+    EXPECT_EQ(11000, polished.reflection[87].size());
+    EXPECT_EQ(11000, polished.reflection[89].size());
+    EXPECT_EQ(20000, polished.transmission[0].size());
+    // Empty transmission blocks are filled from lower angles
+    EXPECT_FALSE(polished.transmission[40].empty());
+}
+
+//---------------------------------------------------------------------------//
+// A second finish, in its own geometry: Geant4 takes seconds to read the table
+// files of each optical surface
+class DavisDetectorSurfaceImporterTest : public DavisSurfaceImporterTest
+{
+  public:
+    std::string_view gdml_basename() const override
+    {
+        return "optical-davis-detector";
+    }
+};
+
+TEST_F(DavisDetectorSurfaceImporterTest, import)
+{
+    auto const& interaction
+        = this->imported_data().optical_physics.surfaces.interaction;
+    ASSERT_EQ(1, interaction.lookup_table.size());
+    auto const& lut = interaction.lookup_table.begin()->second;
+    EXPECT_TRUE(lut);
+    EXPECT_EQ(0, lut.table.get());
+    EXPECT_FALSE(lut.efficiency);
+
+    ASSERT_EQ(1, interaction.lookup_tables.size());
+    auto const& detector = interaction.lookup_tables.front();
+    ASSERT_TRUE(detector);
+    EXPECT_EQ("Detector_LUT", detector.label);
+    EXPECT_EQ(91, detector.incident_polar_grid.size);
+    EXPECT_EQ(90, detector.reflection.size());
+    EXPECT_FALSE(detector.has_transmission());
+    EXPECT_TRUE(detector.transmission.empty());
+}
+
+//---------------------------------------------------------------------------//
+// A Davis surface with a REFLECTIVITY property (which the model would ignore)
+// is a user error
+class InvalidDavisSurfaceImporterTest : public DavisSurfaceImporterTest
+{
+  public:
+    std::string_view gdml_basename() const override
+    {
+        return "invalid-optical-davis";
+    }
+};
+
+TEST_F(InvalidDavisSurfaceImporterTest, reflectivity)
+{
+    ScopedLogStorer scoped_log{&celeritas::self_logger(), LogLevel::critical};
+    EXPECT_THROW(this->imported_data(), RuntimeError);
+
+    auto const& messages = scoped_log.messages();
+    ASSERT_EQ(1, messages.size()) << scoped_log;
+    EXPECT_NE(std::string::npos, messages.front().find("'REFLECTIVITY'"))
+        << messages.front();
+    EXPECT_NE(std::string::npos,
+              messages.front().find("davis_with_reflectivity"))
+        << messages.front();
 }
 
 //---------------------------------------------------------------------------//
