@@ -182,6 +182,9 @@ latex_elements = {
 \usepackage{threeparttable}
 \usepackage{tocloft}
 \usepackage{etoolbox}
+% Escape unicode
+\usepackage{newunicodechar}
+\newunicodechar{🤖}{\texttt{:robot:}}
 % Reset styles changed by sphinx.sty
 \usepackage{ornltm-style}
 \usepackage{ornltm-extract}
