@@ -15,6 +15,7 @@ set(PUBLIC_DEPS
   Celeritas::BuildFlags
   Celeritas::corecel
   Celeritas::geocel
+  Celeritas::ExtStdFilesystem
 )
 
 # Core data has transient includes
@@ -293,6 +294,7 @@ if(CELERITAS_USE_Geant4)
     PRIVATE
       Celeritas::BuildFlags
       Celeritas::geocel
+      Celeritas::ExtStdFilesystem
       ${_core_geo_deps} # needed by GeantSd and related
       XercesC::XercesC
       nlohmann_json::nlohmann_json
