@@ -106,6 +106,10 @@ CELER_SCRATCHDIR=/scratch/celeritas
 export CELER_APPTAINER_FWD=${CELER_SCRATCHDIR},/auto/projects/celeritas/spack-cache
 
 
+if [ -n "$CELER_SPACK_ENV" ]; then
+  celerlog info "Skipping spack setup in excl scratch: CELER_SPACK_ENV=$CELER_SPACK_ENV"
+  return 0
+fi
 CELER_SPACK_ENV="celeritas-${SYSTEM_NAME:-excl}-scratch"
 CELER_SPACK_VIEW=${CELER_SCRATCHDIR}/view
 if ! [ -d "${CELER_SPACK_VIEW}" ]; then
