@@ -182,6 +182,7 @@ latex_elements = {
 \usepackage{threeparttable}
 \usepackage{tocloft}
 \usepackage{etoolbox}
+\fvset{fontsize=\fontsize{9pt}{11pt}\selectfont}
 % Escape unicode
 \usepackage{newunicodechar}
 \newunicodechar{🤖}{\texttt{:robot:}}
