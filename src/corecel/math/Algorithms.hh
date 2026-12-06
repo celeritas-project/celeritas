@@ -127,7 +127,7 @@ struct Identity
     template<class T>
     CELER_CONSTEXPR_FUNCTION T&& operator()(T&& value) const noexcept
     {
-        return std::forward<T>(value);
+        return ::celeritas::forward<T>(value);
     }
 };
 
