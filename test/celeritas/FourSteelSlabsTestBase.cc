@@ -2,14 +2,16 @@
 // Copyright Celeritas contributors: see top-level COPYRIGHT file for details
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
-//! \file celeritas/RootTestBase.cc
+//! \file celeritas/FourSteelSlabsTestBase.cc
 //---------------------------------------------------------------------------//
-#include "RootTestBase.hh"
+#include "FourSteelSlabsTestBase.hh"
 
-#include "celeritas/ext/RootImporter.hh"
-#include "celeritas/ext/ScopedRootErrorHandler.hh"
+#include <typeinfo>
+
+#include "celeritas/io/ImportData.hh"
 #include "celeritas/setup/Import.hh"
 
+#include "FourSteelSlabsData.hh"
 #include "PersistentSP.hh"
 
 namespace celeritas
@@ -18,29 +20,25 @@ namespace test
 {
 //---------------------------------------------------------------------------//
 /*!
- * Lazily load ROOT data.
+ * Lazily build the hardcoded data.
  */
-auto RootTestBase::imported_data() const -> ImportData const&
+auto FourSteelSlabsTestBase::imported_data() const -> ImportData const&
 {
-    static PersistentSP<ImportData const> pid{"import data"};
+    static PersistentSP<ImportData const> pid{"four steel slabs data"};
 
-    std::string const basename{this->gdml_basename()};
-    pid.lazy_update(basename, [&] {
-        ScopedRootErrorHandler scoped_root_error;
+    // Get filename based on unit test name
+    ::testing::TestInfo const* const test_info
+        = ::testing::UnitTest::GetInstance()->current_test_info();
+    CELER_ASSERT(test_info);
 
-        std::string root_inp = this->test_data_path(
-            "celeritas", std::string{basename} + ".root");
-
-        RootImporter import_root(root_inp.c_str());
-        auto result = import_root();
-
-        // Raise an exception if non-fatal errors were encountered
-        scoped_root_error.throw_if_errors();
+    // The cache key is the test suite name, since fixups may differ
+    pid.lazy_update(test_info->name(), [&] {
+        auto result = four_steel_slabs_import_data();
 
         // Delete unwanted data that could cause physics readers to try to load
         this->fixup_data(result);
 
-        // Assume the ROOT file didn't include file-based data
+        // The hardcoded data omit file-based data
         setup::physics_from(inp::PhysicsFromGeantFiles{}, result);
 
         return std::make_shared<ImportData>(std::move(result));

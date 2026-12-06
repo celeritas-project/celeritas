@@ -10,7 +10,7 @@
 
 #include "corecel/data/StateDataStore.hh"
 #include "corecel/random/DiagnosticRngEngine.hh"
-#include "celeritas/RootTestBase.hh"
+#include "celeritas/FourSteelSlabsTestBase.hh"
 #include "celeritas/geo/CoreGeoTrackView.hh"
 #include "celeritas/geo/GeoData.hh"
 #include "celeritas/grid/RangeCalculator.hh"
@@ -31,7 +31,7 @@ namespace test
 /*!
  * Test harness base class for multiple scattering models.
  */
-class MscTestBase : public RootTestBase
+class MscTestBase : public FourSteelSlabsTestBase
 {
   public:
     //!@{
@@ -46,11 +46,6 @@ class MscTestBase : public RootTestBase
     MscTestBase();
     virtual ~MscTestBase();
     //!@}
-
-    std::string_view gdml_basename() const final { return "four-steel-slabs"; }
-
-    SPConstTrackInit build_init() override { CELER_ASSERT_UNREACHABLE(); }
-    SPConstAction build_along_step() override { CELER_ASSERT_UNREACHABLE(); }
 
     //! Get random number generator with clean counter
     RandomEngine& rng()

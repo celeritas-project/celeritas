@@ -22,7 +22,7 @@ namespace test
 /*!
  * Set up Celeritas tests using imported data.
  *
- * This is an implementation detail of GeantTestBase and RootTestBase.
+ * This is an implementation detail of GeantTestBase and FourSteelSlabsTestBase.
  */
 class ImportedDataTestBase : virtual public GlobalTestBase
 {
