@@ -55,6 +55,11 @@ class CoulombScatteringTest : public InteractorHostTestBase
              units::MevMass{938.28},
              ElementaryCharge{1},
              stable_decay_constant},
+            {"anti_proton",
+             pdg::anti_proton(),
+             units::MevMass{938.28},
+             ElementaryCharge{-1},
+             stable_decay_constant},
         };
         this->set_particle_params(std::move(par_inp));
 
@@ -117,6 +122,7 @@ class CoulombScatteringTest : public InteractorHostTestBase
         input.cutoffs.insert({pdg::electron(), material_cutoffs});
         input.cutoffs.insert({pdg::positron(), material_cutoffs});
         input.cutoffs.insert({pdg::proton(), material_cutoffs});
+        input.cutoffs.insert({pdg::anti_proton(), material_cutoffs});
         this->set_cutoff_params(input);
 
         // Set incident particle to be an electron at 200 MeV
@@ -594,7 +600,7 @@ TEST_F(CoulombScatteringTest, distribution)
     std::vector<real_type> avg_angles;
     std::vector<real_type> avg_engine_samples;
 
-    for (auto pdg : {pdg::electron(), pdg::positron()})
+    for (auto pdg : {pdg::electron(), pdg::positron(), pdg::proton()})
     {
         for (real_type energy : {1, 50, 100, 200, 1000, 13000})
         {
@@ -643,8 +649,20 @@ TEST_F(CoulombScatteringTest, distribution)
         0.999999978902978,
         0.999999999271879,
         0.999999999996316,
+        0.99998540696551,
+        0.99999997404595,
+        0.99999998634415,
+        0.99999999703221,
+        0.9999999996197,
+        0.99999999999428,
     };
     static double const expected_avg_engine_samples[] = {
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
         6,
         6,
         6,
@@ -660,6 +678,74 @@ TEST_F(CoulombScatteringTest, distribution)
     };
     EXPECT_VEC_SOFT_EQ(expected_avg_angles, avg_angles);
     EXPECT_VEC_SOFT_EQ(expected_avg_engine_samples, avg_engine_samples);
+}
+
+TEST_F(CoulombScatteringTest, heavy_rejection)
+{
+    // Disable the form factor so only the spin correction rejects samples
+    auto wentzel = this->make_wentzel_params(NuclearFormFactorType::none);
+
+    auto const material = this->material_track().material_record();
+    IsotopeView const isotope
+        = material.element_record(elcomp_id_).isotope_record(isocomp_id_);
+    MevEnergy const cutoff
+        = this->cutoff_params()->get(mat_id_).energy(ParticleId{0});
+
+    // Expected acceptance from integrating min(1, R) over the (screened
+    // Rutherford) proposal distribution for cos(theta) in [-1, 0.5], where R
+    // is the heavy-particle correction in calc_spin_correction. The
+    // second-order Coulomb term is repulsive for protons, so R ranges from
+    // about 0.80 to 0.88 and samples are only rejected. It's attractive for
+    // antiprotons, so R reaches about 1.02 near 60 degrees, where the
+    // acceptance saturates.
+    struct Case
+    {
+        PDGNumber pdg;
+        real_type expected_acceptance;
+    };
+    for (Case const& c :
+         {Case{pdg::proton(), 0.8511}, Case{pdg::anti_proton(), 0.9623}})
+    {
+        SCOPED_TRACE(c.pdg.get());
+        this->set_inc_particle(c.pdg, MevEnergy{100});
+        WentzelHelper helper(this->particle_track(),
+                             material,
+                             isotope.atomic_number(),
+                             wentzel->host_ref(),
+                             model_->host_ref().ids,
+                             cutoff);
+        EXPECT_EQ(1, helper.mott_factor());
+
+        // Sample only large angles, where scattering off electrons is
+        // kinematically forbidden, so every sample is off the nucleus
+        real_type const cos_thetamin = 0.5;
+        real_type const cos_thetamax = -1;
+        EXPECT_EQ(0, helper.calc_xs_electron(cos_thetamin, cos_thetamax));
+        WentzelDistribution sample_angle(wentzel->host_ref(),
+                                         helper,
+                                         this->particle_track(),
+                                         isotope,
+                                         el_id_,
+                                         cos_thetamin,
+                                         cos_thetamax);
+
+        // Rejected samples have no change in direction
+        RandomEngine& rng = this->rng();
+        int const num_samples = 100000;
+        int num_accepted = 0;
+        for ([[maybe_unused]] int i : range(num_samples))
+        {
+            real_type cos_theta = sample_angle(rng);
+            if (cos_theta != 1)
+            {
+                EXPECT_LE(cos_theta, cos_thetamin);
+                ++num_accepted;
+            }
+        }
+        EXPECT_NEAR(c.expected_acceptance,
+                    real_type(num_accepted) / num_samples,
+                    0.003);
+    }
 }
 
 //---------------------------------------------------------------------------//
