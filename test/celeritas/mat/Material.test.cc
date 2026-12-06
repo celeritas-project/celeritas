@@ -11,9 +11,8 @@
 
 #include "corecel/data/StateDataStore.hh"
 #include "geocel/UnitUtils.hh"
+#include "celeritas/FourSteelSlabsData.hh"
 #include "celeritas/Quantities.hh"
-#include "celeritas/ext/RootImporter.hh"
-#include "celeritas/ext/ScopedRootErrorHandler.hh"
 #include "celeritas/io/ImportData.hh"
 #include "celeritas/mat/ElementView.hh"
 #include "celeritas/mat/IsotopeView.hh"
@@ -335,16 +334,9 @@ class MaterialParamsImportTest : public Test
 {
 };
 
-TEST_F(MaterialParamsImportTest, TEST_IF_CELERITAS_USE_ROOT(root_materials))
+TEST_F(MaterialParamsImportTest, hardcoded_materials)
 {
-    ImportData data = [this] {
-        ScopedRootErrorHandler scoped_root_error_;
-
-        auto filename
-            = this->test_data_path("celeritas", "four-steel-slabs.root");
-        RootImporter import_from_root(filename.c_str());
-        return import_from_root();
-    }();
+    ImportData const data = four_steel_slabs_import_data();
 
     auto const material_params = MaterialParams::from_import(data);
     ASSERT_TRUE(material_params);
@@ -364,12 +356,12 @@ TEST_F(MaterialParamsImportTest, TEST_IF_CELERITAS_USE_ROOT(root_materials))
 
     EXPECT_EQ(MatterState::solid, mat.matter_state());
     EXPECT_SOFT_EQ(293.15, mat.temperature());  // [K]
-    EXPECT_SOFT_EQ(7.9999999972353661,
+    EXPECT_SOFT_EQ(7.9999987570053,
                    native_value_to<GramCcDensity>(mat.density()).value());
     EXPECT_SOFT_EQ(
-        2.2444320228819809e+24,
+        2.2444323e+24,
         native_value_to<InvCcDensity>(mat.electron_density()).value());
-    EXPECT_SOFT_EQ(8.6993489258991514e+22,
+    EXPECT_SOFT_EQ(8.69935e+22,
                    native_value_to<InvCcDensity>(mat.number_density()).value());
 
     // Test elements by unpacking them

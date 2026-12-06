@@ -6,7 +6,7 @@
  "bremsstrahlung": true,
  "pair_production": true,
  "coulomb": false,
- "msc": "none",
+ "msc": "wentzelvi",
  "decay": false
 },
 "optical": null,

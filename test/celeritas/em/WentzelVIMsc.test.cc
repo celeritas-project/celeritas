@@ -61,56 +61,38 @@ class WentzelVIMscTest : public MscTestBase
     }
 
   protected:
+    struct XsResult
+    {
+        std::vector<real_type> xs;
+        std::vector<real_type> costheta_limit;
+    };
+
+    // Calculate cross sections at several angles for each energy [MeV]
+    XsResult calc_total_xs(PDGNumber pdg, std::vector<real_type> const&);
+
     std::shared_ptr<WentzelVIMscParams const> msc_params_;
     std::shared_ptr<WentzelOKVIParams const> wentzel_params_;
     PhysMatId mat_id_;
 };
 
-//---------------------------------------------------------------------------//
-// TESTS
-//---------------------------------------------------------------------------//
-
-TEST_F(WentzelVIMscTest, params)
-{
-    auto const& data = msc_params_->host_ref();
-    EXPECT_SOFT_EQ(1e2, value_as<MevEnergy>(data.params.low_energy_limit));
-    EXPECT_SOFT_EQ(1e8, value_as<MevEnergy>(data.params.high_energy_limit));
-    EXPECT_EQ(1.25, data.params.single_scattering_factor);
-    EXPECT_EQ(4, data.xs.size());
-
-    auto const& wentzel = wentzel_params_->host_ref();
-    EXPECT_TRUE(wentzel.params.is_combined);
-    EXPECT_SOFT_EQ(0.98877107793604224, wentzel.params.costheta_limit);
-    EXPECT_SOFT_EQ(1, wentzel.params.screening_factor);
-    if (CELERITAS_UNITS == CELERITAS_UNITS_CGS)
-    {
-        EXPECT_SOFT_EQ(19468.968608592968, wentzel.params.a_sq_factor);
-    }
-    EXPECT_EQ(2, wentzel.inv_mass_cbrt_sq.size());
-    EXPECT_SOFT_EQ(9.947409502757395e-1,
-                   wentzel.inv_mass_cbrt_sq[PhysMatId(0)].get());
-    EXPECT_SOFT_EQ(6.8867357655995998e-2,
-                   wentzel.inv_mass_cbrt_sq[PhysMatId(1)].get());
-}
-
-TEST_F(WentzelVIMscTest, TEST_IF_CELERITAS_DOUBLE(total_xs))
+auto WentzelVIMscTest::calc_total_xs(
+    PDGNumber pdg, std::vector<real_type> const& energies) -> XsResult
 {
     auto const& data = msc_params_->host_ref();
     auto const& wentzel = wentzel_params_->host_ref();
 
     MaterialView material = this->material()->get(mat_id_);
 
-    std::vector<real_type> xs;
-    std::vector<real_type> costheta_limit;
-
-    for (real_type energy : {1e2, 1e3, 1e4, 1e6, 1e8})
+    XsResult result;
+    for (real_type energy : energies)
     {
         ParticleTrackView particle
-            = this->make_par_view(pdg::electron(), MevEnergy{energy});
-        MevEnergy cutoff
-            = this->cutoff()->get(mat_id_).energy(particle.particle_id());
+            = this->make_par_view(pdg, MevEnergy{energy});
+        // Like the interactors, always use the electron production cutoff
+        MevEnergy cutoff = this->cutoff()->get(mat_id_).energy(
+            this->particle()->find(pdg::electron()));
 
-        costheta_limit.push_back(
+        result.costheta_limit.push_back(
             1
             - wentzel.params.a_sq_factor * wentzel.inv_mass_cbrt_sq[mat_id_]
                   / value_as<units::MevMomentumSq>(particle.momentum_sq()));
@@ -122,47 +104,84 @@ TEST_F(WentzelVIMscTest, TEST_IF_CELERITAS_DOUBLE(total_xs))
         {
             WentzelMacroXsCalculator calc_xs(
                 particle, material, data, wentzel, cutoff);
-            xs.push_back(to_inv_cm(calc_xs(std::cos(theta))));
+            result.xs.push_back(to_inv_cm(calc_xs(std::cos(theta))));
         }
     }
+    return result;
+}
+
+//---------------------------------------------------------------------------//
+// TESTS
+//---------------------------------------------------------------------------//
+
+TEST_F(WentzelVIMscTest, params)
+{
+    auto const& data = msc_params_->host_ref();
+    EXPECT_SOFT_EQ(1e2, value_as<MevEnergy>(data.params.low_energy_limit));
+    EXPECT_SOFT_EQ(1e8, value_as<MevEnergy>(data.params.high_energy_limit));
+    EXPECT_EQ(1.25, data.params.single_scattering_factor);
+    // Electron, positron, mu-, and mu+ in each of two materials
+    EXPECT_EQ(8, data.xs.size());
+
+    auto const& wentzel = wentzel_params_->host_ref();
+    EXPECT_TRUE(wentzel.params.is_combined);
+    EXPECT_SOFT_EQ(0.98877107793604224, wentzel.params.costheta_limit);
+    EXPECT_SOFT_EQ(1, wentzel.params.screening_factor);
+    if (CELERITAS_UNITS == CELERITAS_UNITS_CGS)
+    {
+        EXPECT_SOFT_EQ(19468.968608592968, wentzel.params.a_sq_factor);
+    }
+    EXPECT_EQ(2, wentzel.inv_mass_cbrt_sq.size());
+    EXPECT_SOFT_EQ(0.99474144548163,
+                   wentzel.inv_mass_cbrt_sq[PhysMatId(0)].get());
+    EXPECT_SOFT_EQ(0.06886737068778,
+                   wentzel.inv_mass_cbrt_sq[PhysMatId(1)].get());
+}
+
+TEST_F(WentzelVIMscTest, TEST_IF_CELERITAS_DOUBLE(total_xs))
+{
+    auto result
+        = this->calc_total_xs(pdg::electron(), {1e2, 1e3, 1e4, 1e6, 1e8});
+    auto const& xs = result.xs;
+    auto const& costheta_limit = result.costheta_limit;
 
     static double const expected_costheta_limit[] = {
-        0.86727876568524,
-        0.99866059244724,
-        0.99998659360589,
+        0.867278740806857,
+        0.998660592194022,
+        0.99998659360335,
         0.99999999865922,
         0.99999999999987,
     };
     static double const expected_xs[] = {
-        91006.493712975,
-        90538.361023805,
-        59996.704866643,
-        1728.032830082,
-        17.052848013023,
-        0.094248036612716,
+        91006.5370438125,
+        90538.4041307439,
+        59996.7333887116,
+        1728.03364993499,
+        17.0528568795061,
+        0.0942480812813557,
         0,
-        90817.17035679,
-        60099.84698232,
-        1743.5607359136,
-        17.277463624995,
-        0.1648116866444,
-        0,
-        0,
-        90797.843158111,
-        1745.1255206409,
-        17.293222062587,
-        0.16496768570159,
+        90817.2135649348,
+        60099.8755718364,
+        1743.56156584248,
+        17.277472628459,
+        0.164811766227272,
         0,
         0,
-        0,
-        90795.712682346,
-        0.16498499439764,
+        90797.8863536697,
+        1745.12635159346,
+        17.2932310804339,
+        0.164967765386353,
         0,
         0,
         0,
+        90795.7558757252,
+        0.164985073942736,
         0,
         0,
-        90795.888575989,
+        0,
+        0,
+        0,
+        90795.9317694474,
         0,
         0,
         0,
@@ -172,6 +191,42 @@ TEST_F(WentzelVIMscTest, TEST_IF_CELERITAS_DOUBLE(total_xs))
     };
     EXPECT_VEC_SOFT_EQ(expected_costheta_limit, costheta_limit);
     EXPECT_VEC_SOFT_EQ(expected_xs, xs);
+}
+
+TEST_F(WentzelVIMscTest, TEST_IF_CELERITAS_DOUBLE(total_xs_muon))
+{
+    auto result = this->calc_total_xs(pdg::mu_minus(), {1e2, 1e4, 1e6});
+
+    static double const expected_costheta_limit[] = {
+        0.95693197015005,
+        0.999986869697519,
+        0.99999999865951,
+    };
+    static double const expected_xs[] = {
+        69298.5470604783,
+        68604.2147146692,
+        34444.1198351694,
+        677.638973824732,
+        6.56451156365881,
+        0.0366358709434904,
+        0,
+        52951.5673209586,
+        1493.43950762205,
+        14.9251932823246,
+        0.142362377252982,
+        0,
+        0,
+        0,
+        52946.3931491431,
+        0.14544195291329,
+        0,
+        0,
+        0,
+        0,
+        0,
+    };
+    EXPECT_VEC_SOFT_EQ(expected_costheta_limit, result.costheta_limit);
+    EXPECT_VEC_SOFT_EQ(expected_xs, result.xs);
 }
 
 //---------------------------------------------------------------------------//
