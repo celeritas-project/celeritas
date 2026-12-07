@@ -14,6 +14,7 @@
 
 #include "corecel/Config.hh"
 
+#include "corecel/Macros.hh"
 #include "corecel/OpaqueId.hh"
 #include "corecel/Types.hh"
 
@@ -101,19 +102,23 @@ using VgVolumeInstanceId = OpaqueId<struct VecgeomPlacedVolume_,
 //---------------------------------------------------------------------------//
 
 #if CELERITAS_VECGEOM_VERSION >= 0x020300
+//! Convert a Celeritas memory space to the VecGeom one
+CELER_CONSTEXPR_FUNCTION vecgeom::MemSpace to_vgmemspace(MemSpace m)
+{
+    static_assert(static_cast<int>(vecgeom::MemSpace::host)
+                      == static_cast<int>(MemSpace::host)
+                  && static_cast<int>(vecgeom::MemSpace::device)
+                         == static_cast<int>(MemSpace::device));
+    return static_cast<vecgeom::MemSpace>(m);
+}
+
 // Since VecGeom 2.3 the volume classes are templates on the memory space and
 // vectors have the same type on host and device
 template<MemSpace M>
-using VgLogicalVolume
-    = MemSpaceCond_t<M,
-                     vecgeom::LogicalVolumeT<vecgeom::MemSpace::host>,
-                     vecgeom::LogicalVolumeT<vecgeom::MemSpace::device>>;
+using VgLogicalVolume = vecgeom::LogicalVolumeT<to_vgmemspace(M)>;
 
 template<MemSpace M>
-using VgPlacedVolume
-    = MemSpaceCond_t<M,
-                     vecgeom::VPlacedVolumeT<vecgeom::MemSpace::host>,
-                     vecgeom::VPlacedVolumeT<vecgeom::MemSpace::device>>;
+using VgPlacedVolume = vecgeom::VPlacedVolumeT<to_vgmemspace(M)>;
 
 template<class T, MemSpace M>
 using VgVector3 = vecgeom::Vector3D<T>;

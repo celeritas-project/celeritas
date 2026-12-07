@@ -16,15 +16,12 @@
 
 #include "VecgeomTypes.hh"
 
-#if CELERITAS_VECGEOM_VERSION >= 0x020000 && defined(VECGEOM_ENABLE_CUDA)
-// IWYU errors from navindex/tuple
+#if CELERITAS_VECGEOM_VERSION >= 0x020200 \
+    && CELERITAS_VECGEOM_VERSION < 0x020300 && defined(VECGEOM_ENABLE_CUDA)
+// IWYU errors from navindex/tuple before VecGeom 2.3
 #    include <VecGeom/base/Cuda.h>
 #    include <VecGeom/base/Global.h>
-#    if CELERITAS_VECGEOM_VERSION >= 0x020300
-#        include <VecGeom/management/DeviceManager.h>
-#    else
-#        include <VecGeom/management/CudaManager.h>
-#    endif
+#    include <VecGeom/management/CudaManager.h>
 #endif
 
 #if CELER_VGNAV == CELER_VGNAV_PATH
