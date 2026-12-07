@@ -71,8 +71,10 @@ void copy_steps(
     detail::assign_field(&(output->FIELD), state.data.FIELD, is_selected, size)
 
     DS_ASSIGN(track_id);
+    DS_ASSIGN(particle_id);
     DS_ASSIGN(energy);
     DS_ASSIGN(time);
+    DS_ASSIGN(weight);
     DS_ASSIGN(pos);
     DS_ASSIGN(dir);
 

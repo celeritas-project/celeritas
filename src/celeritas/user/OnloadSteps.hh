@@ -41,11 +41,13 @@ struct OnloadStepOutput
 
     //// DATA ////
 
-    // Track and detector IDs are always set
+    // Track ID is always set
     PinnedVec<TrackId> track_id;
+    PinnedVec<ParticleId> particle_id;
 
     PinnedVec<Energy> energy;
     PinnedVec<real_type> time;
+    PinnedVec<real_type> weight;
     PinnedVec<Real3> pos;
     PinnedVec<Real3> dir;
 
