@@ -121,9 +121,8 @@
       }
     },
     {
-      "name": "release-orange-nodevice",
-      "displayName": "Build with full optimizations (ORANGE, no device, no OpenMP)",
-      "inherits": [".orange", ".base", ".release"],
+      "name": ".nodevice",
+      "hidden": true,
       "cacheVariables": {
         "CELERITAS_USE_LArSoft": {
           "type": "BOOL",
@@ -145,9 +144,8 @@
       }
     },
     {
-      "name": "release-orange-nodevice-minimal",
-      "displayName": "Minimal build without Geant4 or ROOT (ORANGE, no device)",
-      "inherits": ["release-orange-nodevice"],
+      "name": ".minimal",
+      "hidden": true,
       "cacheVariables": {
         "CELERITAS_USE_Geant4": {
           "type": "BOOL",
@@ -158,6 +156,36 @@
           "value": "OFF"
         }
       }
+    },
+    {
+      "name": "release-orange-nodevice",
+      "displayName": "Build with full optimizations (ORANGE, no device, no OpenMP)",
+      "inherits": [".nodevice", ".orange", ".base", ".release"]
+    },
+    {
+      "name": "release-orange-nodevice-minimal",
+      "displayName": "Minimal build without Geant4 or ROOT (ORANGE, no device)",
+      "inherits": [".minimal", "release-orange-nodevice"],
+      "cacheVariables": {
+        "CELERITAS_USE_Geant4": {
+          "type": "BOOL",
+          "value": "OFF"
+        },
+        "CELERITAS_USE_ROOT": {
+          "type": "BOOL",
+          "value": "OFF"
+        }
+      }
+    },
+    {
+      "name": "reldeb-orange-nodevice",
+      "displayName": "Build with optimizations and host debugging (ORANGE, no device, no OpenMP)",
+      "inherits": [".nodevice", ".orange", ".base", ".reldeb"]
+    },
+    {
+      "name": "reldeb-orange-nodevice-minimal",
+      "displayName": "Minimal build without Geant4 or ROOT, with host debugging (ORANGE, no device)",
+      "inherits": [".minimal", "reldeb-orange-nodevice"]
     },
     {
       "name": "reldeb-orange",
@@ -263,6 +291,16 @@
       "name": "debug-orange-float",
       "configurePreset": "debug-orange-float",
       "inherits": ".base"
+    },
+    {
+      "name": "reldeb-orange-nodevice",
+      "configurePreset": "reldeb-orange-nodevice",
+      "inherits": ".base"
+    },
+    {
+      "name": "reldeb-orange-nodevice-minimal",
+      "configurePreset": "reldeb-orange-nodevice-minimal",
+      "inherits": ".base"
     }
   ],
   "testPresets": [
@@ -311,6 +349,26 @@
     {
       "name": "debug-orange-float",
       "configurePreset": "debug-orange-float",
+      "inherits": ".base"
+    },
+    {
+      "name": "reldeb-orange-nodevice",
+      "configurePreset": "reldeb-orange-nodevice",
+      "inherits": ".base"
+    },
+    {
+      "name": "reldeb-orange-nodevice-minimal",
+      "configurePreset": "reldeb-orange-nodevice-minimal",
+      "inherits": ".base"
+    },
+    {
+      "name": "release-orange-nodevice",
+      "configurePreset": "release-orange-nodevice",
+      "inherits": ".base"
+    },
+    {
+      "name": "release-orange-nodevice-minimal",
+      "configurePreset": "release-orange-nodevice-minimal",
       "inherits": ".base"
     }
   ],

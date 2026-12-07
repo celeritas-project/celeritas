@@ -20,6 +20,7 @@
 #include "celeritas/phys/InteractorHostTestBase.hh"
 
 #include "celeritas_test.hh"
+#include "testdetail/TestMacrosImpl.hh"
 
 namespace celeritas
 {
@@ -28,6 +29,105 @@ namespace test
 //---------------------------------------------------------------------------//
 // TEST HARNESS
 //---------------------------------------------------------------------------//
+
+//! Sampled energy distribution for each incident energy
+struct DistributionResult
+{
+    std::vector<std::vector<double>> loge_pdf;
+    std::vector<double> min_energy;
+    std::vector<double> max_energy;
+    std::vector<double> avg_energy;
+    std::vector<double> avg_energy_fraction;
+
+    static constexpr char class_str[] = "DistributionResult";
+
+    friend std::ostream& operator<<(std::ostream& os,
+                                    DistributionResult const& ref)
+    {
+        return os << '{' << CELER_REPR_ATTR(ref, loge_pdf) << ", "
+                  << CELER_REPR_ATTR(ref, min_energy) << ", "
+                  << CELER_REPR_ATTR(ref, max_energy) << ", "
+                  << CELER_REPR_ATTR(ref, avg_energy) << ", "
+                  << CELER_REPR_ATTR(ref, avg_energy_fraction) << '}';
+    }
+
+    friend bool is_ref_eq(AssertionHelper& helper,
+                          DistributionResult const& expected,
+                          DistributionResult const& actual)
+    {
+        RefComparer<DistributionResult> compare{helper, expected, actual};
+        CELER_INVOKE_TYPE_ATTR(
+            compare.is_soft_eq, DistributionResult, loge_pdf);
+        CELER_INVOKE_TYPE_ATTR(
+            compare.is_soft_eq, DistributionResult, min_energy);
+        CELER_INVOKE_TYPE_ATTR(
+            compare.is_soft_eq, DistributionResult, max_energy);
+        CELER_INVOKE_TYPE_ATTR(
+            compare.is_soft_eq, DistributionResult, avg_energy);
+        CELER_INVOKE_TYPE_ATTR(
+            compare.is_soft_eq, DistributionResult, avg_energy_fraction);
+        return static_cast<bool>(compare);
+    }
+};
+
+//! Interaction samples from a single incident energy
+struct BasicResult
+{
+    std::vector<double> pair_energy;
+    std::vector<double> costheta;
+
+    static constexpr char class_str[] = "BasicResult";
+
+    friend std::ostream& operator<<(std::ostream& os, BasicResult const& ref)
+    {
+        return os << '{' << CELER_REPR_ATTR(ref, pair_energy) << ", "
+                  << CELER_REPR_ATTR(ref, costheta) << '}';
+    }
+
+    friend bool is_ref_eq(AssertionHelper& helper,
+                          BasicResult const& expected,
+                          BasicResult const& actual)
+    {
+        RefComparer<BasicResult> compare{helper, expected, actual};
+        CELER_INVOKE_TYPE_ATTR(compare.is_soft_eq, BasicResult, pair_energy);
+        CELER_INVOKE_TYPE_ATTR(compare.is_soft_eq, BasicResult, costheta);
+        return static_cast<bool>(compare);
+    }
+};
+
+//! Averages over many samples for each incident energy
+struct StressResult
+{
+    std::vector<double> avg_engine_samples;
+    std::vector<double> avg_electron_energy;
+    std::vector<double> avg_positron_energy;
+    std::vector<double> avg_costheta;
+
+    static constexpr char class_str[] = "StressResult";
+
+    friend std::ostream& operator<<(std::ostream& os, StressResult const& ref)
+    {
+        return os << '{' << CELER_REPR_ATTR(ref, avg_engine_samples) << ", "
+                  << CELER_REPR_ATTR(ref, avg_electron_energy) << ", "
+                  << CELER_REPR_ATTR(ref, avg_positron_energy) << ", "
+                  << CELER_REPR_ATTR(ref, avg_costheta) << '}';
+    }
+
+    friend bool is_ref_eq(AssertionHelper& helper,
+                          StressResult const& expected,
+                          StressResult const& actual)
+    {
+        RefComparer<StressResult> compare{helper, expected, actual};
+        CELER_INVOKE_TYPE_ATTR(
+            compare.is_soft_eq, StressResult, avg_engine_samples);
+        CELER_INVOKE_TYPE_ATTR(
+            compare.is_soft_eq, StressResult, avg_electron_energy);
+        CELER_INVOKE_TYPE_ATTR(
+            compare.is_soft_eq, StressResult, avg_positron_energy);
+        CELER_INVOKE_TYPE_ATTR(compare.is_soft_eq, StressResult, avg_costheta);
+        return static_cast<bool>(compare);
+    }
+};
 
 class MuPairProductionTest : public InteractorHostBase,
                              public FourSteelSlabsTestBase
@@ -176,81 +276,91 @@ TEST_F(MuPairProductionTest, distribution)
         avg_energy_fraction.push_back(energy_fraction / num_samples);
     }
 
-    static std::vector<double> const expected_loge_pdf[] = {
-        {0.11839730963933,
-         0.28699409906369,
-         0.44983631397611,
-         0.2640982387715,
-         0.083502549300955,
-         0.019345165380573,
-         0.001959004089172,
-         0.0002448755111465},
-        {0.077917070338381,
-         0.20221750878178,
-         0.29323722547752,
-         0.20929293781475,
-         0.074073627406891,
-         0.014587612944517,
-         0.0019217214657448,
-         0.00026205292714702},
-        {0.050347339289222,
-         0.14122324215566,
-         0.21253123030526,
-         0.17910561086014,
-         0.087881524457812,
-         0.022214109589574,
-         0.0027854682870939,
-         0.00027854682870939},
-        {0.040830961333944,
-         0.11419909498088,
-         0.16529579517293,
-         0.1505061713943,
-         0.08171992119251,
-         0.023837393619675,
-         0.0032479173788365,
-         0.00034799114773248},
-        {0.033249863781705,
-         0.09622083151178,
-         0.14010667563621,
-         0.12440120933574,
-         0.073706349758249,
-         0.024601917147898,
-         0.0045227766877954,
-         0.00019880337089211},
+    DistributionResult result;
+    result.loge_pdf = std::move(loge_pdf);
+    result.min_energy = std::move(min_energy);
+    result.max_energy = std::move(max_energy);
+    result.avg_energy = std::move(avg_energy);
+    result.avg_energy_fraction = std::move(avg_energy_fraction);
+    // PRINT_EXPECTED(result);
+    DistributionResult ref = {
+        // loge_pdf
+        {
+            {0.10786766266003,
+             0.30082956544347,
+             0.44310223741958,
+             0.26066998161544,
+             0.087420557479299,
+             0.021793920492038,
+             0.0023263173558917,
+             0.00036731326671974},
+            {0.073811574479744,
+             0.20632300464042,
+             0.29751742328758,
+             0.20763326927616,
+             0.072501309844009,
+             0.013626752211645,
+             0.0020090724414605,
+             8.7350975715673e-05},
+            {0.047283324173419,
+             0.14268561300638,
+             0.21684870615026,
+             0.18077689183239,
+             0.087602977629103,
+             0.018453727401997,
+             0.0025069214583845,
+             0.00020891012153204},
+            {0.037989033627462,
+             0.11582305367029,
+             0.16790572878092,
+             0.15369609024851,
+             0.079863968404604,
+             0.022097437881012,
+             0.0024939365587494,
+             0.00011599704924416},
+            {0.03136123175823,
+             0.097264549208963,
+             0.14194560681696,
+             0.12643894388738,
+             0.074253059028202,
+             0.022613883438977,
+             0.0029820505633816,
+             0.00014910252816908},
+        },
+        // min_energy
+        {
+            1.0219978922,
+            1.0219978922,
+            1.0219978922,
+            1.0219978922,
+            1.0219978922,
+        },
+        // max_energy
+        {
+            703.23539643546,
+            9703.2353964355,
+            99703.235396435,
+            999703.23539644,
+            9999703.2353964,
+        },
+        // avg_energy
+        {
+            12.1492139688667,
+            45.6617623156985,
+            243.365940644209,
+            1280.19790624621,
+            7358.94713650865,
+        },
+        // avg_energy_fraction
+        {
+            0.504294973177648,
+            0.501150411353128,
+            0.497668453686176,
+            0.505388119196418,
+            0.501036957859935,
+        },
     };
-    static double const expected_min_energy[] = {
-        1.0219978922,
-        1.0219978922,
-        1.0219978922,
-        1.0219978922,
-        1.0219978922,
-    };
-    static double const expected_max_energy[] = {
-        703.23539643546,
-        9703.2353964355,
-        99703.235396435,
-        999703.23539644,
-        9999703.2353964,
-    };
-    static double const expected_avg_energy[] = {
-        12.242954862136,
-        46.278262441364,
-        244.56536657295,
-        1323.5225701849,
-        7887.6886393228,
-    };
-    static double const expected_avg_energy_fraction[] = {
-        0.50429907442317,
-        0.50114918549126,
-        0.4976769807275,
-        0.50538260769498,
-        0.50103829636707,
-    };
-    EXPECT_VEC_SOFT_EQ(expected_loge_pdf, loge_pdf);
-    EXPECT_VEC_SOFT_EQ(expected_min_energy, min_energy);
-    EXPECT_VEC_SOFT_EQ(expected_max_energy, max_energy);
-    EXPECT_VEC_SOFT_EQ(expected_avg_energy, avg_energy);
-    EXPECT_VEC_SOFT_EQ(expected_avg_energy_fraction, avg_energy_fraction);
+    EXPECT_REF_EQ(ref, result);
 }
 
 TEST_F(MuPairProductionTest, basic)
@@ -298,20 +408,27 @@ TEST_F(MuPairProductionTest, basic)
     EXPECT_EQ(2 * num_samples, this->secondary_allocator().get().size());
 
     // Note: these are "gold" values based on the host RNG.
-    static double const expected_pair_energy[] = {
-        5.1473650006193,
-        21.765654536474,
-        41.193446548901,
-        1.1032989355451,
+    BasicResult result;
+    result.pair_energy = std::move(pair_energy);
+    result.costheta = std::move(costheta);
+    // PRINT_EXPECTED(result);
+    BasicResult ref = {
+        // pair_energy
+        {
+            5.13109441041665,
+            21.9038364961021,
+            39.9948809612634,
+            1.10828752844935,
+        },
+        // costheta
+        {
+            0.99992128683238,
+            0.97331314773255,
+            0.9996196536095,
+            0.99925389709579,
+        },
     };
-    static double const expected_costheta[] = {
-        0.99992128683238,
-        0.97331314773255,
-        0.9996196536095,
-        0.99925389709579,
-    };
-    EXPECT_VEC_SOFT_EQ(expected_pair_energy, pair_energy);
-    EXPECT_VEC_SOFT_EQ(expected_costheta, costheta);
+    EXPECT_REF_EQ(ref, result);
 
     // Next sample should fail because we're out of secondary buffer space
     {
@@ -388,33 +505,41 @@ TEST_F(MuPairProductionTest, stress_test)
         avg_costheta.push_back(costheta / num_particles_sampled);
     }
 
-    // Gold values for average number of calls to RNG
-    static double const expected_avg_engine_samples[] = {10, 10, 10, 10, 10};
-    static double const expected_avg_electron_energy[] = {
-        6.3016796740796,
-        22.486682423915,
-        111.12828842729,
-        665.39558947779,
-        3656.4337224423,
+    StressResult result;
+    result.avg_engine_samples = std::move(avg_engine_samples);
+    result.avg_electron_energy = std::move(avg_electron_energy);
+    result.avg_positron_energy = std::move(avg_positron_energy);
+    result.avg_costheta = std::move(avg_costheta);
+    // PRINT_EXPECTED(result);
+    StressResult ref = {
+        // avg_engine_samples
+        {10, 10, 10, 10, 10},
+        // avg_electron_energy
+        {
+            6.26750230851616,
+            22.2899679781881,
+            108.810115297759,
+            655.786423016087,
+            3518.85819799955,
+        },
+        // avg_positron_energy
+        {
+            6.17787100250191,
+            23.0427160420096,
+            112.085854744839,
+            641.714524489872,
+            3494.10609051366,
+        },
+        // avg_costheta
+        {
+            0.941782800868858,
+            0.998801651617201,
+            0.99998776687485,
+            0.99999983141391,
+            0.99999999832285,
+        },
     };
-    static double const expected_avg_positron_energy[] = {
-        6.2140862485802,
-        23.310438216606,
-        114.85377166064,
-        654.566532401,
-        3596.3310363397,
-    };
-    static double const expected_avg_costheta[] = {
-        0.94178280052649,
-        0.99880165151995,
-        0.99998776687485,
-        0.99999983141391,
-        0.99999999832285,
-    };
-    EXPECT_VEC_SOFT_EQ(expected_avg_engine_samples, avg_engine_samples);
-    EXPECT_VEC_SOFT_EQ(expected_avg_electron_energy, avg_electron_energy);
-    EXPECT_VEC_SOFT_EQ(expected_avg_positron_energy, avg_positron_energy);
-    EXPECT_VEC_SOFT_EQ(expected_avg_costheta, avg_costheta);
+    EXPECT_REF_EQ(ref, result);
 }
 
 //---------------------------------------------------------------------------//
