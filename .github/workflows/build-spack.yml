@@ -108,15 +108,6 @@ jobs:
 
       ### TEST ###
 
-      - name: Regenerate ROOT test data
-        if: >-
-          ${{
-            matrix.geant == '11.3'
-            && matrix.special != 'static'
-          }}
-        working-directory: build
-        run: |
-          ninja -v -k0 update-root-test-data
       - name: Run tests
         id: test
         if: ${{matrix.special != 'static'}} # static disables tests due to build size

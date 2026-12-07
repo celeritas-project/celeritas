@@ -174,6 +174,14 @@ if(CELERITAS_USE_CUDA)
   target_link_libraries(ExtThrust INTERFACE ${CMAKE_DL_LIBS})
 endif()
 
+# GCC 8's libstdc++ needs an explicit -lstdc++fs to link std::filesystem
+# (GCC 9 and later include it in libstdc++); otherwise this target is a no-op
+celeritas_add_interface_library(ExtStdFilesystem)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU"
+    AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 9)
+  target_link_libraries(ExtStdFilesystem INTERFACE stdc++fs)
+endif()
+
 celeritas_add_interface_library(ExtGeant4Geo)
 if(CELERITAS_USE_Geant4)
   celeritas_get_g4libs(_cg4_libs geometry)
