@@ -20,7 +20,6 @@
 #include "celeritas/user/OnloadSteps.hh"
 
 #include "StepTransfer.hh"
-#include "TouchableUpdaterInterface.hh"
 #include "../GeantTrackReconstruction.hh"
 
 class G4ParticleDefinition;
@@ -112,9 +111,6 @@ class OnloadProcessor
 
     //! Track reconstruction for step processing
     std::shared_ptr<GeantTrackReconstruction> track_reconstruction_;
-
-    //! Navigator for finding points
-    std::unique_ptr<TouchableUpdaterInterface> update_touchable_;
 
     //! Accumulated number of steps
     size_type num_steps_{0};
