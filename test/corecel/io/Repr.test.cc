@@ -140,7 +140,7 @@ TEST(ReprTest, container)
     EXPECT_EQ("{{1, 2}, {3, 4}}",
               repr_to_string(std::vector<std::vector<int>>{{1, 2}, {3, 4}}));
     EXPECT_EQ("{1,2}", repr_to_string(std::pair<int, int>{1, 2}));
-    EXPECT_EQ("{1, 0, 1}",
+    EXPECT_EQ("{true, false, true}",
               repr_to_string(std::vector<bool>{true, false, true}));
     EXPECT_EQ("{hidden{42}, hidden{17}}",
               repr_to_string(std::vector<HiddenFriendValue>{{42}, {17}}));
