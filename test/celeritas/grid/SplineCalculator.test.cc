@@ -38,7 +38,7 @@ TEST_F(SplineCalculatorTest, simple)
     // Energy from 1 to 1e5 MeV with 5 grid points; XS should be the same
     // *No* magical 1/E scaling
     inp::UniformGrid grid;
-    grid.x = {1, 1e5};
+    grid.x = {std::log(1), std::log(1e5)};
     grid.y = {1, 10, 1e2, 1e3, 1e4, 1e5};
 
     for (size_type order = 1; order < 5; ++order)
@@ -79,7 +79,7 @@ TEST_F(SplineCalculatorTest, quadratic)
     auto xs = [](real_type energy) { return 0.1_r * ipow<2>(energy); };
 
     inp::UniformGrid grid;
-    grid.x = {1e-3, 1e2};
+    grid.x = {std::log(1e-3), std::log(1e2)};
     grid.y = {xs(1e-3), xs(1e-2), xs(1e-1), xs(1), xs(1e1), xs(1e2)};
 
     for (size_type order = 2; order < 5; ++order)
@@ -118,10 +118,9 @@ TEST_F(SplineCalculatorTest, cubic)
     auto xs = [](real_type energy) { return 0.01_r * ipow<3>(energy); };
 
     inp::UniformGrid grid;
-    grid.x = {1e-3, 1e4};
+    grid.x = {std::log(1e-3), std::log(1e4)};
 
-    auto loge_grid = UniformGridData::from_bounds(
-        {std::log(grid.x[Bound::lo]), std::log(grid.x[Bound::hi])}, 8);
+    auto loge_grid = UniformGridData::from_bounds(grid.x, 8);
     UniformGrid loge(loge_grid);
     for (auto i : range(loge.size()))
     {

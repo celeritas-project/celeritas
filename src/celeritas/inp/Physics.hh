@@ -78,7 +78,6 @@ struct OpticalPhysics
  *
  * \todo Move optical and hadronic physics options from
  *       \c celeritas::GeantPhysicsOptions
- * \todo Move particle data from \c celeritas::ImportParticle
  * \todo Add function for injecting user processes for
  *       \c celeritas::PhysicsParams
  */

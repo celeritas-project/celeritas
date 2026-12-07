@@ -410,6 +410,7 @@ celeritas_add_test(grid/XsCalculator.test.cc)
 #-----------------------------------------------------------------------------#
 # IO
 celeritas_add_test(io/EventIO.test.cc ${_needs_hepmc})
+celeritas_add_test(io/ImportData.test.cc)
 celeritas_add_test(io/ImportUnits.test.cc)
 celeritas_add_test(io/JsonEventIO.test.cc)
 celeritas_add_test(io/OpticalDistributionIO.test.cc)

@@ -48,6 +48,8 @@ void CalculatorTestBase::build_inverted(inp::UniformGrid grid)
 //---------------------------------------------------------------------------//
 /*!
  * Construct from grid bounds and cross section values.
+ *
+ * As with imported physics tables, the grid \c x bounds are log(E/MeV).
  */
 void CalculatorTestBase::build_impl(
     inp::UniformGrid lower, inp::UniformGrid upper, bool invert)
@@ -55,8 +57,8 @@ void CalculatorTestBase::build_impl(
     CELER_EXPECT(
         (lower || upper)
         && (!lower || !upper || lower.x[Bound::hi] == upper.x[Bound::lo]));
-    CELER_EXPECT(!lower || (lower.y.size() >= 2 && lower.x[Bound::lo] > 0));
-    CELER_EXPECT(!upper || (upper.y.size() >= 2 && upper.x[Bound::lo] > 0));
+    CELER_EXPECT(!lower || lower.y.size() >= 2);
+    CELER_EXPECT(!upper || upper.y.size() >= 2);
 
     value_storage_ = {};
 
@@ -67,10 +69,7 @@ void CalculatorTestBase::build_impl(
     if (upper)
     {
         // Scale cross section values by energy
-        auto loge_grid = UniformGridData::from_bounds(
-            {std::log(upper.x[Bound::lo]), std::log(upper.x[Bound::hi])},
-            upper.y.size());
-        UniformGrid loge{loge_grid};
+        UniformGrid loge{UniformGridData::from_bounds(upper.x, upper.y.size())};
         for (auto i : range(loge.size()))
         {
             upper.y[i] *= std::exp(loge[i]);
@@ -92,9 +91,7 @@ void CalculatorTestBase::build_grid(
 {
     CollectionBuilder build(&value_storage_);
 
-    data.grid = UniformGridData::from_bounds(
-        {std::log(grid.x[Bound::lo]), std::log(grid.x[Bound::hi])},
-        grid.y.size());
+    data.grid = UniformGridData::from_bounds(grid.x, grid.y.size());
     data.value = build.insert_back(grid.y.begin(), grid.y.end());
     data.spline_order = grid.interpolation.order;
 
