@@ -132,23 +132,28 @@ void MscParamsHelper::build_energy_limits(EnergyLimitValues& limits) const
     build.reserve(par_ids_.size());
     for (size_type par_idx : range(par_ids_.size()))
     {
-        auto const& grids = xs_tables_[par_idx]->grids;
-        CELER_ASSERT(!grids.empty());
-        auto const& x = grids.front().x;
-        for (auto const& grid : grids)
+        // One cross section grid per material for this particle
+        std::vector<inp::UniformGrid> const& mat_grids
+            = xs_tables_[par_idx]->grids;
+        CELER_ASSERT(!mat_grids.empty());
+
+        // Bounds are log(MeV); use the first material as the reference
+        inp::UniformGrid::GridBound const& log_bounds = mat_grids.front().x;
+
+        for (auto const& grid : mat_grids)
         {
             // The MSC is_applicable methods look up limits by particle only,
             // so they must be the same for all materials
             CELER_VALIDATE(
-                x[Bound::lo] == grid.x[Bound::lo]
-                    && x[Bound::hi] == grid.x[Bound::hi],
+                log_bounds[Bound::lo] == grid.x[Bound::lo]
+                    && log_bounds[Bound::hi] == grid.x[Bound::hi],
                 << "multiple scattering cross section energy limits for "
                 << particles_.id_to_label(par_ids_[par_idx])
                 << " are inconsistent across materials");
         }
         MscEnergyLimits par_limits;
-        par_limits[Bound::lo] = Energy(std::exp(x[Bound::lo]));
-        par_limits[Bound::hi] = Energy(std::exp(x[Bound::hi]));
+        par_limits[Bound::lo] = Energy(std::exp(log_bounds[Bound::lo]));
+        par_limits[Bound::hi] = Energy(std::exp(log_bounds[Bound::hi]));
         build.push_back(par_limits);
     }
     CELER_ENSURE(limits.size() == par_ids_.size());
