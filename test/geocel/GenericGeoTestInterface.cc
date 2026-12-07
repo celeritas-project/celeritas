@@ -60,18 +60,17 @@ void log_ggti_exception(
 {
     auto& log = self_logger();
     auto const& d = e.details();
-    auto debug_msg = log({d.file, d.line}, LogLevel::debug);
+    auto debug_msg = log({d.file, d.line}, LogLevel::error);
     debug_msg << "Failed ";
     if (!d.condition.empty())
     {
         debug_msg << '\'' << d.condition << "' ";
     }
-    debug_msg << "at " << d.file << ':' << d.line << " during '" << action
-              << "'";
+    debug_msg << "at " << d.file << ':' << d.line;
 
     // Log error message from originating call in `track`
-    log(std::move(where), LogLevel::error) << "Failed: " << d.what;
-    ADD_FAILURE() << d.what();
+    ADD_FAILURE_AT(where.file, where.line)
+        << "in '" << action << ": " << d.what;
 }
 
 //! Log a std exception
@@ -82,9 +81,9 @@ void log_ggti_exception(LogProvenance where,
 {
     auto& log = self_logger();
     // Log error message from originating call in `track`
-    log(std::move(where), LogLevel::error)
-        << "Failed in '" << action << "': " << e.what() << ": " << geo;
-    ADD_FAILURE() << e.what();
+    log(LogProvenance{where}, LogLevel::error);
+    ADD_FAILURE_AT(where.file, where.line)
+        << "in '" << action << "' with geo state " << geo << ": " << e.what();
 }
 
 //! Sentinel exception to indicate the caller should fail and return early
