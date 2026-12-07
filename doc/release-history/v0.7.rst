@@ -7,6 +7,190 @@ Series 0.7
 Major development version 0.7 can be cited through its Zenodo code release
 :cite:p:`celeritas-0-7`.
 
+.. _release_v0.7.1:
+
+Version 0.7.1
+-------------
+*Released 2026/12/06*
+
+Version 0.7.1 is a substantial bug fix update with additional performance improvements.
+Special thanks to our new contributors @Aerosane and @DanielChahine004!
+
+New features include:
+
+- **Asynchronous optical transport:** CPU-based optical hit processing now overlaps GPU photon tracking
+- **ORANGE performance:** a novel optimization for TPC wire arrays improves DUNE optical performance by 10×
+- **ORANGE safety:** a new method enables better multiple scattering models for EM physics with ORANGE
+
+Numerous bug fixes are now incorporated:
+
+- **Optical transport:** Correct optical counters, pending-photon tracking, stale distribution state, surface-crossing step counts, optical detection after geometry failures, scintillation at step end, Cherenkov edge cases, and optical-track handling in non-optical volumes.
+- **Optical physics and material data:** Fix Mie scattering angle, transmission coefficients, photon lookup on older Geant4 versions, and validation of Geant4 data.
+- **Geometry and navigation stability:** Fix stale touchables, volume matching for JSON-loaded ORANGE geometry, boundary pushes, rotations near the z axis, hadronic material/cross-section refresh, and navigation after ORANGE failures.
+- **Physics-model edge cases:** Correct Coulomb scattering, ionization energy transfer, delta-ray thresholds, Urban multiple-scattering sampling, and secondary energy-deposition weights.
+- **Build and platform compatibility:** Restore HIP 5 support, fix HIP deduction-guide detection, support CUDA header discovery for unusual builds, improve GCC/CUDA compatibility, and fix single-precision Larceler builds (#2564, #2652, #2653, #2659, #2680, #2685).
+
+Note the new minimum supported VecGeom version is 1.2.11. Version 0.8 will require VecGeom 2.2 or newer.
+
+Changes since v0.7.0 follow.
+
+New features
+^^^^^^^^^^^^
+
+* Improve buildcache matrix setup and support external spack repos *(@sethrj, #2562)*
+* Overlap device hit transfer and processing with the next step *(@esseivaju, #2561)*
+* Add universe realignment to accelerate DUNE TPC planes *(@elliottbiondo, #2571)*
+* Trim source paths in log and error provenance *(@Aerosane, #2573)*
+* Give hits from Celeritas secondaries their own Geant4 identity *(@esseivaju, #2533)*
+* Enable CMake Unity Build *(@pcanal, #2577)*
+* Automatically grow track initializer buffer *(@amandalund, #2598)*
+* Improve IDE integration *(@sethrj, #2599)*
+* Add device-resident counters for optical generators *(@esseivaju, #2596)*
+* Automatically grow optical distribution buffers *(@amandalund, #2605)*
+* Launch the optical loop from lagged counters and flush at end of transport *(@esseivaju, #2597)*
+* Make optical surface physics iterations per step configurable *(@amandalund, #2625)*
+* Clear PR branch caches after merge *(@sethrj, #2626)*
+* Copy only valid optical detector hits on the memcpy stream *(@esseivaju, #2614)*
+* Unify "reference result" pattern for test results *(@sethrj, #2592)*
+* Implement VecGeom surface normals *(@sethrj, #2609)*
+* Keep optical generator counters in device memory *(@esseivaju, #2606)*
+* Launch track counter updates with launch_single_kernel *(@esseivaju, #2632)*
+* Do not save caches for merge group *(@sethrj, #2633)*
+* Append offloaded optical distributions without synchronizing *(@esseivaju, #2631)*
+* Automatic universe alignment *(@elliottbiondo, #2615)*
+* Update CUDA and ROCm CI images to Ubuntu 24.04 with pinned Spack *(@esseivaju, #2651)*
+* Use the GHCR GPU images and ccache in docker CI *(@esseivaju, #2660)*
+* Allow ORANGE initialization on a surface using the track direction *(@sethrj, #2644)*
+* Add workflows and issue forms to label AI-involved contributions *(@sethrj-bot, #2663)*
+* Support muon decay in the stepping loop *(@amandalund, #2657)*
+* Calculate surface safety distances directly *(@amandalund, #2677)*
+* Enable simple safety for axis-aligned cylinders and cones *(@amandalund, #2678)*
+* Calculate conservative safety distances for quadric surfaces *(@amandalund, #2687)*
+* Add tri "surface" *(@tghaddar, #2593)*
+* Use BVH to calculate ORANGE background safety *(@amandalund, #2686)*
+* Response tally *(@davidsgr, #2595)*
+* Add device event timing and asynchronous stream timer *(@sethrj-bot, #2711)*
+* Time device actions asynchronously with CUDA/HIP events *(@sethrj-bot, #2709)*
+
+Bug fixes
+^^^^^^^^^
+
+* Remove incorrect restriction on ORANGE with CGS *(@sethrj, #2563)*
+* Fix build with HIP 5 *(@sethrj, #2564)*
+* IWYU for CliUtils *(@sethrj, #2572)*
+* Seed per-track RNG from the unique Geant4 event ID *(@esseivaju, #2580)*
+* Fix optical cut and error counts accumulating across optical loops *(@esseivaju, #2582)*
+* Count wavelength-shifted photons as pending when they are created *(@esseivaju, #2583)*
+* Fix edge case in multiple scattering *(@sethrj, #2585)*
+* Fix track-reseed assertion and add CI tests for unusual core options *(@sethrj, #2586)*
+* Fix optical counter for cut tracks *(@amandalund, #2590)*
+* Clear stale distributions in WLS buffer after aborting early *(@amandalund, #2591)*
+* Fix stale replica touchable *(@esseivaju, #2603)*
+* Initialize g4 normal on construction *(@sethrj, #2608)*
+* Fix hang when offload is disabled in offload-template *(@esseivaju, #2620)*
+* Remove paths-ignore from PR workflow *(@sethrj, #2619)*
+* Include optical surface-crossing step iterations in track's step count *(@amandalund, #2621)*
+* Report celer-g4 local setup errors instead of segfaulting *(@esseivaju, #2641)*
+* Match JSON-loaded ORANGE volumes to canonical volumes *(@esseivaju, #2640)*
+* Export standalone geometry before Geant4 is torn down *(@esseivaju, #2639)*
+* Fix intermittent regression test failures due to failed string processing *(@sethrj, #2646)*
+* Scale the VecGeom boundary push with the track position *(@esseivaju, #2642)*
+* Rotate Mie-scattered direction into the incident frame *(@DanielChahine004, #2648)*
+* Detect HIP deduction guide annotation support at configure time *(@esseivaju, #2652)*
+* Fix the TM transmission coefficient for refracted optical photons *(@DanielChahine004, #2654)*
+* Require CUDA when VecGeom is CUDA-enabled *(@esseivaju, #2653)*
+* Allow Cherenkov generation when pre- and post-step speeds are equal *(@amandalund, #2655)*
+* Fix build failure with GCC 14 and CUDA 12.9 *(@DanielChahine004, #2659)*
+* Skip optical detection for tracks with a failed geometry state *(@DanielChahine004, #2658)*
+* Emit scintillation from neutral-particle steps at the step end *(@DanielChahine004, #2649)*
+* Fix optical photon lookup for Geant4 versions before 10.7 *(@amandalund, #2671)*
+* Find CUDA headers missing from CUDA::toolkit include directories *(@esseivaju, #2680)*
+* Fix larceler build in single precision *(@sethrj-bot, #2685)*
+* Skip optical tracks starting in non-optical volumes *(@sethrj-bot, #2688)*
+* Recompute current mat and xs for Hadronic interactor *(@esseivaju, #2689)*
+* Fix rotation about near-z axes with a negative y component *(@DanielChahine004, #2696)*
+* Require at least two refractive index points for optical materials *(@DanielChahine004, #2692)*
+* Fix double-counted weight in cut secondary energy deposition *(@esseivaju, #2700)*
+* Fix minimum delta ray energy in the Bragg and ICRU73QO models *(@DanielChahine004, #2694)*
+* Sample isotropic Urban MSC angle for steps over many mean free paths *(@DanielChahine004, #2693)*
+* Match Geant4 defaults for imported scintillation yields and rise times *(@DanielChahine004, #2690)*
+* Fix ionization final state when nearly all the energy is transferred *(@DanielChahine004, #2695)*
+* Fix Coulomb scattering off atomic electrons *(@amandalund, #2706)*
+* Fix stale tests for version, step times, and photon counts *(@sethrj-bot, #2710)*
+* Stop descending into daughter universes after an ORANGE geometry failure *(@DanielChahine004, #2697)*
+* Reject ambiguous and unsupported optical surface reflectivity *(@DanielChahine004, #2691)*
+* Use device-compatible functions rather than `std::` in Algorithms *(@sethrj, #2720)*
+* Fix spin correction for muons/hadrons in Coulomb scattering *(@amandalund, #2707)*
+
+Documentation and testing
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+* Fix quotes on command for developer installation directions *(@LSchwiebert, #2568)*
+* Improve consistency and documentation of assertion macros *(@sethrj, #2553)*
+* Improve optical counter consistency and add more detailed tests *(@amandalund, #2589)*
+* Use geant step point in unit test *(@sethrj, #2594)*
+* Update Geant4 integration docs for automatic tracking manager hooks *(@esseivaju, #2617)*
+* Add setup script and CMakePreset to provision claude cloud environment *(@esseivaju, #2618)*
+* Update, simplify, clarify agent instructions *(@sethrj, #2623)*
+* Fix larceler tests and update dunesw spack environment use *(@sethrj, #2673)*
+* Adjust agent/contributor wording *(@sethrj, #2670)*
+* Update Perlmutter env *(@esseivaju, #2684)*
+* Add claude-excl presets with CUDA and HIP builds *(@sethrj-bot, #2674)*
+
+Minor internal changes
+^^^^^^^^^^^^^^^^^^^^^^
+
+* Move device call macro to DeviceRuntimeApi *(@sethrj, #2569)*
+* Add asynchronous host snapshot and device selection/scan helpers *(@esseivaju, #2584)*
+* Fix issues raised by Clang Tidy (part 2 of 2) *(@pcanal, #2560)*
+* Track asynchronous snapshot completion with its own event *(@esseivaju, #2587)*
+* Improve usability of ObserverPtr in host and device-compiled code *(@sethrj, #2600)*
+* Accept exact generic polycone safety from VecGeom master *(@esseivaju, #2604)*
+* Split the field propagator loop into helper functions *(@esseivaju, #2607)*
+* Update codespell version and write fixes by default *(@sethrj, #2610)*
+* Minor improvements to orange surfaces *(@sethrj, #2613)*
+* Use G4NavigationHistory instead of G4Touchable for volume instance ID *(@sethrj, #2611)*
+* Reorder macros in TestMacrosImpl *(@sethrj, #2629)*
+* Declare stream operators as friend for improved visibility *(@sethrj, #2627)*
+* Have Claude warn when local configure disables Geant4 *(@sethrj, #2645)*
+* Fix nvcc warnings when building with C++23 *(@esseivaju, #2647)*
+* Use OpaqueId for universe indexer *(@sethrj, #2628)*
+* Improve G4 testing macros in celeritas, accel *(@sethrj, #2630)*
+* Split process interface into Process and InteractionProcess *(@amandalund, #2656)*
+* Improve github cache utilization *(@sethrj, #2662)*
+* Update builtin externals *(@esseivaju, #2669)*
+* Define inf to be the same type as CELERITAS_REAL_TYPE to satisfy GCC *(@elliottbiondo, #2668)*
+* Skip background safety search when a unit has non-simple surfaces *(@amandalund, #2676)*
+* Reduce divergence in surface normal calculation *(@sethrj, #2679)*
+* Hide Thrust from host-compiled Stream code *(@esseivaju, #2683)*
+* Use Quantity to eliminate needless multiplications *(@sethrj, #2681)*
+* Add OCI labels and shared base build step for CI and dev containers  *(@esseivaju, #2698)*
+* Factor out step counting and cross section accumulation *(@esseivaju, #2702)*
+* Load Geant4 before probing other optional packages *(@esseivaju, #2712)*
+* Refactor step processing for reusability *(@whokion, #2672)*
+* Use std::filesystem and supporting GCC8 interface library *(@DanielChahine004, #2718)*
+
+Deprecation and removal
+^^^^^^^^^^^^^^^^^^^^^^^
+
+* Remove dead code from ORANGE *(@sethrj, #2612)*
+* Require VecGeom 1.2.11 or newer *(@esseivaju, #2667)*
+
+Reviewers
+^^^^^^^^^
+
+* Seth R. Johnson *(@sethrj)*: 76
+* Amanda Lund *(@amandalund)*: 21
+* Philippe Canal *(@pcanal)*: 12
+* Julien Esseiva *(@esseivaju)*: 11
+* Elliott Biondo *(@elliottbiondo)*: 7
+* Loren Schwiebert *(@LSchwiebert)*: 6
+* Guilherme Lima *(@mrguilima)*: 3
+* Soon Yung Jun *(@whokion)*: 2
+* Stefano Tognini *(@stognini)*: 1
+
+**Full Changelog**: https://github.com/celeritas-project/celeritas/compare/v0.7.0...v0.7.1
+
 .. _release_v0.7.0:
 
 Version 0.7.0
