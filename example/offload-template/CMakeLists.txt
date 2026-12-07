@@ -69,4 +69,5 @@ celeritas_target_link_libraries(run-offload
   ${Geant4_LIBRARIES}
   Celeritas::celeritas # for user action
   Celeritas::G4
+  Celeritas::ExtStdFilesystem # for std::filesystem in run-offload.cc
 )

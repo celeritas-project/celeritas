@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <filesystem>
 #include <string>
 
 #include "corecel/inp/Grid.hh"
@@ -43,7 +44,7 @@ class SeltzerBergerReader
     result_type operator()(AtomicNumber atomic_number) const;
 
   private:
-    std::string path_;
+    std::filesystem::path path_;
 };
 
 //---------------------------------------------------------------------------//

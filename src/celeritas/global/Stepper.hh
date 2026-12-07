@@ -131,7 +131,6 @@ class StepperInterface
     using Input = StepperInput;
     using SpanConstPrimary = Span<Primary const>;
     using result_type = StepperResult;
-    using SPState = std::shared_ptr<CoreStateInterface>;
     //!@}
 
   public:
@@ -208,8 +207,8 @@ class StepperInterface
     //! Get the core state interface
     virtual CoreStateInterface const& state() const = 0;
 
-    //! Get a shared pointer to the state (TEMPORARY)
-    virtual SPState sp_state() = 0;
+    //! Get the core state interface (mutable)
+    virtual CoreStateInterface& state() = 0;
 
   protected:
     StepperInterface() = default;
@@ -421,11 +420,11 @@ class Stepper final : public StepperInterface
     //! Get the core state interface for diagnostic output
     CoreStateInterface const& state() const final { return *state_; }
 
+    //! Get the core state interface (mutable)
+    CoreStateInterface& state() final { return *state_; }
+
     // Reset the core state counters and data so it can be reused
     void reset_state();
-
-    //! Get a shared pointer to the state (TEMPORARY, DO NOT USE)
-    SPState sp_state() final { return state_; }
 
   private:
     enum class PrimaryPhase

@@ -8,7 +8,7 @@
 
 #include <algorithm>
 #include <cctype>
-#include <fstream>
+#include <filesystem>
 
 #include "celeritas_test_config.h"
 
@@ -25,21 +25,22 @@ namespace test
 /*!
  * Get the path to a test file at `{source}/test/{subdir}/data/{filename}`.
  *
- * \post The given input file exists. (ifstream is used to check this)
+ * \post The given input file exists.
  */
 std::string Test::test_data_path(std::string_view subdir,
                                  std::string_view filename)
 {
-    std::ostringstream os;
-    os << celeritas_source_dir << "/test/" << subdir << "/data/" << filename;
+    namespace fs = std::filesystem;
 
-    std::string path = os.str();
+    fs::path path = fs::path(celeritas_source_dir) / "test" / subdir / "data"
+                    / filename;
     if (!filename.empty())
     {
-        CELER_VALIDATE(std::ifstream(path).good(),
-                       << "Failed to open test data file at '" << path << "'");
+        CELER_VALIDATE(fs::exists(path),
+                       << "Failed to open test data file at '" << path.string()
+                       << "'");
     }
-    return path;
+    return path.string();
 }
 
 //---------------------------------------------------------------------------//

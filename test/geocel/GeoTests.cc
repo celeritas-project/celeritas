@@ -7,6 +7,7 @@
 #include "GeoTests.hh"
 
 #include <algorithm>
+#include <cmath>
 #include <string_view>
 
 #include "corecel/Config.hh"
@@ -18,7 +19,6 @@
 #include "corecel/io/StreamUtils.hh"
 #include "corecel/math/ArrayOperators.hh"
 #include "corecel/math/ArrayUtils.hh"
-#include "corecel/math/SoftEqual.hh"
 #include "corecel/math/Turn.hh"
 #include "corecel/sys/Version.hh"
 #include "geocel/BoundingBox.hh"
@@ -275,7 +275,8 @@ void AtlasHgtdGeoTest::test_trace() const
         if (test_->geometry_type() == "VecGeom"
             && vecgeom_version() < Version{2, 0})
         {
-            GTEST_SKIP() << "VecGeom fails the tangent trace";
+            // TODO: remove in v0.8.0
+            GTEST_SKIP() << "VecGeom 1.x fails the tangent trace";
         }
 
         // With single precision, the ~1e-6 offset above the SPlate's lower
@@ -981,6 +982,19 @@ void FourLevelsGeoTest::test_safety() const
         // boundary is closer: 24 - 20.1 = 3.9 cm.
         expected_safeties.back() = 3.9;
     }
+    else if (test_->geometry_type() == "ORANGE")
+    {
+        // Inside the world, the safety is the Euclidean distance to the
+        // nearest envelope's bounding box, limited by the world boundary
+        expected_safeties.front() = std::sqrt(12.83);
+        expected_safeties[9] = std::sqrt(1.22);
+        expected_safeties.back() = 3.9;
+        // Bounding boxes are bumped outward by the construction tolerance,
+        // which is much larger in single precision
+        tol.safety = std::max<real_type>(
+            tol.safety,
+            CELERITAS_REAL_TYPE == CELERITAS_REAL_TYPE_DOUBLE ? 1e-6 : 2e-2);
+    }
     EXPECT_VEC_NEAR(expected_safeties, safeties, tol.safety);
 
     std::vector<double> expected_lim_safeties = {
@@ -996,6 +1010,10 @@ void FourLevelsGeoTest::test_safety() const
         1.1,
         3.9,
     };
+    if (test_->geometry_type() == "ORANGE")
+    {
+        expected_lim_safeties[9] = expected_safeties[9];
+    }
 
     if (test_->geometry_type() != "Geant4")
     {
@@ -2363,7 +2381,6 @@ void SolidsGeoTest::test_trace() const
                 ref.halfway_safeties[7] = 33.070197064425;
             }
         }
-        auto tol = test_->tracking_tol();
         if (test_->geometry_type() == "VecGeom"
             || (CELERITAS_GEANT4_USOLIDS && test_->geometry_type() == "Geant4"))
         {
@@ -2373,17 +2390,11 @@ void SolidsGeoTest::test_trace() const
             ref.halfway_safeties[8] = 29.1115376091067;
             ref.halfway_safeties[15] = 0.5;
 
-            // VecGeom 2.2.0 and older use the infinite extension of the
-            // lower genPocone1 section, underestimating its safety. Upstream
-            // master (VecGeom@39d29437) returns the exact safety but still
-            // reports version 2.2.0, so accept either value.
-            constexpr real_type old_genpoly_safety = 19.0382940808067;
-            if (vecgeom_version() <= Version{2, 2, 0}
-                && result.halfway_safeties.size() > 14
-                && SoftEqual{tol.safety, tol.safety}(
-                    old_genpoly_safety, result.halfway_safeties[14]))
+            if (vecgeom_version() < Version{2, 2, 1})
             {
-                ref.halfway_safeties[14] = old_genpoly_safety;
+                // VecGeom before 2.2.1 uses the infinite extension of the
+                // lower genPocone1 section, underestimating its safety
+                ref.halfway_safeties[14] = 19.0382940808067;
             }
 
             if (vecgeom_version() < Version{2, 0})
@@ -2400,6 +2411,7 @@ void SolidsGeoTest::test_trace() const
         }
         delete_orange_safety(*test_, ref, result);
 
+        auto tol = test_->tracking_tol();
         EXPECT_REF_NEAR(ref, result, tol);
     }
     {

@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gdml xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://service-spi.web.cern.ch/service-spi/app/releases/GDML/schema/gdml.xsd">
+
+  <define>
+    <!-- Material properties -->
+    <matrix name="RI_vacuum" coldim="2" values="1e-06 1 1e-05 1"/>
+    <matrix name="RI_water" coldim="2" values="1e-07 1 5e-07 1 1.5e-06 1.3333 2.5e-06 1.3333 3.5e-06 2 1e-05 2"/>
+    <!-- Bulk absorption (dummy values) -->
+    <matrix name="ABS" coldim="2" values="1e-06 1e8 1e-05 1e8"/>
+    <matrix name="REF" coldim="2" values="1e-06 1 1e-05 1"/>
+    <!-- Surface properties -->
+    <matrix name="Surface_Ref" coldim="2" values="1e-06 0 2e-05 0"/>
+    <matrix name="Surface_Eff" coldim="2" values="1e-06 0.5 2e-05 0.5"/>
+    <matrix name="Surface_Tra" coldim="2" values="1e-06 0.4 2e-05 0.4"/>
+    <matrix name="Surface_Real" coldim="2" values="1e-06 1.5 2e-05 1.5"/>
+    <matrix name="Surface_Imag" coldim="2" values="1e-06 2.5 2e-05 2.5"/>
+  </define>
+
+  <materials>
+    <element name="Hydrogen" formula="H"  Z="1.">  <atom value="1.01"/>   </element>
+    <element name="Oxygen"   formula="O"  Z="8.">  <atom value="16.0"/>   </element>
+    <material name="Water" formula="H20" state="liquid">
+        <D unit="g/cm3" value="1.0"/>
+     <composite n="2" ref="Hydrogen"/>
+     <composite n="1" ref="Oxygen"/>
+     <property name="RINDEX" ref="RI_water"/>
+     <property name="ABSLENGTH" ref="ABS"/>
+    </material>
+    <material name="Vacuum" state="gas">
+      <T unit="K" value="2.73"/>
+      <P unit="pascal" value="3e-18"/>
+      <MEE unit="eV" value="21.8"/>
+      <D unit="g/cm3" value="1e-25"/>
+      <fraction n="1" ref="Hydrogen"/>
+      <property name="RINDEX" ref="RI_vacuum"/>
+      <property name="ABSLENGTH" ref="ABS"/>
+    </material>
+  </materials>
+
+  <solids>
+    <box lunit="cm" name="small_box" x="1" y="1" z="1"/>
+    <box lunit="cm" name="world_box" x="30" y="30" z="30"/>
+
+    <!-- All but the "valid" surfaces should be rejected -->
+    <opticalsurface name="eff_only" model="glisur" finish="polished" type="dielectric_dielectric" value="1">
+      <property name="EFFICIENCY" ref="Surface_Eff"/>
+    </opticalsurface>
+    <opticalsurface name="tra_only" model="glisur" finish="polished" type="dielectric_dielectric" value="1">
+      <property name="TRANSMITTANCE" ref="Surface_Tra"/>
+    </opticalsurface>
+    <opticalsurface name="valid_grid" model="glisur" finish="polished" type="dielectric_dielectric" value="1">
+      <property name="REFLECTIVITY" ref="Surface_Ref"/>
+      <property name="TRANSMITTANCE" ref="Surface_Tra"/>
+      <property name="EFFICIENCY" ref="Surface_Eff"/>
+    </opticalsurface>
+    <opticalsurface name="tra_and_eff" model="glisur" finish="polished" type="dielectric_dielectric" value="1">
+      <property name="TRANSMITTANCE" ref="Surface_Tra"/>
+      <property name="EFFICIENCY" ref="Surface_Eff"/>
+    </opticalsurface>
+    <opticalsurface name="valid_fresnel" model="glisur" finish="polished" type="dielectric_dielectric" value="1"/>
+    <opticalsurface name="complex_only" model="glisur" finish="polished" type="dielectric_metal" value="1">
+      <property name="REALRINDEX" ref="Surface_Real"/>
+      <property name="IMAGINARYRINDEX" ref="Surface_Imag"/>
+    </opticalsurface>
+    <opticalsurface name="complex_and_refl" model="glisur" finish="polished" type="dielectric_metal" value="1">
+      <property name="REFLECTIVITY" ref="Surface_Ref"/>
+      <property name="REALRINDEX" ref="Surface_Real"/>
+      <property name="IMAGINARYRINDEX" ref="Surface_Imag"/>
+    </opticalsurface>
+    <opticalsurface name="complex_and_tra" model="glisur" finish="polished" type="dielectric_metal" value="1">
+      <property name="TRANSMITTANCE" ref="Surface_Tra"/>
+      <property name="REALRINDEX" ref="Surface_Real"/>
+      <property name="IMAGINARYRINDEX" ref="Surface_Imag"/>
+    </opticalsurface>
+  </solids>
+
+  <structure>
+    <volume name="eff_only_box">
+      <solidref ref="small_box"/>
+      <materialref ref="Water"/>
+    </volume>
+    <volume name="tra_only_box">
+      <solidref ref="small_box"/>
+      <materialref ref="Water"/>
+    </volume>
+    <volume name="valid_grid_box">
+      <solidref ref="small_box"/>
+      <materialref ref="Water"/>
+    </volume>
+    <volume name="tra_and_eff_box">
+      <solidref ref="small_box"/>
+      <materialref ref="Water"/>
+    </volume>
+    <volume name="valid_fresnel_box">
+      <solidref ref="small_box"/>
+      <materialref ref="Water"/>
+    </volume>
+    <volume name="complex_only_box">
+      <solidref ref="small_box"/>
+      <materialref ref="Water"/>
+    </volume>
+    <volume name="complex_and_refl_box">
+      <solidref ref="small_box"/>
+      <materialref ref="Water"/>
+    </volume>
+    <volume name="complex_and_tra_box">
+      <solidref ref="small_box"/>
+      <materialref ref="Water"/>
+    </volume>
+
+    <volume name="world">
+      <solidref ref="world_box"/>
+      <materialref ref="Vacuum"/>
+      <physvol name="eff_only_pv">
+        <volumeref ref="eff_only_box"/>
+        <position name="eff_only_pos" unit="cm" x="-10.5" y="0" z="0"/>
+      </physvol>
+      <physvol name="tra_only_pv">
+        <volumeref ref="tra_only_box"/>
+        <position name="tra_only_pos" unit="cm" x="-7.5" y="0" z="0"/>
+      </physvol>
+      <physvol name="valid_grid_pv">
+        <volumeref ref="valid_grid_box"/>
+        <position name="valid_grid_pos" unit="cm" x="-4.5" y="0" z="0"/>
+      </physvol>
+      <physvol name="tra_and_eff_pv">
+        <volumeref ref="tra_and_eff_box"/>
+        <position name="tra_and_eff_pos" unit="cm" x="-1.5" y="0" z="0"/>
+      </physvol>
+      <physvol name="valid_fresnel_pv">
+        <volumeref ref="valid_fresnel_box"/>
+        <position name="valid_fresnel_pos" unit="cm" x="1.5" y="0" z="0"/>
+      </physvol>
+      <physvol name="complex_only_pv">
+        <volumeref ref="complex_only_box"/>
+        <position name="complex_only_pos" unit="cm" x="4.5" y="0" z="0"/>
+      </physvol>
+      <physvol name="complex_and_refl_pv">
+        <volumeref ref="complex_and_refl_box"/>
+        <position name="complex_and_refl_pos" unit="cm" x="7.5" y="0" z="0"/>
+      </physvol>
+      <physvol name="complex_and_tra_pv">
+        <volumeref ref="complex_and_tra_box"/>
+        <position name="complex_and_tra_pos" unit="cm" x="10.5" y="0" z="0"/>
+      </physvol>
+    </volume>
+
+    <skinsurface name="eff_only_skin" surfaceproperty="eff_only">
+      <volumeref ref="eff_only_box"/>
+    </skinsurface>
+    <skinsurface name="tra_only_skin" surfaceproperty="tra_only">
+      <volumeref ref="tra_only_box"/>
+    </skinsurface>
+    <skinsurface name="valid_grid_skin" surfaceproperty="valid_grid">
+      <volumeref ref="valid_grid_box"/>
+    </skinsurface>
+    <skinsurface name="tra_and_eff_skin" surfaceproperty="tra_and_eff">
+      <volumeref ref="tra_and_eff_box"/>
+    </skinsurface>
+    <skinsurface name="valid_fresnel_skin" surfaceproperty="valid_fresnel">
+      <volumeref ref="valid_fresnel_box"/>
+    </skinsurface>
+    <skinsurface name="complex_only_skin" surfaceproperty="complex_only">
+      <volumeref ref="complex_only_box"/>
+    </skinsurface>
+    <skinsurface name="complex_and_refl_skin" surfaceproperty="complex_and_refl">
+      <volumeref ref="complex_and_refl_box"/>
+    </skinsurface>
+    <skinsurface name="complex_and_tra_skin" surfaceproperty="complex_and_tra">
+      <volumeref ref="complex_and_tra_box"/>
+    </skinsurface>
+  </structure>
+
+  <setup name="Default" version="1.0">
+    <world ref="world"/>
+  </setup>
+
+</gdml>
