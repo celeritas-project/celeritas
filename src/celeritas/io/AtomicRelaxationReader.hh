@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <filesystem>
 #include <string>
 
 #include "celeritas/phys/AtomicNumber.hh"
@@ -39,9 +40,9 @@ class AtomicRelaxationReader
 
   private:
     // Directory containing the EADL radiative transition data
-    std::string fluor_path_;
+    std::filesystem::path fluor_path_;
     // Directory containing the EADL non-radiative transition data
-    std::string auger_path_;
+    std::filesystem::path auger_path_;
 };
 
 //---------------------------------------------------------------------------//

@@ -22,7 +22,9 @@
 #include "corecel/sys/ScopedProfiling.hh"
 #include "corecel/sys/Stopwatch.hh"
 #include "corecel/sys/Stream.hh"
+#include "celeritas/action/ActionLoop.hh"
 #include "celeritas/track/StatusChecker.hh"
+#include "celeritas/user/ActionTimes.hh"
 
 #include "ActionInterface.hh"
 #include "CoreParams.hh"
@@ -74,24 +76,35 @@ void ActionSequence::begin_run(CoreParams const& params, CoreState<M>& state)
 //---------------------------------------------------------------------------//
 /*!
  * Call all explicit actions with host or device data.
+ *
+ * If action timers are enabled (and the state is not warming up), each
+ * action's time is accumulated into the state's \c ActionTimesState . On
+ * device, the actions are timed asynchronously with CUDA/HIP events, so the
+ * stream is not synchronized: see \c ActionTimesState . The \c sync_stream
+ * debugging option synchronizes after every action.
+ *
+ * \todo Step times still use a host \c Stopwatch and synchronize the stream
+ * at the end of each device step. Time them asynchronously instead by
+ * reusing \c StreamTimer with one timer ID per step, flushed lazily like the
+ * action timers.
  */
 template<MemSpace M>
 void ActionSequence::step(CoreParams const& params, CoreState<M>& state)
 {
     Stopwatch get_step_time;
 
-    // Save a pointer to aux data for timing actions
-    // NOTE: instead of synchronizing the stream we could add device timers to
-    // reduce the performance impact
-    std::vector<double>* accum_time = nullptr;
-    if (options_.action_times)
+    // Time each action if requested
+    ActionTimesStatePtr<M> times;
+    if (options_.action_times && !state.warming_up())
     {
-        accum_time = &options_.action_times->state(state.aux()).accum_time;
+        times = ActionTimesStatePtr<M>{
+            &options_.action_times->state<M>(state.aux())};
+        times->begin_step();
     }
 
     // When running a single track slot on host, we can preemptively skip
     // inapplicable post-step actions
-    auto const skip_post_action = [&](auto const& action) {
+    auto const skip_post_action = [&state](auto const& action) {
         if constexpr (M != MemSpace::host)
         {
             return false;
@@ -101,46 +114,26 @@ void ActionSequence::step(CoreParams const& params, CoreState<M>& state)
                       != state.ref().sim.post_step_action[TrackSlotId{0}];
     };
 
-    auto step_actions = make_span(actions_.step());
-    if (options_.action_times && !state.warming_up())
-    {
-        // Execute all actions and record the time elapsed
-        for (auto i : range(step_actions.size()))
+    // Synchronize and check the state after each action if debugging
+    bool const sync_stream = M == MemSpace::device && options_.sync_stream;
+    auto const debug_action = [&](auto const& action) {
+        if (CELER_UNLIKELY(sync_stream))
         {
-            if (auto const& action = *step_actions[i];
-                !skip_post_action(action))
+            device().stream(state.stream_id()).sync();
+        }
+        if (CELER_UNLIKELY(status_checker_))
+        {
+            status_checker_->step(action.action_id(), params, state);
+            if (times)
             {
-                ScopedProfiling profile_this{action.label()};
-                Stopwatch get_action_time;
-                action.step(params, state);
-                if (M == MemSpace::device)
-                {
-                    device().stream(state.stream_id()).sync();
-                }
-                (*accum_time)[action.action_id().get()] += get_action_time();
-                if (CELER_UNLIKELY(status_checker_))
-                {
-                    status_checker_->step(action.action_id(), params, state);
-                }
+                // Exclude the checker from the next action's time
+                times->start();
             }
         }
-    }
-    else
-    {
-        // Just loop over the actions
-        for (auto const& sp_action : actions_.step())
-        {
-            if (auto const& action = *sp_action; !skip_post_action(action))
-            {
-                ScopedProfiling profile_this{action.label()};
-                action.step(params, state);
-                if (CELER_UNLIKELY(status_checker_))
-                {
-                    status_checker_->step(action.action_id(), params, state);
-                }
-            }
-        }
-    }
+    };
+
+    execute_step_actions(
+        actions_, params, state, times, skip_post_action, debug_action);
 
     // Record the step time
     if (options_.step_times && !state.warming_up())
@@ -162,18 +155,14 @@ template<MemSpace M>
 void ActionSequence::end_transport(CoreParams const& params,
                                    CoreState<M>& state)
 {
-    for (auto const& sp_action : actions_.end_transport())
-    {
-        ScopedProfiling profile_this{sp_action->label()};
-        sp_action->end_transport(params, state);
-    }
+    execute_end_transport_actions(actions_, params, state);
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Get the accumulated action times.
  */
-auto ActionSequence::get_action_times(AuxStateVec const& aux) const -> MapStrDbl
+auto ActionSequence::get_action_times(AuxStateVec& aux) const -> MapStrDbl
 {
     if (options_.action_times)
     {

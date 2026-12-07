@@ -55,6 +55,12 @@ struct SlotDiagnostic
 //---------------------------------------------------------------------------//
 /*!
  * Set up Celeritas timers.
+ *
+ * Action times on host are CPU wall times. On device they are measured
+ * asynchronously with CUDA/HIP events and report the device time between the
+ * end of the previous action and the end of the action, without synchronizing
+ * the stream. Step times are host wall times and synchronize the stream at
+ * the end of each device step.
  */
 struct Timers
 {

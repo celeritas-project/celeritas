@@ -64,6 +64,7 @@ class OpticalLaunchAction : public AuxParamsInterface,
         size_type num_track_slots{};
         size_type auto_flush{};
         SPActionTimes action_times;
+        bool sync_stream{false};
 
         //! True if all input is assigned and valid
         explicit operator bool() const
