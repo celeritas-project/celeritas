@@ -10,6 +10,7 @@
 #include <variant>
 #include <gtest/gtest.h>
 
+#include "corecel/Assert.hh"
 #include "corecel/Types.hh"
 #include "corecel/cont/VariantUtils.hh"
 #include "corecel/io/Logger.hh"
@@ -33,6 +34,27 @@ namespace test
 namespace
 {
 //---------------------------------------------------------------------------//
+
+//! Try/catch a geometry call during tracking
+#define GGTI_TRY_GEO_ACTION(GEO, ACTION) \
+    try \
+    { \
+        ACTION; \
+    } \
+    catch (CheckedGeoError const& e) \
+    { \
+        log_ggti_exception(CELER_CODE_PROVENANCE, #ACTION, e); \
+        throw GeoTestException{}; \
+    } \
+    catch (std::exception const& e) \
+    { \
+        log_ggti_exception(CELER_CODE_PROVENANCE, #ACTION, e, GEO); \
+        throw GeoTestException{}; \
+    }
+
+//---------------------------------------------------------------------------//
+
+//! Log a detailed CheckedGeoError
 void log_ggti_exception(
     LogProvenance where, char const* action, CheckedGeoError const& e)
 {
@@ -49,23 +71,169 @@ void log_ggti_exception(
 
     // Log error message from originating call in `track`
     log(std::move(where), LogLevel::error) << "Failed: " << d.what;
+    ADD_FAILURE() << d.what();
 }
 
-//---------------------------------------------------------------------------//
-struct StreamableActionException
+//! Log a std exception
+void log_ggti_exception(LogProvenance where,
+                        char const* action,
+                        std::exception const& e,
+                        CheckedGeoTrackView const& geo)
 {
-    char const* action;
-    CheckedGeoTrackView const& geo;
-    std::exception const& e;
+    auto& log = self_logger();
+    // Log error message from originating call in `track`
+    log(std::move(where), LogLevel::error)
+        << "Failed in '" << action << "': " << e.what() << ": " << geo;
+    ADD_FAILURE() << e.what();
+}
 
-    [[maybe_unused]] friend std::ostream& operator<<(
-        std::ostream& os, StreamableActionException const& sae)
-    {
-        os << "Caught exception during '" << sae.action
-           << "': " << sae.e.what() << ": " << sae.geo;
-        return os;
-    }
+//! Sentinel exception to indicate the caller should fail and return early
+class GeoTestException
+{
 };
+
+//---------------------------------------------------------------------------//
+//! Implementation for \c GenericGeoTestInterface::trace : do one step
+class TracePropagator
+{
+  public:
+    TracePropagator(GenericGeoTestInterface const& interface,
+                    GenericGeoTrackingTolerance const& tol,
+                    VolumeParams const& vols)
+        : tol_(tol)
+        , vols_(vols)
+        , unit_length_(interface.unit_length())
+        , soft_zero_distance_(tol_.distance)
+        , soft_zero_safety_(tol_.safety)
+    {
+        CELER_EXPECT(tol_.distance > 0);
+        CELER_EXPECT(tol_.safety > 0);
+        auto&& bbox = interface.geometry_interface()->bbox();
+        max_distance_ = distance(bbox.lower(), bbox.upper());
+        has_vol_inst_ = !vols_.volume_instance_labels().empty();
+    }
+
+    // Propagate the track through one geometry region or boundary.
+    void operator()(CheckedGeoTrackView& geo, GenericGeoTrackingResult& result);
+
+  private:
+    Propagation move_halfway(CheckedGeoTrackView& geo,
+                             GenericGeoTrackingResult& result,
+                             real_type distance) const;
+    Propagation check_reinitialization(CheckedGeoTrackView& geo,
+                                       GenericGeoTrackingResult& result,
+                                       real_type half_distance) const;
+    std::string volume(CheckedGeoTrackView const& geo) const
+    {
+        return celeritas::volume_name(geo, vols_);
+    }
+
+    GenericGeoTrackingTolerance tol_;
+    VolumeParams const& vols_;
+    UnitLength unit_length_;
+    real_type max_distance_{};
+    bool has_vol_inst_{};
+    SoftZero<real_type> soft_zero_distance_;
+    SoftZero<real_type> soft_zero_safety_;
+};
+
+//! Propagate geo through one volume, recording into result
+void TracePropagator::operator()(CheckedGeoTrackView& geo,
+                                 GenericGeoTrackingResult& result)
+{
+    // Find next distance
+    Propagation next;
+    GGTI_TRY_GEO_ACTION(geo, next = geo.find_next_step(max_distance_));
+
+    if (soft_zero_distance_(next.distance))
+    {
+        result.bumps.push_back(geo.pos() / unit_length_.value);
+    }
+    else
+    {
+        next = this->move_halfway(geo, result, next.distance);
+    }
+
+    if (next.boundary)
+    {
+        // Move to the boundary and attempt to cross
+        GGTI_TRY_GEO_ACTION(geo, geo.move_to_boundary());
+        GGTI_TRY_GEO_ACTION(geo, geo.cross_boundary());
+        if (geo.check_normal() && !geo.is_outside())
+        {
+            Real3 normal{};
+            GGTI_TRY_GEO_ACTION(geo, normal = geo.normal());
+            // Add post-crossing (interior surface) dot product
+            result.dot_normal.push_back(
+                std::fabs(dot_product(geo.dir(), normal)));
+        }
+    }
+    else if (next.looping)
+    {
+        ADD_FAILURE() << "Geo should never return looping flag";
+        throw GeoTestException{};
+    }
+}
+
+//! Move halfway to boundary, re-find, and continue
+Propagation TracePropagator::move_halfway(CheckedGeoTrackView& geo,
+                                          GenericGeoTrackingResult& result,
+                                          real_type distance) const
+{
+    result.distances.push_back(distance / unit_length_.value);
+    result.volumes.emplace_back(this->volume(geo));
+    if (has_vol_inst_)
+    {
+        result.volume_instances.emplace_back(
+            celeritas::volume_instance_name(geo, vols_));
+    }
+
+    real_type const half_distance = distance / 2;
+    GGTI_TRY_GEO_ACTION(geo, geo.move_internal(half_distance));
+    Propagation next;
+    GGTI_TRY_GEO_ACTION(geo, next = geo.find_next_step(max_distance_));
+    EXPECT_SOFT_NEAR(next.distance, half_distance, tol_.distance) << geo;
+
+    real_type safety{0};
+    GGTI_TRY_GEO_ACTION(geo, safety = geo.find_safety());
+    result.halfway_safeties.push_back(safety / unit_length_.value);
+
+    if (!soft_zero_safety_(safety))
+    {
+        next = this->check_reinitialization(geo, result, half_distance);
+    }
+    return next;
+}
+
+//! When not on a boundary at a half-step, re-initialize and check consistency
+Propagation TracePropagator::check_reinitialization(
+    CheckedGeoTrackView& geo,
+    GenericGeoTrackingResult& result,
+    real_type half_distance) const
+{
+    GeoTrackInitializer const init{geo.pos(), geo.dir()};
+    auto prev_id = geo.impl_volume_id();
+    GGTI_TRY_GEO_ACTION(geo, geo = init);
+    if (geo.impl_volume_id() != prev_id)
+    {
+        ADD_FAILURE() << "reinitialization changed the volume from "
+                      << result.volumes.back() << " to " << this->volume(geo)
+                      << " (alleged safety: " << result.halfway_safeties.back()
+                      << " [" << unit_length_.label << "]) ";
+        result.volumes.back() += "/" + this->volume(geo);
+    }
+    Propagation next;
+    GGTI_TRY_GEO_ACTION(geo, next = geo.find_next_step(max_distance_));
+    real_type length_scale = half_distance;
+    for (auto x : geo.pos())
+    {
+        length_scale = max(length_scale, std::fabs(x));
+    }
+    EXPECT_NEAR(next.distance, half_distance, tol_.distance * length_scale)
+        << "reinitialized distance mismatch (length scale=" << length_scale
+        << ") at index " << result.volumes.size() - 1 << ": " << geo;
+    return next;
+}
 
 }  // namespace
 
@@ -94,123 +262,31 @@ auto GenericGeoTestInterface::track(Real3 const& pos,
         result.disable_surface_normal();
     }
 
-#define GGTI_EXPECT_NO_THROW(ACTION) \
-    try \
-    { \
-        ACTION; \
-    } \
-    catch (CheckedGeoError const& e) \
-    { \
-        log_ggti_exception(CELER_CODE_PROVENANCE, #ACTION, e); \
-        result.fail(); \
-        return result; \
-    } \
-    catch (std::exception const& e) \
-    { \
-        ADD_FAILURE() << StreamableActionException{#ACTION, geo, e}; \
-        result.fail(); \
-        return result; \
-    }
-
     // Note: position is scaled according to test
-    GGTI_EXPECT_NO_THROW(geo = this->make_initializer(pos, dir));
+    auto init = this->make_initializer(pos, dir);
 
-    auto const& vols = *this->get_test_volumes();
-    bool const has_vol_inst = !vols.volume_instance_labels().empty();
-
-    // Length scale and description
-    auto const unit_length = this->unit_length();
-    // Convert from Celeritas native unit system to unit test's internal system
-    auto from_native_length
-        = [scale = unit_length.value](auto&& v) { return v / scale; };
-    auto const& bbox = this->geometry_interface()->bbox();
-    real_type const max_distance = distance(bbox.lower(), bbox.upper());
-
-    while (!geo.is_outside())
+    try
     {
-        // Find next distance
-        Propagation next;
-        GGTI_EXPECT_NO_THROW(next = geo.find_next_step(max_distance));
+        // Initialize
+        GGTI_TRY_GEO_ACTION(geo, geo = init);
 
-        if (SoftZero{tol.distance}(next.distance))
+        // Trace until exit, failure, or step limit
+        TracePropagator trace{*this, tol, *this->get_test_volumes()};
+        while (!geo.is_outside())
         {
-            // Add the point to the bump list
-            for (auto p : geo.pos())
-            {
-                result.bumps.push_back(from_native_length(p));
-            }
-            // Unscaled bump value is a nice separator and can hint where the
-            // bump originates
-            result.bumps.push_back(next.distance);
-        }
-        else
-        {
-            // Add distance and names
-            result.distances.push_back(from_native_length(next.distance));
-            result.volumes.emplace_back(celeritas::volume_name(geo, vols));
-            if (has_vol_inst)
-            {
-                result.volume_instances.emplace_back(
-                    celeritas::volume_instance_name(geo, vols));
-            }
+            trace(geo, result);
 
-            // Move halfway to next boundary
-            real_type const half_distance = next.distance / 2;
-            GGTI_EXPECT_NO_THROW(geo.move_internal(half_distance));
-            GGTI_EXPECT_NO_THROW(next = geo.find_next_step(max_distance));
-            EXPECT_SOFT_NEAR(next.distance, half_distance, tol.distance) << geo;
-
-            real_type safety{0};
-            GGTI_EXPECT_NO_THROW(safety = geo.find_safety());
-            result.halfway_safeties.push_back(from_native_length(safety));
-
-            if (!SoftZero{tol.safety}(safety))
+            if (remaining_steps-- == 0)
             {
-                // Check reinitialization if not along a surface
-                GeoTrackInitializer const init{geo.pos(), geo.dir()};
-                auto prev_id = geo.impl_volume_id();
-                GGTI_EXPECT_NO_THROW(geo = init);
-                if (geo.impl_volume_id() != prev_id)
-                {
-                    ADD_FAILURE()
-                        << "reinitialization changed the volume from "
-                        << result.volumes.back() << " to "
-                        << this->volume_name(geo) << " (alleged safety: "
-                        << result.halfway_safeties.back() << " ["
-                        << unit_length.label << "]) ";
-                    result.volumes.back() += "/" + this->volume_name(geo);
-                }
-                GGTI_EXPECT_NO_THROW(next = geo.find_next_step(max_distance));
-                real_type length_scale = half_distance;
-                for (auto x : geo.pos())
-                {
-                    length_scale = max(length_scale, std::fabs(x));
-                }
-                EXPECT_NEAR(
-                    next.distance, half_distance, tol.distance * length_scale)
-                    << "reinitialized distance mismatch (length scale="
-                    << length_scale << ") at index "
-                    << result.volumes.size() - 1 << ": " << geo;
+                ADD_FAILURE() << "maximum steps exceeded: " << geo;
+                break;
             }
         }
-
-        // Move to the boundary and attempt to cross
-        GGTI_EXPECT_NO_THROW(geo.move_to_boundary());
-        GGTI_EXPECT_NO_THROW(geo.cross_boundary());
-        if (geo.check_normal() && !geo.is_outside())
-        {
-            Real3 normal{};
-            GGTI_EXPECT_NO_THROW(normal = geo.normal());
-            // Add post-crossing (interior surface) dot product
-            result.dot_normal.push_back(
-                std::fabs(dot_product(geo.dir(), normal)));
-        }
-
-        if (remaining_steps-- == 0)
-        {
-            ADD_FAILURE() << "maximum steps exceeded: " << geo;
-            break;
-        }
+    }
+    catch (GeoTestException const&)
+    {
+        // Exception logged during action: fail the result and return
+        result.fail();
     }
 
     // Delete dot_normals that are all 1
@@ -236,7 +312,16 @@ auto GenericGeoTestInterface::volume_stack(Real3 const& pos)
     VolumeStackResult result;
 
     CheckedGeoTrackView geo{this->make_geo_track_view_interface()};
-    GGTI_EXPECT_NO_THROW(geo = this->make_initializer(pos, Real3{0, 0, 1}));
+    try
+    {
+        GGTI_TRY_GEO_ACTION(geo,
+                            geo = this->make_initializer(pos, Real3{0, 0, 1}));
+    }
+    catch (GeoTestException const&)
+    {
+        result.fail();
+        return result;
+    }
 
     auto vlev = geo.volume_level();
     if (!vlev)
