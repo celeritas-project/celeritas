@@ -83,7 +83,7 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU"
   set(_compiler_robust_constexpr FALSE)
 endif()
 cmake_dependent_option(CELERITAS_TRIM_SOURCE_FILE
-  "Shorten source filenames in log and error messages at compile time" "OFF"
+  "Shorten source filenames in log and error messages at compile time" ON
   "NOT CELERITAS_DEBUG;_compiler_robust_constexpr" OFF
 )
 
