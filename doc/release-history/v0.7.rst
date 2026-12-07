@@ -11,10 +11,10 @@ Major development version 0.7 can be cited through its Zenodo code release
 
 Version 0.7.1
 -------------
-*Released 2026/12/04*
+*Released 2026/12/06*
 
 Version 0.7.1 is a substantial bug fix update with additional performance improvements.
-Special thanks to our new contributors @Aerosane and @DanielChahine004 !
+Special thanks to our new contributors @Aerosane and @DanielChahine004!
 
 New features include:
 
@@ -30,8 +30,7 @@ Numerous bug fixes are now incorporated:
 - **Physics-model edge cases:** Correct Coulomb scattering, ionization energy transfer, delta-ray thresholds, Urban multiple-scattering sampling, and secondary energy-deposition weights.
 - **Build and platform compatibility:** Restore HIP 5 support, fix HIP deduction-guide detection, support CUDA header discovery for unusual builds, improve GCC/CUDA compatibility, and fix single-precision Larceler builds (#2564, #2652, #2653, #2659, #2680, #2685).
 
-Note the new minimum supported VecGeom version is 1.2.11. Version 0.8 will require 2.2 or newer.
-
+Note the new minimum supported VecGeom version is 1.2.11. Version 0.8 will require VecGeom 2.2 or newer.
 
 Changes since v0.7.0 follow.
 
@@ -120,6 +119,8 @@ Bug fixes
 * Fix stale tests for version, step times, and photon counts *(@sethrj-bot, #2710)*
 * Stop descending into daughter universes after an ORANGE geometry failure *(@DanielChahine004, #2697)*
 * Reject ambiguous and unsupported optical surface reflectivity *(@DanielChahine004, #2691)*
+* Use device-compatible functions rather than `std::` in Algorithms *(@sethrj, #2720)*
+* Fix spin correction for muons/hadrons in Coulomb scattering *(@amandalund, #2707)*
 
 Documentation and testing
 ^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -167,6 +168,7 @@ Minor internal changes
 * Factor out step counting and cross section accumulation *(@esseivaju, #2702)*
 * Load Geant4 before probing other optional packages *(@esseivaju, #2712)*
 * Refactor step processing for reusability *(@whokion, #2672)*
+* Use std::filesystem and supporting GCC8 interface library *(@DanielChahine004, #2718)*
 
 Deprecation and removal
 ^^^^^^^^^^^^^^^^^^^^^^^
@@ -177,14 +179,14 @@ Deprecation and removal
 Reviewers
 ^^^^^^^^^
 
-* Seth R. Johnson *(@sethrj)*: 75
-* Amanda Lund *(@amandalund)*: 20
+* Seth R. Johnson *(@sethrj)*: 76
+* Amanda Lund *(@amandalund)*: 21
 * Philippe Canal *(@pcanal)*: 12
 * Julien Esseiva *(@esseivaju)*: 11
 * Elliott Biondo *(@elliottbiondo)*: 7
 * Loren Schwiebert *(@LSchwiebert)*: 6
 * Guilherme Lima *(@mrguilima)*: 3
-* Soon Yung Jun *(@whokion)*: 1
+* Soon Yung Jun *(@whokion)*: 2
 * Stefano Tognini *(@stognini)*: 1
 
 **Full Changelog**: https://github.com/celeritas-project/celeritas/compare/v0.7.0...v0.7.1
