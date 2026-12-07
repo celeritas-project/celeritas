@@ -71,7 +71,7 @@
           "type": "BOOL",
           "value": "OFF"
         },
-        "CMAKE_CUDA_ARCHITECTURES": "70;80;90;120"
+        "CMAKE_CUDA_ARCHITECTURES": "60;70;80;90;120"
       }
     },
     {
@@ -125,6 +125,11 @@
       "displayName": "Build with full optimizations (ORANGE, no device, no OpenMP)",
       "inherits": [".orange", ".base", ".release"],
       "cacheVariables": {
+        "CELERITAS_USE_LArSoft": {
+          "type": "BOOL",
+          "value": "OFF"
+        },
+        "CMAKE_MODULE_PATH": "/auto/projects/celeritas/view/nodevice/share/root/cmake/modules",
         "CELERITAS_USE_OpenMP": {
           "type": "BOOL",
           "value": "OFF"
@@ -134,6 +139,21 @@
           "value": "OFF"
         },
         "CELERITAS_USE_HIP": {
+          "type": "BOOL",
+          "value": "OFF"
+        }
+      }
+    },
+    {
+      "name": "release-orange-nodevice-minimal",
+      "displayName": "Minimal build without Geant4 or ROOT (ORANGE, no device)",
+      "inherits": ["release-orange-nodevice"],
+      "cacheVariables": {
+        "CELERITAS_USE_Geant4": {
+          "type": "BOOL",
+          "value": "OFF"
+        },
+        "CELERITAS_USE_ROOT": {
           "type": "BOOL",
           "value": "OFF"
         }
@@ -212,6 +232,11 @@
     {
       "name": "release-orange-nodevice",
       "configurePreset": "release-orange-nodevice",
+      "inherits": ".base"
+    },
+    {
+      "name": "release-orange-nodevice-minimal",
+      "configurePreset": "release-orange-nodevice-minimal",
       "inherits": ".base"
     },
     {
