@@ -122,7 +122,7 @@ struct OnloadStateData
     //! Scratch space for gathering the data on device based on track validity
     StepDataImpl scratch;
 
-    //! Thread IDs of active tracks that are in a detector
+    //! Thread IDs of active tracks that are undergoing nuclear interaction
     StateItems<size_type> valid_id;
 
     //! Number of selected tracks after device compaction (single element)
@@ -163,16 +163,6 @@ struct OnloadStateData
         stream_id = other.stream_id;
         return *this;
     }
-};
-
-template<MemSpace M>
-struct OnloadState
-{
-    //! Host pointer to externally owned onload data reference
-    OnloadStateData<Ownership::reference, M> const& steps;
-
-    //! Stream ID (local to each core state)
-    StreamId stream_id;
 };
 
 //---------------------------------------------------------------------------//
