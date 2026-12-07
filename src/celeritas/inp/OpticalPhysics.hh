@@ -544,20 +544,21 @@ struct AngleGrid
  * from the forward in-plane direction, and elevation from the surface normal
  * pointing into the incident medium. Reflected directions must have an
  * elevation below \f$ \pi/2 \f$ and transmitted directions an elevation above
- * \f$ \pi/2 \f$ . Surfaces may share a table. Geant4 Davis
+ * \f$ \pi/2 \f$ . Values are single precision, as in the Geant4 data files:
+ * a table holds millions of samples. Surfaces may share a table. Geant4 Davis
  * surfaces are imported into this form. The kernel and references are in
  * \rstref{Look-up-table model,optical_lookup_table_model} .
  */
 struct SurfaceLookupTable
 {
-    using AngleBin = std::vector<Array<double, 2>>;
+    using AngleBin = std::vector<Array<float, 2>>;
 
     //! Description of the table origin
     std::string label;
     //! Incidence polar angle bins
     AngleGrid incident_polar_grid;
     //! Reflectivity for each incidence angle bin
-    std::vector<double> reflectivity;
+    std::vector<float> reflectivity;
     //! Angular distribution of reflected photons for each bin
     std::vector<AngleBin> reflection;
     //! Angular distribution of transmitted photons (empty: no transmission)

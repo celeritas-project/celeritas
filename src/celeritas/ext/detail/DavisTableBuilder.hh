@@ -30,8 +30,7 @@ namespace detail
  * transmission blocks take the data of the nearest lower angle, and a finish
  * with no transmission data at all gets an empty \c transmission table. The
  * result has \c num_angles uniform bins from zero to a quarter turn. The
- * single-precision file values are stored as the double nearest to their
- * shortest round-trip decimal representation.
+ * file values are stored unchanged, in single precision.
  *
  * In all nine RealSurface 2.2 files, block 88 of each section is
  * byte-identical to block 87 and block 90 to block 89. For a block shift of

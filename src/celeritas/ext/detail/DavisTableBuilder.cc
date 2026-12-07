@@ -8,8 +8,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
-#include <cstdlib>
 #include <vector>
 
 #include "corecel/Assert.hh"
@@ -46,60 +44,6 @@ enum class Section
 
 //---------------------------------------------------------------------------//
 /*!
- * Convert a float to the double nearest its shortest decimal representation.
- *
- * This avoids values such as 0.123456999999999 from a naive float-to-double
- * cast: the result converts back to exactly the original float.
- */
-double to_nearest_decimal(float value)
-{
-    if (!std::isfinite(value) || value == 0)
-    {
-        return static_cast<double>(value);
-    }
-
-    // Fast path: round to an increasing number of significant digits with
-    // exact integer arithmetic in double precision. Powers of ten up to
-    // 1e22 are exact, so the quotient is the double nearest to the decimal.
-    static double const pow10[] = {
-        1e0,  1e1,  1e2,  1e3,  1e4,  1e5,  1e6,  1e7,  1e8,  1e9,  1e10, 1e11,
-        1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22};
-    double const exact = static_cast<double>(value);
-    int const exponent
-        = static_cast<int>(std::floor(std::log10(std::fabs(exact))));
-    for (int digits = 1; digits <= 9; ++digits)
-    {
-        int const shift = digits - 1 - exponent;
-        if (shift < 0 || shift > 22)
-        {
-            break;
-        }
-        double const result = std::nearbyint(exact * pow10[shift])
-                              / pow10[shift];
-        if (static_cast<float>(result) == value)
-        {
-            return result;
-        }
-    }
-
-    // General path for magnitudes outside the exact powers of ten
-    char buf[32];
-    for (int digits = 1; digits <= 9; ++digits)
-    {
-        std::snprintf(
-            buf, sizeof(buf), "%.*g", digits, static_cast<double>(value));
-        if (std::strtof(buf, nullptr) == value)
-        {
-            break;
-        }
-    }
-    double const result = std::strtod(buf, nullptr);
-    CELER_ENSURE(static_cast<float>(result) == value);
-    return result;
-}
-
-//---------------------------------------------------------------------------//
-/*!
  * Extract the valid pairs from a block, dropping (0, 0) padding.
  *
  * For transmission blocks, also drop any pair that does not point below the
@@ -124,8 +68,7 @@ inp::SurfaceLookupTable::AngleBin extract_block(Span<float const> block,
         {
             continue;
         }
-        result.push_back(
-            {to_nearest_decimal(azimuth), to_nearest_decimal(elevation)});
+        result.push_back({azimuth, elevation});
     }
     return result;
 }
@@ -271,7 +214,7 @@ inp::SurfaceLookupTable DavisTableBuilder::operator()(
         CELER_VALIDATE(refl[i] >= 0 && refl[i] <= 1,
                        << "Davis reflectivity " << refl[i] << " at index " << i
                        << " is outside [0, 1]");
-        result.reflectivity.push_back(to_nearest_decimal(refl[i]));
+        result.reflectivity.push_back(refl[i]);
 
         // Skip the block that repeats its predecessor
         size_type block = i + shift;

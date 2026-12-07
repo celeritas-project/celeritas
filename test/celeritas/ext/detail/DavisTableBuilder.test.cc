@@ -145,30 +145,18 @@ TEST_F(DavisTableBuilderTest, layout)
     EXPECT_THROW(DavisTableBuilder(90, 91, 0), RuntimeError);
 }
 
-TEST_F(DavisTableBuilderTest, decimal_rounding)
+TEST_F(DavisTableBuilderTest, single_precision)
 {
-    // Floats are stored as the double nearest their shortest decimal
+    // File values are stored unchanged
     this->set_pair(0, 0, 0.123457f, 0.5f);
     this->set_pair(0, 1, 1.234567f, 0.25f);
     refl[0] = 0.087875f;
     auto table = this->build(G4OpticalSurfaceFinish::Rough_LUT);
-    EXPECT_EQ(0.123457, table.reflection[0][0][0]);
-    EXPECT_EQ(0.5, table.reflection[0][0][1]);
-    EXPECT_EQ(1.234567, table.reflection[0][1][0]);
-    EXPECT_EQ(0.25, table.reflection[0][1][1]);
-    EXPECT_EQ(0.087875, table.reflectivity[0]);
-
-    // The double converts back to the original float
-    EXPECT_EQ(0.123457f, static_cast<float>(table.reflection[0][0][0]));
-    EXPECT_EQ(1.234567f, static_cast<float>(table.reflection[0][1][0]));
-}
-
-TEST_F(DavisTableBuilderTest, decimal_rounding_small)
-{
-    // Values below the fast path's decimal-shift limit use the general path
-    refl[0] = 1e-30f;
-    auto table = this->build(G4OpticalSurfaceFinish::Rough_LUT);
-    EXPECT_EQ(1e-30, table.reflectivity[0]);
+    EXPECT_EQ(0.123457f, table.reflection[0][0][0]);
+    EXPECT_EQ(0.5f, table.reflection[0][0][1]);
+    EXPECT_EQ(1.234567f, table.reflection[0][1][0]);
+    EXPECT_EQ(0.25f, table.reflection[0][1][1]);
+    EXPECT_EQ(0.087875f, table.reflectivity[0]);
 }
 
 TEST_F(DavisTableBuilderTest, invalid_finish)
@@ -188,8 +176,8 @@ TEST_F(DavisTableBuilderTest, shifted)
     ASSERT_EQ(90, table.transmission.size());
     EXPECT_TRUE(table);
     EXPECT_TRUE(table.has_transmission());
-    EXPECT_SOFT_EQ(0.5, table.reflectivity[0]);
-    EXPECT_SOFT_EQ(0.25, table.reflectivity[3]);
+    EXPECT_EQ(0.5f, table.reflectivity[0]);
+    EXPECT_EQ(0.25f, table.reflectivity[3]);
 
     // Padding removed: two reflection pairs and one transmission pair
     for (size_type i = 0; i < 90; ++i)
@@ -199,18 +187,18 @@ TEST_F(DavisTableBuilderTest, shifted)
     }
 
     // Entry i uses block i + 1, except entry 87 which uses block 89
-    EXPECT_SOFT_NEAR(0.02, table.reflection[0][0][0], 1e-6);
-    EXPECT_SOFT_NEAR(0.04, table.reflection[0][1][0], 1e-6);
-    EXPECT_SOFT_NEAR(0.5, table.reflection[0][0][1], 1e-6);
-    EXPECT_SOFT_NEAR(0.6, table.reflection[0][1][1], 1e-6);
-    EXPECT_SOFT_NEAR(0.04, table.reflection[2][0][0], 1e-6);
-    EXPECT_SOFT_NEAR(0.88, table.reflection[86][0][0], 1e-6);
-    EXPECT_SOFT_NEAR(0.90, table.reflection[87][0][0], 1e-6);
-    EXPECT_SOFT_NEAR(0.90, table.reflection[88][0][0], 1e-6);
-    EXPECT_SOFT_NEAR(0.91, table.reflection[89][0][0], 1e-6);
-    EXPECT_SOFT_NEAR(0.02, table.transmission[0][0][0], 1e-6);
-    EXPECT_SOFT_NEAR(0.90, table.transmission[87][0][0], 1e-6);
-    EXPECT_SOFT_NEAR(2.5, table.transmission[87][0][1], 1e-6);
+    EXPECT_FLOAT_EQ(0.02f, table.reflection[0][0][0]);
+    EXPECT_FLOAT_EQ(0.04f, table.reflection[0][1][0]);
+    EXPECT_FLOAT_EQ(0.5f, table.reflection[0][0][1]);
+    EXPECT_FLOAT_EQ(0.6f, table.reflection[0][1][1]);
+    EXPECT_FLOAT_EQ(0.04f, table.reflection[2][0][0]);
+    EXPECT_FLOAT_EQ(0.88f, table.reflection[86][0][0]);
+    EXPECT_FLOAT_EQ(0.90f, table.reflection[87][0][0]);
+    EXPECT_FLOAT_EQ(0.90f, table.reflection[88][0][0]);
+    EXPECT_FLOAT_EQ(0.91f, table.reflection[89][0][0]);
+    EXPECT_FLOAT_EQ(0.02f, table.transmission[0][0][0]);
+    EXPECT_FLOAT_EQ(0.90f, table.transmission[87][0][0]);
+    EXPECT_FLOAT_EQ(2.5f, table.transmission[87][0][1]);
 }
 
 TEST_F(DavisTableBuilderTest, unshifted)
@@ -218,10 +206,10 @@ TEST_F(DavisTableBuilderTest, unshifted)
     auto table = this->build(G4OpticalSurfaceFinish::Rough_LUT);
     ASSERT_EQ(90, table.reflection.size());
     ASSERT_EQ(90, table.transmission.size());
-    EXPECT_SOFT_NEAR(0.01, table.reflection[0][0][0], 1e-6);
-    EXPECT_SOFT_NEAR(0.88, table.reflection[87][0][0], 1e-6);
-    EXPECT_SOFT_NEAR(0.90, table.reflection[89][0][0], 1e-6);
-    EXPECT_SOFT_NEAR(0.88, table.transmission[87][0][0], 1e-6);
+    EXPECT_FLOAT_EQ(0.01f, table.reflection[0][0][0]);
+    EXPECT_FLOAT_EQ(0.88f, table.reflection[87][0][0]);
+    EXPECT_FLOAT_EQ(0.90f, table.reflection[89][0][0]);
+    EXPECT_FLOAT_EQ(0.88f, table.transmission[87][0][0]);
 }
 
 TEST_F(DavisTableBuilderTest, placeholder_transmission)

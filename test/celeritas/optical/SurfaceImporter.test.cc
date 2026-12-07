@@ -7,7 +7,7 @@
 
 #include <algorithm>
 #include <cstdlib>
-#include <fstream>
+#include <filesystem>
 #include <iostream>
 #include <map>
 #include <string>
@@ -428,7 +428,9 @@ class DavisSurfaceImporterTest : public SurfaceImporterTest
     {
         SurfaceImporterTest::SetUp();
         char const* dir = std::getenv("G4REALSURFACEDATA");
-        if (!dir || !std::ifstream(std::string(dir) + "/Polished_LUT.z"))
+        if (!dir
+            || !std::filesystem::exists(
+                std::filesystem::path(dir) / "Polished_LUT.z"))
         {
             GTEST_SKIP() << "Geant4 RealSurface data is not available "
                             "(G4REALSURFACEDATA)";
@@ -477,9 +479,9 @@ TEST_F(DavisSurfaceImporterTest, import)
         EXPECT_LE(r, 1);
     }
     EXPECT_TRUE(polished.has_transmission());
-    EXPECT_SOFT_NEAR(0.087875, polished.reflectivity[0], 1e-6);
-    EXPECT_SOFT_NEAR(0.082768, polished.reflectivity[1], 1e-6);
-    EXPECT_SOFT_NEAR(0.083924, polished.reflectivity[2], 1e-6);
+    EXPECT_EQ(0.087875f, polished.reflectivity[0]);
+    EXPECT_EQ(0.082768f, polished.reflectivity[1]);
+    EXPECT_EQ(0.083924f, polished.reflectivity[2]);
 
     // Padding is removed; entry 87 uses data block 89
     EXPECT_EQ(16872, polished.reflection[0].size());
