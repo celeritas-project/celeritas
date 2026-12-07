@@ -184,6 +184,7 @@ inp::SurfaceLookupTable load_davis_table(G4OpticalSurface const& surf)
     size_type const num_refl = build_table.num_angles();
 
     // Copy from double (G4's accessor) to float (the file's precision)
+    // Geant4's table accessors are not const
     auto* g4surf = const_cast<G4OpticalSurface*>(&surf);
     std::vector<float> lut(num_lut);
     for (size_type i = 0; i < num_lut; ++i)

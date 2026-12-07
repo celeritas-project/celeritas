@@ -32,6 +32,11 @@ namespace detail
  * result has \c num_angles uniform bins from zero to a quarter turn. The
  * single-precision file values are stored as the double nearest to their
  * shortest round-trip decimal representation.
+ *
+ * In all nine RealSurface 2.2 files, block 88 of each section is
+ * byte-identical to block 87 and block 90 to block 89. For a block shift of
+ * one, reflectivity entry 87 (87.13 deg) takes block 89, and entries 88 and
+ * 89 (no data above 87.13 deg) take blocks 89 and 90.
  */
 class DavisTableBuilder
 {

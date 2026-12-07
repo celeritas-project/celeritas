@@ -26,6 +26,26 @@ constexpr double max_trans_cos = -1e-6;
 
 //---------------------------------------------------------------------------//
 /*!
+ * Data block that repeats its predecessor in the RealSurface 2.2 files.
+ *
+ * In all nine files, block 88 of each section is byte-identical to block 87
+ * and block 90 to block 89. In the files with a block shift of one, blocks 87
+ * and 88 hold 86.13 deg and blocks 89 and 90 hold 87.13 deg, so reflectivity
+ * entry 87 (87.13 deg) takes block 89, and entries 88 and 89 (no data above
+ * 87.13 deg) take blocks 89 and 90.
+ */
+constexpr size_type davis_repeated_block = 88;
+
+//---------------------------------------------------------------------------//
+//! Section of a Davis table
+enum class Section
+{
+    reflection,
+    transmission
+};
+
+//---------------------------------------------------------------------------//
+/*!
  * Convert a float to the double nearest its shortest decimal representation.
  *
  * This avoids values such as 0.123456999999999 from a naive float-to-double
@@ -86,7 +106,7 @@ double to_nearest_decimal(float value)
  * surface: such pairs are placeholders (e.g. elevation pi/2).
  */
 inp::SurfaceLookupTable::AngleBin extract_block(Span<float const> block,
-                                                bool is_transmission)
+                                                Section section)
 {
     CELER_EXPECT(block.size() % 2 == 0);
     inp::SurfaceLookupTable::AngleBin result;
@@ -99,7 +119,8 @@ inp::SurfaceLookupTable::AngleBin extract_block(Span<float const> block,
         {
             continue;
         }
-        if (is_transmission && !(std::cos(elevation) < max_trans_cos))
+        if (section == Section::transmission
+            && !(std::cos(elevation) < max_trans_cos))
         {
             continue;
         }
@@ -116,7 +137,7 @@ inp::SurfaceLookupTable::AngleBin extract_block(Span<float const> block,
 inp::SurfaceLookupTable::AngleBin reflection_block(
     Span<float const> block_data, size_type block)
 {
-    auto bin = extract_block(block_data, false);
+    auto bin = extract_block(block_data, Section::reflection);
     CELER_VALIDATE(!bin.empty(),
                    << "Davis reflection block " << block << " is empty");
     for (auto const& angles : bin)
@@ -252,17 +273,17 @@ inp::SurfaceLookupTable DavisTableBuilder::operator()(
                        << " is outside [0, 1]");
         result.reflectivity.push_back(to_nearest_decimal(refl[i]));
 
-        // The last block of the polished-like data duplicates its neighbor
+        // Skip the block that repeats its predecessor
         size_type block = i + shift;
-        if (shift == 1 && i == 87)
+        if (shift == 1 && block == davis_repeated_block)
         {
-            block = 89;
+            ++block;
         }
         CELER_ASSERT(block < num_section_blocks_);
 
         result.reflection.push_back(reflection_block(get_block(block), block));
-        trans.push_back(
-            extract_block(get_block(num_section_blocks_ + block), true));
+        trans.push_back(extract_block(get_block(num_section_blocks_ + block),
+                                      Section::transmission));
     }
 
     if (fill_transmission(trans))

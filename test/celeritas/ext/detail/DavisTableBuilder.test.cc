@@ -163,6 +163,14 @@ TEST_F(DavisTableBuilderTest, decimal_rounding)
     EXPECT_EQ(1.234567f, static_cast<float>(table.reflection[0][1][0]));
 }
 
+TEST_F(DavisTableBuilderTest, decimal_rounding_small)
+{
+    // Values below the fast path's decimal-shift limit use the general path
+    refl[0] = 1e-30f;
+    auto table = this->build(G4OpticalSurfaceFinish::Rough_LUT);
+    EXPECT_EQ(1e-30, table.reflectivity[0]);
+}
+
 TEST_F(DavisTableBuilderTest, invalid_finish)
 {
     EXPECT_THROW(

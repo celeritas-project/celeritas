@@ -195,10 +195,11 @@ Davis, where it was developed; it is not an acronym), which uses tables computed
 three-dimensional topography of LYSO crystal surfaces
 :cite:`roncali-simulationlight-2013`, with a reflector attached to the crystal
 for some finishes :cite:`roncali-integratedmodel-2017`. Geant4 ships the tables
-in its ``RealSurface`` data and loads them only for a surface with type
-``dielectric_LUTDAVIS``, model ``DAVIS``, and a ``*_LUT`` finish
-:cite:`stockhoff-advancedoptical-2017`; the finish selects the table. A surface
-with that type but another model has no tables and is rejected on import.
+in its ``RealSurface`` data; the ``G4OpticalSurface`` constructor reads them
+only for a surface with type ``dielectric_LUTDAVIS``, model ``DAVIS``, and a
+``*_LUT`` finish :cite:`stockhoff-advancedoptical-2017`, and the finish selects
+the table. A surface of that type with another model may therefore have no
+tables, and the import rejects it.
 
 A table is defined on a uniform grid of :math:`N` bins in the incidence angle
 (not its cosine), with bin edges
@@ -245,7 +246,11 @@ used: the tables are valid for the material pair they were computed for.
 
 Geant4's Davis tables are converted to 90 one-degree bins. Each reflectivity
 entry is paired with the angular data block that holds its incidence angle,
-which differs from Geant4 11.4.3 for some finishes. Where a Geant4 table has
+which differs from Geant4 11.4.3 for some finishes. In all nine RealSurface
+2.2 files, block 88 of each section is byte-identical to block 87 and block 90
+to block 89. For a block shift of one, reflectivity entry 87 (87.13 deg) takes
+block 89, and entries 88 and 89 (no data above 87.13 deg) take blocks 89 and 90.
+Where a Geant4 table has
 no transmitted directions for a bin (above the critical angle of a polished
 surface the files hold placeholders), the bin takes the transmitted directions
 of the nearest lower-angle bin that has them. The conversion of Geant4's
