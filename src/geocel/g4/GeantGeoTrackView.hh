@@ -204,11 +204,11 @@ class GeantGeoTrackView
     // Set the geometry tracking status
     inline void geo_status(GeoStatus);
 
-    // Set whether the track is at the exit of an enclosing volume
-    inline void exiting(bool);
+    // Set whether the navigator is consistent with the touchable
+    inline void nav_sync(GeantNavSync);
 
-    // Whether the track is at the exit of an enclosing volume
-    inline bool exiting() const;
+    // Whether the navigator is consistent with the touchable
+    inline GeantNavSync nav_sync() const;
 
     // Relocate from the state of an enclosing volume
     inline void relocate_from(G4TouchableHistory const&);
@@ -269,7 +269,7 @@ GeantGeoTrackView& GeantGeoTrackView::operator=(Initializer_t const& init)
     g4pos_ = native_to_geant<ClhepLength>(pos_);
     g4dir_ = to_g4vector(dir_);
     g4safety_ = -1;
-    this->exiting(false);
+    this->nav_sync(GeantNavSync::synced);
 
     navi_.LocateGlobalPointAndUpdateTouchable(g4pos_,
                                               g4dir_,
@@ -312,7 +312,7 @@ GeantGeoTrackView& GeantGeoTrackView::operator=(DetailedInitializer const& init)
             g4dir_,
             dynamic_cast<G4TouchableHistory&>(*touch_handle_()));
         this->geo_status(state_.status[init.parent]);
-        this->exiting(other.exiting());
+        this->nav_sync(other.nav_sync());
     }
 
     // Set up the next state and initialize the direction
@@ -475,14 +475,14 @@ Propagation GeantGeoTrackView::find_next_step(real_type max_step)
         return {0, true};
     }
 
-    if (CELER_UNLIKELY(this->exiting()))
+    if (CELER_UNLIKELY(this->nav_sync() == GeantNavSync::exiting))
     {
         // The direction changed at the exit of an enclosing volume, so the
         // track stays inside it: update the navigator state
         CELER_ASSERT(this->geo_status() == GeoStatus::boundary_out);
         this->relocate_from(
             dynamic_cast<G4TouchableHistory&>(*touch_handle_()));
-        this->exiting(false);
+        this->nav_sync(GeantNavSync::synced);
     }
 
     if (this->geo_status() == GeoStatus::boundary_out)
@@ -616,13 +616,13 @@ void GeantGeoTrackView::cross_boundary()
         // volume/surface. This is logically equivalent to a reflection.
         return;
     }
-    if (this->exiting())
+    if (this->nav_sync() == GeantNavSync::exiting)
     {
         // The navigator has not been updated since the track was logically
         // moved to the enclosing volume
         this->relocate_from(
             dynamic_cast<G4TouchableHistory&>(*touch_handle_()));
-        this->exiting(false);
+        this->nav_sync(GeantNavSync::synced);
         this->geo_status(GeoStatus::boundary_out);
 
         CELER_ENSURE(this->is_on_boundary());
@@ -810,7 +810,7 @@ void GeantGeoTrackView::move_to_exit()
         normal_ = dir_;
     }
 
-    this->exiting(true);
+    this->nav_sync(GeantNavSync::exiting);
     this->geo_status(GeoStatus::boundary_inc);
 
     CELER_ENSURE(this->is_on_boundary());
@@ -834,7 +834,7 @@ void GeantGeoTrackView::move_relocate(VolumeLevelId ancestor, real_type dist)
 
     this->relocate_from(
         G4TouchableHistory{this->make_ancestor_history(ancestor)});
-    this->exiting(false);
+    this->nav_sync(GeantNavSync::synced);
     this->geo_status(this->is_outside() || this->volume_level() < ancestor
                          ? GeoStatus::error
                          : GeoStatus::interior);
@@ -883,17 +883,17 @@ void GeantGeoTrackView::geo_status(GeoStatus gs)
 }
 
 //---------------------------------------------------------------------------//
-//! Set whether the track is at the exit of an enclosing volume
-void GeantGeoTrackView::exiting(bool value)
+//! Set whether the navigator is consistent with the touchable
+void GeantGeoTrackView::nav_sync(GeantNavSync value)
 {
-    state_.exiting[tid_] = value;
+    state_.nav_sync[tid_] = value;
 }
 
 //---------------------------------------------------------------------------//
-//! Whether the track is at the exit of an enclosing volume
-bool GeantGeoTrackView::exiting() const
+//! Whether the navigator is consistent with the touchable
+GeantNavSync GeantGeoTrackView::nav_sync() const
 {
-    return state_.exiting[tid_];
+    return state_.nav_sync[tid_];
 }
 
 //---------------------------------------------------------------------------//

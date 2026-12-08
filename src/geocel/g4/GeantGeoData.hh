@@ -69,6 +69,20 @@ struct GeantGeoParamsData : GeantGeoParamsDataBase
 // STATE
 //---------------------------------------------------------------------------//
 /*!
+ * Whether the navigator is consistent with the track's touchable.
+ *
+ * Moving to the exit of an enclosing volume updates only the touchable: the
+ * navigator is relocated from it when the boundary is crossed or the next
+ * step is found.
+ */
+enum class GeantNavSync : char
+{
+    synced,  //!< Navigator and touchable are in the same volume
+    exiting,  //!< Touchable is an enclosing volume that is being exited
+};
+
+//---------------------------------------------------------------------------//
+/*!
  * Geant4 geometry state data.
  */
 template<Ownership W, MemSpace M>
@@ -90,7 +104,7 @@ struct GeantGeoStateData
     StateItems<real_type> next_step;  //!< Negative if no step is cached
     StateItems<real_type> safety_radius;
     StateItems<GeoStatus> status;
-    StateItems<char> exiting;  //!< Whether at the exit of an enclosing volume
+    StateItems<GeantNavSync> nav_sync;
 
     // Wrapper for G4TouchableHistory and G4Navigator
     detail::GeantGeoNavCollection<W, M> nav_state;
@@ -105,7 +119,7 @@ struct GeantGeoStateData
                && next_step.size() == this->size()
                && safety_radius.size() == this->size()
                && status.size() == this->size()
-               && exiting.size() == this->size()
+               && nav_sync.size() == this->size()
                && nav_state.size() == this->size();
     }
 
@@ -126,7 +140,7 @@ struct GeantGeoStateData
         next_step = other.next_step;
         safety_radius = other.safety_radius;
         status = other.status;
-        exiting = other.exiting;
+        nav_sync = other.nav_sync;
         nav_state = other.nav_state;
         return *this;
     }
@@ -152,8 +166,8 @@ inline void resize(GeantGeoStateData<Ownership::value, MemSpace::host>* data,
     resize(&data->next_step, size);
     resize(&data->safety_radius, size);
     resize(&data->status, size);
-    resize(&data->exiting, size);
-    fill(char{0}, &data->exiting);
+    resize(&data->nav_sync, size);
+    fill(GeantNavSync::synced, &data->nav_sync);
     data->nav_state.resize(params, stream_id, size);
 
     CELER_ENSURE(data);
