@@ -63,9 +63,6 @@ struct UrbanMscParameters
     real_type tau_limit{1e-6};  //!< limit of tau
     real_type safety_tol{0.01};  //!< safety tolerance
     real_type geom_limit{5e-8 * units::millimeter};  //!< minimum step
-    // TODO: move these to along-step applicability
-    Energy low_energy_limit{0};
-    Energy high_energy_limit{0};
 
     //! Assume constant xs if step / range < small_range_frac ("dtrl")
     static constexpr real_type small_range_frac{0.05};
@@ -148,6 +145,8 @@ struct UrbanMscData
     using MaterialItems = Collection<T, W, M, PhysMatId>;
     template<class T>
     using ParticleItems = Collection<T, W, M, ParticleId>;
+    template<class T>
+    using MscParticleItems = Collection<T, W, M, MscParticleId>;
 
     //// DATA ////
 
@@ -167,6 +166,8 @@ struct UrbanMscData
     ParticleItems<UrbanParMatId> pid_to_pmdata;
     //! Map from particle ID to index in cross sections
     ParticleItems<MscParticleId> pid_to_xs;
+    //! Energy range of the model for each particle
+    MscParticleItems<MscEnergyLimits> energy_limits;
     //! Particle and material-dependent data
     Items<UrbanMscParMatData> par_mat_data;  //!< [mat][particle]
     //! Scaled xs data
@@ -183,6 +184,7 @@ struct UrbanMscData
         return ids && electron_mass > zero_quantity() && !material_data.empty()
                && num_particles >= 2 && num_par_mat >= 2
                && !pid_to_pmdata.empty() && !pid_to_xs.empty()
+               && energy_limits.size() == num_particles
                && !par_mat_data.empty() && !xs.empty() && !reals.empty();
     }
 
@@ -199,6 +201,7 @@ struct UrbanMscData
         num_par_mat = other.num_par_mat;
         pid_to_pmdata = other.pid_to_pmdata;
         pid_to_xs = other.pid_to_xs;
+        energy_limits = other.energy_limits;
         par_mat_data = other.par_mat_data;
         xs = other.xs;
         reals = other.reals;
