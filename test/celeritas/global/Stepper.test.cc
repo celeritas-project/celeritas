@@ -88,14 +88,14 @@ class SimpleComptonTest : public SimpleTestBase, public StepperTestBase
 
     SPConstSim build_sim() override
     {
-        SimParams::Input input;
-        input.particles = this->particle();
+        inp::CoreTrackingLimits limits;
         if (max_steps_ > 0)
         {
-            input.max_steps = max_steps_;
+            limits.steps = max_steps_;
         }
-        CELER_LOG(debug) << "Building with step limit of " << input.max_steps;
-        return std::make_shared<SimParams>(input);
+        CELER_LOG(debug) << "Building with step limit of " << limits.steps;
+        return std::make_shared<SimParams>(
+            inp::LoopingOptions{}, limits, *this->particle());
     }
 
     size_type max_average_steps() const override { return 100000; }

@@ -542,11 +542,8 @@ ProblemLoaded problem(inp::Problem const& p, ImportData const& imported)
     params.rng = std::make_shared<RngParams>(p.control.seed);
 
     // Construct simulation params
-    params.sim = std::make_shared<SimParams>([&] {
-        auto input = SimParams::Input::from_import(
-            imported, params.particle, p.tracking.limits);
-        return input;
-    }());
+    params.sim = std::make_shared<SimParams>(
+        imported.looping, p.tracking.limits, *params.particle);
 
     // Construct track initialization params
     params.init = build_track_init(p.control, params);

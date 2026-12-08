@@ -168,9 +168,8 @@ auto SimpleTestBase::build_physics() -> SPConstPhysics
 //---------------------------------------------------------------------------//
 auto SimpleTestBase::build_sim() -> SPConstSim
 {
-    SimParams::Input input;
-    input.particles = this->particle();
-    return std::make_shared<SimParams>(input);
+    return std::make_shared<SimParams>(
+        inp::LoopingOptions{}, inp::CoreTrackingLimits{}, *this->particle());
 }
 
 //---------------------------------------------------------------------------//
