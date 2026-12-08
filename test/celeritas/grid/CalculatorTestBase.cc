@@ -69,7 +69,8 @@ void CalculatorTestBase::build_impl(
     if (upper)
     {
         // Scale cross section values by energy
-        UniformGrid loge{UniformGridData::from_bounds(upper.x, upper.y.size())};
+        auto loge_grid = UniformGridData::from_bounds(upper.x, upper.y.size());
+        UniformGrid loge{loge_grid};
         for (auto i : range(loge.size()))
         {
             upper.y[i] *= std::exp(loge[i]);
