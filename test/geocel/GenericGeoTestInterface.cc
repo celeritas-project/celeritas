@@ -7,6 +7,7 @@
 #include "GenericGeoTestInterface.hh"
 
 #include <memory>
+#include <string>
 #include <variant>
 #include <gtest/gtest.h>
 
@@ -69,7 +70,7 @@ void log_ggti_exception(
     debug_msg << "at " << d.file << ':' << d.line;
 
     // Log error message from originating call in `track`
-    ADD_FAILURE_AT(where.file, where.line)
+    ADD_FAILURE_AT(std::string{where.file}.c_str(), where.line)
         << "in '" << action << ": " << d.what;
 }
 
@@ -82,7 +83,7 @@ void log_ggti_exception(LogProvenance where,
     auto& log = self_logger();
     // Log error message from originating call in `track`
     log(LogProvenance{where}, LogLevel::error);
-    ADD_FAILURE_AT(where.file, where.line)
+    ADD_FAILURE_AT(std::string{where.file}.c_str(), where.line)
         << "in '" << action << "' with geo state " << geo << ": " << e.what();
 }
 
