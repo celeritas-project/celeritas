@@ -87,15 +87,27 @@ class LevelStateAccessor
 //---------------------------------------------------------------------------//
 /*!
  * Construct from states and indices.
+ *
+ * On device the per-level fields are stored level-major (\c {ulev}{track})
+ * so that neighboring threads at the same level access contiguous memory. On
+ * host they are stored track-major (\c {track}{ulev}) so that each thread's
+ * levels stay together.
  */
 CELER_FUNCTION LevelStateAccessor::LevelStateAccessor(
     OrangeParamsScalars const& scalars,
     StateRef const* states,
     TrackSlotId tid,
     UnivLevelId ulev_id)
-    : s_(*states), index_(tid.get() * scalars.num_univ_levels + ulev_id.get())
+    : s_(*states)
+#if CELER_DEVICE_COMPILE
+    , index_(ulev_id.get() * states->size() + tid.get())
+#else
+    , index_(tid.get() * scalars.num_univ_levels + ulev_id.get())
+#endif
 {
+    CELER_EXPECT(tid < states->size());
     CELER_EXPECT(ulev_id < scalars.num_univ_levels);
+    CELER_DISCARD(scalars);
 }
 
 //---------------------------------------------------------------------------//
