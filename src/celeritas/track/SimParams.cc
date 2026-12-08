@@ -40,8 +40,8 @@ SimParams::Input SimParams::Input::from_import(
     inp::CoreTrackingLimits const& limits)
 {
     CELER_EXPECT(particle_params);
-    CELER_EXPECT(data.trans_params);
-    CELER_EXPECT(data.trans_params.looping.size() == particle_params->size());
+    CELER_EXPECT(data.looping);
+    CELER_EXPECT(data.looping.thresholds.size() == particle_params->size());
 
     using MaxSubstepsInt = decltype(FieldDriverOptions{}.max_substeps);
 
@@ -58,24 +58,23 @@ SimParams::Input SimParams::Input::from_import(
     // Calculate the maximum number of steps a track below the threshold energy
     // can take while looping (ceil(max Geant4 field propagator substeps / max
     // Celeritas field propagator substeps))
-    CELER_ASSERT(data.trans_params.max_substeps
+    CELER_ASSERT(data.looping.max_field_substeps
                  >= static_cast<int>(limits.field_substeps));
     auto max_subthreshold_steps = ceil_div<size_type>(
-        data.trans_params.max_substeps, limits.field_substeps);
+        data.looping.max_field_substeps, limits.field_substeps);
 
     for (auto pid : range(ParticleId{input.particles->size()}))
     {
         auto pdg = input.particles->id_to_pdg(pid);
-        auto iter = data.trans_params.looping.find(pdg.get());
-        CELER_ASSERT(iter != data.trans_params.looping.end());
+        auto iter = data.looping.thresholds.find(pdg);
+        CELER_ASSERT(iter != data.looping.thresholds.end());
 
         // Store the parameters for this particle
         LoopingThreshold looping;
         looping.max_subthreshold_steps = max_subthreshold_steps;
-        looping.max_steps = iter->second.threshold_trials
-                            * max_subthreshold_steps;
+        looping.max_steps = iter->second.max_trials * max_subthreshold_steps;
         looping.threshold_energy
-            = LoopingThreshold::Energy(iter->second.important_energy);
+            = LoopingThreshold::Energy(iter->second.threshold_energy.value());
         input.looping.insert({pdg, looping});
     }
     input.max_steps = limits.steps;

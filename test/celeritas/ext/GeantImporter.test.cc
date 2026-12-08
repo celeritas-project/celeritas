@@ -1093,22 +1093,22 @@ TEST_F(FourSteelSlabsEmStandard, em_parameters)
 {
     auto&& import_data = this->imported_data();
 
-    auto const& em_params = import_data.em_params;
-    EXPECT_EQ(true, em_params.energy_loss_fluct);
-    EXPECT_EQ(true, em_params.lpm);
-    EXPECT_EQ(true, em_params.integral_approach);
-    EXPECT_DOUBLE_EQ(0.01, em_params.linear_loss_limit);
-    EXPECT_DOUBLE_EQ(0.001, em_params.lowest_electron_energy);
-    EXPECT_EQ(true, em_params.auger);
-    EXPECT_EQ(MscStepLimitAlgorithm::safety, em_params.msc_step_algorithm);
-    EXPECT_DOUBLE_EQ(0.04, em_params.msc_range_factor);
-    EXPECT_DOUBLE_EQ(0.6, em_params.msc_safety_factor);
-    EXPECT_REAL_EQ(0.1, to_cm(em_params.msc_lambda_limit));
+    auto const& em = import_data.em_options;
+    EXPECT_EQ(true, em.eloss.fluctuations);
+    EXPECT_EQ(true, em.enable_lpm);
+    EXPECT_EQ(true, em.use_integral_xs);
+    EXPECT_DOUBLE_EQ(0.01, em.eloss.linear_loss_limit);
+    EXPECT_DOUBLE_EQ(0.001, em.eloss.lowest_energy.light.value());
+    EXPECT_EQ(RelaxationSelection::all, em.relaxation);
+    EXPECT_EQ(MscStepLimitAlgorithm::safety, em.msc.light.step_limit_algorithm);
+    EXPECT_DOUBLE_EQ(0.04, em.msc.light.range_factor);
+    EXPECT_DOUBLE_EQ(0.6, em.msc.safety_factor);
+    EXPECT_REAL_EQ(0.1, to_cm(em.msc.lambda_limit));
     EXPECT_DOUBLE_EQ(static_cast<double>(constants::pi),
-                     em_params.msc_theta_limit);
-    EXPECT_EQ(false, em_params.apply_cuts);
-    EXPECT_EQ(1, em_params.screening_factor);
-    EXPECT_DOUBLE_EQ(0.5, em_params.angle_limit_factor);
+                     em.coulomb_scattering.polar_angle_limit);
+    EXPECT_EQ(false, em.apply_cuts);
+    EXPECT_EQ(1, em.coulomb_scattering.screening_factor);
+    EXPECT_DOUBLE_EQ(0.5, em.coulomb_scattering.angle_limit_factor);
 }
 
 //---------------------------------------------------------------------------//
@@ -1116,12 +1116,12 @@ TEST_F(FourSteelSlabsEmStandard, trans_parameters)
 {
     auto&& import_data = this->imported_data();
 
-    EXPECT_EQ(1000, import_data.trans_params.max_substeps);
-    EXPECT_EQ(5, import_data.trans_params.looping.size());
-    for (auto const& kv : import_data.trans_params.looping)
+    EXPECT_EQ(1000, import_data.looping.max_field_substeps);
+    EXPECT_EQ(5, import_data.looping.thresholds.size());
+    for (auto const& kv : import_data.looping.thresholds)
     {
-        EXPECT_EQ(10, kv.second.threshold_trials);
-        EXPECT_EQ(250, kv.second.important_energy);
+        EXPECT_EQ(10, kv.second.max_trials);
+        EXPECT_EQ(250, kv.second.threshold_energy.value());
     }
 }
 

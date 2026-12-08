@@ -12,7 +12,6 @@ namespace celeritas
 {
 struct ImportData;
 struct ImportElement;
-struct ImportEmParameters;
 struct ImportPhysMaterial;
 struct ImportModel;
 struct ImportModelMaterial;
@@ -24,6 +23,7 @@ struct ImportGeoMaterial;
 
 namespace inp
 {
+struct EmPhysicsOptions;
 struct Particle;
 }  // namespace inp
 
@@ -43,7 +43,7 @@ class ImportDataConverter
     //! Convert imported data to the native unit type
     void operator()(ImportData* data);
     void operator()(ImportElement* data);
-    void operator()(ImportEmParameters* data);
+    void operator()(inp::EmPhysicsOptions* data);
     void operator()(ImportGeoMaterial* data);
     void operator()(ImportPhysMaterial* data);
     void operator()(ImportOpticalMaterial* data);

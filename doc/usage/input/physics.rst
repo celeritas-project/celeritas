@@ -20,6 +20,20 @@ Electromagnetic
 
 .. celerstruct:: inp::EmPhysics
 
+Options
+^^^^^^^
+
+Electromagnetic physics options and looping track parameters are currently
+imported from Geant4 into ``ImportData``.
+
+.. celerstruct:: inp::EmPhysicsOptions
+.. celerstruct:: inp::EnergyLossOptions
+.. celerstruct:: inp::MscOptions
+.. celerstruct:: inp::MscParticleOptions
+.. celerstruct:: inp::CoulombScatteringOptions
+.. celerstruct:: inp::LoopingOptions
+.. celerstruct:: inp::LoopingThreshold
+
 Optical
 -------
 

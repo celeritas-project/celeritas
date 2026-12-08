@@ -62,7 +62,7 @@ void ImportDataConverter::operator()(ImportData* data)
         (*this)(&m);
     }
 
-    (*this)(&data->em_params);
+    (*this)(&data->em_options);
 
     // NOTE: optical data is not currently stored into ROOT so no
     // conversion needs to be done
@@ -77,10 +77,10 @@ void ImportDataConverter::operator()(ImportElement* data)
 }
 
 //---------------------------------------------------------------------------//
-void ImportDataConverter::operator()(ImportEmParameters* data)
+void ImportDataConverter::operator()(inp::EmPhysicsOptions* data)
 {
     CELER_EXPECT(data);
-    data->msc_lambda_limit *= len_;
+    data->msc.lambda_limit *= len_;
 }
 
 //---------------------------------------------------------------------------//

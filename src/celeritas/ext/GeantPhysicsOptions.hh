@@ -9,6 +9,7 @@
 #include <optional>
 
 #include "celeritas/Quantities.hh"
+#include "celeritas/Types.hh"
 
 #include "GeantOpticalPhysicsOptions.hh"
 
@@ -33,16 +34,6 @@ enum class MscModelSelection
     urban,  //!< Urban for all energies
     wentzelvi,  //!< Wentzel VI for all energies
     urban_wentzelvi,  //!< Urban below 100 MeV, Wentzel VI above
-    size_
-};
-
-//---------------------------------------------------------------------------//
-//! Atomic relaxation options
-enum class RelaxationSelection
-{
-    none,
-    radiative,
-    all,
     size_
 };
 
@@ -314,7 +305,6 @@ struct GeantPhysicsOptions
 
 char const* to_cstring(BremsModelSelection value);
 char const* to_cstring(MscModelSelection value);
-char const* to_cstring(RelaxationSelection value);
 
 //---------------------------------------------------------------------------//
 }  // namespace celeritas
