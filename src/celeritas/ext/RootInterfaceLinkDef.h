@@ -37,7 +37,7 @@
 #pragma link C++ class celeritas::inp::DecayPhysics+;
 #pragma link C++ class celeritas::inp::EmPhysicsOptions+;
 #pragma link C++ class celeritas::inp::EnergyLossOptions+;
-#pragma link C++ class celeritas::inp::EnergyLossOptions::LowestEnergy+;
+#pragma link C++ class celeritas::inp::EnergyLossOptions::TrackingCut+;
 #pragma link C++ class celeritas::inp::Grid+;
 #pragma link C++ class celeritas::inp::Interpolation+;
 #pragma link C++ class celeritas::inp::LoopingOptions+;

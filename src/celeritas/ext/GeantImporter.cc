@@ -870,44 +870,65 @@ inp::LoopingOptions import_looping(
 //---------------------------------------------------------------------------//
 /*!
  * Import EM physics options from \c G4EmParameters .
+ *
+ * \note Geant4 models take their defaults from \c G4EmParameters, but a
+ * physics list can override them per model (e.g., \c
+ * G4VMscModel::SetRangeFactor). Such overrides cannot be read back from the
+ * model, so the imported options may not match what Geant4 actually uses.
  */
 inp::EmPhysicsOptions import_em_options()
 {
-    using Energy = inp::EnergyLossOptions::Energy;
+    auto const& g4 = *G4EmParameters::Instance();
 
     inp::EmPhysicsOptions result;
 
-    auto const& g4 = *G4EmParameters::Instance();
-    double const len_scale = native_value_from_clhep(ImportUnits::len);
+    result.eloss = [&g4] {
+        using Energy = inp::EnergyLossOptions::Energy;
 
-    auto& eloss = result.eloss;
-    eloss.fluctuations = g4.LossFluctuation();
-    eloss.linear_loss_limit = g4.LinearLossLimit();
-    eloss.lowest_energy.light = Energy{g4.LowestElectronEnergy() * mev_scale};
-    eloss.lowest_energy.heavy = Energy{g4.LowestMuHadEnergy() * mev_scale};
+        inp::EnergyLossOptions eloss;
+        eloss.fluctuations = g4.LossFluctuation();
+        eloss.linear_loss_limit = g4.LinearLossLimit();
+        eloss.tracking_cut.light
+            = Energy{g4.LowestElectronEnergy() * mev_scale};
+        eloss.tracking_cut.heavy = Energy{g4.LowestMuHadEnergy() * mev_scale};
+        return eloss;
+    }();
 
-    auto& msc = result.msc;
-    msc.light.step_limit_algorithm
-        = to_msc_step_algorithm(g4.MscStepLimitType());
-    msc.light.lateral_displacement = g4.LateralDisplacement();
-    msc.light.range_factor = g4.MscRangeFactor();
-    msc.heavy.step_limit_algorithm
-        = to_msc_step_algorithm(g4.MscMuHadStepLimitType());
-    msc.heavy.lateral_displacement = g4.MuHadLateralDisplacement();
-    msc.heavy.range_factor = g4.MscMuHadRangeFactor();
+    result.msc = [&g4] {
+        inp::MscOptions msc;
+        msc.light = [&g4] {
+            inp::MscParticleOptions light;
+            light.step_limit_algorithm
+                = to_msc_step_algorithm(g4.MscStepLimitType());
+            light.lateral_displacement = g4.LateralDisplacement();
+            light.range_factor = g4.MscRangeFactor();
+            return light;
+        }();
+        msc.heavy = [&g4] {
+            inp::MscParticleOptions heavy;
+            heavy.step_limit_algorithm
+                = to_msc_step_algorithm(g4.MscMuHadStepLimitType());
+            heavy.lateral_displacement = g4.MuHadLateralDisplacement();
+            heavy.range_factor = g4.MscMuHadRangeFactor();
+            return heavy;
+        }();
 #if G4VERSION_NUMBER >= 1060
-    msc.safety_factor = g4.MscSafetyFactor();
-    msc.lambda_limit = g4.MscLambdaLimit() * len_scale;
-#else
-    CELER_DISCARD(len_scale);
+        msc.safety_factor = g4.MscSafetyFactor();
+        msc.lambda_limit = g4.MscLambdaLimit()
+                           * native_value_from_clhep(ImportUnits::len);
 #endif
+        return msc;
+    }();
 
-    auto& coulomb = result.coulomb_scattering;
-    coulomb.polar_angle_limit = g4.MscThetaLimit();
-    coulomb.screening_factor = g4.ScreeningFactor();
-    coulomb.angle_limit_factor = g4.FactorForAngleLimit();
-    coulomb.nuclear_form_factor
-        = to_form_factor_type(g4.NuclearFormfactorType());
+    result.coulomb_scattering = [&g4] {
+        inp::CoulombScatteringOptions coulomb;
+        coulomb.polar_angle_limit = g4.MscThetaLimit();
+        coulomb.screening_factor = g4.ScreeningFactor();
+        coulomb.angle_limit_factor = g4.FactorForAngleLimit();
+        coulomb.nuclear_form_factor
+            = to_form_factor_type(g4.NuclearFormfactorType());
+        return coulomb;
+    }();
 
     result.enable_lpm = g4.LPM();
     result.use_integral_xs = g4.Integral();

@@ -20,19 +20,19 @@ namespace inp
 /*!
  * Particle-dependent parameters for killing looping tracks.
  *
- * A charged track "loops" in a magnetic field when field propagation reaches
- * the maximum number of substeps without completing the step. Looping tracks
- * below the threshold energy are killed quickly, and those above it are given
- * more steps to escape.
+ * Low-energy charged particles in a magnetic field can spiral for a long time
+ * while depositing little energy. These "looping" tracks are flagged when
+ * field propagation reaches its maximum number of substeps without completing
+ * the step. Those below the threshold energy are killed quickly; those above
+ * it are given more chances to escape.
  */
 struct LoopingThreshold
 {
     using Energy = Quantity<units::Mev, double>;
 
-    //! Number of steps a looping track above the threshold takes before it's
-    //! killed
+    //! Max looping steps above the threshold energy before the track is killed
     int max_trials{10};
-    //! Energy below which looping tracks are killed quickly
+    //! Energy below which looping tracks are killed quickly [MeV]
     Energy threshold_energy{250};
 
     //! Whether the parameters are valid
@@ -46,16 +46,13 @@ struct LoopingThreshold
 /*!
  * Options for killing tracks that loop in a magnetic field.
  *
- * These correspond to the parameters of Geant4's \c G4Transportation and its
- * \c G4PropagatorInField .
- *
  * \todo Substeps are also technically particle-dependent.
  */
 struct LoopingOptions
 {
     //! Thresholds for killing looping tracks
     std::map<PDGNumber, LoopingThreshold> thresholds;
-    //! Maximum number of substeps in the Geant4 field propagator
+    //! Maximum number of substeps in the field propagator
     int max_field_substeps{1000};
 
     //! Whether the parameters are valid

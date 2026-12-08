@@ -1685,8 +1685,8 @@ inp::EmPhysicsOptions em_options()
     inp::EmPhysicsOptions p;
     p.eloss.fluctuations = true;
     p.eloss.linear_loss_limit = 0.01;
-    p.eloss.lowest_energy.light = Energy{0.001};
-    p.eloss.lowest_energy.heavy = Energy{0.001};
+    p.eloss.tracking_cut.light = Energy{0.001};
+    p.eloss.tracking_cut.heavy = Energy{0.001};
     p.msc.light = {MscStepLimitAlgorithm::safety, true, 0.04};
     p.msc.heavy = {MscStepLimitAlgorithm::minimal, false, 0.2};
     p.msc.safety_factor = 0.6;

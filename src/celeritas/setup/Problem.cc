@@ -157,9 +157,9 @@ auto build_physics(inp::Problem const& p,
     input.options.linear_loss_limit = em.eloss.linear_loss_limit;
     input.options.disable_integral_xs = !em.use_integral_xs;
     input.options.light.lowest_energy
-        = ParticleOptions::Energy(em.eloss.lowest_energy.light.value());
+        = ParticleOptions::Energy(em.eloss.tracking_cut.light.value());
     input.options.heavy.lowest_energy
-        = ParticleOptions::Energy(em.eloss.lowest_energy.heavy.value());
+        = ParticleOptions::Energy(em.eloss.tracking_cut.heavy.value());
 
     // Set multiple scattering options
     input.options.safety_factor = em.msc.safety_factor;

@@ -25,12 +25,19 @@ struct EnergyLossOptions
 {
     using Energy = Quantity<units::Mev, double>;
 
-    //! Lowest kinetic energy for light and heavy charged particles
-    struct LowestEnergy
+    /*!
+     * Tracking cut for charged particles with continuous energy loss.
+     *
+     * A track that slows below this kinetic energy during a step deposits all
+     * of its remaining energy along that step and stops; stopped tracks are
+     * killed unless they have an at-rest process. A track ending its step on
+     * a volume boundary keeps its energy until its next step.
+     */
+    struct TrackingCut
     {
-        //! Electrons and positrons
+        //! Particles with mass up to 1 MeV (electrons and positrons) [MeV]
         Energy light{0.001};
-        //! Muons and hadrons
+        //! More massive particles (muons and hadrons) [MeV]
         Energy heavy{0.001};
     };
 
@@ -38,14 +45,14 @@ struct EnergyLossOptions
     bool fluctuations{false};
     //! Slowing down threshold for linearity assumption
     double linear_loss_limit{0.01};
-    //! Lowest kinetic energy
-    LowestEnergy lowest_energy;
+    //! Tracking cut energies
+    TrackingCut tracking_cut;
 
     //! Whether the options are valid
     explicit operator bool() const
     {
-        return linear_loss_limit > 0 && lowest_energy.light > zero_quantity()
-               && lowest_energy.heavy >= zero_quantity();
+        return linear_loss_limit > 0 && tracking_cut.light > zero_quantity()
+               && tracking_cut.heavy >= zero_quantity();
     }
 };
 
@@ -73,9 +80,6 @@ struct MscParticleOptions
 //---------------------------------------------------------------------------//
 /*!
  * Multiple scattering options.
- *
- * The defaults for light (e-/e+) and heavy (muon/hadron) particles match
- * Geant4's \c G4EmParameters .
  */
 struct MscOptions
 {
@@ -104,7 +108,7 @@ struct MscOptions
  */
 struct CoulombScatteringOptions
 {
-    //! Polar angle limit between single and multiple scattering
+    //! Polar angle limit between single and multiple scattering [rad]
     double polar_angle_limit{constants::pi};
     //! Nuclear screening factor
     double screening_factor{1};
@@ -128,11 +132,6 @@ struct CoulombScatteringOptions
  * Electromagnetic physics options.
  *
  * These correspond to the options in Geant4's \c G4EmParameters .
- *
- * \note The Geant4 MSC models use the values in \c G4EmParameters as the
- * defaults; however, the MSC parameters can also be set directly using the
- * model setter methods (there is no way to retrieve the values from the model
- * in that case).
  */
 struct EmPhysicsOptions
 {

@@ -395,8 +395,8 @@
       "_typename" : "celeritas::inp::EnergyLossOptions",
       "fluctuations" : true,
       "linear_loss_limit" : 0.01,
-      "lowest_energy" : {
-        "_typename" : "celeritas::inp::EnergyLossOptions::LowestEnergy",
+      "tracking_cut" : {
+        "_typename" : "celeritas::inp::EnergyLossOptions::TrackingCut",
         "light" : {
           "_typename" : "celeritas::Quantity<celeritas::units::Mev,double>",
           "value_" : 0.001

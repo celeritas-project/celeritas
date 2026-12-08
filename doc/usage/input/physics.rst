@@ -23,8 +23,9 @@ Electromagnetic
 Options
 ^^^^^^^
 
-Electromagnetic physics options and looping track parameters are currently
-imported from Geant4 into ``ImportData``.
+The electromagnetic physics options are currently loaded from Geant4 into these
+structs rather than set directly. They must still be configured through Geant4,
+e.g. using :cpp:struct:GeantPhysicsOptions.
 
 .. celerstruct:: inp::EmPhysicsOptions
 .. celerstruct:: inp::EnergyLossOptions
