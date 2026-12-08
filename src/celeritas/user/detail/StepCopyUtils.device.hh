@@ -37,12 +37,13 @@ struct IsValidAt
 template<class StateData, class IdT>
 void select_valid_ids(
     StateData const& state,
-    StateCollection<IdT, Ownership::reference, MemSpace::native> const& stencil)
+    StateCollection<IdT, Ownership::reference, MemSpace::native> const& stencil,
+    ObserverPtr<size_type, MemSpace::device> num_selected)
 {
     copy_if_async(thrust::make_counting_iterator(size_type{0}),
                   state.valid_id.data(),
                   state.size(),
-                  state.num_selected.data(),
+                  num_selected,
                   IsValidAt<IdT>{stencil.data().get()},
                   state.stream_id);
 }
