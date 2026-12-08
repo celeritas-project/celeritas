@@ -136,8 +136,11 @@ class SimpleUnitTracker
     inline CELER_FUNCTION LocalVolumeId find_volume_where(Real3 const& pos,
                                                           F&& predicate) const;
 
-    inline CELER_FUNCTION Intersection simple_intersect(
-        LocalState const&, VolumeView const&, FaceId, real_type) const;
+    inline CELER_FUNCTION Intersection simple_intersect(LocalState const&,
+                                                        VolumeView const&,
+                                                        FaceId,
+                                                        real_type,
+                                                        SignedSense) const;
     inline CELER_FUNCTION Intersection complex_intersect(
         LocalState const&, VolumeView const&, size_type, Sense, real_type) const;
     inline CELER_FUNCTION Intersection background_intersect(LocalState const&,
@@ -364,7 +367,8 @@ CELER_FUNCTION auto SimpleUnitTracker::intersect(
         return this->simple_intersect(state,
                                       vol,
                                       calc_intersections.min_face(),
-                                      calc_intersections.min_distance());
+                                      calc_intersections.min_distance(),
+                                      calc_intersections.min_sense());
     }
     else if (vol.internal_surfaces())
     {
@@ -484,7 +488,8 @@ CELER_FUNCTION auto SimpleUnitTracker::simple_intersect(
     LocalState const& state,
     VolumeView const& vol,
     FaceId face,
-    real_type distance) const -> Intersection
+    real_type distance,
+    SignedSense start_sense) const -> Intersection
 {
     CELER_EXPECT(face);
 
@@ -502,8 +507,14 @@ CELER_FUNCTION auto SimpleUnitTracker::simple_intersect(
     }
     else
     {
-        LocalSurfaceVisitor visit_surface(params_, unit_record_.surfaces);
-        SignedSense ss = visit_surface(detail::CalcSense{state.pos}, surface);
+        SignedSense ss = start_sense;
+        if (ss == SignedSense::on)
+        {
+            // Not precomputed by CalcIntersections (nearest face is not an
+            // axis-aligned plane): evaluate the sense of the starting point
+            LocalSurfaceVisitor visit_surface(params_, unit_record_.surfaces);
+            ss = visit_surface(detail::CalcSense{state.pos}, surface);
+        }
         CELER_ASSERT(ss != SignedSense::on);
         cur_sense = to_sense(ss);
     }

@@ -140,6 +140,7 @@ class CalcIntersections
                 {
                     min_distance_ = dist;
                     min_face_ = FaceId{face_idx_};
+                    min_sense_ = this->cheap_sense(surf);
                 }
             }
             else
@@ -161,6 +162,8 @@ class CalcIntersections
     CELER_FUNCTION real_type min_distance() const { return min_distance_; }
     //! Face of the nearest valid intersection (simple volumes only)
     CELER_FUNCTION FaceId min_face() const { return min_face_; }
+    //! Start sense for the nearest face if an aligned plane, else "on"
+    CELER_FUNCTION SignedSense min_sense() const { return min_sense_; }
 
   private:
     //// DATA ////
@@ -177,6 +180,31 @@ class CalcIntersections
     size_type isect_idx_{0};
     real_type min_distance_{0};
     FaceId min_face_{};
+    SignedSense min_sense_{SignedSense::on};
+
+    //// HELPER FUNCTIONS ////
+
+    /*!
+     * Sense of the start point for an axis-aligned plane, else "on".
+     *
+     * This saves \c SimpleUnitTracker::simple_intersect from reloading the
+     * surface to calculate the sense of the nearest face.
+     */
+    template<class S>
+    CELER_FUNCTION SignedSense cheap_sense(S const& surf) const
+    {
+        constexpr SurfaceType st = S::surface_type();
+        if constexpr (st == SurfaceType::px || st == SurfaceType::py
+                      || st == SurfaceType::pz)
+        {
+            return surf.calc_sense(pos_);
+        }
+        else
+        {
+            CELER_DISCARD(surf);
+            return SignedSense::on;
+        }
+    }
 };
 
 //---------------------------------------------------------------------------//
