@@ -26,6 +26,7 @@
 #include "orange/OrangeInput.hh"
 #include "orange/OrangeParams.hh"
 #include "orange/detail/UniverseIndexer.hh"
+#include "orange/surf/PlaneAligned.hh"
 #include "orange/surf/Sphere.hh"
 #include "orange/surf/Toroid.hh"
 #include "orange/univ/detail/LocalVolumeView.hh"
@@ -186,6 +187,78 @@ class BackgroundTorusTest : public SimpleUnitTrackerTest
         background.zorder = ZOrder::background;
 
         input.volumes = {exterior, torus, background};
+        this->build_geometry(std::move(input));
+    }
+};
+
+/*!
+ * A box split at x = 0 into one volume on the left and three on the right.
+ *
+ * The surface at x = 0 has four neighbors, so crossing it uses the BVH
+ * search. The stored bounding box of \c right_b stops just short of x = 0,
+ * like a box that is rounded inward at a face: a point on the crossed face
+ * is then outside the box of the volume being entered.
+ */
+class CulledEnteredVolumeTest : public SimpleUnitTrackerTest
+{
+    void SetUp() override
+    {
+        using namespace logic;
+        UnitInput input;
+        input.label = "split box";
+        input.bbox = {{-2, -2, -2}, {2, 2, 2}};
+        input.surfaces = {PlaneX(-2),
+                          PlaneX(0),
+                          PlaneX(2),
+                          PlaneY(-2),
+                          PlaneY(-0.5),
+                          PlaneY(0.5),
+                          PlaneY(2),
+                          PlaneZ(-2),
+                          PlaneZ(2)};
+        input.surface_labels = {Label("xlo"),
+                                Label("mid"),
+                                Label("xhi"),
+                                Label("ylo"),
+                                Label("ya"),
+                                Label("yb"),
+                                Label("yhi"),
+                                Label("zlo"),
+                                Label("zhi")};
+
+        // Box between two planes on each axis: x0 < x < x1, ...
+        auto make_box = [](char const* label,
+                           std::vector<logic_int> surfaces,
+                           BBox bbox) {
+            CELER_EXPECT(surfaces.size() == 6);
+            VolumeInput vol;
+            vol.label = label;
+            for (auto s : surfaces)
+            {
+                vol.faces.push_back(LocalSurfaceId{s});
+            }
+            // Logic refers to the index in the sorted face list
+            vol.logic = {
+                0, 1, lnot, land, 2, land, 3, lnot, land, 4, land, 5, lnot, land};
+            vol.bbox = bbox;
+            vol.zorder = ZOrder::media;
+            return vol;
+        };
+
+        VolumeInput exterior
+            = make_box("exterior", {0, 2, 3, 6, 7, 8}, BBox::from_infinite());
+        exterior.logic.push_back(lnot);
+        exterior.zorder = ZOrder::exterior;
+
+        input.volumes = {
+            exterior,
+            make_box("left", {0, 1, 3, 6, 7, 8}, {{-2, -2, -2}, {0, 2, 2}}),
+            make_box(
+                "right_a", {1, 2, 3, 4, 7, 8}, {{0, -2, -2}, {2, -0.5, 2}}),
+            make_box(
+                "right_b", {1, 2, 4, 5, 7, 8}, {{1e-3, -0.5, -2}, {2, 0.5, 2}}),
+            make_box("right_c", {1, 2, 5, 6, 7, 8}, {{0, 0.5, -2}, {2, 2, 2}}),
+        };
         this->build_geometry(std::move(input));
     }
 };
@@ -1058,6 +1131,37 @@ TEST_F(FiveVolumesTest, TEST_IF_CELERITAS_DOUBLE(heuristic_init))
         SCOPED_TRACE("Device heuristic");
         auto result = this->run_heuristic_init_device(num_tracks);
         EXPECT_REF_EQ(expected, result);
+    }
+}
+
+//---------------------------------------------------------------------------//
+
+TEST_F(CulledEnteredVolumeTest, cross_boundary)
+{
+    SimpleUnitTracker tracker(this->host_params(), SimpleUnitId{0});
+
+    {
+        SCOPED_TRACE("Entered volume found by the BVH search");
+        auto init = tracker.cross_boundary(this->make_state_crossing(
+            {0, -1, 0}, {1, 0, 0}, "left", "mid", '-'));
+        EXPECT_EQ("right_a", this->id_to_label(init.volume));
+        EXPECT_EQ("mid", this->id_to_label(init.surface.id()));
+        EXPECT_EQ(Sense::outside, init.surface.sense());
+    }
+    {
+        SCOPED_TRACE("Entered volume culled by the BVH search");
+        auto init = tracker.cross_boundary(this->make_state_crossing(
+            {0, 0, 0}, {1, 0, 0}, "left", "mid", '-'));
+        EXPECT_EQ("right_b", this->id_to_label(init.volume));
+        EXPECT_EQ("mid", this->id_to_label(init.surface.id()));
+        EXPECT_EQ(Sense::outside, init.surface.sense());
+    }
+    {
+        SCOPED_TRACE("Crossing back into the single volume");
+        auto init = tracker.cross_boundary(this->make_state_crossing(
+            {0, 0, 0}, {-1, 0, 0}, "right_b", "mid", '+'));
+        EXPECT_EQ("left", this->id_to_label(init.volume));
+        EXPECT_EQ(Sense::inside, init.surface.sense());
     }
 }
 
