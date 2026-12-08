@@ -3,102 +3,49 @@
 # Copyright Celeritas contributors: see top-level COPYRIGHT file for details
 # SPDX-License-Identifier: (Apache-2.0 OR MIT)
 #-----------------------------------------------------------------------------#
-# Launch claude code from an apptainer image on ExCL.
-# Arguments are forwarded to # the containerized 'claude' executable.
+# Launch Claude Code from the apptainer image on ExCL.
+#
+# Usage: claude-excl-celer.sh [--nv | --no-nv] [CLAUDE_ARGS...]
+#
+# Arguments are forwarded to the containerized 'claude' executable. A leading
+# --nv exposes the GPU (off by default; see claude-excl-image.sh).
+#
+# First time: run claude-excl-setup.sh to install Claude Code into
+# ~/claude/home. To run something else in the image (a shell, or a manual
+# `npm update -g`), use claude-excl-image.sh --shell / --exec. That script
+# also documents the container directories and how they map onto ExCL:
+#   /work/src     | ~/claude/celeritas (or $CELER_SOURCE_DIR)
+#   /work/build   | /scratch/$USER/claude/build
+#   /work/install | ~/claude/install
+#   /work/run     | ~/claude/run
 #
 # Recommended use: define in your .bashrc:
 # ```
 #  _claude_celer() {
-#    _claude_launch=$CELER_SOURCE_DIR/scripts/dev/claude-excl-celer.sh
-#    echo "${_claude_launch}" "$@"
-#    CELER_SOURCE_DIR=$HOME/claude/celeritas \
-#    APPTAINERENV_GH_TOKEN="$(<$HOME/.config/secrets/GHAPI_SETHRJBOT_TOKEN)" \
-#      "${_claude_launch}" "$@"
+#    APPTAINERENV_GH_TOKEN="$(cat "$HOME/.config/secrets/github_token")" \
+#      "$HOME/claude/celeritas/scripts/dev/claude-excl-celer.sh" "$@"
 #  }
 #  alias claude-celer=_claude_celer
 # ```
+# (A shell function named claude-celer is not POSIX, hence the alias.)
 #-----------------------------------------------------------------------------#
 
 set -e
 
-IMAGE=/auto/projects/apptainer/claude-code-notex.sif
-
-# Persistent directories
-if ! [ -d "${CELER_SOURCE_DIR}" ]; then
-  echo "error: CELER_SOURCE_DIR=$CELER_SOURCE_DIR is not a directory"
-  echo "(Define and use for the celeritas source)"
-  exit 1
+# Find the sibling script, even through a symlink
+self=$0
+if command -v readlink >/dev/null 2>&1; then
+  self=$(readlink -f "$0" 2>/dev/null || echo "$0")
 fi
-CLAUDE_SRC=$CELER_SOURCE_DIR
+here=$(dirname "$self")
 
-CLAUDE_HOME="$HOME/claude/home"
-CLAUDE_CCACHE="$HOME/claude/ccache"
-CLAUDE_INSTALL="$HOME/claude/install"
-CLAUDE_RUN="$HOME/claude/run"
-for d in $CLAUDE_HOME $CLAUDE_CCACHE $CLAUDE_INSTALL $CLAUDE_RUN; do
-  if ! [ -d $d ]; then
-    echo "Creating $d"
-    mkdir -p $d
-  fi
-done
+case $1 in
+  --nv | --no-nv)
+    nv=$1
+    shift
+    ;;
+  *) nv= ;;
+esac
 
-# Scratch directories
-TMPDIR=${TMPDIR:=/tmp}
-CLAUDE_TMP="$(mktemp -d $TMPDIR/$USER/claude.XXXXXXXX)"
-if [ -z "${SCRATCHDIR}" ]; then
-  SCRATCHDIR="/scratch/$USER"
-fi
-if ! [ -d "${SCRATCHDIR}" ]; then
-  mkdir -p "$SCRATCHDIR"
-  chmod 700 "$SCRATCHDIR"
-fi
-CLAUDE_CACHE="$SCRATCHDIR/claude/cache"
-CLAUDE_BUILD="$SCRATCHDIR/claude/build"
-CLAUDE_SCRATCH="$SCRATCHDIR/claude/scratch"
-mkdir -p "$CLAUDE_CACHE" "$CLAUDE_BUILD" "$CLAUDE_SCRATCH"
-
-# Environment
-export APPTAINERENV_https_proxy=http://proxy.ftpn.ornl.gov:3128
-export APPTAINERENV_HTTPS_PROXY=$APPTAINERENV_https_proxy
-if [ -z "$APPTAINERENV_GH_TOKEN" ]; then
-  echo "No APPTAINERENV_GH_TOKEN is set: claude cannot interact with github"
-fi
-
-# Helper: make a read-only bind argument
-ro_path() {
-  printf "%s:%s:ro" "$1" "$1"
-}
-
-# Set CPU availability
-if [ -z "$SLURM_CPUS_ON_NODE" ]; then
-  SLURM_CPUS_ON_NODE=$(squeue --me -h -w $(hostname -s) -o %C | head -1)
-fi
-
-# Run
-exec apptainer run \
-  --containall \
-  --cleanenv \
-  --env CELER_HOSTNAME=claude-excl \
-  --env TMPDIR="/tmp" \
-  --bind "$CLAUDE_TMP:/tmp" \
-  --env XDG_CACHE_HOME="/cache" \
-  --bind "$CLAUDE_CACHE:/cache" \
-  --env CCACHE_DIR="/ccache" \
-  --bind "$CLAUDE_CCACHE:/ccache" \
-  --env CLAUDE_CODE_TMPDIR=/scratch \
-  --env SLURM_CPUS_ON_NODE=$SLURM_CPUS_ON_NODE \
-  --bind "$CLAUDE_SCRATCH:/scratch" \
-  --bind "$CLAUDE_RUN:/work/run" \
-  --bind "$CLAUDE_SRC:/work/src" \
-  --bind "$CLAUDE_BUILD:/work/build" \
-  --bind "$CLAUDE_INSTALL:/work/install" \
-  --bind $(ro_path /auto/projects/celeritas/data) \
-  --bind $(ro_path /auto/projects/celeritas/opt) \
-  --bind $(ro_path /auto/projects/celeritas/view) \
-  --bind $(ro_path /auto/projects/celeritas/environments/scripts) \
-  --bind $(ro_path /auto/software/swtree) \
-  --bind $(ro_path /etc/slurm) \
-  --bind $(ro_path /var/run/munge) \
-  --home "$CLAUDE_HOME:/home/claude" \
-  --pwd "/work" \
-  "$IMAGE" "$@"
+# shellcheck disable=SC2086  # $nv is a single option or empty
+exec "$here/claude-excl-image.sh" $nv --run "$@"
