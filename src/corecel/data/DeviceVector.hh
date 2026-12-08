@@ -70,6 +70,9 @@ class DeviceVector
     // Swap with another vector
     inline void swap(DeviceVector& other) noexcept;
 
+    //! Swap two vectors
+    friend void swap(DeviceVector& a, DeviceVector& b) noexcept { a.swap(b); }
+
     // Allocate and copy from host pointers
     void assign(T const* first, T const* last);
 
@@ -105,10 +108,6 @@ class DeviceVector
     DeviceAllocation allocation_;
     InitializedValue<size_type> size_;
 };
-
-// Swap two vectors.
-template<class T>
-inline void swap(DeviceVector<T>& a, DeviceVector<T>& b) noexcept;
 
 //---------------------------------------------------------------------------//
 // INLINE DEFINITIONS
@@ -233,16 +232,6 @@ T const* DeviceVector<T>::data() const
 {
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
     return reinterpret_cast<T const*>(allocation_.device_ref().data());
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Swap two vectors.
- */
-template<class T>
-void swap(DeviceVector<T>& a, DeviceVector<T>& b) noexcept
-{
-    return a.swap(b);
 }
 
 //---------------------------------------------------------------------------//

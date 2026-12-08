@@ -101,8 +101,10 @@ class AsyncCompactedCopy
     //!@}
 
     // Replace the storage, leaving the old storage to be released by the other
+    // NOLINTBEGIN(performance-noexcept-move-constructor)
     inline AsyncCompactedCopy& operator=(AsyncCompactedCopy&& other) noexcept(
         ndebug);
+    // NOLINTEND(performance-noexcept-move-constructor)
 
     //! Maximum number of items
     size_type capacity() const { return scratch_.size(); }
@@ -184,10 +186,15 @@ AsyncCompactedCopy<T>::AsyncCompactedCopy(size_type capacity, StreamId stream)
  * old storage is still safe from pending work: it is swapped into \c other ,
  * whose destructor waits for any compaction or copy before releasing it. Any
  * span previously returned by \c take_copied is invalidated.
+ *
+ * The precondition throws when assertions are enabled, so the operator is
+ * only \c noexcept in non-debug builds.
  */
 template<class T>
+// NOLINTBEGIN(performance-noexcept-move-constructor)
 auto AsyncCompactedCopy<T>::operator=(AsyncCompactedCopy&& other) noexcept(
     ndebug) -> AsyncCompactedCopy&
+// NOLINTEND(performance-noexcept-move-constructor)
 {
     CELER_EXPECT(!this->has_compacted() && !this->has_copied());
 

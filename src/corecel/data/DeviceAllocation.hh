@@ -52,6 +52,12 @@ class DeviceAllocation
     // Swap with another allocation
     inline void swap(DeviceAllocation& other) noexcept;
 
+    //! Swap two allocations
+    friend void swap(DeviceAllocation& a, DeviceAllocation& b) noexcept
+    {
+        a.swap(b);
+    }
+
     //// ACCESSORS ////
 
     //! Get the number of bytes allocated
@@ -98,9 +104,6 @@ class DeviceAllocation
     DeviceUniquePtr data_;
 };
 
-// Swap two allocations
-inline void swap(DeviceAllocation& a, DeviceAllocation& b) noexcept;
-
 //---------------------------------------------------------------------------//
 // INLINE DEFINITIONS
 //---------------------------------------------------------------------------//
@@ -131,15 +134,6 @@ auto DeviceAllocation::device_ref() -> SpanBytes
 auto DeviceAllocation::device_ref() const -> SpanConstBytes
 {
     return {data_.get(), size_};
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Swap two allocations.
- */
-void swap(DeviceAllocation& a, DeviceAllocation& b) noexcept
-{
-    return a.swap(b);
 }
 
 //---------------------------------------------------------------------------//

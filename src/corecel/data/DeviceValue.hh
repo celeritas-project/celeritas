@@ -72,6 +72,9 @@ class DeviceValue
     // Swap with another value
     inline void swap(DeviceValue& other) noexcept;
 
+    //! Swap two values
+    friend void swap(DeviceValue& a, DeviceValue& b) noexcept { a.swap(b); }
+
     // Copy a value from host
     inline void assign(T const& value);
 
@@ -95,10 +98,6 @@ class DeviceValue
   private:
     DeviceAllocation allocation_;
 };
-
-// Swap two values
-template<class T>
-inline void swap(DeviceValue<T>& a, DeviceValue<T>& b) noexcept;
 
 //---------------------------------------------------------------------------//
 // INLINE DEFINITIONS
@@ -193,16 +192,6 @@ T const* DeviceValue<T>::data() const
 {
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
     return reinterpret_cast<T const*>(allocation_.device_ref().data());
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Swap two values.
- */
-template<class T>
-void swap(DeviceValue<T>& a, DeviceValue<T>& b) noexcept
-{
-    return a.swap(b);
 }
 
 //---------------------------------------------------------------------------//
