@@ -10,9 +10,9 @@
 # or update Claude Code) both call it.
 #
 # Usage:
-#   claude-excl-image.sh [--nv | --no-nv] --run [CLAUDE_ARGS...]
-#   claude-excl-image.sh [--nv | --no-nv] --shell [BASH_ARGS...]
-#   claude-excl-image.sh [--nv | --no-nv] --exec CMD [ARGS...]
+#   claude-excl-apptainer.sh [--nv | --no-nv] --run [CLAUDE_ARGS...]
+#   claude-excl-apptainer.sh [--nv | --no-nv] --shell [BASH_ARGS...]
+#   claude-excl-apptainer.sh [--nv | --no-nv] --exec CMD [ARGS...]
 #
 #   --run     Run the image's runscript (Claude Code).
 #   --shell   Open a login shell in the image.
@@ -89,6 +89,8 @@ if [ -z "$https_proxy" ]; then
   echo "error: https_proxy is not set (needed by the container for npm, git)" >&2
   exit 1
 fi
+export APPTAINERENV_https_proxy=$https_proxy
+export APPTAINERENV_HTTPS_PROXY=$https_proxy
 
 if ! [ -r "$IMAGE" ]; then
   echo "error: cannot read image $IMAGE" >&2
@@ -182,12 +184,13 @@ ro_path() {
 
 [ "$NV" = 1 ] && set -- "$@" --nv
 set -- "$@" --containall --cleanenv \
-  --env "https_proxy=$https_proxy" --env "HTTPS_PROXY=$https_proxy" \
   --env CELER_HOSTNAME=claude-excl \
   --env XDG_CACHE_HOME=/cache --bind "$CLAUDE_CACHE:/cache" \
   --env CCACHE_DIR=/ccache --bind "$CLAUDE_CCACHE:/ccache" \
-  --bind "$CLAUDE_TMP:/tmp" \
   --env CLAUDE_CODE_TMPDIR=/scratch --bind "$CLAUDE_SCRATCH:/scratch" \
+  --home "$CLAUDE_HOME:/home/claude" \
+  --pwd /work \
+  --bind "$CLAUDE_TMP:/tmp" \
   --bind "$CLAUDE_RUN:/work/run" \
   --bind "$CLAUDE_BUILD:/work/build" \
   --bind "$CLAUDE_INSTALL:/work/install" \
@@ -197,9 +200,7 @@ set -- "$@" --containall --cleanenv \
   --bind "$(ro_path /auto/projects/celeritas/environments/scripts)" \
   --bind "$(ro_path /auto/software/swtree)" \
   --bind "$(ro_path /etc/slurm)" \
-  --bind "$(ro_path /var/run/munge)" \
-  --home "$CLAUDE_HOME:/home/claude" \
-  --pwd /work
+  --bind "$(ro_path /var/run/munge)"
 [ -n "$CLAUDE_SRC" ] && set -- "$@" --bind "$CLAUDE_SRC:/work/src"
 [ -n "$SLURM_CPUS_ON_NODE" ] \
   && set -- "$@" --env "SLURM_CPUS_ON_NODE=$SLURM_CPUS_ON_NODE"

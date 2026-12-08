@@ -8,11 +8,11 @@
 # Usage: claude-excl-celer.sh [--nv | --no-nv] [CLAUDE_ARGS...]
 #
 # Arguments are forwarded to the containerized 'claude' executable. A leading
-# --nv exposes the GPU (off by default; see claude-excl-image.sh).
+# --nv exposes the GPU (off by default; see claude-excl-apptainer.sh).
 #
 # First time: run claude-excl-setup.sh to install Claude Code into
 # ~/claude/home. To run something else in the image (a shell, or a manual
-# `npm update -g`), use claude-excl-image.sh --shell / --exec. That script
+# `npm update -g`), use claude-excl-apptainer.sh --shell / --exec. That script
 # also documents the container directories and how they map onto ExCL:
 #   /work/src     | ~/claude/celeritas (or $CELER_SOURCE_DIR)
 #   /work/build   | /scratch/$USER/claude/build
@@ -48,4 +48,4 @@ case $1 in
 esac
 
 # shellcheck disable=SC2086  # $nv is a single option or empty
-exec "$here/claude-excl-image.sh" $nv --run "$@"
+exec "$here/claude-excl-apptainer.sh" $nv --run "$@"

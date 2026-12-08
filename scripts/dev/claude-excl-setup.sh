@@ -13,9 +13,9 @@
 # Without options an existing install is left alone; --update updates it.
 #
 # To do any of this by hand (or run other programs in the image):
-#   claude-excl-image.sh --exec npm install -g @anthropic-ai/claude-code
-#   claude-excl-image.sh --exec npm update -g
-#   claude-excl-image.sh --shell
+#   claude-excl-apptainer.sh --exec npm install -g @anthropic-ai/claude-code
+#   claude-excl-apptainer.sh --exec npm update -g
+#   claude-excl-apptainer.sh --shell
 #-----------------------------------------------------------------------------#
 
 set -e
@@ -38,10 +38,10 @@ esac
 # The image sets NPM_CONFIG_PREFIX and the launcher passes the proxy, so npm
 # installs into ~/claude/home/.local from inside the container.
 if [ "$action" = update ]; then
-  "$here/claude-excl-image.sh" --exec \
+  "$here/claude-excl-apptainer.sh" --exec \
     npm update -g @anthropic-ai/claude-code
 else
-  "$here/claude-excl-image.sh" --exec sh -c '
+  "$here/claude-excl-apptainer.sh" --exec sh -c '
     if [ -x "$HOME/.local/bin/claude" ]; then
       echo "Claude Code is already installed (use --update to update it)"
     else
