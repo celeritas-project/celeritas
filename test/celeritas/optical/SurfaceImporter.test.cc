@@ -465,11 +465,9 @@ TEST_F(DavisSurfaceImporterTest, import)
     auto const& polished = interaction.lookup_tables.front();
     ASSERT_TRUE(polished);
     EXPECT_EQ("Polished_LUT", polished.label);
-    EXPECT_EQ(91, polished.incident_polar_grid.size);
-    EXPECT_EQ(90, polished.incident_polar_grid.num_bins());
-    EXPECT_SOFT_EQ(0.0, polished.incident_polar_grid.bounds[Bound::lo].value());
-    EXPECT_SOFT_EQ(0.25,
-                   polished.incident_polar_grid.bounds[Bound::hi].value());
+    EXPECT_EQ(91, polished.incident_polar_grid.num);
+    EXPECT_SOFT_EQ(0.0, polished.incident_polar_grid.min.value());
+    EXPECT_SOFT_EQ(0.25, polished.incident_polar_grid.max.value());
     ASSERT_EQ(90, polished.reflectivity.size());
     ASSERT_EQ(90, polished.reflection.size());
     ASSERT_EQ(90, polished.transmission.size());
@@ -478,7 +476,7 @@ TEST_F(DavisSurfaceImporterTest, import)
         EXPECT_GE(r, 0);
         EXPECT_LE(r, 1);
     }
-    EXPECT_TRUE(polished.has_transmission());
+    EXPECT_FALSE(polished.transmission.empty());
     EXPECT_EQ(0.087875f, polished.reflectivity[0]);
     EXPECT_EQ(0.082768f, polished.reflectivity[1]);
     EXPECT_EQ(0.083924f, polished.reflectivity[2]);
@@ -520,9 +518,9 @@ TEST_F(DavisDetectorSurfaceImporterTest, import)
     auto const& detector = interaction.lookup_tables.front();
     ASSERT_TRUE(detector);
     EXPECT_EQ("Detector_LUT", detector.label);
-    EXPECT_EQ(91, detector.incident_polar_grid.size);
+    EXPECT_EQ(91, detector.incident_polar_grid.num);
     EXPECT_EQ(90, detector.reflection.size());
-    EXPECT_FALSE(detector.has_transmission());
+    EXPECT_TRUE(detector.transmission.empty());
     EXPECT_TRUE(detector.transmission.empty());
 }
 

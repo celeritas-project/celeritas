@@ -22,6 +22,7 @@
 #include "corecel/math/Turn.hh"
 #include "celeritas/Quantities.hh"
 #include "celeritas/Types.hh"
+#include "celeritas/inp/Field.hh"
 #include "celeritas/io/ImportOpticalMaterial.hh"
 #include "celeritas/io/ImportOpticalModel.hh"
 #include "celeritas/optical/Types.hh"
@@ -494,34 +495,6 @@ struct DielectricInteraction
 
 //---------------------------------------------------------------------------//
 /*!
- * Uniform grid of angles.
- *
- * Like \c UniformGridData , \c size is the number of grid points (bin
- * edges), so a grid with \em N bins has \c size of \em N + 1 . The first and
- * last points are the \c bounds , and the points are equally spaced.
- */
-struct AngleGrid
-{
-    using Turn = Turn_t<double>;
-    using GridBound = EnumArray<Bound, Turn>;
-
-    //! Angle of the first and last grid points
-    GridBound bounds;
-    //! Number of grid points (bin edges)
-    size_type size{};
-
-    //! Number of bins between grid points
-    size_type num_bins() const { return size > 0 ? size - 1 : 0; }
-
-    //! Whether the grid is assigned and valid
-    explicit operator bool() const
-    {
-        return size >= 2 && bounds[Bound::lo] < bounds[Bound::hi];
-    }
-};
-
-//---------------------------------------------------------------------------//
-/*!
  * Look-up table for a surface interaction.
  *
  * The incidence angle \f$ \theta \f$ (polar angle between the photon
@@ -552,6 +525,7 @@ struct AngleGrid
 struct SurfaceLookupTable
 {
     using AngleBin = std::vector<Array<float, 2>>;
+    using AngleGrid = AxisGrid<Turn_t<double>>;
 
     //! Description of the table origin
     std::string label;
@@ -564,14 +538,11 @@ struct SurfaceLookupTable
     //! Angular distribution of transmitted photons (empty: no transmission)
     std::vector<AngleBin> transmission;
 
-    //! Whether the table allows transmission
-    bool has_transmission() const { return !transmission.empty(); }
-
     // Whether the data are assigned
     explicit operator bool() const
     {
         return incident_polar_grid
-               && reflectivity.size() == incident_polar_grid.num_bins()
+               && reflectivity.size() + 1 == incident_polar_grid.num
                && reflection.size() == reflectivity.size()
                && (transmission.empty()
                    || transmission.size() == reflectivity.size());
@@ -589,6 +560,13 @@ struct SurfaceLookupTable
  * detected photon is passed on as a transmission through the surface
  * unchanged, as in \c GridReflectivityModel (Geant4 instead kills it at the
  * surface); an undetected photon is killed.
+ *
+ * The reflectivity and the efficiency are part of the interaction, not of a
+ * \c GridReflection : the reflectivity is a function of the incidence angle
+ * stored with the directions it selects between, and the efficiency applies
+ * only to photons that the table does not reflect. The surface's
+ * reflectivity step is therefore \c FresnelReflection , which passes every
+ * photon on to the interaction.
  */
 struct LookupTableInteraction
 {

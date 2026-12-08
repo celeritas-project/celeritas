@@ -37,7 +37,7 @@ namespace detail
  * one, reflectivity entry 87 (87.13 deg) takes block 89, and entries 88 and
  * 89 (no data above 87.13 deg) take blocks 89 and 90.
  */
-class DavisTableBuilder
+class DavisTableBuilder final
 {
   public:
     //!@{

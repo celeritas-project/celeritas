@@ -126,11 +126,10 @@ TEST_F(DavisTableBuilderTest, angle_bins)
     auto table = this->build(G4OpticalSurfaceFinish::Detector_LUT);
     EXPECT_TRUE(table.label.empty());
     auto const& grid = table.incident_polar_grid;
-    EXPECT_EQ(91, grid.size);
-    EXPECT_EQ(90, grid.num_bins());
-    EXPECT_EQ(0.0, grid.bounds[Bound::lo].value());
-    EXPECT_EQ(0.25, grid.bounds[Bound::hi].value());
-    EXPECT_EQ(grid.num_bins(), table.reflectivity.size());
+    EXPECT_EQ(91, grid.num);
+    EXPECT_EQ(0.0, grid.min.value());
+    EXPECT_EQ(0.25, grid.max.value());
+    EXPECT_EQ(grid.num - 1, table.reflectivity.size());
 }
 
 TEST_F(DavisTableBuilderTest, layout)
@@ -175,7 +174,7 @@ TEST_F(DavisTableBuilderTest, shifted)
     ASSERT_EQ(90, table.reflection.size());
     ASSERT_EQ(90, table.transmission.size());
     EXPECT_TRUE(table);
-    EXPECT_TRUE(table.has_transmission());
+    EXPECT_FALSE(table.transmission.empty());
     EXPECT_EQ(0.5f, table.reflectivity[0]);
     EXPECT_EQ(0.25f, table.reflectivity[3]);
 
@@ -238,7 +237,7 @@ TEST_F(DavisTableBuilderTest, no_transmission)
     }
     auto table = this->build(G4OpticalSurfaceFinish::Detector_LUT);
     EXPECT_TRUE(table);
-    EXPECT_FALSE(table.has_transmission());
+    EXPECT_TRUE(table.transmission.empty());
     EXPECT_TRUE(table.transmission.empty());
     EXPECT_EQ(90, table.reflection.size());
 

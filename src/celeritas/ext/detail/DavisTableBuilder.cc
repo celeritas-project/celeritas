@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 #include <vector>
 
 #include "corecel/Assert.hh"
@@ -113,7 +114,7 @@ bool fill_transmission(std::vector<inp::SurfaceLookupTable::AngleBin>& trans)
     {
         if (trans[i].empty())
         {
-            CELER_VALIDATE(i > 0 && !trans[i - 1].empty(),
+            CELER_VALIDATE(i > 0,
                            << "Davis transmission data are missing at "
                               "low incidence angle "
                            << i << " deg");
@@ -121,6 +122,22 @@ bool fill_transmission(std::vector<inp::SurfaceLookupTable::AngleBin>& trans)
         }
     }
     return true;
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Get the data block of a reflectivity entry.
+ *
+ * A shifted table skips the block that repeats its predecessor.
+ */
+size_type data_block(size_type entry, int shift)
+{
+    size_type block = entry + shift;
+    if (shift == 1 && block == davis_repeated_block)
+    {
+        ++block;
+    }
+    return block;
 }
 
 //---------------------------------------------------------------------------//
@@ -201,9 +218,8 @@ inp::SurfaceLookupTable DavisTableBuilder::operator()(
 
     inp::SurfaceLookupTable result;
     // Uniform bins from zero to a quarter turn
-    result.incident_polar_grid.bounds[Bound::lo] = inp::AngleGrid::Turn{0};
-    result.incident_polar_grid.bounds[Bound::hi] = inp::AngleGrid::Turn{0.25};
-    result.incident_polar_grid.size = num_angles_ + 1;
+    using Turn = Turn_t<double>;
+    result.incident_polar_grid = {Turn{0}, Turn{0.25}, num_angles_ + 1};
     result.reflectivity.reserve(num_angles_);
     result.reflection.reserve(num_angles_);
     std::vector<inp::SurfaceLookupTable::AngleBin> trans;
@@ -216,12 +232,7 @@ inp::SurfaceLookupTable DavisTableBuilder::operator()(
                        << " is outside [0, 1]");
         result.reflectivity.push_back(refl[i]);
 
-        // Skip the block that repeats its predecessor
-        size_type block = i + shift;
-        if (shift == 1 && block == davis_repeated_block)
-        {
-            ++block;
-        }
+        size_type const block = data_block(i, shift);
         CELER_ASSERT(block < num_section_blocks_);
 
         result.reflection.push_back(reflection_block(get_block(block), block));

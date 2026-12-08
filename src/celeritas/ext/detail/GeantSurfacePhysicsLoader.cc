@@ -270,16 +270,17 @@ void GeantSurfacePhysicsLoader::operator()(SurfaceId sid)
     try
     {
         this->check_unimplemented_properties(helper);
-        // Geant4 reads the Davis look-up tables only for the Davis model
-        CELER_VALIDATE(
-            surf.GetType() != G4ST::dielectric_LUTDAVIS
-                || model == G4OSM::DAVIS,
-            << "optical surface '" << surf.GetName()
-            << "' (surface id=" << sid.unchecked_get() << ") has type "
-            << to_cstring(surf.GetType()) << " but model '" << to_cstring(model)
-            << "': Geant4 loads the Davis look-up tables only for "
-               "the Davis model, so set the surface model to Geant4's "
-               "G4OpticalSurfaceModel DAVIS");
+        // Geant4 10.7 and newer read the Davis tables only for the Davis
+        // model (older versions for the Davis type): require both
+        CELER_VALIDATE(surf.GetType() != G4ST::dielectric_LUTDAVIS
+                           || model == G4OSM::DAVIS,
+                       << "optical surface '" << surf.GetName()
+                       << "' (surface id=" << sid.unchecked_get()
+                       << ") has type " << to_cstring(surf.GetType())
+                       << " but model '" << to_cstring(model)
+                       << "': Davis look-up tables are imported only for the "
+                          "Davis model, so set the surface model to Geant4's "
+                          "G4OpticalSurfaceModel DAVIS");
         switch (model)
         {
             case G4OSM::glisur:

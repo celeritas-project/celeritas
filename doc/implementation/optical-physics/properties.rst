@@ -191,23 +191,24 @@ Look-up-table model
 The look-up-table model replaces an analytic surface description with tables
 of reflectivity and outgoing directions. Geant4 provides such tables through
 its Davis lookup table (LUT) model (named after the University of California,
-Davis, where it was developed; it is not an acronym), which uses tables computed from the measured
-three-dimensional topography of LYSO crystal surfaces
-:cite:`roncali-simulationlight-2013`, with a reflector attached to the crystal
-for some finishes :cite:`roncali-integratedmodel-2017`. Geant4 ships the tables
-in its ``RealSurface`` data; the ``G4OpticalSurface`` constructor reads them
-only for a surface with type ``dielectric_LUTDAVIS``, model ``DAVIS``, and a
-``*_LUT`` finish :cite:`stockhoff-advancedoptical-2017`, and the finish selects
-the table. A surface of that type with another model may therefore have no
-tables, and the import rejects it.
+Davis, where it was developed; it is not an acronym), which uses tables
+computed from the measured three-dimensional topography of LYSO crystal
+surfaces :cite:`roncali-simulationlight-2013`, with a reflector attached to
+the crystal for some finishes :cite:`roncali-integratedmodel-2017`. Geant4
+ships the tables in its ``RealSurface`` data, and the finish selects the table
+:cite:`stockhoff-advancedoptical-2017`. Since Geant4 10.7 the
+``G4OpticalSurface`` constructor reads them only for a surface with model
+``DAVIS`` and type ``dielectric_LUTDAVIS`` (older versions read them for that
+type with any model). The import requires both: it rejects a surface of that
+type with another model, which may have no tables.
 
 A table is defined on a uniform grid of :math:`N` bins in the incidence angle
 (not its cosine), with bin edges
 :math:`\theta_i = i \pi / (2N)` for :math:`i = 0, \dots, N`, spanning zero to a
-quarter turn. In the input (``inp::AngleGrid``) the grid is given by its two
-bounds and its number of points :math:`N + 1`, as for ``UniformGridData``. The
-incidence angle :math:`\theta` between the photon direction :math:`\mathbf{\Omega}` and
-the surface normal selects the bin :math:`i` for which
+quarter turn. In the input (``inp::AxisGrid`` in turns) the grid is given by
+its two bounds and its number of points :math:`N + 1`. The incidence angle
+:math:`\theta` between the photon direction :math:`\mathbf{\Omega}` and the
+surface normal selects the bin :math:`i` for which
 :math:`\theta_i \le \theta < \theta_{i+1}`, with the last bin also including
 :math:`\theta = \pi/2`. Each bin holds a reflectivity
 :math:`R_i` and two sets of outgoing directions,
@@ -232,8 +233,9 @@ For incidence in bin :math:`i` the surface kernel is
 
 with absorption probability :math:`(1 - R_i)(1 - t)`, so that the kernel is a
 sum of reflection, transmission, and absorption terms. A photon that is not
-reflected is absorbed (:math:`t = 0`) if the efficiency :math:`\varepsilon(\lambda)`
-evaluated at the photon's energy is greater than zero or the table has no
+reflected is absorbed (:math:`t = 0`) if the efficiency
+:math:`\varepsilon(\lambda)` at the photon's energy is greater than zero or the
+table has no
 transmitted directions; otherwise it is transmitted (:math:`t = 1`). An
 absorbed photon is detected with probability :math:`\varepsilon(\lambda)`. As in
 the grid reflectivity model, a detected photon is passed on as a transmission
@@ -266,8 +268,8 @@ model ``LUT``) is not supported.
    +----------------------------------------+-------------------------------------------------------------+
    | Geant4                                 | Celeritas                                                   |
    +========================================+=============================================================+
-   | ``dielectric_LUTDAVIS`` type           | :code:`LookupTableInteraction` (polished, Fresnel           |
-   |                                        | reflectivity)                                               |
+   | ``dielectric_LUTDAVIS`` type           | :code:`LookupTableInteraction` (polished; the table holds   |
+   |                                        | the reflectivity)                                           |
    +----------------------------------------+-------------------------------------------------------------+
    | ``*_LUT`` finish                       | :code:`LookupTableInteraction::table`: one shared           |
    |                                        | :code:`SurfaceLookupTable` per finish                       |
