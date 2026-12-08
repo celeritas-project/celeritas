@@ -75,10 +75,10 @@ TEST(PrintExpected, example)
     }();
     out_result.push_back('\n');
     EXPECT_EQ(R"(
-static int const ref[] = {1, 2, 3};
-static double const ref[] = {0.5, 0.001, inf, nan};
-static char const* const ref[] = {"one", "three", "five"};
-static std::string const ref[] = {"a", "", "special\nchars\t"};
+{1, 2, 3};
+{0.5, 0.001, inf, nan};
+{"one", "three", "five"};
+{"a", "", "special\nchars\t"};
 )",
               out_result);
 }
