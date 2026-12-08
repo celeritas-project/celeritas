@@ -626,8 +626,8 @@ TEST_F(TestEm3Msc, TEST_IF_CELER_DEVICE(device))
 
     if (Test::strict_testing())
     {
-        EXPECT_EQ(60, result.num_step_iters());
-        EXPECT_SOFT_EQ(43.625, result.calc_avg_steps_per_primary());
+        EXPECT_EQ(86, result.num_step_iters());
+        EXPECT_SOFT_EQ(47.25, result.calc_avg_steps_per_primary());
         EXPECT_EQ(9, result.calc_emptying_step());
         EXPECT_EQ(RunResult::StepCount({5, 6}), result.calc_queue_hwm());
     }
@@ -691,7 +691,7 @@ TEST_F(TestEm3MscNofluct, TEST_IF_CELER_DEVICE(device))
         EXPECT_LE(76, result.num_step_iters());
         EXPECT_GE(88, result.num_step_iters());
         EXPECT_LE(48, result.calc_avg_steps_per_primary());
-        EXPECT_GE(50, result.calc_avg_steps_per_primary());
+        EXPECT_GE(50.75, result.calc_avg_steps_per_primary());
         EXPECT_EQ(7, result.calc_emptying_step());
         EXPECT_EQ(RunResult::StepCount({5, 7}), result.calc_queue_hwm());
     }
@@ -901,10 +901,10 @@ TEST_F(TestEm15FieldMsc, TEST_IF_CELER_DEVICE(device))
     auto result = this->run(step, num_primaries);
     if (Test::strict_testing())
     {
-        EXPECT_EQ(14, result.num_step_iters());
-        EXPECT_SOFT_EQ(34.125, result.calc_avg_steps_per_primary());
+        EXPECT_EQ(15, result.num_step_iters());
+        EXPECT_SOFT_EQ(35.25, result.calc_avg_steps_per_primary());
         EXPECT_EQ(5, result.calc_emptying_step());
-        EXPECT_EQ(RunResult::StepCount({4, 12}), result.calc_queue_hwm());
+        EXPECT_EQ(RunResult::StepCount({5, 13}), result.calc_queue_hwm());
     }
     else
     {

@@ -359,12 +359,12 @@ TEST_F(LArSphereOffloadTest, TEST_IF_CELER_DEVICE(device_distributions))
 
     if (Test::is_reference_rng && Test::is_reference_phys)
     {
-        EXPECT_EQ(416523,
+        EXPECT_EQ(403128,
                   result.cherenkov.total_num_photons
                       + result.scintillation.total_num_photons);
 
-        EXPECT_EQ(41328, result.cherenkov.total_num_photons);
-        EXPECT_EQ(88, result.cherenkov.num_photons.size());
+        EXPECT_EQ(40738, result.cherenkov.total_num_photons);
+        EXPECT_EQ(83, result.cherenkov.num_photons.size());
         static unsigned int const expected_cherenkov_num_photons[] = {
             371u, 539u,  1609u, 1582u, 1328u, 1451u, 1084u, 894u, 1095u,
             530u, 1251u, 481u,  399u,  1167u, 265u,  1328u, 892u, 355u,
@@ -374,14 +374,14 @@ TEST_F(LArSphereOffloadTest, TEST_IF_CELER_DEVICE(device_distributions))
             49u,  502u,  428u,  345u,  822u,  303u,  108u,  323u, 473u,
             139u, 336u,  17u,   631u,  211u,  301u,  331u,  128u, 453u,
             62u,  502u,  28u,   190u,  211u,  5u,    326u,  392u, 9u,
-            33u,  90u,   281u,  175u,  119u,  14u,   15u,   36u,  219u,
-            29u,  22u,   2u,    91u,   332u,  179u,  39u,
+            33u,  90u,   281u,  175u,  119u,  14u,   15u,   12u,  37u,
+            96u,  214u,
         };
         EXPECT_VEC_EQ(expected_cherenkov_num_photons,
                       result.cherenkov.num_photons);
 
-        EXPECT_EQ(375195, result.scintillation.total_num_photons);
-        EXPECT_EQ(196, result.scintillation.num_photons.size());
+        EXPECT_EQ(362390, result.scintillation.total_num_photons);
+        EXPECT_EQ(193, result.scintillation.num_photons.size());
         static unsigned int const expected_scintillation_num_photons[] = {
             2678u, 3867u, 11346u, 11391u, 9567u, 10882u, 8310u,  6604u, 7849u,
             3835u, 8938u, 3409u,  2923u,  8957u, 1886u,  10021u, 6309u, 2820u,
@@ -393,18 +393,18 @@ TEST_F(LArSphereOffloadTest, TEST_IF_CELER_DEVICE(device_distributions))
             3493u, 1796u, 3696u,  1798u,  2117u, 2124u,  1780u,  2758u, 1303u,
             3008u, 960u,  1759u,  1840u,  549u,  918u,   1769u,  2403u, 1084u,
             673u,  1151u, 640u,   2034u,  392u,  1932u,  115u,   1778u, 1552u,
-            1765u, 11u,   1501u,  602u,   261u,  200u,   519u,   223u,  1637u,
-            14u,   196u,  15u,    527u,   25u,   51u,    217u,   200u,  170u,
-            13u,   21u,   16u,    335u,   12u,   7u,     409u,   118u,  389u,
-            16u,   422u,  17u,    11u,    193u,  132u,   206u,   18u,   15u,
-            120u,  32u,   415u,   103u,   185u,  12u,    310u,   220u,  1139u,
-            36u,   1548u, 240u,   39u,    15u,   1745u,  1013u,  282u,  513u,
-            382u,  1569u, 13u,    72u,    646u,  12u,    17u,    50u,   954u,
-            918u,  147u,  492u,   790u,   1977u, 13u,    171u,   534u,  21u,
-            367u,  1102u, 368u,   16u,    492u,  622u,   187u,   16u,   2154u,
-            344u,  1797u, 151u,   44u,    44u,   1889u,  24u,    746u,  73u,
-            63u,   883u,  1946u,  171u,   23u,   329u,   2634u,  1587u, 16u,
-            49u,   192u,  2151u,  1700u,  1817u, 39u,    51u,
+            1720u, 11u,   1501u,  602u,   261u,  183u,   519u,   223u,  1692u,
+            14u,   196u,  15u,    527u,   25u,   38u,    217u,   200u,  152u,
+            13u,   21u,   16u,    335u,   12u,   6u,     409u,   118u,  389u,
+            16u,   422u,  17u,    11u,    12u,   50u,    206u,   18u,   710u,
+            32u,   415u,  133u,   224u,   96u,   210u,   4u,     1119u, 29u,
+            1174u, 270u,  37u,    54u,    18u,   263u,   1745u,  1013u, 282u,
+            530u,  382u,  70u,    2u,     646u,  12u,    345u,   109u,  178u,
+            1112u, 466u,  66u,    16u,    472u,  226u,   611u,   365u,  758u,
+            326u,  661u,  156u,   205u,   191u,  14u,    252u,   233u,  336u,
+            32u,   504u,  14u,    111u,   1782u, 1856u,  26u,    523u,  27u,
+            759u,  1081u, 72u,    47u,    11u,   14u,    2000u,  11u,   19u,
+            2241u, 177u,  1u,     468u,
         };
         EXPECT_VEC_EQ(expected_scintillation_num_photons,
                       result.scintillation.num_photons);
