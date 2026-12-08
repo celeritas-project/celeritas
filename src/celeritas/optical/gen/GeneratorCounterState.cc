@@ -8,6 +8,7 @@
 
 #include "corecel/Assert.hh"
 #include "corecel/data/CollectionBuilder.hh"
+#include "corecel/data/Copier.hh"
 
 #include "detail/GeneratorCounterAlgorithms.hh"
 
@@ -27,8 +28,17 @@ GeneratorCounterState<M>::GeneratorCounterState(StreamId stream)
     : stream_{stream}
 {
     resize(&counters_, 1);
-    detail::assign_counters(this->device_counters(), CountersT{}, stream_);
-    detail::clear_accum(this->device_counters(), stream_);
+
+    // Initialize the counters by copying a zeroed value rather than by
+    // assigning each member in a kernel. GeneratorStateCounters has four
+    // bytes of padding between the 32-bit current counters and the 64-bit
+    // accumulated increments: no kernel writes them, but every snapshot
+    // copies the whole struct back to the host, which read uninitialized
+    // device memory (reported by compute-sanitizer initcheck). The counter
+    // values are zero either way.
+    GeneratorStateCounters const zeros = GeneratorStateCounters();
+    Copier<GeneratorStateCounters, M> copy{this->device_counters(), stream_};
+    copy(ObserverPtr<GeneratorStateCounters const, MemSpace::host>{&zeros});
 }
 
 //---------------------------------------------------------------------------//
