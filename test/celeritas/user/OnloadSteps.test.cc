@@ -180,7 +180,6 @@ TEST_F(OnloadStepsTest, host_state)
     // Compaction scratch space is only allocated on device
     EXPECT_EQ(0, states.scratch.size());
     EXPECT_TRUE(states.valid_id.empty());
-    EXPECT_TRUE(states.num_selected.empty());
 
     // References are valid states as well
     auto ref = make_ref(states);
@@ -271,7 +270,6 @@ TEST_F(OnloadStepsTest, TEST_IF_CELER_DEVICE(device))
     resize(&device_states, this->params(), StreamId{0}, num_tracks);
     EXPECT_EQ(num_tracks, device_states.scratch.size());
     EXPECT_EQ(num_tracks, device_states.valid_id.size());
-    EXPECT_EQ(1, device_states.num_selected.size());
 
     auto host_states = this->build_states(num_tracks);
     device_states.data = host_states.data;
