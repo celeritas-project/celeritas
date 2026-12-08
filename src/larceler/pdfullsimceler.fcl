@@ -32,7 +32,7 @@ PDFullSimCeler:
     OpticalLimitStepIters: 524288
 
     // Celeritas output filename
-    OutputFile: "celeritas-out.jsonl"
+    OutputFile: "celeritas-output.json"
     // Celeritas primary offload filename (empty string disables offload)
     OffloadFile: ""
 
