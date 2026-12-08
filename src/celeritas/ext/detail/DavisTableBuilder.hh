@@ -23,7 +23,7 @@ namespace detail
  * The constructor arguments describe the layout of the data files, and the
  * defaults are the values hardcoded into Geant4. The \c lut input to
  * \c operator() has two sections (reflection and transmission) of
- * \c num_section_blocks blocks of \c pairs_per_block (azimuth, elevation)
+ * \c num_section_blocks blocks of \c pairs_per_block (azimuth, polar angle)
  * pairs in radians: with the default layout, blocks 0..90 are reflection and
  * 91..181 transmission. The \c refl input has at least \c num_angles
  * reflectivities. Padding and placeholder pairs are removed; empty

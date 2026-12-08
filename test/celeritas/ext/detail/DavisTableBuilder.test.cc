@@ -277,7 +277,7 @@ TEST_F(DavisTableBuilderTest, invalid_input)
         this->set_pair(4, 1, 0.3f, 2.0f);
         EXPECT_THROW(this->build(G4OpticalSurfaceFinish::Rough_LUT),
                      RuntimeError);
-        // Elevation of exactly 90 degrees is also invalid
+        // Polar angle of exactly 90 degrees is also invalid
         this->set_pair(4, 1, 0.3f, static_cast<float>(constants::pi / 2));
         EXPECT_THROW(this->build(G4OpticalSurfaceFinish::Rough_LUT),
                      RuntimeError);

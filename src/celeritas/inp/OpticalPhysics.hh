@@ -512,10 +512,10 @@ struct DielectricInteraction
  * energy is positive (see \c LookupTableInteraction ). The wavelength does not
  * change and the tables do not depend on it.
  *
- * Directions are (azimuth, elevation) pairs in radians: azimuth is measured
- * from the forward in-plane direction, and elevation from the surface normal
- * pointing into the incident medium. Reflected directions must have an
- * elevation below \f$ \pi/2 \f$ and transmitted directions an elevation above
+ * Directions are (azimuth, polar angle) pairs in radians: azimuth is measured
+ * from the forward in-plane direction, and the polar angle from the surface
+ * normal pointing into the incident medium. Reflected directions must have a
+ * polar angle below \f$ \pi/2 \f$ and transmitted directions one above
  * \f$ \pi/2 \f$ . Values are single precision, as in the Geant4 data files:
  * a table holds millions of samples. Surfaces may share a table. Geant4 Davis
  * surfaces are imported into this form. The kernel and references are in

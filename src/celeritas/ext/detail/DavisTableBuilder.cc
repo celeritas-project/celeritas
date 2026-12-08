@@ -40,7 +40,7 @@ enum class Section
  * Extract the valid pairs from a block, dropping (0, 0) padding.
  *
  * For transmission blocks, also drop any pair that does not point below the
- * surface: such pairs are placeholders (e.g. elevation pi/2).
+ * surface: such pairs are placeholders (e.g. polar angle pi/2).
  */
 inp::SurfaceLookupTable::AngleBin extract_block(Span<float const> block,
                                                 Section section)
@@ -51,17 +51,17 @@ inp::SurfaceLookupTable::AngleBin extract_block(Span<float const> block,
     for (size_type i = 0; i < block.size(); i += 2)
     {
         float const azimuth = block[i];
-        float const elevation = block[i + 1];
-        if (azimuth == 0 && elevation == 0)
+        float const polar = block[i + 1];
+        if (azimuth == 0 && polar == 0)
         {
             continue;
         }
         if (section == Section::transmission
-            && !(std::cos(elevation) < max_trans_cos))
+            && !(std::cos(polar) < max_trans_cos))
         {
             continue;
         }
-        result.push_back({azimuth, elevation});
+        result.push_back({azimuth, polar});
     }
     return result;
 }

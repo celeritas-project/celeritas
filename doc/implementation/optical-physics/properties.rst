@@ -215,8 +215,8 @@ surface normal selects the bin :math:`i` for which
 :math:`\{\mathbf{\Omega}^R_{i,k}\}` for reflection and
 :math:`\{\mathbf{\Omega}^T_{i,k}\}` for transmission, which are equally likely
 samples of the outgoing distribution. The directions are stored as (azimuth,
-elevation) pairs relative to the surface normal and the plane of incidence.
-Reflected directions must have an elevation below :math:`\pi/2` and transmitted
+polar angle) pairs relative to the surface normal and the plane of incidence.
+Reflected directions must have a polar angle below :math:`\pi/2` and transmitted
 directions above :math:`\pi/2`.
 For incidence in bin :math:`i` the surface kernel is
 
