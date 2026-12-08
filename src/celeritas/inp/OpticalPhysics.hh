@@ -16,7 +16,6 @@
 #include "corecel/cont/Array.hh"
 #include "corecel/cont/EnumArray.hh"
 #include "corecel/cont/Range.hh"
-#include "corecel/grid/GridTypes.hh"
 #include "corecel/inp/Distributions.hh"
 #include "corecel/inp/Grid.hh"
 #include "corecel/math/Turn.hh"

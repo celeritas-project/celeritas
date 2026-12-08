@@ -8,12 +8,14 @@
 
 #include <sstream>
 #include <string>
+#include <vector>
 #include <G4LogicalSurface.hh>
 #include <G4OpticalSurface.hh>
 #include <G4Version.hh>
 
 #include "corecel/Assert.hh"
 #include "corecel/inp/Grid.hh"
+#include "corecel/io/Join.hh"
 #include "corecel/io/Logger.hh"
 
 #include "DavisTableBuilder.hh"
@@ -469,17 +471,23 @@ void GeantSurfacePhysicsLoader::insert_davis(
     inp::LookupTableInteraction interaction;
     helper.get_property(interaction.efficiency, "EFFICIENCY");
 
+    // Report all unsupported properties at once
     inp::Grid temp;
+    std::vector<std::string> unsupported;
     for (std::string name : {"REFLECTIVITY", "TRANSMITTANCE"})
     {
-        CELER_VALIDATE(!helper.get_property(temp, name),
-                       << "unsupported property '" << name
-                       << "' on Davis surface '" << surf.GetName()
-                       << "' (surface id="
-                       << helper.surface_id().unchecked_get()
-                       << "): the Davis model takes reflectivity and "
-                          "transmission from its look-up table");
+        if (helper.get_property(temp, name))
+        {
+            unsupported.push_back("'" + name + "'");
+        }
     }
+    CELER_VALIDATE(unsupported.empty(),
+                   << "unsupported "
+                   << join(unsupported.begin(), unsupported.end(), ", ")
+                   << " on Davis surface '" << surf.GetName()
+                   << "' (surface id=" << helper.surface_id().unchecked_get()
+                   << "): the Davis model takes reflectivity and "
+                      "transmission from its look-up table");
 
     // Build the table for this finish if needed
     auto const finish = surf.GetFinish();

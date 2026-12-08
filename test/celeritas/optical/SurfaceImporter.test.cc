@@ -521,7 +521,6 @@ TEST_F(DavisDetectorSurfaceImporterTest, import)
     EXPECT_EQ(91, detector.incident_polar_grid.num);
     EXPECT_EQ(90, detector.reflection.size());
     EXPECT_TRUE(detector.transmission.empty());
-    EXPECT_TRUE(detector.transmission.empty());
 }
 
 //---------------------------------------------------------------------------//
@@ -536,18 +535,20 @@ class InvalidDavisSurfaceImporterTest : public DavisSurfaceImporterTest
     }
 };
 
-TEST_F(InvalidDavisSurfaceImporterTest, reflectivity)
+TEST_F(InvalidDavisSurfaceImporterTest, properties)
 {
     ScopedLogStorer scoped_log{&celeritas::self_logger(), LogLevel::critical};
     EXPECT_THROW(this->imported_data(), RuntimeError);
 
+    // Both rejected properties are reported in one message
     auto const& messages = scoped_log.messages();
     ASSERT_EQ(1, messages.size()) << scoped_log;
-    EXPECT_NE(std::string::npos, messages.front().find("'REFLECTIVITY'"))
-        << messages.front();
-    EXPECT_NE(std::string::npos,
-              messages.front().find("davis_with_reflectivity"))
-        << messages.front();
+    for (char const* text :
+         {"'REFLECTIVITY'", "'TRANSMITTANCE'", "davis_with_properties"})
+    {
+        EXPECT_NE(std::string::npos, messages.front().find(text))
+            << messages.front();
+    }
 }
 
 //---------------------------------------------------------------------------//

@@ -238,7 +238,6 @@ TEST_F(DavisTableBuilderTest, no_transmission)
     auto table = this->build(G4OpticalSurfaceFinish::Detector_LUT);
     EXPECT_TRUE(table);
     EXPECT_TRUE(table.transmission.empty());
-    EXPECT_TRUE(table.transmission.empty());
     EXPECT_EQ(90, table.reflection.size());
 
     // Placeholder-only transmission also means no transmission

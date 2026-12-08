@@ -24,15 +24,7 @@ namespace
 constexpr double max_trans_cos = -1e-6;
 
 //---------------------------------------------------------------------------//
-/*!
- * Data block that repeats its predecessor in the RealSurface 2.2 files.
- *
- * In all nine files, block 88 of each section is byte-identical to block 87
- * and block 90 to block 89. In the files with a block shift of one, blocks 87
- * and 88 hold 86.13 deg and blocks 89 and 90 hold 87.13 deg, so reflectivity
- * entry 87 (87.13 deg) takes block 89, and entries 88 and 89 (no data above
- * 87.13 deg) take blocks 89 and 90.
- */
+//! Data block that repeats its predecessor (see DavisTableBuilder)
 constexpr size_type davis_repeated_block = 88;
 
 //---------------------------------------------------------------------------//

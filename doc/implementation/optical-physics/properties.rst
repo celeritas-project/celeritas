@@ -235,12 +235,11 @@ with absorption probability :math:`(1 - R_i)(1 - t)`, so that the kernel is a
 sum of reflection, transmission, and absorption terms. A photon that is not
 reflected is absorbed (:math:`t = 0`) if the efficiency
 :math:`\varepsilon(\lambda)` at the photon's energy is greater than zero or the
-table has no
-transmitted directions; otherwise it is transmitted (:math:`t = 1`). An
-absorbed photon is detected with probability :math:`\varepsilon(\lambda)`. As in
-the grid reflectivity model, a detected photon is passed on as a transmission
-through the surface unchanged (Geant4 kills it at the surface), and an
-undetected photon is killed.
+table has no transmitted directions; otherwise it is transmitted
+(:math:`t = 1`). An absorbed photon is detected with probability
+:math:`\varepsilon(\lambda)`. As in the grid reflectivity model, a detected
+photon is passed on as a transmission through the surface unchanged (Geant4
+kills it at the surface), and an undetected photon is killed.
 The tables do not depend on the wavelength, the kernel has no separate
 refraction term (the transmitted directions already include refraction by the
 rough surface), and the refractive indices of the adjacent materials are not
@@ -252,11 +251,11 @@ which differs from Geant4 11.4.3 for some finishes. In all nine RealSurface
 2.2 files, block 88 of each section is byte-identical to block 87 and block 90
 to block 89. For a block shift of one, reflectivity entry 87 (87.13 deg) takes
 block 89, and entries 88 and 89 (no data above 87.13 deg) take blocks 89 and 90.
-Where a Geant4 table has
-no transmitted directions for a bin (above the critical angle of a polished
-surface the files hold placeholders), the bin takes the transmitted directions
-of the nearest lower-angle bin that has them. The conversion of Geant4's
-tables assumes the layout of the RealSurface 2.2 data files.
+Where a Geant4 table has no transmitted directions for a bin (above the
+critical angle of a polished surface the files hold placeholders), the bin
+takes the transmitted directions of the nearest lower-angle bin that has them.
+The conversion of Geant4's tables assumes the layout of the RealSurface 2.2
+data files.
 
 Surfaces of this type are imported, but the interaction model is not yet
 available: building surface physics with a look-up-table surface raises a
