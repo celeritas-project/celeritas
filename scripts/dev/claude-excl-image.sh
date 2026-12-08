@@ -38,7 +38,8 @@
 #   CLAUDE_EXCL_IMAGE  Image to run (default: the shared notex image)
 #   CLAUDE_EXCL_ROOT   Persistent root (default: ~/claude)
 #   CLAUDE_EXCL_NV     Set to 1 to default to --nv
-#   CLAUDE_EXCL_PROXY  Proxy for the container (default: the ExCL proxy)
+#   https_proxy        Required: the proxy, forwarded to the container as both
+#                      https_proxy and HTTPS_PROXY (e.g. for npm)
 #   CELER_SOURCE_DIR   Celeritas source tree mounted at /work/src
 #   SLURM_CPUS_ON_NODE CPUs available to the session (default: the CPUs of
 #                      this user's job on this host, per squeue)
@@ -55,7 +56,6 @@ usage() {
 
 IMAGE=${CLAUDE_EXCL_IMAGE:-/auto/projects/apptainer/claude-code-notex.sif}
 ROOT=${CLAUDE_EXCL_ROOT:-$HOME/claude}
-PROXY=${CLAUDE_EXCL_PROXY:-http://proxy.ftpn.ornl.gov:3128}
 USER=${USER:-$(id -un)}
 NV=${CLAUDE_EXCL_NV:-0}
 # Days after which an untouched /tmp directory from an old session is removed
@@ -83,6 +83,11 @@ fi
 if [ "$MODE" = exec ] && [ $# -eq 0 ]; then
   echo "error: --exec needs a command" >&2
   exit 2
+fi
+
+if [ -z "$https_proxy" ]; then
+  echo "error: https_proxy is not set (needed by the container for npm, git)" >&2
+  exit 1
 fi
 
 if ! [ -r "$IMAGE" ]; then
@@ -177,7 +182,7 @@ ro_path() {
 
 [ "$NV" = 1 ] && set -- "$@" --nv
 set -- "$@" --containall --cleanenv \
-  --env "https_proxy=$PROXY" --env "HTTPS_PROXY=$PROXY" \
+  --env "https_proxy=$https_proxy" --env "HTTPS_PROXY=$https_proxy" \
   --env CELER_HOSTNAME=claude-excl \
   --env XDG_CACHE_HOME=/cache --bind "$CLAUDE_CACHE:/cache" \
   --env CCACHE_DIR=/ccache --bind "$CLAUDE_CCACHE:/ccache" \
