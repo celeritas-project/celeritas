@@ -7,6 +7,7 @@
 #include "celeritas/optical/gen/GeneratorCounterState.hh"
 
 #include "corecel/data/CollectionBuilder.hh"
+#include "corecel/sys/Device.hh"
 #include "celeritas/optical/gen/detail/GeneratorCounterAlgorithms.hh"
 #include "celeritas/track/CounterAlgorithms.hh"
 
@@ -190,6 +191,28 @@ TEST_F(GeneratorCounterStateTest, reset)
     state.sync_counters();
     EXPECT_TRUE(state.counters.empty());
     EXPECT_EQ(3, state.accum.buffer_size);
+    EXPECT_EQ(0, state.accum.num_generated);
+}
+
+TEST_F(GeneratorCounterStateTest, TEST_IF_CELER_DEVICE(device))
+{
+    device().create_streams(1);
+    GeneratorCounterState<MemSpace::device> state{StreamId{0}};
+
+    // Assigning and syncing copy the whole device struct to the host,
+    // including the padding between the 32-bit current counters and the
+    // 64-bit accumulated counters. Under compute-sanitizer initcheck these
+    // copies must not read uninitialized device memory.
+    CountersT inserted;
+    inserted.buffer_size = 2;
+    state.assign(inserted);
+    EXPECT_EQ(2, state.buffer_bound());
+
+    state.sync_counters();
+    EXPECT_EQ(2, state.counters.buffer_size);
+    EXPECT_EQ(0, state.counters.num_pending);
+    EXPECT_EQ(0, state.counters.num_generated);
+    EXPECT_EQ(0, state.accum.buffer_size);
     EXPECT_EQ(0, state.accum.num_generated);
 }
 
