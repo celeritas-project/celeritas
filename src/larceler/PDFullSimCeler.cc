@@ -64,6 +64,7 @@ make_input_from_config(detail::PDFullSimCelerConfig const& cfg)
     result.problem.timers.action = cfg.ActionTimes();
     result.problem.timers.step = cfg.StepTimes();
     result.problem.output_file = cfg.OutputFile();
+    result.problem.offload_file = cfg.OffloadFile();
 
     return result;
 }
