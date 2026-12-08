@@ -18,6 +18,7 @@
 #include "corecel/sys/Stream.hh"
 
 #include "Copier.hh"
+#include "DeviceValue.hh"
 #include "ObserverPtr.hh"
 #include "PinnedAllocator.hh"
 
@@ -39,8 +40,10 @@ namespace celeritas
  * completed, which is checked when \c CELERITAS_DEBUG is enabled.
  *
  * \code
+    DeviceValue<Counters> device_counters{stream_id};
+    // ... enqueue kernels that write device_counters ...
     AsyncSnapshot<Counters> snapshot;
-    snapshot.load_async(device_counters, stream_id);
+    snapshot.load_async(device_counters);
     // ... enqueue more work or do host work ...
     use(snapshot.wait());
    \endcode
@@ -61,6 +64,9 @@ class AsyncSnapshot
     // Enqueue a load of a single value from device memory
     inline void load_async(ObserverPtr<T const, MemSpace::device> src,
                            StreamId stream);
+
+    // Enqueue a load from a device value on that value's stream
+    inline void load_async(DeviceValue<T> const& src);
 
     //! Whether the most recent load has completed
     bool ready() const { return loaded_.ready(); }
@@ -140,6 +146,21 @@ void AsyncSnapshot<T>::load_async(ObserverPtr<T const, MemSpace::device> src,
     Copier<T, MemSpace::host> copy{{storage_.get(), 1}, stream};
     copy(MemSpace::device, {static_cast<T const*>(src), 1});
     loaded_.record(celeritas::device().stream(stream));
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Enqueue a load from a device value on that value's stream.
+ *
+ * The device value must have been constructed with a stream. Because its
+ * deallocation is ordered on that stream, it may be destroyed as soon as the
+ * load is enqueued.
+ */
+template<class T>
+void AsyncSnapshot<T>::load_async(DeviceValue<T> const& src)
+{
+    CELER_EXPECT(src);
+    this->load_async(make_observer(src), src.stream_id());
 }
 
 //---------------------------------------------------------------------------//

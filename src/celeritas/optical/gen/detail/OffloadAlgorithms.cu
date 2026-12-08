@@ -11,6 +11,7 @@
 
 #include "corecel/Assert.hh"
 #include "corecel/data/DeviceAlgorithms.device.hh"
+#include "corecel/data/DeviceValue.hh"
 #include "corecel/data/DeviceVector.hh"
 #include "corecel/data/ObserverPtr.hh"
 #include "corecel/sys/KernelLauncher.device.hh"
@@ -71,13 +72,14 @@ void append_distributions(
     auto buffer_size = optical::detail::buffer_size_ptr(counters);
     auto data = buffer.data();
 
-    // Temporary storage for the compacted distributions, and a single
-    // allocation for the number of selected distributions and of photons
+    // Temporary storage for the compacted distributions and for the number
+    // of selected distributions and of photons
     DeviceVector<GeneratorDistributionData> selected_vec(num_slots, stream_id);
-    DeviceVector<size_type> counts_vec(2, stream_id);
+    DeviceValue<size_type> num_selected_value{stream_id};
+    DeviceValue<size_type> num_photons_value{stream_id};
     auto selected = make_observer(selected_vec);
-    ObserverPtr<size_type, MemSpace::device> num_selected{counts_vec.data()};
-    ObserverPtr<size_type, MemSpace::device> num_photons{counts_vec.data() + 1};
+    auto num_selected = make_observer(num_selected_value);
+    auto num_photons = make_observer(num_photons_value);
 
     // Compact the distributions created in this step
     auto counting = thrust::make_counting_iterator<size_type>(0);

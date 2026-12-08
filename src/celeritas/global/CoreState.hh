@@ -12,7 +12,7 @@
 #include "corecel/data/AuxState.hh"
 #include "corecel/data/AuxStateVec.hh"
 #include "corecel/data/Collection.hh"
-#include "corecel/data/DeviceVector.hh"
+#include "corecel/data/DeviceValue.hh"
 #include "corecel/data/Ref.hh"
 #include "corecel/data/StateDataStore.hh"
 #include "corecel/sys/ThreadId.hh"
@@ -200,7 +200,7 @@ class CoreState final : public CoreStateInterface
     StateDataStore<CoreStateData, M> states_;
 
     // Copy of state ref in device memory, if M == MemSpace::device
-    DeviceVector<Ref> device_ref_vec_;
+    DeviceValue<Ref> device_ref_value_;
 
     // Native pointer to ref data
     Ptr ptr_;

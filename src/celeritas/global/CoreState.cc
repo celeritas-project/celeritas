@@ -59,9 +59,8 @@ CoreState<M>::CoreState(
 
     if constexpr (M == MemSpace::device)
     {
-        device_ref_vec_ = DeviceVector<Ref>(1, stream_id);
-        device_ref_vec_.copy_to_device({&this->ref(), 1});
-        ptr_ = make_observer(device_ref_vec_);
+        device_ref_value_ = DeviceValue<Ref>{this->ref(), stream_id};
+        ptr_ = make_observer(device_ref_value_);
     }
     else if constexpr (M == MemSpace::host)
     {
@@ -260,7 +259,7 @@ void CoreState<M>::reserve_initializers(size_type min_capacity)
     if constexpr (M == MemSpace::device)
     {
         // Update the copy of the state reference in device memory
-        device_ref_vec_.copy_to_device({&this->ref(), 1});
+        device_ref_value_.assign(this->ref());
     }
 
     CELER_ENSURE(this->initializer_capacity() == new_capacity);

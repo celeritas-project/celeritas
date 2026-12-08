@@ -12,7 +12,7 @@
 #include "corecel/Assert.hh"
 #include "corecel/Macros.hh"
 #include "corecel/data/DeviceAlgorithms.device.hh"
-#include "corecel/data/DeviceVector.hh"
+#include "corecel/data/DeviceValue.hh"
 #include "corecel/sys/KernelLauncher.device.hh"
 #include "corecel/sys/ScopedProfiling.hh"
 #include "celeritas/optical/WavelengthShiftData.hh"
@@ -77,7 +77,7 @@ void select_valid(ItemsRef<T, MemSpace::device> const& buffer,
     CELER_EXPECT(counters);
 
     ScopedProfiling profile_this{"select-valid"};
-    DeviceVector<size_type> num_selected(1, stream);
+    DeviceValue<size_type> num_selected{stream};
     select_if_async(
         buffer.data(), bound, make_observer(num_selected), IsValid{}, stream);
     set_buffer_size(counters, make_observer(num_selected), stream);

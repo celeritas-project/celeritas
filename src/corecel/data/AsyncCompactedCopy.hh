@@ -19,6 +19,7 @@
 #include "corecel/sys/ScopedProfiling.hh"
 
 #include "AsyncSnapshot.hh"
+#include "DeviceValue.hh"
 #include "DeviceVector.hh"
 #include "ObserverPtr.hh"
 #include "PinnedAllocator.hh"
@@ -145,7 +146,7 @@ class AsyncCompactedCopy
 
     StreamId stream_;
     DeviceVector<T> scratch_;
-    DeviceVector<size_type> num_selected_;
+    DeviceValue<size_type> num_selected_;
     AsyncSnapshot<size_type> host_num_selected_;
     VecT output_;
     DeviceEvent copied_{nullptr};
@@ -166,7 +167,7 @@ template<class T>
 AsyncCompactedCopy<T>::AsyncCompactedCopy(size_type capacity, StreamId stream)
     : stream_{stream}
     , scratch_(capacity, stream)
-    , num_selected_(1, stream)
+    , num_selected_(stream)
     , copied_{celeritas::device()}
 {
     CELER_EXPECT(capacity > 0);

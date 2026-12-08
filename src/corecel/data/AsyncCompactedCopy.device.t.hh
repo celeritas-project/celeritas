@@ -63,14 +63,13 @@ void AsyncCompactedCopy<T>::compact_async(
     // Don't overwrite the scratch space while it is being copied
     stream.wait(copied_);
 
-    auto num_selected = make_observer(num_selected_);
     copy_if_async(items.get(),
                   make_observer(scratch_),
                   count,
-                  num_selected,
+                  make_observer(num_selected_),
                   detail::IsTruthy{},
                   stream_);
-    host_num_selected_.load_async(num_selected, stream_);
+    host_num_selected_.load_async(num_selected_);
     scratch_state_ = ScratchState::compacted;
 }
 

@@ -20,7 +20,7 @@
 
 #include "corecel/Assert.hh"
 #include "corecel/Macros.hh"
-#include "corecel/data/DeviceVector.hh"
+#include "corecel/data/DeviceValue.hh"
 #include "corecel/sys/KernelLauncher.device.hh"
 #include "corecel/sys/ThreadId.hh"
 
@@ -110,7 +110,7 @@ auto get_device_pointer()
     using pointer_type = typename GetterT::pointer_type;
 
     // Copy address from inside kernel to GPU global memory
-    DeviceVector<pointer_type> temp_global{1, StreamId{}};
+    DeviceValue<pointer_type> temp_global{StreamId{}};
     GetterT execute_thread{temp_global.data()};
     static KernelLauncher<decltype(execute_thread)> const launch_kernel(
         "vecgeom-get-" + std::string{GetterT::label});
@@ -118,9 +118,7 @@ auto get_device_pointer()
     CELER_DEVICE_API_CALL(DeviceSynchronize());
 
     // Copy address to host
-    pointer_type result;
-    temp_global.copy_to_host({&result, 1});
-    return result;
+    return temp_global.copy_to_host();
 }
 
 template<class T>
