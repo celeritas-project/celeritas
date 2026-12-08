@@ -126,17 +126,30 @@ class CalcIntersections
         for (real_type dist : all_dist)
         {
             CELER_ASSERT(dist > 0);
-            if (is_valid_isect_(dist))
+            if (!is_valid_isect_(dist))
+            {
+                continue;
+            }
+            if (!fill_isect_)
+            {
+                // Simple volume: only the nearest intersection is used, so
+                // keep a running minimum instead of storing the list. The
+                // strict comparison keeps the first smallest distance, like
+                // min_element.
+                if (isect_idx_ == 0 || dist < min_distance_)
+                {
+                    min_distance_ = dist;
+                    min_face_ = FaceId{face_idx_};
+                }
+            }
+            else
             {
                 // Save intersection in the list
                 face_[isect_idx_] = FaceId{face_idx_};
                 distance_[isect_idx_] = dist;
-                if (fill_isect_)
-                {
-                    isect_[isect_idx_] = isect_idx_;
-                }
-                ++isect_idx_;
+                isect_[isect_idx_] = isect_idx_;
             }
+            ++isect_idx_;
         }
         // Increment to next face
         ++face_idx_;
@@ -144,6 +157,10 @@ class CalcIntersections
 
     CELER_FUNCTION size_type face_idx() const { return face_idx_; }
     CELER_FUNCTION size_type isect_idx() const { return isect_idx_; }
+    //! Nearest valid intersection distance (simple volumes only)
+    CELER_FUNCTION real_type min_distance() const { return min_distance_; }
+    //! Face of the nearest valid intersection (simple volumes only)
+    CELER_FUNCTION FaceId min_face() const { return min_face_; }
 
   private:
     //// DATA ////
@@ -158,6 +175,8 @@ class CalcIntersections
     size_type* const isect_;
     FaceId::size_type face_idx_{0};
     size_type isect_idx_{0};
+    real_type min_distance_{0};
+    FaceId min_face_{};
 };
 
 //---------------------------------------------------------------------------//

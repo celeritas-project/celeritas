@@ -137,7 +137,7 @@ class SimpleUnitTracker
                                                           F&& predicate) const;
 
     inline CELER_FUNCTION Intersection simple_intersect(
-        LocalState const&, VolumeView const&, size_type) const;
+        LocalState const&, VolumeView const&, FaceId, real_type) const;
     inline CELER_FUNCTION Intersection complex_intersect(
         LocalState const&, VolumeView const&, size_type, Sense, real_type) const;
     inline CELER_FUNCTION Intersection background_intersect(LocalState const&,
@@ -361,7 +361,10 @@ CELER_FUNCTION auto SimpleUnitTracker::intersect(
     {
         // No internal surfaces nor implicit volume: the closest distance is
         // the next boundary
-        return this->simple_intersect(state, vol, num_isect);
+        return this->simple_intersect(state,
+                                      vol,
+                                      calc_intersections.min_face(),
+                                      calc_intersections.min_distance());
     }
     else if (vol.internal_surfaces())
     {
@@ -473,30 +476,21 @@ CELER_FUNCTION LocalVolumeId SimpleUnitTracker::find_volume_where(
 //---------------------------------------------------------------------------//
 /*!
  * Calculate distance to the next boundary for nonreentrant volumes.
+ *
+ * Crossing any surface will leave the volume, so the next boundary is the
+ * nearest valid intersection, which \c CalcIntersections tracks as it goes.
  */
 CELER_FUNCTION auto SimpleUnitTracker::simple_intersect(
-    LocalState const& state, VolumeView const& vol, size_type num_isect) const
-    -> Intersection
+    LocalState const& state,
+    VolumeView const& vol,
+    FaceId face,
+    real_type distance) const -> Intersection
 {
-    CELER_EXPECT(num_isect > 0);
-
-    // Crossing any surface will leave the volume; perform a linear search for
-    // the smallest (but positive) distance
-    size_type distance_idx
-        = celeritas::min_element(state.temp_next.distance,
-                                 state.temp_next.distance + num_isect,
-                                 Less<real_type>{})
-          - state.temp_next.distance;
-    CELER_ASSERT(distance_idx < num_isect);
+    CELER_EXPECT(face);
 
     // Determine the crossing surface
-    LocalSurfaceId surface;
-    {
-        FaceId face = state.temp_next.face[distance_idx];
-        CELER_ASSERT(face);
-        surface = vol.get_surface(face);
-        CELER_ASSERT(surface);
-    }
+    LocalSurfaceId surface = vol.get_surface(face);
+    CELER_ASSERT(surface);
 
     Sense cur_sense;
     if (surface == state.surface.id())
@@ -517,7 +511,7 @@ CELER_FUNCTION auto SimpleUnitTracker::simple_intersect(
     // Post-surface sense will be on the other side of the surface
     Intersection result;
     result.surface = {surface, cur_sense};
-    result.distance = state.temp_next.distance[distance_idx];
+    result.distance = distance;
     return result;
 }
 
