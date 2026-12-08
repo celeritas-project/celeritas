@@ -4,6 +4,10 @@
 //---------------------------------------------------------------------------//
 //! \file celeritas/optical/Fresnel.test.cc
 //---------------------------------------------------------------------------//
+#include <cmath>
+#include <limits>
+
+#include "corecel/Types.hh"
 #include "corecel/math/ArrayOperators.hh"
 #include "corecel/math/ArrayUtils.hh"
 #include "corecel/math/SoftEqual.hh"
@@ -66,8 +70,8 @@ struct CoordinateAxes
         return std::sin(inc_angle) * s_hat - std::cos(inc_angle) * n_hat;
     }
 
-    Real3
-    make_polarization(real_type inc_angle, LinearPolarization const& pol) const
+    Real3 make_polarization(real_type inc_angle,
+                            LinearPolarization const& pol) const
     {
         return make_unit_vector(pol.t_e * p_hat
                                 + pol.t_m
@@ -75,8 +79,8 @@ struct CoordinateAxes
                                          + std::sin(inc_angle) * n_hat));
     }
 
-    real_type
-    calc_reflectivity(real_type angle, LinearPolarization const& pol) const
+    real_type calc_reflectivity(real_type angle,
+                                LinearPolarization const& pol) const
     {
         return FresnelCalculator{this->make_direction(angle),
                                  this->make_polarization(angle, pol),
@@ -85,8 +89,8 @@ struct CoordinateAxes
             .calc_reflectivity();
     }
 
-    SurfaceInteraction
-    calc_refraction(real_type angle, LinearPolarization const& pol) const
+    SurfaceInteraction calc_refraction(real_type angle,
+                                       LinearPolarization const& pol) const
     {
         return FresnelCalculator{this->make_direction(angle),
                                  this->make_polarization(angle, pol),
@@ -239,12 +243,12 @@ TEST_F(FresnelTest, internal_reflectivity)
 
     this->check_special_reflectivity_cases(axes);
 
-    // Critical angle implies total internal reflection
-    auto critical_angle = std::asin(axes.rel_r_index);
-    EXPECT_SOFT_EQ(0.99999992460542797,
-                   axes.calc_reflectivity(critical_angle, TE));
-    EXPECT_SOFT_EQ(0.9999998303622214,
-                   axes.calc_reflectivity(critical_angle, TM));
+    // Angles just past the critical angle imply total internal reflection
+    auto critical_angle
+        = std::asin(axes.rel_r_index)
+          + std::sqrt(std::numeric_limits<real_type>::epsilon());
+    EXPECT_SOFT_EQ(1, axes.calc_reflectivity(critical_angle, TE));
+    EXPECT_SOFT_EQ(1, axes.calc_reflectivity(critical_angle, TM));
 
     // Scan reflectivities
 
@@ -364,24 +368,24 @@ TEST_F(FresnelTest, external_refracted)
 
         static double const expected_s_component[] = {
             -0.28,
-            -0.15234346055511,
-            -0.14380497983219,
-            -0.12924485161699,
-            -0.10845936020105,
-            -0.081863630504069,
-            -0.051329677353957,
-            -0.021000222305329,
+            -0.27888864422717,
+            -0.27540763657069,
+            -0.26909249877705,
+            -0.25909290202042,
+            -0.24407539431421,
+            -0.22215066620199,
+            -0.19095364609923,
         };
 
         static double const expected_p_component[] = {
             -0.96,
-            -0.98832761270041,
-            -0.98960604675571,
-            -0.99161271085566,
-            -0.99410088380646,
-            -0.99664354008878,
-            -0.99868176323729,
-            -0.99977947101505,
+            -0.96032344765768,
+            -0.96132753716855,
+            -0.963114337502,
+            -0.96585240493703,
+            -0.96975625901067,
+            -0.97501234941205,
+            -0.98159905513474,
         };
 
         EXPECT_VEC_SOFT_EQ(expected_cos_theta, result.cos_theta);
@@ -440,15 +444,15 @@ TEST_F(FresnelTest, internal_refracted)
 
         static double const expected_s_component[] = {
             0.8,
-            0.89814489255168,
-            0.91127846614442,
-            0.94349725847037,
+            0.79847777172855,
+            0.79264214760758,
+            0.77407754200857,
         };
         static double const expected_p_component[] = {
             0.6,
-            0.43969961562791,
-            0.41179067150856,
-            0.33138033022328,
+            0.60202429191471,
+            0.60968715406842,
+            0.633090798352,
         };
 
         EXPECT_VEC_SOFT_EQ(expected_cos_theta, result.cos_theta);

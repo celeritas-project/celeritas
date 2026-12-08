@@ -70,7 +70,7 @@ class Constant;
  * \code
     struct DozenUnit
     {
-        static constexpr int value() { return 12; }
+        static CELER_CONSTEXPR_FUNCTION int value() { return 12; }
         static constexpr char const* label() { return "dozen"; }
     };
    \endcode
@@ -84,16 +84,15 @@ class Constant;
  * operate in the Celeritas native unit system), use the resulting numeric
  * values in your mathematical expressions, then return a new Quantity class
  * with the resulting value and correct type.
- * Furthermore, this class is \em not compatible with \c Array.
  */
 template<class UnitT, class ValueT>
 class Quantity
 {
-    static_assert(std::is_arithmetic_v<ValueT>,
-                  "value type must be arithmetic");
-    static_assert(std::is_arithmetic_v<decltype(UnitT::value())>
-                      || std::is_same_v<decltype(UnitT::value()), Constant>,
+    static_assert(detail::is_arithmetic_or_constant_v<decltype(UnitT::value())>,
                   "unit value type must be arithmetic or constant");
+    static_assert(detail::is_arithmetic_or_array_v<ValueT>,
+                  "quantity value type must be arithmetic or an array-like "
+                  "of arithmetic");
 
   public:
     //!@{
@@ -144,25 +143,25 @@ class Quantity
     //! Access the underlying data for more efficient loading from memory
     CELER_CONSTEXPR_FUNCTION value_type const* data() const { return &value_; }
 
-    //// INLINE COMPARATOR FRIENDS ////
+    //// INLINE FRIENDS ////
 
-#define CELER_DEFINE_QUANTITY_CMP(TOKEN)                           \
-    template<class T2>                                             \
-    CELER_CONSTEXPR_FUNCTION friend bool operator TOKEN(           \
-        Quantity lhs, Quantity<UnitT, T2> rhs) noexcept            \
-    {                                                              \
-        return lhs.value() TOKEN rhs.value();                      \
-    }                                                              \
-    template<detail::QConstant QC>                                 \
-    CELER_CONSTEXPR_FUNCTION friend bool operator TOKEN(           \
-        Quantity lhs, detail::UnitlessQuantity<QC>) noexcept       \
-    {                                                              \
+#define CELER_DEFINE_QUANTITY_CMP(TOKEN) \
+    template<class T2> \
+    CELER_CONSTEXPR_FUNCTION friend bool operator TOKEN( \
+        Quantity lhs, Quantity<UnitT, T2> rhs) noexcept \
+    { \
+        return lhs.value() TOKEN rhs.value(); \
+    } \
+    template<detail::QConstant QC> \
+    CELER_CONSTEXPR_FUNCTION friend bool operator TOKEN( \
+        Quantity lhs, detail::UnitlessQuantity<QC>) noexcept \
+    { \
         return lhs.value() TOKEN detail::get_constant<ValueT>(QC); \
-    }                                                              \
-    template<detail::QConstant QC>                                 \
-    CELER_CONSTEXPR_FUNCTION friend bool operator TOKEN(           \
-        detail::UnitlessQuantity<QC>, Quantity rhs) noexcept       \
-    {                                                              \
+    } \
+    template<detail::QConstant QC> \
+    CELER_CONSTEXPR_FUNCTION friend bool operator TOKEN( \
+        detail::UnitlessQuantity<QC>, Quantity rhs) noexcept \
+    { \
         return detail::get_constant<ValueT>(QC) TOKEN rhs.value(); \
     }
 
@@ -189,22 +188,22 @@ class Quantity
     //! Arithmetic with unitless scalars
 
     template<class T2>
-    CELER_CONSTEXPR_FUNCTION friend auto
-    operator*(Quantity lhs, T2 rhs) noexcept
+    CELER_CONSTEXPR_FUNCTION friend auto operator*(Quantity lhs,
+                                                   T2 rhs) noexcept
     {
         return OtherQuantity<T2>{lhs.value() * rhs};
     }
 
     template<class T2>
-    CELER_CONSTEXPR_FUNCTION friend auto
-    operator*(T2 lhs, Quantity rhs) noexcept
+    CELER_CONSTEXPR_FUNCTION friend auto operator*(T2 lhs,
+                                                   Quantity rhs) noexcept
     {
         return OtherQuantity<T2>{lhs * rhs.value()};
     }
 
     template<class T2>
-    CELER_CONSTEXPR_FUNCTION friend auto
-    operator/(Quantity lhs, T2 rhs) noexcept
+    CELER_CONSTEXPR_FUNCTION friend auto operator/(Quantity lhs,
+                                                   T2 rhs) noexcept
     {
         return OtherQuantity<T2>{lhs.value() / rhs};
     }
@@ -214,22 +213,22 @@ class Quantity
     //!@{
     //! Operators with same units
     template<class T2>
-    CELER_CONSTEXPR_FUNCTION friend auto
-    operator+(Quantity lhs, Quantity<UnitT, T2> rhs) noexcept
+    CELER_CONSTEXPR_FUNCTION friend auto operator+(
+        Quantity lhs, Quantity<UnitT, T2> rhs) noexcept
     {
         return OtherQuantity<T2>{lhs.value() + rhs.value()};
     }
 
     template<class T2>
-    CELER_CONSTEXPR_FUNCTION friend auto
-    operator-(Quantity lhs, Quantity<UnitT, T2> rhs) noexcept
+    CELER_CONSTEXPR_FUNCTION friend auto operator-(
+        Quantity lhs, Quantity<UnitT, T2> rhs) noexcept
     {
         return OtherQuantity<T2>{lhs.value() - rhs.value()};
     }
 
     template<class T2>
-    CELER_CONSTEXPR_FUNCTION friend auto
-    operator/(Quantity lhs, Quantity<UnitT, T2> rhs) noexcept
+    CELER_CONSTEXPR_FUNCTION friend auto operator/(
+        Quantity lhs, Quantity<UnitT, T2> rhs) noexcept
     {
         return lhs.value() / rhs.value();
     }
@@ -246,6 +245,17 @@ class Quantity
     {
         return Quantity{ldg(&q->value_)};
     }
+
+#if !CELER_DEVICE_COMPILE
+    //! Output a quantity with its label
+    friend std::ostream& operator<<(std::ostream& os, Quantity const& q)
+    {
+        static_assert(sizeof(UnitT::label()) > 0,
+                      "Unit does not have a 'label' definition");
+        os << q.value() << " [" << UnitT::label() << ']';
+        return os;
+    }
+#endif
 
   private:
     value_type value_{};
@@ -298,8 +308,8 @@ CELER_CONSTEXPR_FUNCTION auto neg_max_quantity() noexcept
  * Swap two Quantities.
  */
 template<class U, class V>
-CELER_CONSTEXPR_FUNCTION void
-swap(Quantity<U, V>& a, Quantity<U, V>& b) noexcept
+CELER_CONSTEXPR_FUNCTION void swap(Quantity<U, V>& a,
+                                   Quantity<U, V>& b) noexcept
 {
     Quantity<U, V> tmp{a};
     a = b;
@@ -316,12 +326,25 @@ swap(Quantity<U, V>& a, Quantity<U, V>& b) noexcept
  * \endcode
  */
 template<class UnitT, class ValueT>
-CELER_CONSTEXPR_FUNCTION auto
-native_value_from(Quantity<UnitT, ValueT> quant) noexcept
+CELER_CONSTEXPR_FUNCTION auto native_value_from(
+    Quantity<UnitT, ValueT> quant) noexcept
 {
     using common_type = typename Quantity<UnitT, ValueT>::common_type;
-    return static_cast<common_type>(quant.value())
-           * static_cast<common_type>(UnitT::value());
+    if constexpr (std::is_same_v<decltype(UnitT::value()), Constant>)
+    {
+        return static_cast<common_type>(quant.value()) * UnitT::value();
+    }
+    else if constexpr (std::is_arithmetic_v<ValueT>)
+    {
+        return quant.value() * static_cast<ValueT>(UnitT::value());
+    }
+    else
+    {
+        // Non-arithmetic ValueT: presumably a container
+        using element_type = typename ValueT::value_type;
+        static_assert(detail::is_arithmetic_or_constant_v<element_type>);
+        return quant.value() * static_cast<element_type>(UnitT::value());
+    }
 }
 
 //---------------------------------------------------------------------------//
@@ -356,8 +379,8 @@ CELER_CONSTEXPR_FUNCTION Q native_value_to(T value) noexcept
  * \endcode
  */
 template<class Q, class SrcUnitT, class ValueT>
-CELER_CONSTEXPR_FUNCTION auto
-value_as(Quantity<SrcUnitT, ValueT> quant) noexcept -> ValueT
+CELER_CONSTEXPR_FUNCTION auto value_as(
+    Quantity<SrcUnitT, ValueT> quant) noexcept -> ValueT
 {
     static_assert(std::is_same<Q, Quantity<SrcUnitT, ValueT>>::value,
                   "quantity units do not match");
@@ -378,22 +401,6 @@ inline char const* accessor_unit_label()
 {
     return detail::AccessorResultType<T>::unit_type::label();
 }
-
-#if !CELER_DEVICE_COMPILE
-//---------------------------------------------------------------------------//
-/*!
- * Output a quantity with its label.
- */
-template<class UnitT, class ValueT>
-std::ostream& operator<<(std::ostream& os, Quantity<UnitT, ValueT> const& q)
-{
-    static_assert(sizeof(UnitT::label()) > 0,
-                  "Unit does not have a 'label' definition");
-    os << q.value() << " [" << UnitT::label() << ']';
-    return os;
-}
-
-#endif
 
 //---------------------------------------------------------------------------//
 //! True if T is a Quantity

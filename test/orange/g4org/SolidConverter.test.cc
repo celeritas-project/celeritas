@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #include "orange/g4org/SolidConverter.hh"
 
+#include <algorithm>
 #include <initializer_list>
 #include <random>
 #include <G4BooleanSolid.hh>
@@ -233,8 +234,14 @@ TEST_F(SolidConverterTest, cons)
         R"json({"_type":"solid","enclosed_azi":{"stop":0.8611111111111125,"start":0.027777777777777308},"excluded":{"_type":"cone","halfheight":0.1,"radii":[2.0,6.0]},"interior":{"_type":"cone","halfheight":0.1,"radii":[8.0,14.0]},"label":"test10"})json");
 
     this->build_and_test(
-        G4Cons(
-            "aCone", 2 * cm, 6 * cm, 8 * cm, 14 * cm, 10 * cm, 10 * deg, 300 * deg),
+        G4Cons("aCone",
+               2 * cm,
+               6 * cm,
+               8 * cm,
+               14 * cm,
+               10 * cm,
+               10 * deg,
+               300 * deg),
         R"json({"_type":"solid","enclosed_azi":{"stop":0.8611111111111112,"start":0.027777777777777776},"excluded":{"_type":"cone","halfheight":10.0,"radii":[2.0,8.0]},"interior":{"_type":"cone","halfheight":10.0,"radii":[6.0,14.0]},"label":"aCone"})json");
 }
 
@@ -260,8 +267,9 @@ TEST_F(SolidConverterTest, cuttubs)
                   15.5 * mm,
                   87.03229 * deg,
                   7.90680999999999 * deg,
-                  G4ThreeVector(
-                      0.48599950039277, 0.00835999140593325, -0.873919101611625),
+                  G4ThreeVector(0.48599950039277,
+                                0.00835999140593325,
+                                -0.873919101611625),
                   G4ThreeVector(0, 0, 1)),
         R"json({"_type":"solid","enclosed_azi":{"start":0.24175636111111112,"stop":0.2637197222222222},"excluded":{"_type":"cutcylinder","bottom_normal":[0.48599950039277023,0.008359991405933253,-0.8739191016116253],"halfheight":1.55,"radius":11.485,"top_normal":[0.0,0.0,1.0]},"interior":{"_type":"cutcylinder","bottom_normal":[0.48599950039277023,0.008359991405933253,-0.8739191016116253],"halfheight":1.55,"radius":11.735,"top_normal":[0.0,0.0,1.0]},"label":"pixfwdInnerDiskZplus_PixelForwardInnerDiskOuterRing_seg_10x7f7110ba4900"})json");
 }
@@ -423,24 +431,37 @@ TEST_F(SolidConverterTest, generic_polycone)
     std::vector<G4double> z{
         -0.5, 0.5, 0.0, 0.2, 0.1, 0.2, -0.1, 0.7, 0.0, -0.5, -0.5, -0.49};
 
-    // Test 5 points near tricky corners and 2 outside of the azimuthal range
-    this->build_and_test(
-        G4GenericPolycone("testGenericPolycone",
-                          phi_start,
-                          phi_end,
-                          r.size(),
-                          r.data(),
-                          z.data()),
-        R"json({"_type":"revolvedpolygon","enclosed_azi":{"start":0.0,"stop":0.25},"label":"testGenericPolycone","polygon":[[0.034999999999999996,-0.049],[0.04000000000000001,-0.05],[0.13,-0.05],[0.15000000000000002,0.0],[0.12,0.06999999999999999],[0.11000000000000001,-0.010000000000000002],[0.08000000000000002,0.020000000000000004],[0.07500000000000001,0.010000000000000002],[0.06999999999999999,0.020000000000000004],[0.045000000000000005,0.0],[0.0,0.05],[0.03,-0.05]]})json",
+    // Check both input windings, including points inside the polycone
+    for (int winding : range(2))
+    {
+        SCOPED_TRACE(winding);
+        if (winding == 1)
         {
-            {0.01, 0.011, -0.2},
-            {0.39, 0.79, 1.0},
-            {0.79, 0.39, 0.6},
-            {0.81, 0.4, -0.2},
-            {0.89, 1.18, 0.0},
-            {-0.81, 0.4, -0.2},
-            {-0.81, -0.4, -0.2},
-        });
+            std::reverse(r.begin(), r.end());
+            std::reverse(z.begin(), z.end());
+        }
+
+        // Test 5 points near tricky corners and 2 outside of the azimuthal range
+        this->build_and_test(
+            G4GenericPolycone("testGenericPolycone",
+                              phi_start,
+                              phi_end,
+                              r.size(),
+                              r.data(),
+                              z.data()),
+            R"json({"_type":"revolvedpolygon","enclosed_azi":{"start":0.0,"stop":0.25},"label":"testGenericPolycone","polygon":[[0.034999999999999996,-0.049],[0.04000000000000001,-0.05],[0.13,-0.05],[0.15000000000000002,0.0],[0.12,0.06999999999999999],[0.11000000000000001,-0.010000000000000002],[0.08000000000000002,0.020000000000000004],[0.07500000000000001,0.010000000000000002],[0.06999999999999999,0.020000000000000004],[0.045000000000000005,0.0],[0.0,0.05],[0.03,-0.05]]})json",
+            {
+                {0.01, 0.011, -0.2},
+                {0.39, 0.79, 1.0},
+                {0.79, 0.39, 0.6},
+                {0.81, 0.4, -0.2},
+                {0.89, 1.18, 0.0},
+                {-0.81, 0.4, -0.2},
+                {-0.81, -0.4, -0.2},
+                {0.05, 0.05, 0},
+                {0.001, 0.001, 0},
+            });
+    }
 }
 
 TEST_F(SolidConverterTest, generictrap)
@@ -759,6 +780,10 @@ TEST_F(SolidConverterTest, polycone)
                        rmax),
             R"json({"_type":"transformed","daughter":{"_type":"solid","enclosed_azi":{"start":0.9805555555555555,"stop":1.5194444444444444},"excluded":{"_type":"cone","halfheight":13.0,"radii":[105.0,130.5]},"interior":{"_type":"cone","halfheight":13.0,"radii":[106.0,131.5]},"label":"ECT_TS_CentralTube_top"},"transform":{"_type":"translation","data":[0.0,0.0,186.0]}})json");
 
+#if defined(G4GEOM_USE_UPOLYCONE)
+        // USolids normalizes the z planes before conversion
+        EXPECT_TRUE(scoped_log_.empty()) << scoped_log_;
+#else
         if constexpr (CELERITAS_REAL_TYPE == CELERITAS_REAL_TYPE_DOUBLE)
         {
             static char const* const expected_log_messages[] = {
@@ -768,6 +793,7 @@ TEST_F(SolidConverterTest, polycone)
         }
         static char const* const expected_log_levels[] = {"warning"};
         EXPECT_VEC_EQ(expected_log_levels, scoped_log_.levels());
+#endif
     }
 }
 
@@ -891,8 +917,14 @@ TEST_F(SolidConverterTest, polyhedra)
 
         // Flat-top hexagon
         this->build_and_test(
-            G4Polyhedra(
-                "HGCalEEAbs", 330 * deg, 360 * deg, 6, std::size(z), z, rmin, rmax),
+            G4Polyhedra("HGCalEEAbs",
+                        330 * deg,
+                        360 * deg,
+                        6,
+                        std::size(z),
+                        z,
+                        rmin,
+                        rmax),
             R"json({"_type":"shape","interior":{"_type":"extrudedpolygon","bot_line_segment_point":[0.0,0.0,-0.06],"bot_scaling_factor":7.141822829875671,"polygon":[[0.8660254037844385,-0.5000000000000001],[0.8660254037844389,0.49999999999999956],[0.0,1.0],[-0.8660254037844382,0.5000000000000008],[-0.8660254037844389,-0.49999999999999956],[0.0,-1.0]],"top_line_segment_point":[0.0,0.0,0.06],"top_scaling_factor":7.141822829875671},"label":"HGCalEEAbs"})json",
             {{6.18, 6.18, 0.05},
              {0, 0, 0.06},
@@ -1141,10 +1173,9 @@ TEST_F(SolidConverterTest, tet)
 
 TEST_F(SolidConverterTest, torus)
 {
-    G4Torus torus("testTorus", 0 * cm, 20 * cm, 50 * cm, 0 * deg, 270 * deg);
+    G4Torus torus("testTorus", 10 * cm, 20 * cm, 50 * cm, 0 * deg, 270 * deg);
     auto json_str
-        = R"json({"_type":"solid","enclosed_azi":{"stop":0.75,"start":0.0},"excluded":{"_type":"cylinder","halfheight":20.0,"radius":30.0},"interior":{"_type":"cylinder","halfheight":20.0,"radius":70.0},"label":"testTorus"})json";
-
+        = R"json({"_type":"solid","enclosed_azi":{"stop":0.75,"start":0.0},"excluded":{"_type":"torus","minor_radius":10.0,"major_radius":50.0},"interior":{"_type":"torus","minor_radius":20.0,"major_radius":50.0},"label":"testTorus"})json";
     SolidConverter convert{scale_, transform_};
     auto obj = convert(torus);
     CELER_ASSERT(obj);
@@ -1262,7 +1293,8 @@ TEST_F(SolidConverterTest, trd)
 
     // From ATLAS LAr calo model: degenerate lower face
     this->build_and_test(
-        G4Trd("LAr::DM::TBox", 0.5 * 89, 0.5 * 89, 0, 0.5 * 429.44, 0.5 * 188.4),
+        G4Trd(
+            "LAr::DM::TBox", 0.5 * 89, 0.5 * 89, 0, 0.5 * 429.44, 0.5 * 188.4),
         R"json({"_type":"shape","interior":{"_type":"genprism","halfheight":9.42,"lower":[[4.45,-0.0],[4.45,0.0],[-4.45,0.0],[-4.45,-0.0]],"upper":[[4.45,-21.472],[4.45,21.472],[-4.45,21.472],[-4.45,-21.472]]},"label":"LAr::DM::TBox"})json",
         {
             {4.45, 0.0, -9.41},

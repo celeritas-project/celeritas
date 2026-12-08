@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #include "SolidConverter.hh"
 
+#include <algorithm>
 #include <memory>
 #include <typeindex>
 #include <typeinfo>  // IWYU pragma: keep
@@ -66,6 +67,7 @@
 #include "orange/orangeinp/StackedExtrudedPolygon.hh"
 #include "orange/orangeinp/Transformed.hh"
 #include "orange/orangeinp/Truncated.hh"
+#include "orange/orangeinp/detail/PolygonUtils.hh"
 
 #include "Scaler.hh"
 #include "Transformer.hh"
@@ -255,9 +257,9 @@ auto make_solid(G4VSolid const& solid, CR&& interior, Args&&... args)
  * Construct an ORANGE solid using the G4Solid's name and forwarded arguments.
  */
 template<class CR>
-auto make_truncated(G4VSolid const& solid,
-                    CR&& interior,
-                    Truncated::VecPlane&& planes) -> SPConstObject
+auto make_truncated(
+    G4VSolid const& solid, CR&& interior, Truncated::VecPlane&& planes)
+    -> SPConstObject
 {
     if (planes.empty())
     {
@@ -571,9 +573,8 @@ auto SolidConverter::genericpolycone(arg_type solid_base) -> result_type
 {
     auto const& solid = dynamic_cast<G4GenericPolycone const&>(solid_base);
 
-    // Get the polygon. Although Geant4 prefers clockwise order upon input,
-    // GetCorner actually returns points in counterclockwise order, as used
-    // by ORANGE.
+    // Get the polygon. Native Geant4 normalizes the winding, but USolids
+    // can retain clockwise input.
     size_type num_points = solid.GetNumRZCorner();
     std::vector<Real2> polygon;
     polygon.reserve(num_points);
@@ -581,6 +582,13 @@ auto SolidConverter::genericpolycone(arg_type solid_base) -> result_type
     {
         auto point = solid.GetCorner(i);
         polygon.push_back(scale_.to<Real2>(point.r, point.z));
+    }
+
+    // Use signed area to orient even nonconvex polygons counterclockwise
+    if (orangeinp::detail::calc_orientation(make_span(polygon))
+        == orangeinp::detail::Orientation::clockwise)
+    {
+        std::reverse(polygon.begin(), polygon.end());
     }
 
     return std::make_shared<RevolvedPolygon>(std::string{solid.GetName()},
@@ -932,24 +940,24 @@ auto SolidConverter::tet(arg_type solid_base) -> result_type
 auto SolidConverter::torus(arg_type solid_base) -> result_type
 {
     auto const& solid = dynamic_cast<G4Torus const&>(solid_base);
-    CELER_LOG(error) << "G4Torus is not fully supported: replacing '"
-                     << solid.GetName() << "' with bounding cylinders";
 
     auto rmax = scale_(solid.GetRmax());
+    auto rmin = scale_(solid.GetRmin());
     auto rtor = scale_(solid.GetRtor());
     CELER_VALIDATE(rtor >= rmax,
                    << "invalid rtor=" << rtor << " < rmax=" << rmax);
+    CELER_VALIDATE(rmax > rmin,
+                   << "invalid rmin=" << rmin << " >= rmax=" << rmax);
+    CELER_VALIDATE(rmax >= 0, << "invalid rmin=" << rmin << " < 0");
 
-    std::optional<Cylinder> inner;
-    if (!soft_equal(rtor, rmax))
+    std::optional<Torus> inner;
+    if (!soft_zero(rmin))
     {
-        inner.emplace(rtor - rmax, rmax);
+        inner.emplace(rtor, rmin);
     }
 
-    return make_solid(solid,
-                      Cylinder{rtor + rmax, rmax},
-                      std::move(inner),
-                      enclosed_azi_from(solid));
+    return make_solid(
+        solid, Torus{rtor, rmax}, std::move(inner), enclosed_azi_from(solid));
 }
 
 //---------------------------------------------------------------------------//

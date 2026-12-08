@@ -45,10 +45,21 @@ namespace test
 
 namespace
 {
-auto const vecgeom_version
-    = celeritas::Version::from_string(cmake::vecgeom_version);
+constexpr auto vecgeom_version
+    = celeritas::Version::from_hex_xxyyzz(CELERITAS_VECGEOM_VERSION);
 
 }  // namespace
+
+//---------------------------------------------------------------------------//
+// TRACK VIEW TESTS
+//---------------------------------------------------------------------------//
+
+TEST(VecgeomTrackViewTest, extra_push)
+{
+    // The push must be the same physical length in any unit system: in CLHEP
+    // units (mm), a smaller push fails to move tracks far from the origin
+    EXPECT_SOFT_EQ(1e-13, to_cm(VecgeomTrackView::extra_push()));
+}
 
 //---------------------------------------------------------------------------//
 // VGDML TESTS
@@ -60,9 +71,10 @@ class VecgeomVgdmlTestBase : public VecgeomTestBase
   public:
     SPConstGeo build_geometry() const final
     {
-        using namespace celeritas::cmake;
-        cout << color_code('x') << "VecGeom " << cmake::vecgeom_version << " ("
-             << vecgeom_options << ") using VGDML" << color_code(' ') << endl;
+        cout << color_code('x') << "VecGeom "
+             << Version::from_package("VecGeom") << " ("
+             << config::vecgeom_options << ") using VGDML" << color_code(' ')
+             << endl;
 
         ScopedLogStorer scoped_log_{&celeritas::world_logger(),
                                     LogLevel::warning};
@@ -100,6 +112,16 @@ TEST_F(TwoBoxesVgdmlTest, reentrant_undo)
     this->impl().test_reentrant_undo();
 }
 
+TEST_F(TwoBoxesVgdmlTest, substep_retry)
+{
+    this->impl().test_substep_retry();
+}
+
+TEST_F(TwoBoxesVgdmlTest, substep_retry_backscatter)
+{
+    this->impl().test_substep_retry_backscatter();
+}
+
 TEST_F(TwoBoxesVgdmlTest, tangent)
 {
     this->impl().test_tangent();
@@ -108,6 +130,34 @@ TEST_F(TwoBoxesVgdmlTest, tangent)
 TEST_F(TwoBoxesVgdmlTest, trace)
 {
     this->impl().test_trace();
+}
+
+TEST_F(TwoBoxesVgdmlTest, TEST_IF_CELERITAS_DOUBLE(push_distance))
+{
+    {
+        // Near the origin, the push is the minimum physical length
+        auto geo = this->make_geo_track_view({1, 0, 0}, {1, 0, 0});
+        EXPECT_SOFT_EQ(1e-13, to_cm(geo.track_view().push_distance()));
+    }
+    if (vecgeom_version < Version{2})
+    {
+        GTEST_SKIP() << "VecGeom " << vecgeom_version
+                     << " cannot initialize a track on the world boundary";
+    }
+    {
+        // On the world boundary far from the origin, a zero-length boundary
+        // step is lengthened in proportion to the position so that the track
+        // actually moves
+        auto geo = this->make_geo_track_view({-3, 4, 500}, {0, 0, 1});
+        EXPECT_SOFT_EQ(5e-11, to_cm(geo.track_view().push_distance()));
+        auto next = geo.find_next_step(from_cm(1.0));
+        EXPECT_TRUE(next.boundary);
+        EXPECT_SOFT_EQ(5e-11, to_cm(next.distance));
+        geo.move_to_boundary();
+        EXPECT_GT(geo.pos()[2], from_cm(500));
+        geo.cross_boundary();
+        EXPECT_TRUE(geo.is_outside());
+    }
 }
 
 //---------------------------------------------------------------------------//
@@ -171,9 +221,9 @@ TEST_F(CmseTest, imager)
     inp.vertical_pixels = 8;
 
     std::string prefix = "vg";
-    if (vecgeom_version >= Version{2})
+    if (vecgeom_version < Version{2})
     {
-        prefix += "2";
+        prefix += "1";
     }
 
     write_image(ImageParams{inp}, prefix + "-cmse.jsonl");
@@ -232,6 +282,11 @@ TEST_F(FourLevelsTest, levels)
     EXPECT_EQ("[OUTSIDE]", this->unique_volume_name(geo));
 }
 
+TEST_F(FourLevelsTest, TEST_IF_CELERITAS_DOUBLE(pico_step))
+{
+    this->impl().test_pico_step();
+}
+
 TEST_F(FourLevelsTest, reentrant)
 {
     this->impl().test_detailed_tracking();
@@ -249,6 +304,11 @@ TEST_F(FourLevelsTest, reentrant_normal)
 TEST_F(FourLevelsTest, safety)
 {
     this->impl().test_safety();
+}
+
+TEST_F(FourLevelsTest, TEST_IF_CELERITAS_DOUBLE(small_steps))
+{
+    this->impl().test_small_steps();
 }
 
 TEST_F(FourLevelsTest, trace)
@@ -289,6 +349,14 @@ TEST_F(FourLevelsTest, TEST_IF_CELERITAS_CUDA(device))
     // Check results
     EXPECT_VEC_EQ(expected_ids, output.ids);
     EXPECT_VEC_SOFT_EQ(expected_distances, output.distances);
+
+    // All tracks start at the centers of the innermost spheres (radius 5)
+    EXPECT_VEC_SOFT_EQ(std::vector<double>(input.init.size(), 5),
+                       output.safeties);
+    EXPECT_VEC_SOFT_EQ(std::vector<double>(input.init.size(), 1),
+                       output.bounded_safeties);
+    EXPECT_VEC_EQ(std::vector<double>(input.init.size(), real_type{1e-20}),
+                  output.small_steps);
 }
 
 //---------------------------------------------------------------------------//
@@ -313,6 +381,12 @@ using MultiLevelTest
 TEST_F(MultiLevelTest, trace)
 {
     TestImpl(this).test_trace();
+}
+
+// Test using VolumePathAccumulator with foreach_volume_path
+TEST_F(MultiLevelTest, unique_instance)
+{
+    this->impl().test_unique_instance();
 }
 
 TEST_F(MultiLevelTest, volume_level)
@@ -353,12 +427,6 @@ class ReplicaTest
 
 TEST_F(ReplicaTest, trace)
 {
-    if (vecgeom_version >= Version{2, 0})
-    {
-        // VecGeom 2.x-solid has small discrepancies in replica tracking
-        GTEST_SKIP() << "FIXME: VecGeom 2.x-solid: check ReplicaTest geom "
-                        "construction.";
-    }
     this->impl().test_trace();
 }
 
@@ -468,23 +536,16 @@ class SolidsTest
     : public GenericGeoParameterizedTest<GeantVecgeomTest, SolidsGeoTest>
 {
   public:
-    static void SetUpTestSuite()
-    {
-        if (vecgeom_version < Version(1, 2, 2))
-        {
-            ADD_FAILURE()
-                << "VecGeom " << vecgeom_version
-                << " is missing features: upgrade to 1.2.2 to pass this test";
-        }
-    }
-
-    // VecGeom volume 1.2.10 boolean tracking disagrees ~1e-7 from Geant4
     GenericGeoTrackingTolerance tracking_tol() const override
     {
         auto result = VecgeomTestBase::tracking_tol();
-
-        result.distance = 1e-7;
-        result.safety = 1e-7;
+        if (vecgeom_version < Version{2})
+        {
+            // VecGeom 1.x boolean tracking disagrees ~1e-7 from Geant4
+            // TODO: remove in v0.8.0
+            result.distance = 1e-7;
+            result.safety = 1e-7;
+        }
         return result;
     }
 };
@@ -531,7 +592,7 @@ TEST_F(SolidsTest, geant_volumes)
         };
         EXPECT_VEC_EQ(expected_volumes, result.volumes);
         EXPECT_EQ(0, result.missing_labels.size())
-            << repr(result.missing_labels);
+            << CELER_REPR_ATTR(result, missing_labels);
     }
 }
 
@@ -554,9 +615,9 @@ TEST_F(SolidsTest, imager)
     inp.vertical_pixels = 8;
 
     std::string prefix = "vg";
-    if (vecgeom_version >= Version{2})
+    if (vecgeom_version < Version{2})
     {
-        prefix += "2";
+        prefix += "1";
     }
 
     write_image(ImageParams{inp}, prefix + "-solids-xy-hi.jsonl");
@@ -600,9 +661,7 @@ class ArbitraryVecgeomTest : public VecgeomTestBase
         CELER_VALIDATE(
             !filename_.empty(),
             << R"(Set the "GDML" environment variable and run this test with '--gtest_filter=*)"
-            << ::testing::UnitTest::GetInstance()
-                       ->current_test_info()
-                       ->test_suite_name()
+            << ::testing::UnitTest::GetInstance()->current_test_info()->test_suite_name()
             << "*' --gtest_also_run_disabled_tests)");
     }
 
@@ -651,7 +710,7 @@ class ArbitraryGeantTest : public ArbitraryVecgeomTest
 TEST_F(ArbitraryGeantTest, DISABLED_convert)
 {
     auto result = GeantImportVolumeResult::from_import(*this->geometry());
-    result.print_expected();
+    print_expected(result);
     EXPECT_EQ(0, result.missing_labels.size());
 }
 

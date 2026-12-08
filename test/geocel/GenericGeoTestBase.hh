@@ -16,7 +16,6 @@
 #include "GenericGeoTestInterface.hh"
 #include "LazyGeantGeoManager.hh"
 #include "Test.hh"
-#include "WrappedGeoTrackView.hh"
 
 class G4VPhysicalVolume;
 
@@ -68,7 +67,7 @@ class GenericGeoTestBase : virtual public Test, public GenericGeoTestInterface
 
     // Get a host track view
     WrappedGeoTrack make_geo_track_view(TrackSlotId tsid = TrackSlotId{0});
-    //! Get and initialize a single-thread host track view
+    // Get and initialize a single-thread host track view
     WrappedGeoTrack make_geo_track_view(Real3 const& pos_cm, Real3 dir);
 
     //// GenericGeoTestInterface ////
@@ -95,12 +94,12 @@ class GenericGeoTestBase : virtual public Test, public GenericGeoTestInterface
     //// LAZY GEO INTERFACE ////
 
     // Implementation builds from Geant4 on request
-    [[nodiscard]] SPConstGeoI
-    build_geo_from_geant(SPConstGeantGeo const&) const final;
+    [[nodiscard]] SPConstGeoI build_geo_from_geant(
+        SPConstGeantGeo const&) const final;
 
     // Backup method when Geant4 is disabled
-    [[nodiscard]] SPConstGeoI
-    build_geo_from_gdml(std::string const& filename) const final;
+    [[nodiscard]] SPConstGeoI build_geo_from_gdml(
+        std::string const& filename) const final;
 };
 
 //---------------------------------------------------------------------------//

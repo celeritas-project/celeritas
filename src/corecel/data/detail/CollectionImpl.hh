@@ -40,10 +40,21 @@ struct AllItems_t
 };
 
 //---------------------------------------------------------------------------//
+//! Pointed-to type of a raw pointer
+// (Not std::remove_pointer: GCC 14 implements it with a builtin that nvcc
+// writes into host stub signatures, which GCC then rejects.)
+template<class P>
+struct PointeeType;
+template<class T>
+struct PointeeType<T*>
+{
+    using type = T;
+};
+
 //! Memspace-safe pointer based on a container type
 template<class Container, MemSpace M>
 using ContainerObserverPtr
-    = ObserverPtr<std::remove_pointer_t<typename Container::pointer>, M>;
+    = ObserverPtr<typename PointeeType<typename Container::pointer>::type, M>;
 
 //---------------------------------------------------------------------------//
 //! Common traits for collections (unusual ones override these inherited types)
@@ -65,7 +76,8 @@ struct CollectionTraits : DefaultCollectionTraits<T>
 
 //---------------------------------------------------------------------------//
 template<class T, MemSpace M>
-struct CollectionTraits<T, Ownership::reference, M> : DefaultCollectionTraits<T>
+struct CollectionTraits<T, Ownership::reference, M>
+    : DefaultCollectionTraits<T>
 {
     using const_type = T;  //!< Return type is *mutable* for reference!
     using SpanConstT = Span<T>;
@@ -148,10 +160,8 @@ inline void validate_mappable_memory()
 }
 
 //! Check before assignment that the sizes are equal
-inline void validate_compatible_size(std::size_t dst_size,
-                                     MemSpace dm,
-                                     std::size_t src_size,
-                                     MemSpace sm)
+inline void validate_compatible_size(
+    std::size_t dst_size, MemSpace dm, std::size_t src_size, MemSpace sm)
 
 {
     CELER_VALIDATE(dst_size == src_size,
@@ -169,8 +179,8 @@ inline void validate_compatible_size(std::size_t dst_size,
  * use a separate resize+copy.
  */
 template<class T, Ownership SW, MemSpace SM, Ownership DW, MemSpace DM>
-inline void copy_collection(Span<T const> csrc,
-                            typename CollectionTraits<T, DW, DM>::StorageT* dst)
+inline void copy_collection(
+    Span<T const> csrc, typename CollectionTraits<T, DW, DM>::StorageT* dst)
 {
     CELER_EXPECT(dst);
     using DstStorageT = typename CollectionTraits<T, DW, DM>::StorageT;
@@ -224,7 +234,7 @@ inline void copy_collection(Span<T const> csrc,
 
         // Copy across memory boundary with raw pointer/size
         // (cannot use make_span since dst could be DeviceVector)
-        Copier<T, DM> copy_to_dst{{dst->data(), dst->size()}};
+        Copier<T, DM> copy_to_dst{{dst->data(), dst->size()}, StreamId{}};
         copy_to_dst(SM, src);
     }
 }

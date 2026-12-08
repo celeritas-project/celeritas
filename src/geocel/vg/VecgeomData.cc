@@ -26,7 +26,7 @@ namespace celeritas
 /*!
  * Resize geometry states.
  *
- * \todo Add stream ID
+ * \todo Add stream ID argument
  */
 template<MemSpace M>
 void resize(VecgeomStateData<Ownership::value, M>* data,
@@ -39,42 +39,31 @@ void resize(VecgeomStateData<Ownership::value, M>* data,
 
     resize(&data->pos, size);
     resize(&data->dir, size);
+    resize(&data->normal, size);
     resize(&data->state, size);
     resize(&data->next_state, size);
     if constexpr (M == MemSpace::device)
     {
 #if CELER_VGNAV == CELER_VGNAV_TUPLE
-        using AllStates = AllItems<VgNavStateImpl, MemSpace::device>;
+        using AllStates = AllItems<VgNavState, MemSpace::device>;
         detail::init_navstate_device(data->state[AllStates{}], StreamId{});
         detail::init_navstate_device(data->next_state[AllStates{}], StreamId{});
 #endif
-    }
-
-    if constexpr (CELER_VGNAV != CELER_VGNAV_PATH)
-    {
-        // Unless using the 'path' navigator, boundary data is stored
-        // independently
-        resize(&data->boundary, size);
-    }
-    if constexpr (CELER_VGNAV != CELER_VGNAV_PATH)
-    {
-        // Path navigator stores the boundary, and surface model uses next_surf
-        resize(&data->next_boundary, size);
     }
 
     CELER_ENSURE(data);
 }
 
 //---------------------------------------------------------------------------//
-template void
-resize<MemSpace::host>(VecgeomStateData<Ownership::value, MemSpace::host>*,
-                       HostCRef<VecgeomParamsData> const&,
-                       size_type);
+template void resize<MemSpace::host>(
+    VecgeomStateData<Ownership::value, MemSpace::host>*,
+    HostCRef<VecgeomParamsData> const&,
+    size_type);
 
-template void
-resize<MemSpace::device>(VecgeomStateData<Ownership::value, MemSpace::device>*,
-                         HostCRef<VecgeomParamsData> const&,
-                         size_type);
+template void resize<MemSpace::device>(
+    VecgeomStateData<Ownership::value, MemSpace::device>*,
+    HostCRef<VecgeomParamsData> const&,
+    size_type);
 
 //---------------------------------------------------------------------------//
 }  // namespace celeritas

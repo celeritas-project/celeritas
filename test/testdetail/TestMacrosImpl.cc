@@ -6,14 +6,9 @@
 //---------------------------------------------------------------------------//
 #include "TestMacrosImpl.hh"
 
-#include <cstdio>
 #include <cstring>
-#include <string>
-
-#include "corecel/Config.hh"
 
 #include "corecel/Assert.hh"
-#include "corecel/io/ColorUtils.hh"
 
 #include "JsonComparer.hh"
 
@@ -21,6 +16,11 @@ namespace celeritas
 {
 namespace testdetail
 {
+extern char const expected_result_header[]
+    = "/*** ADD THE FOLLOWING UNIT TEST CODE ***/\n";
+extern char const expected_result_footer[]
+    = "EXPECT_REF_EQ(ref, result);\n/*** END CODE ***/\n";
+
 //---------------------------------------------------------------------------//
 /*!
  * Number of base-10 digits in an unsigned integer.
@@ -50,14 +50,13 @@ int num_digits(unsigned long val)
  *
  * where too long means > digits digits.
  */
-char const*
-trunc_string(unsigned int digits, char const* str, char const* trunc)
+char const* trunc_string(int digits, char const* str, char const* trunc)
 {
     CELER_EXPECT(str && trunc);
     CELER_EXPECT(digits > 0);
-    CELER_EXPECT(std::strlen(trunc) <= digits);
+    CELER_EXPECT(std::strlen(trunc) <= static_cast<std::size_t>(digits));
 
-    if (std::strlen(str) > digits)
+    if (std::strlen(str) > static_cast<std::size_t>(digits))
     {
         return trunc;
     }

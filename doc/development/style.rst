@@ -11,11 +11,10 @@ example, you don't have to guess whether a symbol is a function or class.)
 
 As a historical note, many of the style conventions in Celeritas derive from
 the `Draco project style`_ of which `Tom Evans`_ was primary author and which
-became the style standard for the GPU-enabled Monte Carlo code `Shift`_.
+became the style standard for the GPU-enabled Monte Carlo code Shift :cite:`hamilton-continuousenergymonte-2019`.
 
 .. _Draco project style: https://github.com/lanl/Draco/wiki/Style-Guide
 .. _Tom Evans: https://github.com/tmdelellis
-.. _Shift: https://doi.org/10.1016/j.anucene.2019.01.012
 
 
 .. _formatting:
@@ -289,10 +288,10 @@ public data; and use ``class`` for classes designed to encapsulate
 functionality and/or data.
 
 With template parameters, ``typename T`` and ``class T`` are also
-interchangeable, but use ``template <class T>`` to be consistent internally and
-with the standard library. (It's also possible to have ``template <typename``
+interchangeable, but use ``template<class T>`` to be consistent internally and
+with the standard library. (It's also possible to have ``template<typename``
 where ``typename`` *doesn't* mean a class: namely,
-``template <typename U::value_type Value>``.)
+``template<typename U::value_type Value>``.)
 
 Use ``this->`` when calling member functions inside a class to convey that the
 ``this`` pointer is implicitly being passed to the function and to make it

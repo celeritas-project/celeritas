@@ -15,6 +15,7 @@ set(PUBLIC_DEPS
   Celeritas::BuildFlags
   Celeritas::corecel
   Celeritas::geocel
+  Celeritas::ExtStdFilesystem
 )
 
 # Core data has transient includes
@@ -36,6 +37,8 @@ list(APPEND PUBLIC_DEPS ${_core_geo_deps})
 list(APPEND SOURCES
   Types.cc
   TypesIO.json.cc
+  action/ActionTimesState.cc
+  decay/DecayProcess.cc
   em/detail/Utils.cc
   em/params/AtomicRelaxationParams.cc
   em/params/FluctuationParams.cc
@@ -123,19 +126,23 @@ list(APPEND SOURCES
   optical/CoreParams.cc
   optical/CoreState.cc
   optical/CoreTrackData.cc
+
   optical/gen/CherenkovParams.cc
   optical/gen/ScintillationParams.cc
   optical/gen/GeneratorDataIO.json.cc
   optical/gen/GeneratorBase.cc
+  optical/gen/GeneratorCounterState.cc
   optical/OpticalCollector.cc
   optical/MaterialParams.cc
   optical/PhysicsParams.cc
+  optical/ResponseTallyData.cc
   optical/Runner.cc
   optical/SimParams.cc
   optical/Transporter.cc
   optical/Types.cc
   optical/action/ActionGroups.cc
   optical/action/LocateVacanciesAction.cc
+  optical/detail/GroupVelocityGridBuilder.cc
   optical/detail/OpticalLaunchAction.cc
   optical/surface/SurfacePhysicsParams.cc
   optical/surface/SurfaceSteppingAction.cc
@@ -157,6 +164,7 @@ list(APPEND SOURCES
   phys/ProcessBuilder.cc
   phys/SurfaceModel.cc
   phys/SurfacePhysicsMapBuilder.cc
+  setup/Control.cc
   setup/Events.cc
   setup/FrameworkInput.cc
   setup/Import.cc
@@ -169,6 +177,7 @@ list(APPEND SOURCES
   track/TrackInitParams.cc
   user/ActionTimes.cc
   user/DetectorSteps.cc
+  user/OnloadSteps.cc
   user/ParticleTallyData.cc
   user/RootStepWriterIO.json.cc
   user/SimpleCalo.cc
@@ -239,6 +248,7 @@ if(CELERITAS_USE_Geant4)
     g4/DetectorConstruction.cc
     g4/GeantOffloadUtils.cc
     g4/StateDependent.cc
+    g4/SupportedDecayPhysics.cc
     g4/SupportedEmStandardPhysics.cc
     g4/SupportedOpticalPhysics.cc
     g4/Threading.cc
@@ -256,13 +266,16 @@ if(CELERITAS_USE_Geant4)
     ext/detail/EmStandardPhysics.cc
     ext/detail/GeantMicroXsCalculator.cc
     ext/detail/GeantModelImporter.cc
+    ext/detail/GeantParticleUtils.cc
     ext/detail/GeantPhysicsLoader.cc
     ext/detail/GeantProcessImporter.cc
     ext/detail/GeantScintillationLoader.cc
     ext/detail/GeantSurfacePhysicsLoader.cc
     ext/detail/HitProcessor.cc
     ext/detail/LevelTouchableUpdater.cc
+    ext/detail/OnloadProcessor.cc
     ext/detail/NaviTouchableUpdater.cc
+    ext/detail/NullGeantProcess.cc
     ext/detail/SensDetInserter.cc
     ext/detail/TouchableUpdaterInterface.cc
   )
@@ -283,6 +296,7 @@ if(CELERITAS_USE_Geant4)
     PRIVATE
       Celeritas::BuildFlags
       Celeritas::geocel
+      Celeritas::ExtStdFilesystem
       ${_core_geo_deps} # needed by GeantSd and related
       XercesC::XercesC
       nlohmann_json::nlohmann_json
@@ -383,6 +397,7 @@ celeritas_polysource(alongstep/AlongStepGeneralLinearAction)
 celeritas_polysource(alongstep/AlongStepNeutralAction)
 celeritas_polysource(alongstep/AlongStepUniformMscAction)
 celeritas_polysource(alongstep/AlongStepCylMapFieldMscAction)
+celeritas_polysource(decay/channel/MuDecayChannel)
 celeritas_polysource(em/model/BetheHeitlerModel)
 celeritas_polysource(em/model/BetheBlochModel)
 celeritas_polysource(em/model/BraggModel)
@@ -425,6 +440,7 @@ celeritas_polysource(optical/gen/PrimaryGeneratorAction)
 celeritas_polysource(optical/gen/DirectGeneratorAction)
 celeritas_polysource(optical/gen/WlsGeneratorAction)
 celeritas_polysource(optical/gen/detail/GeneratorAlgorithms)
+celeritas_polysource(optical/gen/detail/GeneratorCounterAlgorithms)
 celeritas_polysource(optical/gen/detail/OffloadAlgorithms)
 celeritas_polysource(optical/surface/BoundaryAction)
 celeritas_polysource(optical/surface/model/DielectricInteractionModel)
@@ -441,12 +457,14 @@ celeritas_polysource(phys/detail/TrackingCutAction)
 celeritas_polysource(random/RngReseed)
 celeritas_polysource(track/detail/TrackInitAlgorithms)
 celeritas_polysource(track/detail/TrackSortUtils)
+celeritas_polysource(track/CounterAlgorithms)
 celeritas_polysource(track/ExtendFromPrimariesAction)
 celeritas_polysource(track/ExtendFromSecondariesAction)
 celeritas_polysource(track/InitializeTracksAction)
 celeritas_polysource(track/StatusChecker)
 celeritas_polysource(user/ActionDiagnostic)
 celeritas_polysource(user/DetectorSteps)
+celeritas_polysource(user/OnloadSteps)
 celeritas_polysource(user/SlotDiagnostic)
 celeritas_polysource(user/StepDiagnostic)
 celeritas_polysource(user/detail/SimpleCaloImpl)

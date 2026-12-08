@@ -26,6 +26,7 @@ namespace celeritas
 struct DeviceEvent::Impl
 {
     EventT event{nullptr};
+    bool use_timing{false};
 };
 
 //---------------------------------------------------------------------------//
@@ -41,11 +42,11 @@ void DeviceEvent::ImplDeleter::operator()(Impl* impl) noexcept
         }
         catch (RuntimeError const& e)
         {
-            std::cerr << "Failed to destroy event: " << e.what() << std::endl;
+            std::clog << "Failed to destroy event: " << e.what() << std::endl;
         }
         catch (...)
         {
-            std::cerr << "Failed to destroy event" << std::endl;
+            std::clog << "Failed to destroy event" << std::endl;
         }
     }
     else
@@ -56,17 +57,26 @@ void DeviceEvent::ImplDeleter::operator()(Impl* impl) noexcept
 
 //---------------------------------------------------------------------------//
 /*!
- * Construct a device event.
+ * Construct a device event, optionally enabling timing.
+ *
+ * Events with timing disabled have lower overhead and are preferable for
+ * synchronization. Timing must be enabled for both events passed to
+ * \c query_elapsed_time .
  */
-DeviceEvent::DeviceEvent(Device const& d)
+DeviceEvent::DeviceEvent(Device const& d, bool use_timing)
 {
     if (d)
     {
         EventT event;
         CELER_DEVICE_API_CALL(EventCreateWithFlags(
-            &event, CELER_DEVICE_API_SYMBOL(EventDisableTiming)));
-        impl_.reset(new Impl{event});
+            &event,
+            use_timing ? CELER_DEVICE_API_SYMBOL(EventDefault)
+                       : CELER_DEVICE_API_SYMBOL(EventDisableTiming)));
+        impl_.reset(new Impl{event, use_timing});
     }
+#if !CELER_USE_DEVICE
+    CELER_DISCARD(use_timing);
+#endif
     CELER_ENSURE(static_cast<bool>(*this) == static_cast<bool>(d));
 }
 
@@ -77,6 +87,17 @@ DeviceEvent::DeviceEvent(Device const& d)
 DeviceEvent::DeviceEvent(std::nullptr_t)
 {
     CELER_ENSURE(!*this);
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Whether the event was constructed with timing enabled.
+ *
+ * A null event never has timing enabled.
+ */
+bool DeviceEvent::use_timing() const
+{
+    return impl_ && impl_->use_timing;
 }
 
 //---------------------------------------------------------------------------//
@@ -159,6 +180,34 @@ void DeviceEvent::sync() const
         return;
 
     CELER_DEVICE_API_CALL(EventSynchronize(impl_->event));
+}
+
+//---------------------------------------------------------------------------//
+// FREE FUNCTIONS
+//---------------------------------------------------------------------------//
+/*!
+ * Query the device runtime for the elapsed time [s] between two events.
+ *
+ * Both events must have been constructed with \c DeviceEvent::with_timing ,
+ * recorded, and completed: this does \em not synchronize. If \c stop (or \c
+ * start ) is still pending, the runtime returns a "not ready" error, which is
+ * thrown as a \c RuntimeError . Sync the later event first (all earlier
+ * events on the same stream are then complete). The resolution is about half
+ * a microsecond.
+ *
+ * \todo Return a \c Quantity -like type with a time unit that is separate
+ * from the physics unit system, and use it for the \c StreamTimer and
+ * action/step timer results.
+ */
+double query_elapsed_time(DeviceEvent const& start, DeviceEvent const& stop)
+{
+    CELER_EXPECT(start.use_timing() && stop.use_timing());
+    CELER_EXPECT(start.ready() && stop.ready());
+
+    float milliseconds{0};
+    CELER_DEVICE_API_CALL(
+        EventElapsedTime(&milliseconds, start.get(), stop.get()));
+    return static_cast<double>(milliseconds) * 1e-3;
 }
 
 //---------------------------------------------------------------------------//

@@ -7,6 +7,7 @@
 #pragma once
 
 #include <memory>
+#include <mutex>
 #include <ostream>
 #include <string>
 #include <vector>
@@ -30,6 +31,15 @@ namespace test
  * You can use the \c CELER_LOG_SCOPED environment variable to print the
  * captured log messages as they are written.
  *
+ * Messages may be written concurrently from multiple threads, but the
+ * accessors must not be called while other threads are still logging.
+ *
+ * \todo The move constructor is subtly broken: the logger retains a pointer
+ * to the moved-from object, which may result in use-after-free. Break this
+ * into a \c shared_ptr<ScopedLogResult>, copyable \c ScopedLogHandler, and a
+ * generic \c ScopedExchange object.
+ *
+ * \par Example:
  * \code
     ScopedLogStorer scoped_log_{&celeritas::world_logger()};
     CELER_LOG(info) << "captured";
@@ -55,7 +65,7 @@ class ScopedLogStorer
     // No default constructor
     ScopedLogStorer() = delete;
 
-    // Default move constructor will work, but nothing else
+    // Careful data management required due to pointer-to-this
     ScopedLogStorer(ScopedLogStorer&&) = default;
     ScopedLogStorer(ScopedLogStorer const&) = delete;
     ScopedLogStorer& operator=(ScopedLogStorer&&) = delete;
@@ -112,6 +122,7 @@ class ScopedLogStorer
     int float_digits_{4};
     VecString messages_;
     VecString levels_;
+    std::unique_ptr<std::mutex> mutex_;
 };
 
 // Print expected results

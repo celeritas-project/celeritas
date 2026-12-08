@@ -3,6 +3,8 @@
 # SPDX-License-Identifier: (Apache-2.0 OR MIT)
 #----------------------------------------------------------------------------#
 
+set(CMAKE_FOLDER src)
+
 #----------------------------------------------------------------------------#
 # INTERFACE LIBRARIES
 #----------------------------------------------------------------------------#
@@ -48,11 +50,23 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     celer_silence_flag(CXX nonnull)
     # see https://gcc.gnu.org/bugzilla/show_bug.cgi?id=107852
     celer_silence_flag(CXX array-bounds)
+    # see https://gcc.gnu.org/bugzilla/show_bug.cgi?id=105651 : Ubuntu GCC 12.3
+    celer_silence_flag(CXX restrict)
+    # EL9 GCC 12.5
+    celer_silence_flag(CXX stringop-overread)
   endif()
   if(CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 13)
     # GCC 13 and 14 have *lots* of false positives, and not just on our project
     # see: https://gcc.gnu.org/bugzilla/show_bug.cgi?id=107532
     celer_silence_flag(CXX dangling-reference)
+    # Spurious warning from inlined std::vector moves of ORANGE UnitInput
+    # (OrangeInputIO.json.cc, single precision)
+    celer_silence_flag(CXX maybe-uninitialized)
+  endif()
+  if(CMAKE_UNITY_BUILD)
+    # With Unity build enabled GCC will complain about linkage issue when
+    # using anonyomous namespaces in source files.
+    celer_silence_flag(CXX subobject-linkage)
   endif()
 endif()
 
@@ -95,10 +109,13 @@ celeritas_add_interface_library(ExtDeviceApi)
 if(CELERITAS_USE_CUDA)
   target_link_libraries(ExtDeviceApi INTERFACE CUDA::toolkit)
 
-  # NVTX requires `-ldl`
-  # This does not appears to be needed anymore with
-  # CMake 3.26.5 and CUDA sdk 12.6.
-  target_link_libraries(ExtDeviceApi INTERFACE ${CMAKE_DL_LIBS})
+  # The NVIDIA HPC SDK installs math library headers separately: add the
+  # cuRAND include directories without linking the (unused) host library
+  if(TARGET CUDA::curand)
+    get_target_property(_dirs CUDA::curand INTERFACE_INCLUDE_DIRECTORIES)
+    target_include_directories(ExtDeviceApi SYSTEM INTERFACE ${_dirs})
+    unset(_dirs)
+  endif()
 elseif(CELERITAS_USE_HIP)
   if(CMAKE_HIP_COMPILER_ROCM_ROOT)
     # Undocumented CMake variable
@@ -110,9 +127,6 @@ elseif(CELERITAS_USE_HIP)
   target_include_directories(ExtDeviceApi
     SYSTEM INTERFACE "${ROCM_PATH}/include"
   )
-  if(ROCTX_LIBRARY)
-    target_link_libraries(ExtDeviceApi INTERFACE "${ROCTX_LIBRARY}")
-  endif()
   if(NOT BUILD_SHARED_LIBS)
     # Downstream libs don't link against correct HIP dependencies when using
     # static libraries, and even though the code below propagates the library
@@ -154,8 +168,18 @@ endif()
 
 celer_add_ext_library(Thrust)
 if(CELERITAS_USE_CUDA)
-  # Perlmutter with RDC enabled complains about missing dlclose
+  # Thrust is only included by device code, which gets the CCCL headers from
+  # the CUDA compiler. Thrust and CUB annotate their algorithms with NVTX,
+  # which uses dlopen and requires `-ldl` before glibc 2.34
   target_link_libraries(ExtThrust INTERFACE ${CMAKE_DL_LIBS})
+endif()
+
+# GCC 8's libstdc++ needs an explicit -lstdc++fs to link std::filesystem
+# (GCC 9 and later include it in libstdc++); otherwise this target is a no-op
+celeritas_add_interface_library(ExtStdFilesystem)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU"
+    AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 9)
+  target_link_libraries(ExtStdFilesystem INTERFACE stdc++fs)
 endif()
 
 celeritas_add_interface_library(ExtGeant4Geo)

@@ -13,11 +13,11 @@
 #include "corecel/Types.hh"
 #include "corecel/data/AuxInterface.hh"
 #include "corecel/data/AuxStateVec.hh"
+#include "celeritas/action/ActionTimesState.hh"
 
 namespace celeritas
 {
 class ActionRegistry;
-struct ActionTimesState;
 class AuxParamsRegistry;
 
 //---------------------------------------------------------------------------//
@@ -31,6 +31,11 @@ class AuxParamsRegistry;
  * class.
  *
  * \todo Add an end-gather action to merge across states?
+ *
+ * \todo Move these files to \c celeritas/action , since nothing here depends
+ * on \c celeritas/user . Then move all of \c celeritas/action to
+ * \c corecel/action , along with the action components now in
+ * \c corecel/sys (e.g., \c ActionGroups , \c ActionRegistry ).
  */
 class ActionTimes : public AuxParamsInterface
 {
@@ -44,10 +49,8 @@ class ActionTimes : public AuxParamsInterface
 
   public:
     // Construct and add to the aux registry
-    static std::shared_ptr<ActionTimes>
-    make_and_insert(SPActionRegistry const&,
-                    SPAuxParamsRegistry const&,
-                    std::string label);
+    static std::shared_ptr<ActionTimes> make_and_insert(
+        SPActionRegistry const&, SPAuxParamsRegistry const&, std::string label);
 
     // Construct from ID, actions and label
     ActionTimes(AuxId, SPActionRegistry const&, std::string label);
@@ -63,32 +66,35 @@ class ActionTimes : public AuxParamsInterface
     UPState create_state(MemSpace, StreamId, size_type) const final;
     //!@}
 
-    // Access the state
-    ActionTimesState const& state(AuxStateVec const&) const;
+    // Access the state for a memory space (mutable)
+    template<MemSpace M>
+    inline ActionTimesState<M>& state(AuxStateVec&) const;
 
-    // Access the state (mutable)
-    ActionTimesState& state(AuxStateVec&) const;
+    // Flush pending times and map action label to accumulated time
+    MapStrDbl get_action_times(AuxStateVec&) const;
 
-    // Create a map of action label tp accumulated time
-    MapStrDbl get_action_times(AuxStateVec const&) const;
+    // Flush, get, and reset the accumulated times
+    MapStrDbl exchange_action_times(AuxStateVec&) const;
 
   private:
     AuxId aux_id_;
     std::weak_ptr<ActionRegistry> action_reg_;
     std::string label_;
+
+    MapStrDbl make_map(std::vector<double> const& times) const;
 };
 
 //---------------------------------------------------------------------------//
+// INLINE DEFINITIONS
+//---------------------------------------------------------------------------//
 /*!
- * Accumulated action times on each thread.
- *
- * \todo Always report CPU times and add a second vector for device runs that
- * uses the CUDA event API to record GPU times.
+ * Access the state for a memory space (mutable).
  */
-struct ActionTimesState : public AuxStateInterface
+template<MemSpace M>
+ActionTimesState<M>& ActionTimes::state(AuxStateVec& aux) const
 {
-    std::vector<double> accum_time;
-};
+    return get<ActionTimesState<M>>(aux, aux_id_);
+}
 
 //---------------------------------------------------------------------------//
 }  // namespace celeritas

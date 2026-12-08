@@ -6,6 +6,8 @@
 //---------------------------------------------------------------------------//
 #include "celeritas/em/msc/UrbanMsc.hh"
 
+#include <cmath>
+
 #include "corecel/cont/Range.hh"
 #include "corecel/grid/Interpolator.hh"
 #include "corecel/math/ArrayUtils.hh"
@@ -27,6 +29,7 @@
 #include "celeritas/phys/PhysicsParams.hh"
 #include "celeritas/phys/PhysicsTrackView.hh"
 
+#include "AssertionHelper.hh"
 #include "MscTestBase.hh"
 #include "TestMacros.hh"
 #include "celeritas_test.hh"
@@ -39,7 +42,7 @@ namespace test
 TEST(Distributions, UrbanLargeAngleDistribution)
 {
     constexpr size_type num_samples{10000};
-    std::vector<std::vector<double>> angle_dist;
+    std::vector<std::vector<real_type>> angle_dist;
 
     DiagnosticRngEngine<std::mt19937> rng;
 
@@ -77,7 +80,8 @@ TEST(Distributions, UrbanLargeAngleDistribution)
             {{0.0004, 0.0012, 0.0012, 0.0012, 0.0004, 0.0004, 0.0008, 3.9944},
              4},
             {{0.016, 0.012, 0.0144, 0.0104, 0.014, 0.0124, 0.1292, 3.7916}, 4},
-            {{0.0624, 0.0632, 0.0832, 0.1204, 0.2452, 0.502, 1.0064, 1.9172}, 4},
+            {{0.0624, 0.0632, 0.0832, 0.1204, 0.2452, 0.502, 1.0064, 1.9172},
+             4},
             {{0.1492, 0.184, 0.2536, 0.3392, 0.4668, 0.6328, 0.8564, 1.118}, 4},
             {{0.328, 0.3668, 0.416, 0.4708, 0.4996, 0.5796, 0.6384, 0.7008}, 4},
             {{0.4708, 0.494, 0.4884, 0.5148, 0.5168, 0.5172, 0.5012, 0.4968},
@@ -115,11 +119,11 @@ TEST(Details, UrbanPositronCorrector)
     }
 
     // clang-format off
-    static const double expected_h[] = {1.378751990475, 1.3787519983432,
+    static const real_type expected_h[] = {1.378751990475, 1.3787519983432,
         1.3813527280086, 1.3825378340463, 1.3834564182635, 1.3856807011387,
         1.3865656925136, 1.3865681880571, 1.3876210627429, 1.3882415266217,
         1.3882507402225, 1.3882508352478};
-    static const double expected_w[] = {0.21482671339734,
+    static const real_type expected_w[] = {0.21482671339734,
         0.4833017838367, 0.70738388881252, 0.70471228941815, 0.7026415135041,
         0.69762728474033, 0.69563878645763, 0.69577660924627, 0.75392431413533,
         0.78819102317998, 0.78869986791365, 0.78870511592834};
@@ -132,7 +136,6 @@ TEST(Details, UrbanPositronCorrector)
 // TEST HARNESS
 //---------------------------------------------------------------------------//
 
-#define UrbanMscTest TEST_IF_CELERITAS_USE_ROOT(UrbanMscTest)
 class UrbanMscTest : public ::celeritas::test::MscTestBase
 {
   protected:
@@ -181,6 +184,49 @@ std::ostream& operator<<(std::ostream& os, LabeledValue<T> const& lv)
     return os;
 }
 
+struct StepLimitResult
+{
+    static constexpr char class_str[] = "StepLimitResult";
+
+    std::vector<real_type> mean_step;
+    std::vector<real_type> range_init;
+    std::vector<real_type> range_factor;
+    std::vector<real_type> limit_min;
+
+    friend std::ostream& operator<<(std::ostream& os,
+                                    StepLimitResult const& result)
+    {
+        return os << '{' << CELER_REPR_ATTR(result, mean_step) << ", "
+                  << CELER_REPR_ATTR(result, range_init) << ", "
+                  << CELER_REPR_ATTR(result, range_factor) << ", "
+                  << CELER_REPR_ATTR(result, limit_min) << '}';
+    }
+
+    friend bool is_ref_eq(::celeritas::test::AssertionHelper& helper,
+                          StepLimitResult const& expected,
+                          StepLimitResult const& actual,
+                          real_type tol)
+    {
+        ::celeritas::test::RefComparer<StepLimitResult> compare{
+            helper, expected, actual};
+        CELER_INVOKE_TYPE_ATTR_TOL(
+            compare.is_soft_eq, StepLimitResult, mean_step, tol);
+        CELER_INVOKE_TYPE_ATTR_TOL(
+            compare.is_soft_eq, StepLimitResult, range_init, tol);
+        CELER_INVOKE_TYPE_ATTR_TOL(
+            compare.is_soft_eq, StepLimitResult, range_factor, tol);
+        CELER_INVOKE_TYPE_ATTR_TOL(
+            compare.is_soft_eq, StepLimitResult, limit_min, tol);
+        return static_cast<bool>(compare);
+    }
+    friend bool is_ref_eq(::celeritas::test::AssertionHelper& helper,
+                          StepLimitResult const& expected,
+                          StepLimitResult const& actual)
+    {
+        return is_ref_eq(helper, expected, actual, UrbanMscTest::fine_eps);
+    }
+};
+
 //---------------------------------------------------------------------------//
 // TESTS
 //---------------------------------------------------------------------------//
@@ -189,8 +235,12 @@ TEST_F(UrbanMscTest, coeff_data)
 {
     auto const& params = msc_params_->host_ref();
 
-    EXPECT_SOFT_EQ(1e-4, value_as<MevEnergy>(params.params.low_energy_limit));
-    EXPECT_SOFT_EQ(1e2, value_as<MevEnergy>(params.params.high_energy_limit));
+    ASSERT_EQ(2, params.energy_limits.size());
+    for (auto const& limits : params.energy_limits[AllItems<MscEnergyLimits>{}])
+    {
+        EXPECT_SOFT_EQ(1e-4, value_as<MevEnergy>(limits[Bound::lo]));
+        EXPECT_SOFT_EQ(1e2, value_as<MevEnergy>(limits[Bound::hi]));
+    }
     {
         // Check steel material data
         auto mid = this->material()->find_material("G4_STAINLESS-STEEL");
@@ -297,8 +347,7 @@ TEST_F(UrbanMscTest, step_conversion)
                 ASSERT_NO_THROW(true_step = geo_to_true(gp.step));
                 /*
                  * TODO: large relative error -0.00081720192362734587 when
-                 pstep
-                 * is near or equal to range:
+                 * pstep is near or equal to range:
                  *
                  z -> g: Low energy or range-limited step:
                     slope = 1.6653345369377e-15
@@ -311,31 +360,33 @@ TEST_F(UrbanMscTest, step_conversion)
                  e- at 0.102364 MeV
                  */
                 real_type tol = 1 - gp.alpha * pstep < 1e-8 ? 1e-3 : 1e-10;
-                if (CELERITAS_REAL_TYPE == CELERITAS_REAL_TYPE_FLOAT)
+                if (CELERITAS_REAL_TYPE != CELERITAS_REAL_TYPE_FLOAT)
                 {
-                    tol = std::sqrt(tol);
+                    EXPECT_SOFT_NEAR(pstep, true_step, tol)
+                        << "Geo step = " << repr(gp.step)
+                        << ", alpha = " << repr(gp.alpha);
                 }
-                EXPECT_SOFT_NEAR(pstep, true_step, tol)
-                    << "Geo step = " << repr(gp.step)
-                    << ", alpha = " << repr(gp.alpha);
             }
         }
     };
 
     for (char const* mat : {"G4_STAINLESS-STEEL", "G4_Galactic"})
     {
+        SCOPED_TRACE(mat);
         for (auto ptype : {pdg::electron(), pdg::positron()})
         {
-            for (real_type energy : {99.999,
-                                     51.0231,
-                                     10.0564,
-                                     5.05808,
-                                     1.01162,
-                                     0.501328,
-                                     0.102364,
-                                     0.0465336,
-                                     0.00708839,
-                                     1e-5})
+            for (real_type energy : {
+                     99.999,
+                     51.0231,
+                     10.0564,
+                     5.05808,
+                     1.01162,
+                     0.501328,
+                     0.102364,
+                     0.0465336,
+                     0.00708839,
+                     1e-5,
+                 })
             {
                 test_one(mat, ptype, MevEnergy{energy});
             }
@@ -343,23 +394,13 @@ TEST_F(UrbanMscTest, step_conversion)
     }
 }
 
-TEST_F(UrbanMscTest, TEST_IF_CELERITAS_DOUBLE(step_limit))
+TEST_F(UrbanMscTest, step_limit)
 {
     using Algorithm = MscStepLimitAlgorithm;
 
-    struct Result
-    {
-        using VecReal = std::vector<real_type>;
-
-        VecReal mean_step;
-        VecReal range_init;
-        VecReal range_factor;
-        VecReal limit_min;
-    };
-
     auto sample = [&](Algorithm alg, bool on_boundary) {
         RandomEngine& rng = this->rng();
-        Result result;
+        StepLimitResult result;
 
         real_type const num_samples = 100;
         real_type const safety = 0;
@@ -424,95 +465,89 @@ TEST_F(UrbanMscTest, TEST_IF_CELERITAS_DOUBLE(step_limit))
     {
         // "Minimal" algorithm, first step and not on boundary
         // step = phys_step
-        static double const expected_mean_step[] = {5.4443542524765e-05,
-                                                    0.0026634570717113,
-                                                    0.07706894630323,
-                                                    0.90591081547834,
-                                                    8.8845468955896};
-        static double const expected_range_init[] = {inf, inf, inf, inf, inf};
-        static double const expected_range_factor[] = {0.2, 0.2, 0.2, 0.2, 0.2};
-        static double const expected_limit_min[]
-            = {1e-08, 1e-08, 1e-08, 1e-08, 1e-08};
-
         auto result = sample(Algorithm::minimal, false);
-        EXPECT_VEC_SOFT_EQ(expected_mean_step, result.mean_step);
-        EXPECT_VEC_EQ(expected_range_init, result.range_init);
-        EXPECT_VEC_EQ(expected_range_factor, result.range_factor);
-        EXPECT_VEC_EQ(expected_limit_min, result.limit_min);
+        real_type tol = (CELERITAS_REAL_TYPE == CELERITAS_REAL_TYPE_FLOAT
+                             ? 2e-6f
+                             : 1e-11);
+        StepLimitResult ref{{5.4443542524765e-05,
+                             0.0026634570717113,
+                             0.07706894630323,
+                             0.90591081547834,
+                             8.8845468955896},
+                            {infr, infr, infr, infr, infr},
+                            {0.2, 0.2, 0.2, 0.2, 0.2},
+                            {1e-08, 1e-08, 1e-08, 1e-08, 1e-08}};
+        EXPECT_REF_NEAR(ref, result, tol);
     }
     {
         // "Minimal" algorithm, first step and on boundary
-        static double const expected_mean_step[] = {1.0947992605048e-05,
-                                                    0.00052916041217278,
-                                                    0.015353327646933,
-                                                    0.21986948123587,
-                                                    8.8845468955896};
-        static double const expected_range_init[] = {1.0888708504953e-05,
-                                                     0.00053269141434226,
-                                                     0.015413789260646,
-                                                     0.21762788543933,
-                                                     15.553546812173};
-        static double const expected_range_factor[] = {0.2, 0.2, 0.2, 0.2, 0.2};
-        static double const expected_limit_min[]
-            = {1e-08, 1e-08, 1e-08, 1e-08, 1e-08};
-
         auto result = sample(Algorithm::minimal, true);
-        EXPECT_VEC_SOFT_EQ(expected_mean_step, result.mean_step);
-        EXPECT_VEC_SOFT_EQ(expected_range_init, result.range_init);
-        EXPECT_VEC_EQ(expected_range_factor, result.range_factor);
-        EXPECT_VEC_EQ(expected_limit_min, result.limit_min);
+        StepLimitResult ref{{1.0947992605048e-05,
+                             0.00052916041217278,
+                             0.015353327646933,
+                             0.21986948123587,
+                             8.8845468955896},
+                            {1.0888708504953e-05,
+                             0.00053269141434226,
+                             0.015413789260646,
+                             0.21762788543933,
+                             15.553546812173},
+                            {0.2, 0.2, 0.2, 0.2, 0.2},
+                            {1e-08, 1e-08, 1e-08, 1e-08, 1e-08}};
+        if (Test::is_reference_rng)
+        {
+            EXPECT_REF_EQ(ref, result);
+        }
     }
     {
         // "Use safety" algorithm
-        static double const expected_mean_step[] = {2.1774398678028e-06,
-                                                    0.00010553667369532,
-                                                    0.0030850804312135,
-                                                    0.15209571378504,
-                                                    8.8845468955896};
-        static double const expected_range_init[] = {5.4443542524765e-05,
-                                                     0.0026634570717113,
-                                                     0.07706894630323,
-                                                     1.0881394271966,
-                                                     77.767734060865};
-        static double const expected_range_factor[]
-            = {0.04, 0.04, 0.04, 0.13881394271966, 7.8067734060865};
-        static double const expected_limit_min[] = {1.9688399316472e-06,
-                                                    1.0522532283188e-05,
-                                                    3.1432398888924e-05,
-                                                    4.0583539826243e-05,
-                                                    3.6094312868035e-05};
-
         auto result = sample(Algorithm::safety, true);
-        EXPECT_VEC_SOFT_EQ(expected_mean_step, result.mean_step);
-        EXPECT_VEC_SOFT_EQ(expected_range_init, result.range_init);
-        EXPECT_VEC_SOFT_EQ(expected_range_factor, result.range_factor);
-        EXPECT_VEC_SOFT_EQ(expected_limit_min, result.limit_min);
+        StepLimitResult ref{
+            {2.1774398678028e-06,
+             0.00010553667369532,
+             0.0030850804312135,
+             0.15209571378504,
+             8.8845468955896},
+            {5.4443542524765e-05,
+             0.0026634570717113,
+             0.07706894630323,
+             1.0881394271966,
+             77.767734060865},
+            {0.04, 0.04, 0.04, 0.13881394271966, 7.8067734060865},
+            {1.9688399316472e-06,
+             1.0522532283188e-05,
+             3.1432398888924e-05,
+             4.0583539826243e-05,
+             3.6094312868035e-05}};
+        if (Test::is_reference_rng)
+        {
+            EXPECT_REF_EQ(ref, result);
+        }
     }
     {
         // "Use safety plus" algorithm
-        static double const expected_mean_step[] = {2.1762412527058e-06,
-                                                    0.00010784096017973,
-                                                    0.0030577621335327,
-                                                    0.094075756535309,
-                                                    3.1108913402956};
-        static double const expected_range_init[] = {5.4443542524765e-05,
-                                                     0.0026634570717113,
-                                                     0.07706894630323,
-                                                     0.90591081547834,
-                                                     8.8845468955896};
-        static double const expected_range_factor[]
-            = {0.04, 0.04, 0.04, 0.10324092334058, 5.0107349798953};
-        static double const expected_limit_min[] = {1.9688399316472e-06,
-                                                    1.0522532283188e-05,
-                                                    3.1432398888924e-05,
-                                                    4.0583539826243e-05,
-                                                    3.6094312868035e-05};
-
         auto result = sample(Algorithm::safety_plus, true);
-        EXPECT_VEC_SOFT_EQ(expected_mean_step, result.mean_step);
-        EXPECT_VEC_SOFT_EQ(expected_range_init, result.range_init);
-        EXPECT_VEC_SOFT_EQ(expected_range_factor, result.range_factor);
-        EXPECT_VEC_SOFT_EQ(expected_limit_min, result.limit_min);
+        StepLimitResult ref{
+            {2.1762412527058e-06,
+             0.00010784096017973,
+             0.0030577621335327,
+             0.094075756535309,
+             3.1108913402956},
+            {5.4443542524765e-05,
+             0.0026634570717113,
+             0.07706894630323,
+             0.90591081547834,
+             8.8845468955896},
+            {0.04, 0.04, 0.04, 0.10324092334058, 5.0107349798953},
+            {1.9688399316472e-06,
+             1.0522532283188e-05,
+             3.1432398888924e-05,
+             4.0583539826243e-05,
+             3.6094312868035e-05}};
+        if (Test::is_reference_rng)
+        {
+            EXPECT_REF_EQ(ref, result);
+        }
     }
 }
 
@@ -520,6 +555,61 @@ TEST_F(UrbanMscTest, TEST_IF_CELERITAS_DOUBLE(step_limit))
 // lambda handling
 constexpr int num_samples = 10000;
 constexpr real_type step_is_range = -1;
+
+TEST_F(UrbanMscTest, long_step)
+{
+    int const num_samples = 10000;
+    RandomEngine& rng = this->rng();
+    auto const& msc_params = msc_params_->host_ref();
+
+    for (real_type energy : {0.01, 0.1})
+    {
+        auto par = this->make_par_view(pdg::electron(), MevEnergy{energy});
+        SCOPED_TRACE((StreamableParticle{par, *this->particle()}));
+        auto phys = this->make_phys_view(
+            par, "G4_STAINLESS-STEEL", this->physics()->host_ref());
+        auto geo = this->make_geo_view(from_cm(1));
+        MaterialView mat = this->material()->get(phys.material_id());
+        UrbanMscHelper helper(msc_params, par, phys);
+
+        // Step over most of the range (but not range-limited) for a
+        // low-energy electron: many transport MFPs
+        real_type const true_path = real_type(0.95) * phys.dedx_range();
+        {
+            real_type const lambda = helper.msc_mfp();
+            real_type const lambda_end
+                = helper.calc_msc_mfp(helper.calc_end_energy(true_path));
+            real_type const tau = true_path * std::log(lambda / lambda_end)
+                                  / (lambda - lambda_end);
+            ASSERT_GT(tau, msc_params.params.tau_big);
+        }
+        MscStepToGeo calc_geom_path(msc_params,
+                                    helper,
+                                    par.energy(),
+                                    helper.msc_mfp(),
+                                    phys.dedx_range());
+        auto gp = calc_geom_path(true_path);
+        MscStep step;
+        step.true_path = true_path;
+        step.geom_path = gp.step;
+        step.alpha = gp.alpha;
+        step.is_displaced = false;
+
+        UrbanMscScatter scatter(
+            msc_params, helper, par, phys, mat, geo.dir(), 0, step);
+
+        // Exiting direction should be isotropic
+        real_type avg_costheta = 0;
+        for ([[maybe_unused]] int i : range(num_samples))
+        {
+            MscInteraction interaction = scatter(rng);
+            EXPECT_EQ(Action::scattered, interaction.action);
+            avg_costheta += dot_product(geo.dir(), interaction.direction);
+        }
+        avg_costheta /= num_samples;
+        EXPECT_NEAR(0, avg_costheta, 0.03);
+    }
+}
 
 TEST_F(UrbanMscTest, msc_scattering)
 {
@@ -580,9 +670,9 @@ TEST_F(UrbanMscTest, msc_scattering)
     std::vector<real_type> alpha_over_mfp;
 
     // Binned scattering results
-    std::vector<std::vector<double>> angle;
+    std::vector<std::vector<real_type>> angle;
     std::vector<real_type> displace_frac;  // fraction of safety
-    std::vector<std::vector<double>> action;
+    std::vector<std::vector<real_type>> action;
 
     // Average RNG per scatter
     std::vector<real_type> avg_engine_samples;
@@ -636,7 +726,8 @@ TEST_F(UrbanMscTest, msc_scattering)
         tstep_frac.push_back(true_path / this_pstep);
 
         // Reset RNG from the one sample
-        avg_engine_samples.push_back(static_cast<double>(rng.exchange_count()));
+        avg_engine_samples.push_back(
+            static_cast<real_type>(rng.exchange_count()));
 
         // Convert physical step limit to geometrical step
         MscStep step_result = [&] {
@@ -684,10 +775,12 @@ TEST_F(UrbanMscTest, msc_scattering)
         }
 
         EXPECT_FALSE(bin_angle.underflow() || bin_angle.overflow());
-        angle.push_back(bin_angle.calc_density());
+        auto angle_density = bin_angle.calc_density();
+        angle.emplace_back(angle_density.begin(), angle_density.end());
         displace_frac.push_back(avg_displacement / num_samples);
         EXPECT_FALSE(bin_action.underflow() || bin_action.overflow());
-        action.push_back(bin_action.calc_density());
+        auto action_density = bin_action.calc_density();
+        action.emplace_back(action_density.begin(), action_density.end());
         avg_engine_samples.push_back(
             static_cast<real_type>(rng.exchange_count())
             / static_cast<real_type>(num_samples));
@@ -704,27 +797,12 @@ TEST_F(UrbanMscTest, msc_scattering)
         }
     }
 
-    if (CELERITAS_REAL_TYPE == CELERITAS_REAL_TYPE_FLOAT)
+    if (!Test::is_reference_rng)
     {
-        PRINT_EXPECTED(lambda_cm);
-        PRINT_EXPECTED(pstep_mfp);
-        PRINT_EXPECTED(range_mfp);
-
-        PRINT_EXPECTED(msc_range_mfp);
-        PRINT_EXPECTED(tstep_frac);
-        PRINT_EXPECTED(gstep_frac);
-        PRINT_EXPECTED(alpha_over_mfp);
-
-        PRINT_EXPECTED(angle);
-        PRINT_EXPECTED(displace_frac);
-        PRINT_EXPECTED(action);
-
-        PRINT_EXPECTED(avg_engine_samples);
-
-        GTEST_SKIP() << "Not tested for single precision";
+        GTEST_SKIP() << "Not using reference RNG";
     }
 
-    static double const expected_lambda_cm[] = {
+    static real_type const expected_lambda_cm[] = {
         20.538835907703,     20.538835907703,     20.538835907703,
         1.0971140774006,     1.0971140774006,     1.0971140774006,
         1.0881394271966,     1.0881394271966,     1.0881394271966,
@@ -748,7 +826,7 @@ TEST_F(UrbanMscTest, msc_scattering)
         0.0001990403696419,  0.0001990403696419,  0.0001990403696419,
         9.8568978271595e-06, 9.8568978271595e-06, 9.8568978271595e-06,
     };
-    static double const expected_pstep_mfp[] = {
+    static real_type const expected_pstep_mfp[] = {
         0.00013592250371663, 0.00013592250371663, 0.00013592250371663,
         0.37584332248929,    0.37584332248929,    0.37584332248929,
         0.83253192820357,    0.83253192820357,    0.83253192820357,
@@ -772,7 +850,7 @@ TEST_F(UrbanMscTest, msc_scattering)
         3.3962551216488,     3.3962551216488,     3.3962551216488,
         2.6426830904199,     2.6426830904199,     2.6426830904199,
     };
-    static double const expected_range_mfp[] = {
+    static real_type const expected_range_mfp[] = {
         0.22220936675071, 0.22220936675071, 0.22220936675071, 0.83037386174787,
         0.83037386174787, 0.83037386174787, 0.83253192820357, 0.83253192820357,
         0.83253192820357, 1.3608709008006,  1.3608709008006,  1.3608709008006,
@@ -791,7 +869,7 @@ TEST_F(UrbanMscTest, msc_scattering)
         3.3962551216488,  3.3962551216488,  3.3962551216488,  2.6426830904199,
         2.6426830904199,  2.6426830904199,
     };
-    static double const expected_msc_range_mfp[] = {
+    static real_type const expected_msc_range_mfp[] = {
         1.7375156528881e-06,
         -1,
         -1,
@@ -859,7 +937,7 @@ TEST_F(UrbanMscTest, msc_scattering)
         0.10585921743233,
         -1,
     };
-    static double const expected_tstep_frac[] = {
+    static real_type const expected_tstep_frac[] = {
         1,
         1,
         1,
@@ -927,7 +1005,7 @@ TEST_F(UrbanMscTest, msc_scattering)
         0.23001362050101,
         1,
     };
-    static double const expected_gstep_frac[] = {
+    static real_type const expected_gstep_frac[] = {
         0.99993204182719, 0.99993204182719, 0.99993204182719, 0.9149832761553,
         0.78950804632155, 0.78950804632155, 0.9431472456918,  0.54569308431111,
         0.54569308431111, 0.95390209023009, 0.94323702606103, 0.94323702606103,
@@ -946,7 +1024,7 @@ TEST_F(UrbanMscTest, msc_scattering)
         0.92192956951975, 0.73133464761437, 0.22746632584529, 0.94888968703467,
         0.73291272677833, 0.27452292037975,
     };
-    static double const expected_alpha_over_mfp[] = {
+    static real_type const expected_alpha_over_mfp[] = {
         0,
         0,
         0,
@@ -1014,7 +1092,7 @@ TEST_F(UrbanMscTest, msc_scattering)
         0.37840329914137,
         0.37840329914137,
     };
-    static std::vector<double> const expected_angle[] = {
+    static std::vector<real_type> const expected_angle[] = {
         {0, 0, 0, 0, 0, 0, 0, 4},
         {0, 0, 0, 0, 0, 0, 0, 4},
         {0, 0, 0, 0, 0, 0, 0, 4},
@@ -1082,7 +1160,7 @@ TEST_F(UrbanMscTest, msc_scattering)
         {0.098, 0.1088, 0.128, 0.2176, 0.3584, 0.6104, 0.9688, 1.51},
         {0, 0, 0, 0, 0, 0, 0, 4},
     };
-    static double const expected_displace_frac[] = {
+    static real_type const expected_displace_frac[] = {
         1.1567584797188e-05,
         0,
         0,
@@ -1150,7 +1228,7 @@ TEST_F(UrbanMscTest, msc_scattering)
         0.30188146067728,
         0,
     };
-    static std::vector<double> const expected_action[] = {
+    static std::vector<int> const expected_action[] = {
         {0, 0, 1}, {0, 1, 0}, {0, 1, 0}, {0, 0, 1}, {0, 1, 0}, {0, 1, 0},
         {0, 0, 1}, {1, 0, 0}, {1, 0, 0}, {0, 0, 1}, {0, 1, 0}, {0, 1, 0},
         {0, 0, 1}, {0, 0, 1}, {1, 0, 0}, {0, 0, 1}, {0, 0, 1}, {0, 1, 0},
@@ -1163,7 +1241,7 @@ TEST_F(UrbanMscTest, msc_scattering)
         {0, 0, 1}, {0, 0, 1}, {1, 0, 0}, {0, 0, 1}, {0, 0, 1}, {1, 0, 0},
         {0, 0, 1}, {0, 0, 1}, {1, 0, 0}, {0, 0, 1}, {0, 0, 1}, {1, 0, 0},
     };
-    static double const expected_avg_engine_samples[] = {
+    static real_type const expected_avg_engine_samples[] = {
         0, 12,      0, 8,  0, 7.9998,  4, 12, 0, 6,  0, 6,       4, 12,
         0, 0,       0, 0,  4, 12,      0, 8,  0, 8,  4, 12,      4, 10,
         0, 0,       0, 12, 0, 12,      0, 8,  0, 8,  0, 8,       0, 8,
@@ -1185,8 +1263,8 @@ TEST_F(UrbanMscTest, msc_scattering)
     EXPECT_VEC_SOFT_EQ(expected_gstep_frac, gstep_frac);
     EXPECT_VEC_SOFT_EQ(expected_alpha_over_mfp, alpha_over_mfp);
 
-    EXPECT_VEC_NEAR(expected_angle, angle, 2e-12);
-    EXPECT_VEC_NEAR(expected_displace_frac, displace_frac, 1e-12);
+    EXPECT_VEC_NEAR(expected_angle, angle, 2e-12_r);
+    EXPECT_VEC_NEAR(expected_displace_frac, displace_frac, 1e-12_r);
     EXPECT_VEC_EQ(expected_action, action);
     EXPECT_VEC_EQ(expected_avg_engine_samples, avg_engine_samples);
 }

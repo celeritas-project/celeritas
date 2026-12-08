@@ -7,6 +7,7 @@
 #include "HitProcessor.hh"
 
 #include <cstddef>
+#include <exception>
 #include <utility>
 #include <CLHEP/Units/SystemOfUnits.h>
 #include <G4LogicalVolume.hh>
@@ -25,6 +26,7 @@
 #include "corecel/cont/EnumArray.hh"
 #include "corecel/cont/Range.hh"
 #include "corecel/io/Logger.hh"
+#include "corecel/sys/Device.hh"
 #include "corecel/sys/ScopedProfiling.hh"
 #include "corecel/sys/TraceCounter.hh"
 #include "geocel/GeantGeoParams.hh"
@@ -34,14 +36,15 @@
 #include "celeritas/user/StepData.hh"
 
 #include "LevelTouchableUpdater.hh"
+#include "StepTransfer.t.hh"
 #include "../GeantStepPointView.hh"
 #include "../GeantStepView.hh"
 
 #define HP_ASSIGN_TRANSFORMED(SELECTION, VIEW, VAR, DATA, TRANSFORM, IDX) \
-    if (SELECTION.VAR)                                                    \
-    {                                                                     \
-        CELER_ASSERT(IDX < DATA.VAR.size());                              \
-        VIEW.VAR(TRANSFORM(DATA.VAR[IDX]));                               \
+    if (SELECTION.VAR) \
+    { \
+        CELER_ASSERT(IDX < DATA.VAR.size()); \
+        VIEW.VAR(TRANSFORM(DATA.VAR[IDX])); \
     }
 
 namespace celeritas
@@ -60,8 +63,8 @@ namespace
  * that would be better done by using "touchables" globally and reconstructing
  * volume instances in post.
  */
-G4StepStatus
-get_step_status(DetectorStepOutput const& out, size_type step_index)
+G4StepStatus get_step_status(DetectorStepOutput const& out,
+                             size_type step_index)
 {
     auto pre = LevelTouchableUpdater::volume_instances(
         out, step_index, StepPoint::pre);
@@ -95,6 +98,9 @@ get_step_status(DetectorStepOutput const& out, size_type step_index)
 //---------------------------------------------------------------------------//
 /*!
  * Construct local navigator and step data.
+ *
+ * If a device is active, the transfer also creates the event for copying
+ * device hits.
  */
 HitProcessor::HitProcessor(SPConstVecLV detector_volumes,
                            VecParticle const& particles,
@@ -121,7 +127,9 @@ HitProcessor::HitProcessor(SPConstVecLV detector_volumes,
             = std::make_shared<GeantTrackReconstruction>(particles, step_);
     }
     CELER_ASSERT(ss_.particle_id == static_cast<bool>(track_reconstruction_)
-                 && ss_.primary_id == ss_.particle_id);
+                 && ss_.primary_id == ss_.particle_id
+                 && ss_.parent_id == ss_.particle_id
+                 && ss_.generation == ss_.particle_id);
 
     GeantStepView step_view{*step_};
 
@@ -172,29 +180,90 @@ HitProcessor::HitProcessor(SPConstVecLV detector_volumes,
 
 //---------------------------------------------------------------------------//
 /*!
+ * Allocate pinned host output for the largest possible device step.
+ *
+ * This \b must be called during setup, once the device step state exists and
+ * before any device steps are processed, so that no pinned memory is
+ * allocated while stepping: growing the output later would call
+ * \c cudaHostAlloc and \c cudaFreeHost , which serialize CUDA API calls from
+ * all host threads.
+ */
+void HitProcessor::reserve(StepStateDeviceRef const& states)
+{
+    transfer_.reserve(states);
+}
+
+//---------------------------------------------------------------------------//
+/*!
  * Process detector tallies (CPU).
  */
 void HitProcessor::operator()(StepStateHostRef const& states)
 {
-    copy_steps(&steps_, states);
-    if (steps_)
+    this->process_local_steps(transfer_.copy(states));
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Enqueue compaction of device detector tallies without synchronizing.
+ *
+ * The selection and compaction into the state's scratch space are enqueued on
+ * the state's stream by the transfer, along with a copy of the selected count
+ * to pinned host memory. Deferring the data copy keeps
+ * host-sensitive-detector reconstruction and its stream synchronization out
+ * of the device action sequence.
+ *
+ * The compaction waits on the device for any previous copy of the scratch
+ * space, so the step that produces this data can be launched before that copy
+ * completes. The pinned host output must have been allocated with \c reserve .
+ */
+void HitProcessor::operator()(StepStateDeviceRef const& states)
+{
+    transfer_.compact_async(states);
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Enqueue the copy of compacted device tallies after their step completes.
+ *
+ * This waits for the compaction enqueued by the call operator, which has
+ * already completed if the caller established device step completion. Any
+ * previously copied steps are processed first since they share host storage.
+ * The copy is enqueued on the memcpy stream without synchronizing. This does
+ * nothing if no compacted steps are pending.
+ */
+void HitProcessor::copy_pending_steps()
+{
+    if (!transfer_.has_compacted())
     {
-        num_hits_ += steps_.size();
-        (*this)(steps_);
+        return;
+    }
+
+    // The copy overwrites the output, so finish processing it first
+    this->process_copied_steps();
+    transfer_.copy_pending_async();
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Wait for and process copied device tallies.
+ */
+void HitProcessor::process_copied_steps()
+{
+    if (transfer_.take())
+    {
+        this->process_local_steps(transfer_.output());
     }
 }
 
 //---------------------------------------------------------------------------//
 /*!
- * Process detector tallies (GPU).
+ * Process copied device tallies only if the copy has completed.
  */
-void HitProcessor::operator()(StepStateDeviceRef const& states)
+void HitProcessor::process_copied_steps_if_ready()
 {
-    copy_steps(&steps_, states);
-    if (steps_)
+    if (transfer_.try_take())
     {
-        num_hits_ += steps_.size();
-        (*this)(steps_);
+        this->process_local_steps(transfer_.output());
     }
 }
 
@@ -202,9 +271,9 @@ void HitProcessor::operator()(StepStateDeviceRef const& states)
 /*!
  * Generate and call hits from a detector output.
  *
- * In an application setting, this is always called with our local data \c
- * steps_ as an argument. For tests, we can call this function explicitly using
- * local test data.
+ * In an application setting, this is always called with the output of our
+ * local transfer as an argument. For tests, we can call this function
+ * explicitly using local test data.
  */
 void HitProcessor::operator()(DetectorStepOutput const& out) const
 {
@@ -213,6 +282,19 @@ void HitProcessor::operator()(DetectorStepOutput const& out) const
     for (auto i : range(out.size()))
     {
         (*this)(out, i);
+    }
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Process hits already copied into temporary CPU storage.
+ */
+void HitProcessor::process_local_steps(DetectorStepOutput const& steps)
+{
+    if (steps)
+    {
+        num_hits_ += steps.size();
+        (*this)(steps);
     }
 }
 
@@ -261,7 +343,7 @@ void HitProcessor::operator()(DetectorStepOutput const& out, size_type i) const
         GeantStepPointView sp_view{*g4sp};
 
 #define HP_ASSIGN_SP(VAR, TRANSFORM) \
-    HP_ASSIGN_TRANSFORMED(           \
+    HP_ASSIGN_TRANSFORMED( \
         ss_.points[sp], sp_view, VAR, out.points[sp], TRANSFORM, i)
 
         HP_ASSIGN_SP(time, native_value_to<GeantStepPointView::Time>);
@@ -297,10 +379,15 @@ void HitProcessor::operator()(DetectorStepOutput const& out, size_type i) const
     {
         CELER_ASSERT(i < out.particle_id.size());
         CELER_ASSERT(i < out.primary_id.size());
-        // Get track corresponding to the particle type, and reload primary
-        // data if possible
+        CELER_ASSERT(i < out.parent_id.size());
+        CELER_ASSERT(i < out.generation.size());
+        // Get track corresponding to the particle type, and restore the
+        // Geant4 identity of the offloaded track or the Celeritas secondary
         G4Track& g4track = track_reconstruction_->view(out.particle_id[i],
-                                                       out.primary_id[i]);
+                                                       out.primary_id[i],
+                                                       out.track_id[i],
+                                                       out.parent_id[i],
+                                                       out.generation[i]);
         CELER_ASSERT(&g4track == step_->GetTrack());
         // Copy step information to the corresponding track
         GeantStepView{*step_}.update_track();
@@ -317,6 +404,13 @@ void HitProcessor::operator()(DetectorStepOutput const& out, size_type i) const
     // Hit sensitive detector
     this->detector(out.detector_id[i])->Hit(step_.get());
 }
+
+//---------------------------------------------------------------------------//
+// EXPLICIT INSTANTIATION
+//---------------------------------------------------------------------------//
+template class StepTransfer<DetectorStepOutput,
+                            HostRef<StepStateData>,
+                            DeviceRef<StepStateData>>;
 
 //---------------------------------------------------------------------------//
 }  // namespace detail

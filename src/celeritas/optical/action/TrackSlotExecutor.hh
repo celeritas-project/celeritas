@@ -43,8 +43,8 @@ class TrackSlotExecutor
 
   public:
     //! Construct with core data and executor
-    CELER_FUNCTION
-    TrackSlotExecutor(ParamsPtr params, StatePtr state, T&& execute_track)
+    CELER_FUNCTION TrackSlotExecutor(
+        ParamsPtr params, StatePtr state, T&& execute_track)
         : params_{params}
         , state_{state}
         , execute_track_{celeritas::forward<T>(execute_track)}
@@ -96,11 +96,8 @@ class ConditionalTrackSlotExecutor
 
   public:
     //! Construct with condition and operator
-    CELER_FUNCTION
-    ConditionalTrackSlotExecutor(ParamsPtr params,
-                                 StatePtr state,
-                                 C&& applies,
-                                 T&& execute_track)
+    CELER_FUNCTION ConditionalTrackSlotExecutor(
+        ParamsPtr params, StatePtr state, C&& applies, T&& execute_track)
         : params_{params}
         , state_{state}
         , applies_{celeritas::forward<C>(applies)}
@@ -163,6 +160,10 @@ struct AppliesValidVolumetric
  *
  * For the interaction surface physics step, it should only be executed when
  * the surface reflectivity action is set to interact.
+ *
+ * Tracks absorbed on the surface are killed but keep the surface stepping
+ * action, so they must be excluded explicitly when the surface physics loop
+ * runs more than one iteration per step.
  */
 struct IsSurfaceModelEqual
 {
@@ -173,7 +174,8 @@ struct IsSurfaceModelEqual
     CELER_FUNCTION bool operator()(CoreTrackView const& track) const
     {
         auto s_phys = track.surface_physics();
-        return IsStepActionEqual{s_phys.scalars().surface_stepping_action}(
+        return track.sim().status() == TrackStatus::alive
+               && IsStepActionEqual{s_phys.scalars().surface_stepping_action}(
                    track)
                && s_phys.interface(step).surface_model_id() == model
                && (step != SurfacePhysicsOrder::interaction
@@ -186,15 +188,13 @@ struct IsSurfaceModelEqual
 // DEDUCTION GUIDES
 //---------------------------------------------------------------------------//
 template<class T>
-CELER_FUNCTION TrackSlotExecutor(CoreParamsPtr<MemSpace::native>,
-                                 CoreStatePtr<MemSpace::native>,
-                                 T&&) -> TrackSlotExecutor<T>;
+CELER_CTAD_FUNCTION TrackSlotExecutor(
+    CoreParamsPtr<MemSpace::native>, CoreStatePtr<MemSpace::native>, T&&)
+    -> TrackSlotExecutor<T>;
 
 template<class C, class T>
-CELER_FUNCTION ConditionalTrackSlotExecutor(CoreParamsPtr<MemSpace::native>,
-                                            CoreStatePtr<MemSpace::native>,
-                                            C&&,
-                                            T&&)
+CELER_CTAD_FUNCTION ConditionalTrackSlotExecutor(
+    CoreParamsPtr<MemSpace::native>, CoreStatePtr<MemSpace::native>, C&&, T&&)
     -> ConditionalTrackSlotExecutor<C, T>;
 
 //---------------------------------------------------------------------------//
@@ -204,10 +204,10 @@ CELER_FUNCTION ConditionalTrackSlotExecutor(CoreParamsPtr<MemSpace::native>,
  * Return a track executor that only applies to active, non-errored tracks.
  */
 template<class T>
-inline CELER_FUNCTION decltype(auto)
-make_active_thread_executor(CoreParamsPtr<MemSpace::native> params,
-                            CoreStatePtr<MemSpace::native> const& state,
-                            T&& apply_track)
+inline CELER_FUNCTION decltype(auto) make_active_thread_executor(
+    CoreParamsPtr<MemSpace::native> params,
+    CoreStatePtr<MemSpace::native> const& state,
+    T&& apply_track)
 {
     return ConditionalTrackSlotExecutor{
         params, state, AppliesValid{}, celeritas::forward<T>(apply_track)};
@@ -222,11 +222,11 @@ make_active_thread_executor(CoreParamsPtr<MemSpace::native> params,
  * all threads, active or not.
  */
 template<class T>
-inline CELER_FUNCTION decltype(auto)
-make_action_thread_executor(CoreParamsPtr<MemSpace::native> params,
-                            CoreStatePtr<MemSpace::native> state,
-                            ActionId action,
-                            T&& apply_track)
+inline CELER_FUNCTION decltype(auto) make_action_thread_executor(
+    CoreParamsPtr<MemSpace::native> params,
+    CoreStatePtr<MemSpace::native> state,
+    ActionId action,
+    T&& apply_track)
 {
     CELER_EXPECT(action);
     return ConditionalTrackSlotExecutor{params,
@@ -260,12 +260,12 @@ inline CELER_FUNCTION decltype(auto) make_active_volumetric_thread_executor(
  * boundary crossing.
  */
 template<class T>
-inline CELER_FUNCTION decltype(auto)
-make_surface_physics_executor(CoreParamsPtr<MemSpace::native> params,
-                              CoreStatePtr<MemSpace::native> const& state,
-                              SurfacePhysicsOrder step,
-                              SurfaceModelId model,
-                              T&& apply_track)
+inline CELER_FUNCTION decltype(auto) make_surface_physics_executor(
+    CoreParamsPtr<MemSpace::native> params,
+    CoreStatePtr<MemSpace::native> const& state,
+    SurfacePhysicsOrder step,
+    SurfaceModelId model,
+    T&& apply_track)
 {
     CELER_EXPECT(step != SurfacePhysicsOrder::size_);
     CELER_EXPECT(model);

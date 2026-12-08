@@ -16,12 +16,12 @@
 #include "corecel/math/ArrayOperators.hh"
 #include "corecel/math/ArrayUtils.hh"
 #include "corecel/math/SoftEqual.hh"
+#include "geocel/CheckedGeoTrackView.hh"
+#include "geocel/GeoInterface.hh"
 #include "geocel/Types.hh"
-#include "geocel/UnitUtils.hh"
 #include "geocel/VolumeParams.hh"  // IWYU pragma: keep
 #include "geocel/inp/Model.hh"
 
-#include "CheckedGeoTrackView.hh"
 #include "GenericGeoResults.hh"
 #include "PersistentSP.hh"
 #include "TestMacros.hh"
@@ -33,9 +33,8 @@ namespace test
 namespace
 {
 //---------------------------------------------------------------------------//
-void log_ggti_exception(LogProvenance where,
-                        char const* action,
-                        CheckedGeoError const& e)
+void log_ggti_exception(
+    LogProvenance where, char const* action, CheckedGeoError const& e)
 {
     auto& log = self_logger();
     auto const& d = e.details();
@@ -59,8 +58,8 @@ struct StreamableActionException
     CheckedGeoTrackView const& geo;
     std::exception const& e;
 
-    [[maybe_unused]] friend std::ostream&
-    operator<<(std::ostream& os, StreamableActionException const& sae)
+    [[maybe_unused]] friend std::ostream& operator<<(
+        std::ostream& os, StreamableActionException const& sae)
     {
         os << "Caught exception during '" << sae.action
            << "': " << sae.e.what() << ": " << sae.geo;
@@ -95,22 +94,22 @@ auto GenericGeoTestInterface::track(Real3 const& pos,
         result.disable_surface_normal();
     }
 
-#define GGTI_EXPECT_NO_THROW(ACTION)                                 \
-    try                                                              \
-    {                                                                \
-        ACTION;                                                      \
-    }                                                                \
-    catch (CheckedGeoError const& e)                                 \
-    {                                                                \
-        log_ggti_exception(CELER_CODE_PROVENANCE, #ACTION, e);       \
-        result.fail();                                               \
-        return result;                                               \
-    }                                                                \
-    catch (std::exception const& e)                                  \
-    {                                                                \
+#define GGTI_EXPECT_NO_THROW(ACTION) \
+    try \
+    { \
+        ACTION; \
+    } \
+    catch (CheckedGeoError const& e) \
+    { \
+        log_ggti_exception(CELER_CODE_PROVENANCE, #ACTION, e); \
+        result.fail(); \
+        return result; \
+    } \
+    catch (std::exception const& e) \
+    { \
         ADD_FAILURE() << StreamableActionException{#ACTION, geo, e}; \
-        result.fail();                                               \
-        return result;                                               \
+        result.fail(); \
+        return result; \
     }
 
     // Note: position is scaled according to test
@@ -148,11 +147,11 @@ auto GenericGeoTestInterface::track(Real3 const& pos,
         {
             // Add distance and names
             result.distances.push_back(from_native_length(next.distance));
-            result.volumes.emplace_back(test::volume_name(geo, vols));
+            result.volumes.emplace_back(celeritas::volume_name(geo, vols));
             if (has_vol_inst)
             {
                 result.volume_instances.emplace_back(
-                    test::volume_instance_name(geo, vols));
+                    celeritas::volume_instance_name(geo, vols));
             }
 
             // Move halfway to next boundary
@@ -221,9 +220,8 @@ auto GenericGeoTestInterface::track(Real3 const& pos,
 }
 
 // Track until exiting the geometry (default test tol)
-auto GenericGeoTestInterface::track(Real3 const& pos_cm,
-                                    Real3 const& dir,
-                                    int max_steps) -> TrackingResult
+auto GenericGeoTestInterface::track(
+    Real3 const& pos_cm, Real3 const& dir, int max_steps) -> TrackingResult
 {
     return this->track(pos_cm, dir, this->tracking_tol(), max_steps);
 }
@@ -281,6 +279,7 @@ CheckedGeoTrackView GenericGeoTestInterface::make_checked_track_view()
         this->geometry_interface(),
         this->unit_length(),
     };
+    result.logger().level(getenv_loglevel("CELER_LOG_GEO", LogLevel::warning));
     return result;
 }
 
@@ -307,7 +306,7 @@ GenericGeoTrackingTolerance GenericGeoTestInterface::tracking_tol() const
 {
     GenericGeoTrackingTolerance result;
     result.distance = SoftEqual{}.rel();
-    result.normal = celeritas::sqrt_tol();
+    result.normal = celeritas::sqrt_tol<real_type>;
     result.safety = result.distance;
     return result;
 }
@@ -316,9 +315,8 @@ GenericGeoTrackingTolerance GenericGeoTestInterface::tracking_tol() const
 /*!
  * Construct an initializer with correct scaling/normalization.
  */
-GeoTrackInitializer
-GenericGeoTestInterface::make_initializer(Real3 const& pos_unit_length,
-                                          Real3 const& dir) const
+GeoTrackInitializer GenericGeoTestInterface::make_initializer(
+    Real3 const& pos_unit_length, Real3 const& dir) const
 {
     GeoTrackInitializer init{pos_unit_length, make_unit_vector(dir)};
     init.pos *= static_cast<real_type>(this->unit_length().value);
@@ -328,15 +326,14 @@ GenericGeoTestInterface::make_initializer(Real3 const& pos_unit_length,
 //---------------------------------------------------------------------------//
 std::string GenericGeoTestInterface::volume_name(GeoTrackView const& geo) const
 {
-    return ::celeritas::test::volume_name(geo, *this->get_test_volumes());
+    return ::celeritas::volume_name(geo, *this->get_test_volumes());
 }
 
 //---------------------------------------------------------------------------//
-std::string
-GenericGeoTestInterface::unique_volume_name(GeoTrackView const& geo) const
+std::string GenericGeoTestInterface::unique_volume_name(
+    GeoTrackView const& geo) const
 {
-    return ::celeritas::test::unique_volume_name(geo,
-                                                 *this->get_test_volumes());
+    return ::celeritas::unique_volume_name(geo, *this->get_test_volumes());
 }
 
 //---------------------------------------------------------------------------//

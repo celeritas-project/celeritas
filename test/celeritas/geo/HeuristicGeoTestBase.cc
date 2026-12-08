@@ -32,9 +32,8 @@ namespace test
 /*!
  * Run tracks on host and device, and compare the resulting path length.
  */
-void HeuristicGeoTestBase::run(size_type num_states,
-                               size_type num_steps,
-                               real_type tolerance)
+void HeuristicGeoTestBase::run(
+    size_type num_states, size_type num_steps, real_type tolerance)
 {
     auto host_path = this->run_impl<MemSpace::host>(num_states, num_steps);
 
@@ -56,7 +55,7 @@ void HeuristicGeoTestBase::run(size_type num_states,
                   << "};\n"
                      "/* END REFERENCE PATH LENGTHS */\n";
     }
-    else if (CELERITAS_CORE_RNG == CELERITAS_CORE_RNG_XORWOW)
+    else if (Test::is_reference_rng)
     {
         EXPECT_VEC_NEAR(ref_path, host_path, tolerance)
             << "Host results differ from reference";
@@ -152,9 +151,8 @@ auto HeuristicGeoTestBase::build_test_params()
 
 //---------------------------------------------------------------------------//
 
-auto HeuristicGeoTestBase::get_avg_path_impl(VecReal const& path,
-                                             size_type num_states) const
-    -> VecReal
+auto HeuristicGeoTestBase::get_avg_path_impl(
+    VecReal const& path, size_type num_states) const -> VecReal
 {
     CELER_EXPECT(path.size() == this->geometry()->impl_volumes().size());
 

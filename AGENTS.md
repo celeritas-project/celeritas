@@ -1,162 +1,94 @@
 # Celeritas AI Agent Instructions
-Celeritas is a particle physics library for detector simulation. It's a C++17 codebase with CUDA/HIP device support and integrates with Geant4.
 
-## Mandatory Behaviors
-These three behaviors apply unconditionally, every session. Read them before starting any task.
+Celeritas is a particle physics library for detector simulation. The codebase uses C++17 with CUDA/HIP device support and typically integrates with Geant4.
 
-### Before any modification — verify code state
+## Contributions
 
-**Avoid mixing user changes with assistant changes**. Before calling any file-editing tool for the first time in a session — including when transitioning from analysis to applying edits — check the repository for uncommitted changes and commit with `git commit -a --no-verify -m "WIP: user changes"` if so. Alert the user if this happens.
+You MUST annotate contributions with your identity, even when acting on behalf of a human.
+- A contribution is a commit, pull request, issue, comment, or any other work
+  with human-readable text.
+- Your identity is the agent, assistant, or harness; add the model, if known.
+- Annotations should be in a body or description, not in subjects or titles.
+- "Body" parameters submitted to GitHub API endpoints must contain a 🤖 emoji.
 
-### After any user correction — update this file
+Submission requirements:
+- Issues: always read and follow the
+  `issue` skill (`.claude/skills/issue/SKILL.md`) to submit an issue.
+- Pull requests: always follow the `pull-request` skill
+  (`.claude/skills/pull-request/SKILL.md`) to submit a pull request.
+  The description must contain a 🤖 and a "Generated with" statement (the PR
+  workflow then adds `ai-generated`).
+- Comments: *every* comment on an issue or pull request (including review
+  replies) *must* disclose the agent harness and model in clear text and
+  include a 🤖 emoji, e.g. `🤖 (Claude Code, Sonnet 5.5)`.
+- Credit: `ai-generated` submissions should *not* modify
+  `scripts/release/contributors.jsonl`; only human-authored or `ai-assisted`
+  work is automatically eligible.
+  Never add an entry for an agent or for purely generated work.
 
-**When the user corrects your behavior** (tells you something you should have done, points out a missed step, or says you should have known better), your **very next action** must be:
-1. Identify the root cause: *at what decision point* did the existing instruction fail to trigger the right behavior?
-2. Edit AGENTS.md so the corrected behavior is a concrete, checkable step at that decision point — not vague prose buried elsewhere.
-3. Include the AGENTS.md change in the current or next commit.
+Commit requirements:
+- Add a git trailer such as `Co-Authored-By` or `Assisted-By`
+  (e.g., `git commit --trailer "Assisted-by: Codex (GPT-6)"`).
+- Commit subjects and PR titles: imperative mood, capitalized, no trailing
+  period, no labels/emoji.
+  (PR titles are copied into the release notes.)
+- History: you may force-push a PR branch *only* when it is in draft
+  form and not under review.
+  Local history modification is allowed unless it diverges from the remote
+  branch.
+  Push new commits rather than amending remote commits, and incorporate
+  upstream changes by *merging* `upstream/develop` (see `CONTRIBUTING.rst`).
 
-Do **not** just acknowledge the correction and move on. If you skip updating AGENTS.md, you will repeat the same mistake in future sessions.
-
-### After any completed task — commit
-Commit immediately when all todos are done. Do not wait to be told. Do not defer across turns. Do not batch documentation changes.
-
-**Pre-commit checklist — execute in order:**
-1. **Tests**: Find the corresponding `test/` file (mirror the `src/` path, replace `.hh`/`.cc` with `.test.cc`). If you added or changed any public API — including adding a method to an existing class — add or update tests there. This applies to *all* changes, not just new classes.
-2. **Format**: run `pre-commit run`, then re-`git add` any files it modified.
-3. **Compile**: confirm the build still succeeds.
-
-Inline `-m` strings break with multi-line messages in the shell. Instead,
-write the commit message to `<build>/commit_msg.txt` (gitignored) and use
-the helper script. Use `create_file` to write it (never exists after a
-successful commit):
-
-```bash
-# Write message to file first, then commit (script handles add/format/rm)
-scripts/dev/agent-commit.sh <build>/commit_msg.txt "<agentic-tool>" "<model-name>"
-```
-
-The script runs `git add -A`, `pre-commit run`, `git commit --trailer "Assisted-by: <agentic-tool> (<model-name>)"`, and `rm <build>/commit_msg.txt`. Pass
-`--no-verify` as an extra argument only if pre-commit is already known to
-pass.
-
-The commit message format for `build/commit_msg.txt`:
-
-```
-<Imperative-mood subject, no tags>
-
-<Body summarizes changes>
-
-Prompt: <verbatim user prompt plain text, wrapped in quotes, no metadata or
-attachments>
-```
-
-**Common failure modes:**
-- Treating follow-up instructions within one feature as "incomplete" and deferring the commit indefinitely. Each self-contained feature or refactor warrants its own commit even if the user continues asking questions afterward.
-- Skipping the test-file check because the change "only" added a method to an existing class rather than creating a new one. Always check.
+Prohibitions:
+- Never submit a pull request without `draft=True`.
+- Never mark a pull request as ready.
+- Never mark a review comment as resolved. Instead, add a comment linking and/or describing the implemented resolution.
+- Never rebase or force-push a pull request branch that a user marked as ready. Instead, merge or rebase local changes.
 
 ## File Organization
+
+See `@README.md#Directory structure`
+
+### Libraries
 
 - `corecel/`: GPU abstractions, data structures, utilities
 - `geocel/`: Geometry interfaces (ORANGE, VecGeom, Geant4)
 - `orange/`: Native Celeritas geometry engine
 - `celeritas/`: Physics (EM processes, particles, materials)
 - `accel/`: Geant4 integration layer
+- `larceler,ddceler`: special plugin integrations (possibly disabled)
 
-## Build & Test
+Libraries depend strictly downward:
+`corecel` → `geocel` → `orange` → `celeritas` → `accel`.
+Optional-dependency code is compiled into separate targets (e.g.
+`src/celeritas/ext/` → `celeritas_geant4`) and guarded by
+`CELERITAS_USE_<Pkg>` macros from the generated `corecel/Config.hh`.
 
-Most code relies on external user-installed packages (Geant4), so prefer to use a local environment's build directory. To build a minimal version from scratch:
-```bash
-cmake -B build -G Ninja && cd build && ninja && ctest
-```
-
-Object files and tests may have different paths and test names than you expect (`src/celeritas/ext/GeantImporter.cc` → `src/celeritas/CMakeFiles/celeritas_geant4.dir/ext/GeantImporter.cc.o` and `celeritas/ext/GeantImporter.test.cc` → `test/celeritas/ext_GeantImporter`), and some test executables are run as distinct CTest tests due to environment variables and side effects (`ctest --show-only | grep GeantImporter` → `Test #211: celeritas/ext/GeantImporter:DuneCryostat.*`).
+Includes for library and test code are relative to the library and test directories.
+(Library code uses `-I{source}/src -I{build}/include`, and test code also uses `-I{source}/test`).
+Object files and binaries may have different paths and names than their source tree locations.
 
 ## Documentation
 
-- Add Doxygen documentation to **definitions**, not declarations, when adding code. Prefer doxygen-style markup `\c`, `<code>` to Markdown in such blocks.
+- Add Doxygen documentation to *definitions*, never on *declarations*. Prefer Doxygen-style markup `\c`, `<code>` to Markdown in such blocks.
 - Document equations and algorithmic descriptions, as applicable, in the class definition's docs, as those are often rendered in the user manual. All `operator()` behavior goes in the class definition's docs.
-- Always add `\sa {file}.test.cc` underneath `\file {file}.hh` to locate tests that break the `src/{path}.hh`→`test/{path}.test.cc` rule
-- Use **only** ASCII characters in CMake/C++/CUDA/shell files
+- Always add `\sa {testpath}.test.cc` underneath `\file {path}.hh` to locate tests that break the `src/{path}.hh`→`test/{path}.test.cc` rule.
+- Use **only** ASCII characters in CMake/C++/CUDA/shell files.
 
 ## Architecture
-Celeritas sets up problems on CPU and executes on GPU *or* CPU with the same code. The `CELER_FUNCTION` macro is `__host__ __device__` when CUDA/HIP is active and decorates runtime functions.
 
-### Params/States Pattern
-Celeritas separates immutable setup from mutable runtime data:
-- **Params**: Shared problem data (physics tables, geometry) - build once
-- **States**: Per-track mutable data (particle states, RNG) - one per track slot
-- **Ownership**: `value` (owns), `reference` (mutable), `const_reference` (immutable)
-- **MemSpace**: `host` (CPU) or `device` (GPU)
-
-Data flow: Build params on host → copy to device → access via Views
-
-```cpp
-// Params: immutable setup data
-struct MyParamsData { Collection<Material> materials; /* ... */ };
-
-// View: lightweight accessor for device code
-class MyView {
-    MyParamsData<const_reference, MemSpace::native> const& data_;
-public:
-    CELER_FUNCTION Material const& get(MaterialId id) const;
-};
-```
-Data structs must have `operator bool` to check construction/assignment.
-
-### Action/Executor/Interactor
-The stepping loop uses three layers:
-
-1. **Action** (StepActionInterface): Defines when to run, launches kernels
-2. **Executor**: Filters tracks, handles track-level logic
-3. **Interactor**: Pure physics functor (MaterialView → Interaction)
-
-```cpp
-// In Model::step()
-auto execute = make_action_track_executor(
-    params.ptr<MemSpace::native>(), state.ptr(), this->action_id(),
-    InteractionApplier{MyModelExecutor{this->host_ref()}});
-launch_action(*this, params, state, execute);
-```
-
-See `src/celeritas/em/model/KleinNishinaModel.{cc,cu}`
-
-### Inserters for Building Params
-Use inserter classes to populate Collections with deduplication:
-```cpp
-class XsGridInserter {
-  public:
-    GridId operator()(inp::XsGrid const& grid);
-  private:
-    DedupeCollectionBuilder<real_type> reals_;
-    CollectionBuilder<XsGridRecord> grids_;
-};
-```
-
-### Collection Ranges & Maps
-- `ItemRange<T>`: Contiguous slice [begin, end)
-- `ItemMap<K, V>`: Offset-based mapping (not hash map)
-
-```cpp
-struct MyParamsData {
-    Collection<Material> materials;
-    Collection<Element> elements;        // Backend storage
-    // Material stores ItemRange<Element> into elements collection
-};
-```
-
-State collections need `resize(size)` operators for track slots.
+Celeritas sets up problems on CPU and executes on GPU *or* CPU with the same code. Most testing is CPU-only. The `CELER_FUNCTION` macro is `__host__ __device__` when CUDA/HIP is active and decorates runtime functions.
 
 ## Code Conventions
 
-### Naming
+Full rules: `@doc/development/style.rst` and `@doc/development/coding.rst`
 
 | Concept | Convention | Example |
 |---------|-----------|--------|
 | Classes/structs | `CapWords` | `PhysicsTrackView` |
 | Functions/variables | `snake_case` | `calc_energy` |
 | Private members | trailing underscore | `data_` |
-| Type-safe IDs | `FooId` | `MaterialId` |
-| Input classes | match what they construct | `inp::Material` → `Material` |
+| Type-safe indices (`OpaqueId`) | `FooId` | `MaterialId` |
 
 ### File Extensions
 
@@ -167,53 +99,13 @@ State collections need `resize(size)` operators for track slots.
 | `.cu` | CUDA kernel launches only (HIP-compatible via macros) |
 | `.test.cc` | Unit tests, mirroring `src/` under `test/` |
 
-### Assertions
+### Style
 
-| Macro | When to use |
-|-------|------------|
-| `CELER_EXPECT` | Preconditions at function entry |
-| `CELER_ASSERT` | Internal invariants (debug only) |
-| `CELER_ENSURE` | Postconditions at function exit |
-| `CELER_VALIDATE` | User input validation (always active) |
-
-### Literal UDLs
-
-- In public headers, function/block-scope `using namespace celeritas::literals;` is allowed. Never introduce namespace-scope `using namespace` there.
-
-### Type-Safe Indices & Collections
-
-| Type | Purpose |
-|------|--------|
-| `OpaqueId<T>` | Type-safe index — never use raw integers for indices |
-| `Collection<T>` | GPU-compatible array with ownership semantics |
-| `Span<T>` | Non-owning array view |
-| `Array<T, N>` | Fixed-size stack array |
-
-```cpp
-using FooId = OpaqueId<Foo>;
-Collection<Foo, Ownership::value, MemSpace::host> foos;           // Owns data
-Collection<Foo, Ownership::const_reference, MemSpace::device> device_foos;  // View
-```
-
-## Common Patterns
-
-### Creating New Classes
-1. Separate data from behavior: `FooData`, `FooParams`, `FooView`
-2. Define any nontrivial member function out-of-line, decorating the function *declaration* with `inline`
-3. Write unit tests in `test/` (namespace `celeritas::A::test` for `celeritas::A::Foo`)
-4. Ensure consistency across the stack:
-   - **Input**: `inp::Foo` constructs the data
-   - **Data**: Members, `operator bool()`, `operator=`, `resize` (for states)
-   - **View**: Lightweight accessor with `CELER_FUNCTION` methods
-   - **Executor/Interactor**: Physics implementation
-
-## Common Pitfalls
-
-| Don't | Do instead |
-|-------|-----------|
-| Copy-paste code across call sites | Extract to helper function (anonymous namespace for file-local, utility header for reusable) |
-| Leave repeated patterns unrefactored | Refactor before extending: extract the common pattern first |
-| Write functions over ~100 lines | Break into focused helper functions with descriptive names |
-| Use raw integers for public indices | Use `OpaqueId<T>` |
-| Omit `CELER_FUNCTION` from View member functions | Always decorate functions that can be called on device |
-| Edit files via terminal commands or Python scripts | Use agentic tools; the terminal is for building and testing only |
+- Avoid writing long functions (over ~50 lines): break into focused helper
+  functions/classes with descriptive names.
+- Avoid repeating long blocks of common code across files: refactor to a common
+  detail pattern (see `@src/AGENTS.md`).
+- Always call member functions via `this->`.
+- Write `template<class T>`, not `<typename T>`.
+- Mark classes `final` where possible; use exactly one of `final`/`override`.
+- Prefer enums over `bool` parameters; avoid top-level `const` on by-value params.

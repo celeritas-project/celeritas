@@ -38,9 +38,9 @@ namespace inp
 struct StateCapacity
 {
     //! Maximum number of primaries that can be buffered before stepping
-    size_type primaries{};
+    std::optional<size_type> primaries{};
     //! Maximum number of track slots to be simultaneously stepped
-    size_type tracks{};
+    std::optional<size_type> tracks{};
 };
 
 //---------------------------------------------------------------------------//
@@ -53,42 +53,41 @@ struct StateCapacity
  * increases, but it also means higher memory usage because of the larger
  * number of full states. More \c initializers are necessary for more (and
  * higher-energy) tracks when lots of particles are in flight and producing new
- * child particles. More \c secondaries may be necessary if physical processes
- * that produce many daughters (e.g., atomic relaxation or Bertini cascade) are
- * active. The number of \c events in flight primarily increases the number of
- * active tracks, possible initializers, and produced secondaries (NOTE: see
- * [#1233](https://github.com/celeritas-project/celeritas/issues/1233) ).
+ * child particles; this is the initial size of the buffer, which grows as
+ * needed during transport. More \c secondaries may be necessary if physical
+ * processes that produce many daughters (e.g., atomic relaxation or Bertini
+ * cascade) are active. The number of \c events in flight primarily increases
+ * the number of active tracks, possible initializers, and produced secondaries
  * Finally, the number of \c primaries is the maximum number of pending tracks
  * from an external application before running a kernel to construct \c
- * initializers and execute the stpeping loop.
+ * initializers and execute the stepping loop.
  *
  * \note The \c primaries was previously named \c auto_flush .
  * \note Previously, \c SetupOptions and \c celer-g4 treated these quantities
  * as "per stream" whereas \c celer-sim used "per process".
  *
  * Defaults:
- * - \c secondaries: twice the number of track slots
+ * - \c tracks: 2^20 on GPU, 2^12 on CPU
+ * - \c primaries: equal to the number of track slots
+ * - \c initializers: 8 times the number of track slots
+ * - \c secondaries: 2 times the number of track slots
  * - \c events: single event runs at a time
  */
 struct CoreStateCapacity : StateCapacity
 {
-    //! Maximum number of queued primaries+secondaries
-    size_type initializers{};
+    //! Default values
+    static constexpr size_type cpu_tracks = 4096;
+    static constexpr size_type gpu_tracks = 1048576;
+    static constexpr size_type primaries_per_track = 1;
+    static constexpr size_type initializers_per_track = 8;
+    static constexpr size_type secondaries_per_track = 2;
+
+    //! Initial number of queued primaries+secondaries (grows as needed)
+    std::optional<size_type> initializers;
     //! Maximum number of secondaries created per step
     std::optional<size_type> secondaries;
-    //! Maximum number of simultaneous events (zero for one event at a time)
+    //! Maximum number of simultaneous events
     std::optional<size_type> events;
-
-    //! Return default values
-    static CoreStateCapacity from_default(bool use_device)
-    {
-        CoreStateCapacity result;
-        result.tracks = use_device ? 1048576 : 4096;
-        result.primaries = result.tracks;
-        result.initializers = 8 * result.tracks;
-        result.secondaries = 2 * result.tracks;
-        return result;
-    }
 };
 
 //---------------------------------------------------------------------------//
@@ -97,33 +96,36 @@ struct CoreStateCapacity : StateCapacity
  *
  * \note \c generators was previously named \c buffer_capacity. It is required
  * for the offload and direct generators but not the primary generator.
+ *
+ * Defaults:
+ * - \c tracks: 2^20 on GPU, 2^12 on CPU
+ * - \c primaries: 128 times the number of track slots
+ * - \c generators: 2 times the number of track slots
  */
 struct OpticalStateCapacity : StateCapacity
 {
-    //! Maximum number of queued photon-generating steps
-    size_type generators{};
+    //! Default values
+    static constexpr size_type cpu_tracks = 4096;
+    static constexpr size_type gpu_tracks = 1048576;
+    static constexpr size_type primaries_per_track = 128;
+    static constexpr size_type generators_per_track = 2;
 
-    //! Return default values
-    static OpticalStateCapacity from_default(bool use_device)
-    {
-        OpticalStateCapacity result;
-        result.tracks = use_device ? 1048576 : 4096;
-        result.primaries = 128 * result.tracks;
-        result.generators = 2 * result.tracks;
-        return result;
-    }
+    //! Initial number of queued photon-generating steps (grows as needed)
+    std::optional<size_type> generators{};
 };
 
 //---------------------------------------------------------------------------//
 /*!
  * When using GPU, change execution options that make it easier to debug.
  *
- * Defaults:
- * - \c sync_stream: \c false unless \c timers.diagnostics.action is \c true.
+ * Synchronizing the stream after every action (core and in-core optical
+ * offload) makes device errors appear at the action that caused them. This is
+ * independent of action timers (\c inp::Timers::action ), which do not
+ * synchronize immediately.
  */
 struct DeviceDebug
 {
-    //! Synchronize the stream after every kernel launch
+    //! Synchronize the stream after every action
     bool sync_stream{false};
 };
 
@@ -135,6 +137,7 @@ struct DeviceDebug
  * - \c device_debug: absent unless device is enabled
  * - \c optical_capacity: absent unless optical physics is enabled
  * - \c track_order: \c init_charge on GPU, \c none on CPU
+ * - \c warm_up: true on GPU, false on CPU
  */
 struct Control
 {
@@ -154,7 +157,7 @@ struct Control
     std::optional<DeviceDebug> device_debug;
 
     //! Perform a no-op step at the beginning to improve timing measurements
-    bool warm_up{false};
+    std::optional<bool> warm_up{false};
 
     //! Random number generator seed
     unsigned int seed{};

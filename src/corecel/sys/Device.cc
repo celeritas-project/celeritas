@@ -30,7 +30,7 @@
 
 #if CELERITAS_USE_CUDA
 #    define CELER_DEVICE_SUPPORTS_MEMPOOL 1
-#elif CELERITAS_USE_HIP       \
+#elif CELERITAS_USE_HIP \
     && (HIP_VERSION_MAJOR > 5 \
         || (HIP_VERSION_MAJOR == 5 && HIP_VERSION_MINOR >= 2))
 #    define CELER_DEVICE_SUPPORTS_MEMPOOL 1
@@ -294,6 +294,8 @@ StreamId::size_type Device::num_streams() const
 //---------------------------------------------------------------------------//
 /*!
  * Allocate the given number of streams.
+ *
+ * Each stream ID gets a kernel execution stream and a paired memcpy stream.
  */
 void Device::create_streams(unsigned int num_streams) const
 {
@@ -301,10 +303,11 @@ void Device::create_streams(unsigned int num_streams) const
     CELER_EXPECT(num_streams > 0);
 
     // TODO: const correctness for Device is weird
-    auto& streams = const_cast<Device*>(this)->streams_;
+    auto* self = const_cast<Device*>(this);
 
     CELER_LOG(info) << "Creating " << num_streams << " device streams";
-    streams.resize(num_streams);
+    self->streams_.resize(num_streams);
+    self->memcpy_streams_.resize(num_streams);
 }
 
 //---------------------------------------------------------------------------//
@@ -328,8 +331,9 @@ void Device::destroy_streams() const
     {
         CELER_LOG(debug) << "Destroying streams";
     }
-    auto& streams = const_cast<Device*>(this)->streams_;
-    streams.clear();
+    auto* self = const_cast<Device*>(this);
+    self->memcpy_streams_.clear();
+    self->streams_.clear();
 }
 
 //---------------------------------------------------------------------------//
@@ -369,19 +373,19 @@ void activate_device(Device&& device)
     // Check capability version against cmake variable; rough but better than
     // nothing! CMake format: "native" or "70-real 72-virtual" or "35;50;72" or
     // for HIP, "gfx90a"
-    std::string_view const arch{celeritas::cmake::gpu_architectures};
+    std::string_view const arch{celeritas::config::gpu_architectures};
     if (arch != "native"
         && arch.find(std::to_string(device.capability())) == std::string::npos)
     {
         constexpr auto gpu_str = CELERITAS_USE_CUDA  ? "CUDA"
                                  : CELERITAS_USE_HIP ? "HIP"
                                                      : "";
-        CELER_LOG(warning)
-            << "Device '" << device.name() << "' has " << gpu_str
-            << " compute capability of " << device.capability()
-            << ", but Celeritas was compiled with CMAKE_" << gpu_str
-            << "_ARCHITECTURES=\"" << arch
-            << "\": code may mysteriously die at runtime";
+        CELER_LOG(warning) << "Device '" << device.name() << "' has "
+                           << gpu_str << " compute capability of "
+                           << device.capability()
+                           << ", but Celeritas was compiled with CMAKE_"
+                           << gpu_str << "_ARCHITECTURES=\"" << arch
+                           << "\": code may mysteriously die at runtime";
     }
 
     CELER_LOG(debug) << "Initializing '" << device.name() << "', ID "

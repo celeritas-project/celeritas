@@ -8,10 +8,16 @@
 
 #include <atomic>
 #include <functional>
+#include <limits>
 #include <map>
 #include <mutex>
 #include <regex>
 #include <string_view>
+#include <G4Electron.hh>
+#include <G4Gamma.hh>
+#include <G4MuonMinus.hh>
+#include <G4MuonPlus.hh>
+#include <G4Positron.hh>
 #include <G4RunManager.hh>
 #include <G4Threading.hh>
 #include <G4UImanager.hh>
@@ -28,12 +34,14 @@
 #include "celeritas/ext/GeantParticleView.hh"
 #include "celeritas/g4/StateDependent.hh"
 #include "celeritas/g4/Threading.hh"
+#include "celeritas/global/CoreParams.hh"
 #include "celeritas/global/CoreState.hh"
 #include "celeritas/inp/Events.hh"
 #include "celeritas/optical/CoreState.hh"
 #include "celeritas/optical/DetectorData.hh"
 #include "celeritas/optical/OpticalCollector.hh"
 #include "celeritas/phys/PDGNumber.hh"
+#include "celeritas/phys/PhysicsParams.hh"
 #include "accel/LocalTransporter.hh"
 #include "accel/SetupOptions.hh"
 #include "accel/SharedParams.hh"
@@ -92,7 +100,6 @@ class CounterTrackingAction final : public G4UserTrackingAction
     std::size_t num_electrons_{};
     std::size_t num_positrons_{};
 };
-
 }  // namespace
 
 //---------------------------------------------------------------------------//
@@ -104,9 +111,10 @@ class CounterTrackingAction final : public G4UserTrackingAction
  * The tracking manager will:
  * - Add a physics constructor that sets up tracking managers for the supported
  *   particles
- * - Set up Celeritas shared data at BeginOfRunAction on the main thread
- * - Set up Celeritas local data at BeginOfRunAction on the worker thread
- * - Clean up on EndOfRunAction
+ * - Set up Celeritas shared data on the main thread and local data on the
+ *   worker threads via automatic Geant4 state hooks: no explicit
+ *   BeginOfRunAction/EndOfRunAction calls are needed
+ * - Clean up local data at end of run and shared data at end of program
  */
 class TMITestBase : virtual public IntegrationTestBase
 {
@@ -121,17 +129,17 @@ class TMITestBase : virtual public IntegrationTestBase
             new TrackingManagerConstructor(&TMI::Instance()));
         return physics;
     }
-    void BeginOfRunAction(G4Run const* run) override
+    void BeginOfRunAction(G4Run const*) override
     {
-        TMI::Instance().BeginOfRunAction(run);
+        // Auto hooks set up Celeritas: only run test-specified checks here
         if (check_during_run_)
         {
             check_during_run_();
         }
     }
-    void EndOfRunAction(G4Run const* run) override
+    void EndOfRunAction(G4Run const*) override
     {
-        TMI::Instance().EndOfRunAction(run);
+        // Auto hooks tear down Celeritas
     }
     void BeginOfEventAction(G4Event const*) override
     {
@@ -148,9 +156,49 @@ class TMITestBase : virtual public IntegrationTestBase
         }
     }
 
-    std::function<void()> check_during_run_;
+    //! Check wrapped RuntimeError caught by GeantExceptionHandler
+    void caught_g4_runtime_error(RuntimeError const& e) override
+    {
+        if (!check_runtime_errors_)
+        {
+            // Let the base class manage and fail on the caught error
+            return IntegrationTestBase::caught_g4_runtime_error(e);
+        }
+        CELER_EXPECT(std::string_view(e.details().which) == "Geant4"sv);
+
+        static std::recursive_mutex exc_mutex;
+        std::scoped_lock lock{exc_mutex};
+
+        static std::regex extract_error{R"(runtime error:\s*(.+?)(?:\n|$))"};
+        std::smatch match;
+        std::string what = e.what();
+        if (std::regex_search(what, match, extract_error))
+        {
+            CELER_ASSERT(match.size() > 1);
+            exceptions_.push_back(match[1].str());
+        }
+        else
+        {
+            exceptions_.push_back(std::move(what));
+        }
+    }
+
+    void TearDown() override
+    {
+        if (!exceptions_.empty())
+        {
+            FAIL() << exceptions_.size()
+                   << " runtime errors were caught but not checked";
+        }
+    }
+
+    //! Append caught exceptions in this local test rather than failing
+    bool check_runtime_errors_{false};
+    //! Exceptions that were caught by this test suite's error handler
+    std::vector<std::string> exceptions_;
 
     std::mutex mutex_;
+    std::function<void()> check_during_run_;
     std::map<StreamId, int> num_local_events_;
 };
 
@@ -185,53 +233,11 @@ class LarSphere : public LarSphereIntegrationMixin, public TMITestBase
 
         // Check the weight is consistent with our modification at
         // begin-of-event
-        auto event_id = G4EventManager::GetEventManager()
-                            ->GetConstCurrentEvent()
-                            ->GetEventID();
+        auto event_id
+            = G4EventManager::GetEventManager()->GetConstCurrentEvent()->GetEventID();
         EXPECT_DOUBLE_EQ((event_id == 1 ? 10.0 : 1.0),
                          step->GetTrack()->GetWeight());
     }
-
-    //! Check wrapped RuntimeError caught by GeantExceptionHandler
-    void caught_g4_runtime_error(RuntimeError const& e) override
-    {
-        if (!check_runtime_errors_)
-        {
-            // Let the base class manage and fail on the caught error
-            return TMITestBase::caught_g4_runtime_error(e);
-        }
-        CELER_EXPECT(std::string_view(e.details().which) == "Geant4"sv);
-
-        static std::recursive_mutex exc_mutex;
-        std::lock_guard scoped_lock{exc_mutex};
-
-        static std::regex extract_error{R"(runtime error:\s*(.+?)(?:\n|$))"};
-        std::smatch match;
-        std::string what = e.what();
-        if (std::regex_search(what, match, extract_error))
-        {
-            CELER_ASSERT(match.size() > 1);
-            exceptions_.push_back(match[1].str());
-        }
-        else
-        {
-            exceptions_.push_back(std::move(what));
-        }
-    }
-
-    void TearDown() override
-    {
-        if (!exceptions_.empty())
-        {
-            FAIL() << exceptions_.size()
-                   << " runtime errors were caught but not checked";
-        }
-    }
-
-    //! Append caught exceptions in this local test rather than failing
-    bool check_runtime_errors_{false};
-    //! Exceptions that were caught by this test suite's error handler
-    std::vector<std::string> exceptions_;
 };
 
 /*!
@@ -275,15 +281,16 @@ TEST_F(LarSphere, state_dep)
     static std::map<StreamId, std::vector<std::string>> stream_state
         = {{StreamId{0}, {}}};
     // Record a change for the local stream ID
-    static auto record_state_change = [](StreamId sid, GeantStateChange change) {
-        if (change != GeantStateChange::unknown)
-        {
-            static std::mutex mu;
-            std::scoped_lock lock{mu};
-            stream_state[sid].emplace_back(to_cstring(change));
-        }
-        CELER_LOG_LOCAL(debug) << sid << ": " << change;
-    };
+    static auto record_state_change
+        = [](StreamId sid, GeantStateChange change) {
+              if (change != GeantStateChange::unknown)
+              {
+                  static std::mutex mu;
+                  std::scoped_lock lock{mu};
+                  stream_state[sid].emplace_back(to_cstring(change));
+              }
+              CELER_LOG_LOCAL(debug) << sid << ": " << change;
+          };
     // Record a testing event for all stream IDs from the test harness
     static auto record_test_event = [](std::string const& s) {
         for (auto& kv : stream_state)
@@ -292,17 +299,16 @@ TEST_F(LarSphere, state_dep)
         }
     };
 
-    // Set a callback that constructs the state dependent on every thread:
-    // we should probably do this as part of the tracking manager.
+    // Set a callback that constructs a raw state-dependent observer on every
+    // thread, mirroring the legacy tracking-manager construction path.
     this->set_build_cb([](StreamId s) {
         // Create the state dependent on the local threads
         // NOTE that Geant4 state manager base class "registers" this pointer
-        // and will deallocate it if it's not deregistered first (which the SD
-        // does via Notify but which may not always work).
-        // To provide safety against double-deletion due to this weird
-        // semantic, we DELIBERATELY leak the pointer. ALSO note that this
-        // thread_local declaration *must* be seen by each thread before it is
-        // used by that thread.
+        // and will deallocate it if it's not deregistered first.
+        // StateDependent deregisters itself on terminal Notify, but this raw
+        // observer is deliberately leaked because deleting it from inside its
+        // callback is unsafe. Also note that this thread_local declaration
+        // *must* be seen by each thread before it is used by that thread.
         static thread_local StateDependent* state_dep{
             new StateDependent{record_state_change}};
 
@@ -459,13 +465,22 @@ TEST_F(LarSphere, no_set_options)
 
     CELER_LOG(status) << "Run initialization";
     rm.Initialize();
-    EXPECT_EQ(0, exceptions_.size());
-    CELER_LOG(status) << "Run two events";
-    rm.BeamOn(2);
 
     std::vector<std::string> expected_exceptions = {
         "SetOptions or UI entries were not completely set before BeginRun",
     };
+    if (G4Threading::IsMultithreadedApplication())
+    {
+        EXPECT_VEC_EQ(expected_exceptions, exceptions_);
+    }
+    else
+    {
+        EXPECT_EQ(0, exceptions_.size());
+    }
+
+    CELER_LOG(status) << "Run two events";
+    rm.BeamOn(2);
+
     if (!G4Threading::IsMultithreadedApplication())
     {
         // Geant4 still starts the first local event if an error happens during
@@ -475,6 +490,161 @@ TEST_F(LarSphere, no_set_options)
     }
     EXPECT_VEC_EQ(expected_exceptions, exceptions_);
     exceptions_.clear();
+}
+
+//---------------------------------------------------------------------------//
+// AUTO HOOKS
+//---------------------------------------------------------------------------//
+/*!
+ * Verify that StateDependent auto hooks drive init/finalize without
+ * explicit BeginOfRunAction/EndOfRunAction calls.
+ */
+class TMIAutoHooks : public LarSphereIntegrationMixin, public TMITestBase
+{
+};
+
+TEST_F(TMIAutoHooks, run)
+{
+    auto& singleton = detail::IntegrationSingleton::instance();
+    auto& rm = this->run_manager();
+
+    EXPECT_TRUE(singleton.auto_hooks_active());
+    EXPECT_FALSE(singleton.shared_params());
+
+    std::mutex verified_streams_mutex;
+    std::vector<StreamId> verified_streams;
+    singleton.set_verify_callback(
+        [&verified_streams_mutex, &verified_streams](StreamId sid) {
+            std::lock_guard<std::mutex> scoped_lock{verified_streams_mutex};
+            verified_streams.push_back(sid);
+        });
+
+    TMI::Instance().SetOptions(this->make_setup_options());
+
+    rm.Initialize();
+    if (G4Threading::IsMultithreadedApplication())
+    {
+        // The MT manager/global lifecycle hook initializes shared params
+        // during run-manager initialization.
+        EXPECT_TRUE(singleton.shared_params());
+    }
+    else
+    {
+        // Serial state hooks initialize at BeamOn.
+        EXPECT_FALSE(singleton.shared_params());
+    }
+
+    std::map<StreamId, int> init_stream_counts;
+    for (StreamId sid : verified_streams)
+    {
+        ++init_stream_counts[sid];
+    }
+
+    constexpr int num_runs{2};
+    for (int i = 0; i != num_runs; ++i)
+    {
+        rm.BeamOn(1);
+    }
+
+    if (G4Threading::IsMultithreadedApplication())
+    {
+        std::map<StreamId, int> stream_counts;
+        for (StreamId sid : verified_streams)
+        {
+            ++stream_counts[sid];
+        }
+
+        bool found_local = false;
+        for (auto&& [sid, count] : stream_counts)
+        {
+            found_local = found_local || static_cast<bool>(sid);
+            auto init_count = init_stream_counts[sid];
+            EXPECT_LE(init_count, 1);
+            EXPECT_EQ(num_runs + init_count, count) << "unexpected local "
+                                                       "setup count";
+        }
+        EXPECT_TRUE(found_local);
+    }
+    else
+    {
+        static StreamId const expected_streams[] = {StreamId{0}, StreamId{0}};
+        EXPECT_VEC_EQ(expected_streams, verified_streams);
+    }
+}
+
+//---------------------------------------------------------------------------//
+// LEGACY MANUAL HOOKS
+//---------------------------------------------------------------------------//
+/*!
+ * Call the legacy manual begin/end-of-run hooks from user run actions.
+ *
+ * Auto hooks drive Celeritas setup and teardown, so the manual calls should
+ * be harmless no-ops that emit a one-time warning advising their removal.
+ */
+class LegacyTMIHooks : public LarSphereIntegrationMixin, public TMITestBase
+{
+  protected:
+    void BeginOfRunAction(G4Run const* run) override
+    {
+        TMI::Instance().BeginOfRunAction(run);
+    }
+    void EndOfRunAction(G4Run const* run) override
+    {
+        TMI::Instance().EndOfRunAction(run);
+    }
+};
+
+TEST_F(LegacyTMIHooks, run)
+{
+    auto& rm = this->run_manager();
+    TMI::Instance().SetOptions(this->make_setup_options());
+
+    CELER_LOG(status) << "Run initialization";
+    rm.Initialize();
+
+    CELER_LOG(status) << "Beam on (first run)";
+    if (!G4Threading::IsMultithreadedApplication())
+    {
+        // Check the one-time warning advising removal of the manual calls.
+        // Capture logs only in serial mode: ScopedLogStorer is not thread
+        // safe, and in MT mode worker threads write to the world logger
+        // concurrently.
+        ScopedLogStorer scoped_log{&celeritas::world_logger()};
+        rm.BeamOn(2);
+
+        auto has_msg = [](std::string const& msg) {
+            static auto expected_msg
+                = R"(remove manual Celeritas BeginOfRunAction and EndOfRunAction)";
+            return msg.find(expected_msg) != std::string::npos;
+        };
+        auto const& messages = scoped_log.messages();
+        auto it = std::find_if(messages.begin(), messages.end(), has_msg);
+        EXPECT_TRUE(it != messages.end())
+            << "Expected auto-hooks warning not found in logs:\n"
+            << scoped_log;
+    }
+    else
+    {
+        // In MT mode just check that the manual calls don't break the run;
+        // the warning is checked against the captured log output
+        rm.BeamOn(2);
+    }
+
+    if (this->HasFatalFailure())
+    {
+        GTEST_SKIP() << "Skipping remaining tests since we've already failed";
+    }
+
+    CELER_LOG(status) << "Beam on (second run)";
+    rm.BeamOn(1);
+
+    // Check number of events
+    int total_events{0};
+    for (auto&& [sid, count] : num_local_events_)
+    {
+        total_events += count;
+    }
+    EXPECT_EQ(3, total_events);
 }
 
 //---------------------------------------------------------------------------//
@@ -514,8 +684,7 @@ class LarSphereOptical : public LarSphere
         {
             // Store the raw pointer in the tracking_ vector using a static
             // mutex
-            static std::mutex mutex;
-            std::lock_guard<std::mutex> lock(mutex);
+            std::scoped_lock lock{mutex_};
             tracking_.push_back(result.get());
         }
         return result;
@@ -524,6 +693,8 @@ class LarSphereOptical : public LarSphere
   private:
     std::vector<CounterTrackingAction*> tracking_;
     std::vector<real_type> detector_x_positions_;
+    std::vector<real_type> step_lengths_;
+    std::mutex mutex_;
 };
 
 //---------------------------------------------------------------------------//
@@ -544,9 +715,14 @@ auto LarSphereOptical::make_setup_options() -> SetupOptions
     // Optical detector hit callback
     result.optical->detectors.callback
         = [this](Span<optical::DetectorHit const> hits) {
+              std::scoped_lock lock{mutex_};
+              detector_x_positions_.reserve(
+                  detector_x_positions_.size() + hits.size());
+              step_lengths_.reserve(step_lengths_.size() + hits.size());
               for (auto const& hit : hits)
               {
                   detector_x_positions_.push_back(hit.position[0]);
+                  step_lengths_.push_back(hit.path_length);
               }
           };
     return result;
@@ -589,11 +765,12 @@ void LarSphereOptical::EndOfRunAction(G4Run const* run)
             EXPECT_GT(accum_stats.step_iters, 0);
             EXPECT_GT(accum_stats.flushes, 0);
             EXPECT_GT(detector_x_positions_.size(), 0);
+            EXPECT_GT(step_lengths_.size(), 0);
             auto& aux_state = local_transporter.GetState().aux();
-            auto counts = optical_collector->buffer_counts(aux_state);
+            auto counts = optical_collector->sync_buffer_counts(aux_state);
             EXPECT_EQ(0, counts.buffer_size);  //!< Pending generators
             EXPECT_EQ(0, counts.num_pending);  //!< Photons pending generation
-            EXPECT_EQ(0, counts.num_generated);  //!< Photons generated
+            EXPECT_GT(counts.num_generated, 0);  //!< Photons generated
         }
     }
     if (G4Threading::IsMasterThread())
@@ -656,8 +833,7 @@ class OpNoviceOptical : public OpNoviceIntegrationMixin, public TMITestBase
         {
             // Store the raw pointer in the tracking_ vector using a static
             // mutex
-            static std::mutex mutex;
-            std::lock_guard<std::mutex> lock(mutex);
+            std::scoped_lock lock{mutex_};
             tracking_.push_back(result.get());
         }
         return result;
@@ -705,10 +881,10 @@ void OpNoviceOptical::EndOfRunAction(G4Run const* run)
             EXPECT_GT(accum_stats.flushes, 0);
 
             auto& aux_state = local_transporter.GetState().aux();
-            auto counts = optical_collector->buffer_counts(aux_state);
+            auto counts = optical_collector->sync_buffer_counts(aux_state);
             EXPECT_EQ(0, counts.buffer_size);  //!< Pending generators
             EXPECT_EQ(0, counts.num_pending);  //!< Photons pending generation
-            EXPECT_EQ(0, counts.num_generated);  //!< Photons generated
+            EXPECT_GT(counts.num_generated, 0);  //!< Photons generated
         }
     }
     if (G4Threading::IsMasterThread())
@@ -862,10 +1038,10 @@ void OpticalSurfaces::EndOfRunAction(G4Run const* run)
             }
 
             auto& aux_state = local_transporter.GetState().aux();
-            auto counts = optical_collector->buffer_counts(aux_state);
+            auto counts = optical_collector->sync_buffer_counts(aux_state);
             EXPECT_EQ(0, counts.buffer_size);  //!< Pending generators
             EXPECT_EQ(0, counts.num_pending);  //!< Photons pending generation
-            EXPECT_EQ(0, counts.num_generated);  //!< Photons generated
+            EXPECT_GT(counts.num_generated, 0);  //!< Photons generated
         }
     }
 
@@ -915,6 +1091,110 @@ TEST_F(TestEm3, run)
     rm.BeamOn(2);
 }
 
+/*!
+ * Check cleanup after a fatal error during transport.
+ */
+TEST_F(TestEm3, max_step_iters_error)
+{
+    auto& rm = this->run_manager();
+
+    auto opts = this->make_setup_options();
+    opts.max_step_iters = 1;
+    opts.auto_flush = 1;
+    TMI::Instance().SetOptions(std::move(opts));
+
+    check_runtime_errors_ = true;
+
+    rm.Initialize();
+    ASSERT_FALSE(this->HasFatalFailure());
+    rm.BeamOn(1);
+
+    static char const* const expected_exceptions[] = {
+        "number of step iterations exceeded the allowed maximum (1)",
+    };
+    EXPECT_VEC_EQ(expected_exceptions, exceptions_);
+    exceptions_.clear();
+}
+
+//---------------------------------------------------------------------------//
+// TESTEM3 MUON DECAY
+//---------------------------------------------------------------------------//
+/*!
+ * Offload low-energy muons that stop and decay at rest.
+ */
+class TestEm3MuDecay : public TestEm3
+{
+    using Base = TestEm3;
+
+  protected:
+    PhysicsInput make_physics_input() const override
+    {
+        auto result = Base::make_physics_input();
+        result.muon.emplace();
+        return result;
+    }
+
+    UPPhysicsList make_physics_list() const override
+    {
+        // The tracking manager constructor reads the offloaded particles as
+        // soon as the physics list is given to the run manager, so the
+        // options must be set first
+        TMI::Instance().SetOptions(
+            const_cast<TestEm3MuDecay*>(this)->make_setup_options());
+        return Base::make_physics_list();
+    }
+
+    PrimaryInput make_primary_input() const override
+    {
+        auto result = Base::make_primary_input();
+        result.pdg = {pdg::mu_plus(), pdg::mu_minus()};
+        result.energy = inp::MonoenergeticDistribution{10};  // [MeV]
+        result.primaries_per_event = 2;
+        return result;
+    }
+
+    SetupOptions make_setup_options() override
+    {
+        auto result = Base::make_setup_options();
+        // Offload muons in addition to EM particles
+        result.offload_particles = SetupOptions::VecG4PD{
+            G4Electron::Definition(),
+            G4Positron::Definition(),
+            G4Gamma::Definition(),
+            G4MuonMinus::Definition(),
+            G4MuonPlus::Definition(),
+        };
+        return result;
+    }
+
+    void EndOfRunAction(G4Run const* run) override
+    {
+        auto& integration = detail::IntegrationSingleton::instance();
+        if (integration.mode() == OffloadMode::enabled)
+        {
+            // Problem setup built the decay process from the imported data
+            auto const& physics
+                = *integration.shared_params().Params()->physics();
+            EXPECT_TRUE(physics.decay_process());
+            EXPECT_EQ(1, physics.decay_channels().size());
+            ++num_checked_;
+        }
+        Base::EndOfRunAction(run);
+    }
+
+    int num_checked_{0};
+};
+
+TEST_F(TestEm3MuDecay, run)
+{
+    // Options are set when the physics list is constructed
+    auto& rm = this->run_manager();
+
+    rm.Initialize();
+    rm.BeamOn(2);
+    EXPECT_EQ(1, num_checked_);
+}
+
 //---------------------------------------------------------------------------//
 // WATERSPHERE
 //---------------------------------------------------------------------------//
@@ -931,39 +1211,41 @@ class WaterSphere : public WaterSphereIntegrationMixin, public TMITestBase
         EXPECT_GE(track_id, 0);
         EXPECT_GE(parent_id, 0);
 
-        auto atomic_max = [](std::atomic<int>& dst, int value) {
-            int current = dst.load(std::memory_order_relaxed);
-            while (current < value
-                   && !dst.compare_exchange_weak(current,
-                                                 value,
-                                                 std::memory_order_relaxed,
-                                                 std::memory_order_relaxed))
-            {
-            }
-        };
-
-        atomic_max(max_track_id_, track_id);
-        atomic_max(max_parent_id_, parent_id);
+        // Celeritas counts the IDs of the tracks it creates down from INT_MAX
+        // (see GeantTrackReconstruction::geant_track_id)
+        constexpr int min_celeritas_id = std::numeric_limits<int>::max() / 2;
+        if (track_id < min_celeritas_id)
+        {
+            // Geant4 numbers a parent before its secondaries
+            EXPECT_LT(parent_id, track_id);
+        }
+        else
+        {
+            // A track created by Celeritas descends from the offloaded track
+            // (Geant4 ID) or from a track Celeritas created before it
+            EXPECT_TRUE(parent_id < min_celeritas_id || parent_id > track_id)
+                << "track " << track_id << " has parent " << parent_id;
+            ++num_celeritas_hits_;
+        }
         ++num_hits_;
     }
 
-    //! Get and reset track, parent IDs
-    std::pair<int, int> exchange_max_ids()
+    //! Exchange counter of hits from tracks created by Celeritas
+    int exchange_celeritas_hit_count()
     {
-        return {max_track_id_.exchange(-1), max_parent_id_.exchange(-1)};
+        return num_celeritas_hits_.exchange(0);
     }
 
     //! Exchange hit counter
     int exchange_hit_count() { return num_hits_.exchange(0); }
 
   protected:
-    std::atomic<int> max_track_id_{-1};
-    std::atomic<int> max_parent_id_{-1};
     std::atomic<int> num_hits_{0};
+    std::atomic<int> num_celeritas_hits_{0};
 };
 
 /*!
- * Check that the test runs.
+ * Test that we can safely flush and restore primaries multiple times per event.
  */
 TEST_F(WaterSphere, run_small_flush)
 {
@@ -998,9 +1280,9 @@ TEST_F(WaterSphere, run_small_flush)
 
         auto num_hits = this->exchange_hit_count();
         EXPECT_GT(num_hits, 0);
-        auto&& [max_track, max_parent] = this->exchange_max_ids();
-        EXPECT_GE(max_parent, 0);
-        EXPECT_GT(max_track, max_parent);
+        auto num_celeritas_hits = this->exchange_celeritas_hit_count();
+        EXPECT_GT(num_celeritas_hits, 0);
+        EXPECT_LT(num_celeritas_hits, num_hits);
     }
 
     if (this->HasFatalFailure())
@@ -1012,9 +1294,48 @@ TEST_F(WaterSphere, run_small_flush)
     {
         auto num_hits = this->exchange_hit_count();
         EXPECT_GT(num_hits, 0);
-        auto&& [max_track, max_parent] = this->exchange_max_ids();
-        EXPECT_GE(max_parent, 0);
-        EXPECT_GT(max_track, max_parent);
+        auto num_celeritas_hits = this->exchange_celeritas_hit_count();
+        EXPECT_GT(num_celeritas_hits, 0);
+        EXPECT_LT(num_celeritas_hits, num_hits);
+    }
+}
+
+/*!
+ * Test that primary batches can exceed the initial initializer capacity.
+ */
+TEST_F(WaterSphere, run_small_initializers)
+{
+    auto& rm = this->run_manager();
+
+    TMI::Instance().SetOptions([this] {
+        auto opts = this->make_setup_options();
+        opts.initializer_capacity = 2;
+        return opts;
+    }());
+
+    CELER_LOG(status) << "Run initialization";
+    rm.Initialize();
+
+    ASSERT_FALSE(this->HasFatalFailure());
+
+    CELER_LOG(status) << "Beam on";
+    {
+        ScopedLogStorer scoped_log_{&self_logger(), LogLevel::info};
+        rm.BeamOn(1);
+
+        auto has_msg = [](std::string const& msg) {
+            return msg.find("Growing track initializer buffer from 2 ")
+                   != std::string::npos;
+        };
+        auto const& messages = scoped_log_.messages();
+        EXPECT_TRUE(std::any_of(messages.begin(), messages.end(), has_msg))
+            << "Expected message not found in logs:\n"
+            << scoped_log_;
+        auto num_hits = this->exchange_hit_count();
+        EXPECT_GT(num_hits, 0);
+        auto num_celeritas_hits = this->exchange_celeritas_hit_count();
+        EXPECT_GT(num_celeritas_hits, 0);
+        EXPECT_LT(num_celeritas_hits, num_hits);
     }
 }
 

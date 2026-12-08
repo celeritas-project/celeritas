@@ -8,10 +8,8 @@
 
 #include <cstddef>
 #include <vector>
-#include <VecGeom/base/BVH.h>
 #include <VecGeom/base/Config.h>
 #include <VecGeom/base/Cuda.h>
-#include <VecGeom/base/Version.h>
 #include <VecGeom/management/ABBoxManager.h>
 #include <VecGeom/management/BVHManager.h>
 #include <VecGeom/management/GeoManager.h>
@@ -21,8 +19,14 @@
 
 #include "corecel/Config.hh"
 #include "corecel/DeviceRuntimeApi.hh"
+
+#include "corecel/Assert.hh"
 #ifdef VECGEOM_ENABLE_CUDA
-#    include <VecGeom/management/CudaManager.h>
+#    if CELERITAS_VECGEOM_VERSION >= 0x020300
+#        include <VecGeom/management/DeviceManager.h>
+#    else
+#        include <VecGeom/management/CudaManager.h>
+#    endif
 #endif
 #ifdef VECGEOM_GDML
 #    include <VecGeom/gdml/Frontend.h>
@@ -58,7 +62,14 @@
 static_assert(std::is_same_v<celeritas::real_type, vecgeom::Precision>,
               "Celeritas and VecGeom real types do not match");
 
-using vecgeom::cxx::BVHManager;
+using vecgeom::BVHManager;
+#ifdef VECGEOM_ENABLE_CUDA
+#    if CELERITAS_VECGEOM_VERSION >= 0x020300
+using VgDeviceManager = vecgeom::DeviceManager;
+#    else
+using VgDeviceManager = vecgeom::cxx::CudaManager;
+#    endif
+#endif
 
 namespace celeritas
 {
@@ -72,14 +83,14 @@ namespace
 #ifdef VECGEOM_ENABLE_CUDA
 #    define VG_CUDA_CALL(CODE) CODE
 #else
-#    define VG_CUDA_CALL(CODE) CELER_UNREACHABLE
+#    define VG_CUDA_CALL(CODE) ::celeritas::unreachable()
 #endif
 
 //---------------------------------------------------------------------------//
 // HELPER TYPES
 //---------------------------------------------------------------------------//
 
-#if VECGEOM_VERSION >= 0x020000
+#if CELERITAS_VECGEOM_VERSION >= 0x020000
 using ABBoxManager_t = vecgeom::ABBoxManager<vecgeom::Precision>;
 #else
 using ABBoxManager_t = vecgeom::ABBoxManager;
@@ -223,12 +234,12 @@ std::vector<Label> make_physical_vol_labels(vecgeom::VPlacedVolume const& world)
 }
 
 //---------------------------------------------------------------------------//
-vecgeom::VPlacedVolume const&
-get_placed_volume(vecgeom::GeoManager const& geo, VgVolumeInstanceId ivi_id)
+vecgeom::VPlacedVolume const& get_placed_volume(vecgeom::GeoManager const& geo,
+                                                VgVolumeInstanceId ivi_id)
 {
     CELER_EXPECT(ivi_id);
 
-#if VECGEOM_VERSION >= 0x020000
+#if CELERITAS_VECGEOM_VERSION >= 0x020000
 #    define VG_GETPLACEDVOLUME GetPlacedVolume
 #else
 #    define VG_GETPLACEDVOLUME FindPlacedVolume
@@ -324,8 +335,8 @@ void check_navindex_device_pointers()
 /*!
  * Build by loading a GDML file.
  */
-std::shared_ptr<VecgeomParams>
-VecgeomParams::from_gdml(std::string const& filename)
+std::shared_ptr<VecgeomParams> VecgeomParams::from_gdml(
+    std::string const& filename)
 {
     if (CELERITAS_USE_GEANT4)
     {
@@ -348,12 +359,12 @@ VecgeomParams::from_gdml(std::string const& filename)
  * This mode is incompatible with having an existing run manager. It will clear
  * the geometry once complete.
  */
-std::shared_ptr<VecgeomParams>
-VecgeomParams::from_gdml_g4(std::string const& filename)
+std::shared_ptr<VecgeomParams> VecgeomParams::from_gdml_g4(
+    std::string const& filename)
 {
     CELER_VALIDATE(celeritas::global_geant_geo().expired(),
-                   << "cannot load Geant4 geometry into VecGeom from a "
-                      "file name: a global Geant4 geometry already exists");
+                   << "cannot load Geant4 geometry into VecGeom from a file "
+                      "name: a global Geant4 geometry already exists");
 
     // Load temporarily and convert
     return VecgeomParams::from_geant(GeantGeoParams::from_gdml(filename));
@@ -363,8 +374,8 @@ VecgeomParams::from_gdml_g4(std::string const& filename)
 /*!
  * Build by loading a GDML file using VecGeom's (buggy) in-house loader.
  */
-std::shared_ptr<VecgeomParams>
-VecgeomParams::from_gdml_vg(std::string const& filename)
+std::shared_ptr<VecgeomParams> VecgeomParams::from_gdml_vg(
+    std::string const& filename)
 {
     {
         ScopedProfiling profile_this{"vecgeom-vgdml-load"};
@@ -392,12 +403,12 @@ VecgeomParams::from_gdml_vg(std::string const& filename)
 /*!
  * Build from a Geant4 geometry.
  */
-std::shared_ptr<VecgeomParams>
-VecgeomParams::from_geant(std::shared_ptr<GeantGeoParams const> const& geo)
+std::shared_ptr<VecgeomParams> VecgeomParams::from_geant(
+    std::shared_ptr<GeantGeoParams const> const& geo)
 {
     CELER_EXPECT(geo);
-    CELER_LOG(status) << "Loading VecGeom geometry from in-memory Geant4 "
-                         "geometry";
+    CELER_LOG(status)
+        << "Loading VecGeom geometry from in-memory Geant4 geometry";
 #if CELERITAS_USE_GEANT4
     // Convert the geometry to VecGeom
     ScopedProfiling profile_this{"vecgeom-g4vg-load"};
@@ -471,7 +482,7 @@ VecgeomParams::VecgeomParams(vecgeom::GeoManager const& geo,
         if (celeritas::device())
         {
 #ifdef VECGEOM_ENABLE_CUDA
-            auto& cuda_manager = vecgeom::cxx::CudaManager::Instance();
+            auto& cuda_manager = VgDeviceManager::Instance();
             host_data.scalars.device_world = cuda_manager.world_gpu();
 #endif
             CELER_ENSURE(host_data.scalars.device_world);
@@ -570,7 +581,7 @@ VecgeomParams::~VecgeomParams()
         CELER_LOG(debug) << "Clearing VecGeom volume GPU data";
         try
         {
-            VG_CUDA_CALL(vecgeom::CudaManager::Instance().Clear());
+            VG_CUDA_CALL(VgDeviceManager::Instance().Clear());
         }
         catch (std::exception const& e)
         {
@@ -673,7 +684,7 @@ void VecgeomParams::build_volume_tracking()
             // NOTE: this *MUST* be the first time the CUDA manager is called,
             // otherwise we can't restore limits.
             ScopedLimitSaver save_cuda_limits;
-            VG_CUDA_CALL(vecgeom::cxx::CudaManager::Instance());
+            VG_CUDA_CALL(VgDeviceManager::Instance());
         }
 
         // Set custom stack and heap size now that it's been initialized
@@ -702,7 +713,7 @@ void VecgeomParams::build_volume_tracking()
         }
 
 #ifdef VECGEOM_ENABLE_CUDA
-        auto& cuda_manager = vecgeom::cxx::CudaManager::Instance();
+        auto& cuda_manager = VgDeviceManager::Instance();
         cuda_manager.set_verbose(vecgeom_verbosity());
 #endif
         {
@@ -753,8 +764,8 @@ void VecgeomParams::build_volume_tracking()
 /*!
  * Get the volume instance containing the global point.
  */
-inline VolumeInstanceId
-VecgeomParams::find_volume_instance_at(Real3 const& global_point) const
+inline VolumeInstanceId VecgeomParams::find_volume_instance_at(
+    Real3 const& global_point) const
 {
     using HostStateStore = StateDataStore<VecgeomStateData, MemSpace::host>;
     HostStateStore states(this->host_ref(), 1);

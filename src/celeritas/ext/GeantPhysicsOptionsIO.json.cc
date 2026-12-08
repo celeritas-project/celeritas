@@ -20,7 +20,10 @@
 namespace celeritas
 {
 //---------------------------------------------------------------------------//
-static char const format_str[] = "geant-physics";
+namespace
+{
+char const geant_physics_format_str[] = "geant-physics";
+}  // namespace
 
 //---------------------------------------------------------------------------//
 void from_json(nlohmann::json const& j, MscModelSelection& value)
@@ -95,6 +98,7 @@ void from_json(nlohmann::json const& j, GeantMuonPhysicsOptions& options)
     CELER_JSON_LOAD_OPTION(j, options, bremsstrahlung);
     CELER_JSON_LOAD_OPTION(j, options, coulomb);
     CELER_JSON_LOAD_OPTION(j, options, msc);
+    CELER_JSON_LOAD_OPTION(j, options, decay);
 }
 
 void to_json(nlohmann::json& j, GeantMuonPhysicsOptions const& inp)
@@ -105,6 +109,7 @@ void to_json(nlohmann::json& j, GeantMuonPhysicsOptions const& inp)
         CELER_JSON_PAIR(inp, bremsstrahlung),
         CELER_JSON_PAIR(inp, coulomb),
         CELER_JSON_PAIR(inp, msc),
+        CELER_JSON_PAIR(inp, decay),
     };
 }
 
@@ -115,18 +120,20 @@ void to_json(nlohmann::json& j, GeantMuonPhysicsOptions const& inp)
 void from_json(nlohmann::json const& j, GeantPhysicsOptions& options)
 {
 #define GPO_LOAD_OPTION(NAME) CELER_JSON_LOAD_OPTION(j, options, NAME)
-    check_format(j, format_str);
-    check_units(j, format_str);
+    check_format(j, geant_physics_format_str);
+    check_units(j, geant_physics_format_str);
 
     GPO_LOAD_OPTION(compton_scattering);
     GPO_LOAD_OPTION(photoelectric);
     GPO_LOAD_OPTION(rayleigh_scattering);
     GPO_LOAD_OPTION(gamma_conversion);
     GPO_LOAD_OPTION(gamma_general);
+    GPO_LOAD_OPTION(gamma_nuclear);
 
     GPO_LOAD_OPTION(coulomb_scattering);
     GPO_LOAD_OPTION(ionization);
     GPO_LOAD_OPTION(annihilation);
+    GPO_LOAD_OPTION(electro_nuclear);
     GPO_LOAD_OPTION(brems);
     GPO_LOAD_OPTION(seltzer_berger_limit);
     GPO_LOAD_OPTION(msc);
@@ -178,10 +185,12 @@ void to_json(nlohmann::json& j, GeantPhysicsOptions const& inp)
         CELER_JSON_PAIR(inp, rayleigh_scattering),
         CELER_JSON_PAIR(inp, gamma_conversion),
         CELER_JSON_PAIR(inp, gamma_general),
+        CELER_JSON_PAIR(inp, gamma_nuclear),
 
         CELER_JSON_PAIR(inp, coulomb_scattering),
         CELER_JSON_PAIR(inp, ionization),
         CELER_JSON_PAIR(inp, annihilation),
+        CELER_JSON_PAIR(inp, electro_nuclear),
         CELER_JSON_PAIR(inp, brems),
         CELER_JSON_PAIR(inp, seltzer_berger_limit),
         CELER_JSON_PAIR(inp, msc),
@@ -220,7 +229,7 @@ void to_json(nlohmann::json& j, GeantPhysicsOptions const& inp)
         CELER_JSON_PAIR_OPTIONAL(inp, optical),
     };
 
-    save_format(j, format_str);
+    save_format(j, geant_physics_format_str);
     save_units(j);
 }
 

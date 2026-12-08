@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "corecel/Assert.hh"
 #include "corecel/cont/Span.hh"
 #include "corecel/math/Algorithms.hh"
 #include "corecel/random/distribution/GenerateCanonical.hh"
@@ -49,8 +50,8 @@ class SequenceEngine
     inline static SequenceEngine from_reals(Span<double const> values);
 
     // Nearly reproduce the given stream of reals with generate_canonical
-    inline static SequenceEngine
-    from_reals(std::initializer_list<double> values);
+    inline static SequenceEngine from_reals(
+        std::initializer_list<double> values);
 
     // Construct from a sequence of integers (the sequence to reproduce)
     explicit inline SequenceEngine(VecResult values);
@@ -173,7 +174,7 @@ auto SequenceEngine::operator()() -> result_type
         // Always throw a debug error rather than letting the test crash
         throw DebugError{{DebugErrorType::precondition,
                           "SequenceEngine RNG stream exceeded",
-                          __FILE__,
+                          CELER_SOURCE_FILE,
                           __LINE__}};
     }
     return values_[i_++];

@@ -98,9 +98,8 @@ KernelLauncher<F>::KernelLauncher(std::string&& name)
  * Launch a kernel for a thread range.
  */
 template<class F>
-void KernelLauncher<F>::operator()(Range<ThreadId> threads,
-                                   StreamId stream_id,
-                                   F const& execute_thread) const
+void KernelLauncher<F>::operator()(
+    Range<ThreadId> threads, StreamId stream_id, F const& execute_thread) const
 {
     if (!threads.empty())
     {
@@ -128,12 +127,34 @@ void KernelLauncher<F>::operator()(Range<ThreadId> threads,
  * \param execute_thread Call the given functor with the thread ID
  */
 template<class F>
-void KernelLauncher<F>::operator()(size_type num_threads,
-                                   StreamId stream_id,
-                                   F const& execute_thread) const
+void KernelLauncher<F>::operator()(
+    size_type num_threads, StreamId stream_id, F const& execute_thread) const
 {
     (*this)(range(ThreadId{num_threads}), stream_id, execute_thread);
 }
 
 //---------------------------------------------------------------------------//
+namespace
+{
+//---------------------------------------------------------------------------//
+/*!
+ * Launch an executor on a single device thread.
+ *
+ * This is for kernels that update a small amount of shared data, such as
+ * state counters. One launcher is created for each executor type, named by
+ * the label of its first launch.
+ *
+ * Like the kernels it launches, this has internal linkage, so each
+ * translation unit has its own launcher even if the executor type is shared.
+ */
+template<class F>
+void launch_single_kernel(
+    char const* label, StreamId stream_id, F const& execute_thread)
+{
+    static KernelLauncher<F> const launch_kernel(label);
+    launch_kernel(1, stream_id, execute_thread);
+}
+
+//---------------------------------------------------------------------------//
+}  // namespace
 }  // namespace celeritas

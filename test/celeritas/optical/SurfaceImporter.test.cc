@@ -5,8 +5,14 @@
 //! \file celeritas/optical/SurfaceImporter.test.cc
 //---------------------------------------------------------------------------//
 
+#include <algorithm>
 #include <iostream>
+#include <string>
+#include <utility>
+#include <vector>
 
+#include "corecel/ScopedLogStorer.hh"
+#include "corecel/io/Logger.hh"
 #include "geocel/SurfaceParams.hh"
 #include "celeritas/GeantTestBase.hh"
 #include "celeritas/ext/GeantImporter.hh"
@@ -55,7 +61,7 @@ void check_input(T const& expected, T const& actual)
 }
 
 #define CHECK_DECL(TYPE) \
-    template<>           \
+    template<> \
     void check_input<TYPE>(TYPE const& expected, TYPE const& actual)
 
 CHECK_DECL(inp::Grid)
@@ -89,6 +95,8 @@ CHECK_DECL(inp::FresnelReflection)
 CHECK_DECL(inp::GridReflection)
 {
     check_input(expected.reflectivity, actual.reflectivity);
+    check_input(expected.transmittance, actual.transmittance);
+    check_input(expected.efficiency, actual.efficiency);
 }
 
 CHECK_DECL(inp::ReflectionForm)
@@ -184,6 +192,10 @@ TEST_F(SurfaceImporterTest, full_optical_surfaces)
 
     GridReflection refl{
         Grid{{1e-06, 1e-05}, {1, 1}}, Grid::from_constant(0), Grid{}};
+
+    GridReflection explicit_refl{Grid{{1e-06, 1e-05}, {0.5, 0.5}},
+                                 Grid{{1e-06, 1e-05}, {0.4, 0.4}},
+                                 Grid{{1e-06, 1e-05}, {0.3, 0.3}}};
 
     using Mode = optical::ReflectionMode;
     ReflectionForm unified_ground;
@@ -323,6 +335,14 @@ TEST_F(SurfaceImporterTest, full_optical_surfaces)
     }
     {
         ++surf;
+        // UNIFIED dielectric-metal polished with all reflectivity grids
+        MATERIALS({});
+        ROUGHNESS(polished, NoRoughness{});
+        REFLECTIVITY(grid, explicit_refl);
+        INTERACTION(dielectric, from_metal(from_spike()));
+    }
+    {
+        ++surf;
         // Default Surface
         MATERIALS({});
         ROUGHNESS(polished, NoRoughness{});
@@ -336,6 +356,54 @@ TEST_F(SurfaceImporterTest, full_optical_surfaces)
 #undef INTERACTION
 
     check_input(expected_input, this->imported_data().optical_physics.surfaces);
+}
+
+//---------------------------------------------------------------------------//
+class InvalidSurfaceImporterTest : public SurfaceImporterTest
+{
+  public:
+    std::string_view gdml_basename() const override
+    {
+        return "invalid-optical-surfaces";
+    }
+};
+
+// All invalid surfaces should be reported by a single import. The surfaces
+// have the same roughness type to check that a failed surface does not cause
+// spurious errors in the next one.
+TEST_F(InvalidSurfaceImporterTest, errors)
+{
+    ScopedLogStorer scoped_log{&celeritas::self_logger(), LogLevel::critical};
+    EXPECT_THROW(this->imported_data(), RuntimeError);
+
+    // Surface name and the error it should give
+    static std::pair<char const*, char const*> const expected[] = {
+        {"eff_only", "missing REFLECTIVITY"},
+        {"tra_only", "missing REFLECTIVITY"},
+        {"tra_and_eff", "missing REFLECTIVITY"},
+        {"complex_only", "unsupported optical 'REALRINDEX'"},
+        {"complex_and_refl", "unsupported optical 'REALRINDEX'"},
+        {"complex_and_tra", "unsupported optical 'REALRINDEX'"},
+    };
+
+    auto const& messages = scoped_log.messages();
+    EXPECT_EQ(std::size(expected), messages.size()) << scoped_log;
+
+    // Surface order may depend on the Geant4 version
+    for (auto const& [name, error] : expected)
+    {
+        auto iter = std::find_if(
+            messages.begin(), messages.end(), [n = name](auto const& msg) {
+                return msg.find(n) != std::string::npos;
+            });
+        if (iter == messages.end())
+        {
+            ADD_FAILURE() << "missing error for " << name << ":\n"
+                          << scoped_log;
+            continue;
+        }
+        EXPECT_NE(std::string::npos, iter->find(error)) << *iter;
+    }
 }
 
 //---------------------------------------------------------------------------//

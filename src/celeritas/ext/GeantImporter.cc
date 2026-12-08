@@ -67,8 +67,8 @@
 #include "geocel/GeantGeoUtils.hh"
 #include "geocel/GeoOpticalIdMap.hh"
 #include "geocel/ScopedGeantExceptionHandler.hh"
-#include "geocel/VolumeParams.hh"
-#include "geocel/inp/Model.hh"
+#include "geocel/ScopedGeantLogger.hh"
+#include "geocel/VolumeParams.hh"  // IWYU pragma: keep
 #include "celeritas/Types.hh"
 #include "celeritas/io/ImportData.hh"
 #include "celeritas/io/ImportUnits.hh"
@@ -82,7 +82,6 @@
 #include "detail/GeantProcessImporter.hh"
 
 inline constexpr double mev_scale = 1 / CLHEP::MeV;
-inline constexpr celeritas::PDGNumber g4_optical_pdg{-22};
 
 namespace celeritas
 {
@@ -116,6 +115,9 @@ struct ParticleFilter
 
     bool operator()(PDGNumber pdgnum)
     {
+        // Geant4 internal PDG number for optical photons
+        constexpr PDGNumber optical_photon{-22};
+
         if (!pdgnum)
         {
             return (which & DataSelection::dummy);
@@ -128,7 +130,7 @@ struct ParticleFilter
         {
             return (which & DataSelection::em_ex);
         }
-        else if (pdgnum == g4_optical_pdg)
+        else if (pdgnum == optical_photon)
         {
             return (which & DataSelection::optical);
         }
@@ -174,6 +176,8 @@ struct ProcessFilter
                 return (which & DataSelection::optical);
             case G4ProcessType::fHadronic:
                 return (which & DataSelection::hadron);
+            case G4ProcessType::fDecay:
+                return (which & DataSelection::em);
             default:
                 return false;
         }
@@ -228,8 +232,8 @@ PDGNumber to_pdg(G4ProductionCutsIndex const& index)
  * Safely switch from G4MscStepLimitType [G4MscStepLimitType.hh] to
  * MscStepLimitAlgorithm.
  */
-MscStepLimitAlgorithm
-to_msc_step_algorithm(G4MscStepLimitType const& msc_step_algorithm)
+MscStepLimitAlgorithm to_msc_step_algorithm(
+    G4MscStepLimitType const& msc_step_algorithm)
 {
     switch (msc_step_algorithm)
     {
@@ -250,8 +254,8 @@ to_msc_step_algorithm(G4MscStepLimitType const& msc_step_algorithm)
  * Safely switch from G4NuclearFormfactorType [G4NuclearFormfactorType.hh] to
  * NuclearFormFactorType.
  */
-NuclearFormFactorType
-to_form_factor_type(G4NuclearFormfactorType const& form_factor_type)
+NuclearFormFactorType to_form_factor_type(
+    G4NuclearFormfactorType const& form_factor_type)
 {
     switch (form_factor_type)
     {
@@ -271,8 +275,8 @@ to_form_factor_type(G4NuclearFormfactorType const& form_factor_type)
 /*!
  * Return a populated \c inp::Particle vector.
  */
-std::vector<inp::Particle>
-import_particles(GeantImporter::DataSelection::Flags particle_flags)
+std::vector<inp::Particle> import_particles(
+    GeantImporter::DataSelection::Flags particle_flags)
 {
     G4ParticleTable::G4PTblDicIterator& particle_iterator
         = *(G4ParticleTable::GetParticleTable()->GetIterator());
@@ -284,15 +288,7 @@ import_particles(GeantImporter::DataSelection::Flags particle_flags)
     while (particle_iterator())
     {
         GeantParticleView particle_view{*(particle_iterator.value())};
-
-        PDGNumber pdg = [&] {
-            if (G4VERSION_NUMBER < 1070 && particle_view.is_optical_photon())
-            {
-                // Before 10.7, geant4 uses PDG 0 plus a unique string name
-                return g4_optical_pdg;
-            }
-            return particle_view.pdg();
-        }();
+        PDGNumber pdg = particle_view.pdg();
 
         if (!include_particle(pdg))
         {
@@ -434,8 +430,8 @@ std::vector<ImportElement> import_elements()
  * This returns a vector of optical materials corresponding to an "optical
  * material ID".
  */
-std::vector<ImportOpticalMaterial>
-import_optical_materials(GeoOpticalIdMap const& geo_to_opt)
+std::vector<ImportOpticalMaterial> import_optical_materials(
+    GeoOpticalIdMap const& geo_to_opt)
 {
     if (geo_to_opt.empty())
     {
@@ -481,10 +477,10 @@ import_optical_materials(GeoOpticalIdMap const& geo_to_opt)
         // Most properties are loaded by GeantPhysicsLoader:
         // Scintillation, WLS, WLS2, Mie
 
-        CELER_VALIDATE(optical,
-                       << "failed to load valid optical material data for "
-                          "OptMatId{"
-                       << opt_mat_id.get() << "} = " << material->GetName());
+        CELER_VALIDATE(
+            optical,
+            << "failed to load valid optical material data for OptMatId{"
+            << opt_mat_id.get() << "} = " << material->GetName());
     }
 
     CELER_LOG(debug) << "Loaded " << result.size() << " optical materials";
@@ -565,9 +561,9 @@ std::vector<ImportGeoMaterial> import_geo_materials()
 /*!
  * Return a populated \c ImportPhysMaterial vector.
  */
-std::vector<ImportPhysMaterial>
-import_phys_materials(GeantImporter::DataSelection::Flags particle_flags,
-                      GeoOpticalIdMap const& geo_to_opt)
+std::vector<ImportPhysMaterial> import_phys_materials(
+    GeantImporter::DataSelection::Flags particle_flags,
+    GeoOpticalIdMap const& geo_to_opt)
 {
     ParticleFilter include_particle{particle_flags};
     auto const& pct = *G4ProductionCutsTable::GetProductionCutsTable();
@@ -575,42 +571,42 @@ import_phys_materials(GeantImporter::DataSelection::Flags particle_flags,
     std::vector<ImportPhysMaterial> materials;
     materials.resize(pct.GetTableSize());
     CELER_VALIDATE(!materials.empty(),
-                   << "no Geant4 production cuts are defined (you may "
-                      "need to call G4RunManager::RunInitialization)");
+                   << "no Geant4 production cuts are defined (you may need to "
+                      "call G4RunManager::RunInitialization)");
 
+    // NOTE: static is necessary to work around Geant4 11.4 memory management
     using CutRange = std::pair<G4ProductionCutsIndex,
                                std::unique_ptr<G4VRangeToEnergyConverter>>;
-
-    std::vector<CutRange> cut_converters;
-    for (auto gi : range(NumberOfG4CutIndex))
-    {
-        PDGNumber pdg = to_pdg(gi);
-        if (!include_particle(pdg))
+    static auto const cut_converters = [] {
+        // If using pure EM physics (no proton) we get a verbose warning when
+        // creating G4RToEConvForProton
+        ScopedGeantLogger scoped_log{celeritas::world_logger()};
+        std::vector<CutRange> result;
+        for (auto gi : range(NumberOfG4CutIndex))
         {
-            continue;
-        }
+            std::unique_ptr<G4VRangeToEnergyConverter> converter;
+            switch (gi)
+            {
+                case idxG4GammaCut:
+                    converter = std::make_unique<G4RToEConvForGamma>();
+                    break;
+                case idxG4ElectronCut:
+                    converter = std::make_unique<G4RToEConvForElectron>();
+                    break;
+                case idxG4PositronCut:
+                    converter = std::make_unique<G4RToEConvForPositron>();
+                    break;
+                case idxG4ProtonCut:
+                    converter = std::make_unique<G4RToEConvForProton>();
+                    break;
+                default:
+                    CELER_ASSERT_UNREACHABLE();
+            }
 
-        std::unique_ptr<G4VRangeToEnergyConverter> converter;
-        switch (gi)
-        {
-            case idxG4GammaCut:
-                converter = std::make_unique<G4RToEConvForGamma>();
-                break;
-            case idxG4ElectronCut:
-                converter = std::make_unique<G4RToEConvForElectron>();
-                break;
-            case idxG4PositronCut:
-                converter = std::make_unique<G4RToEConvForPositron>();
-                break;
-            case idxG4ProtonCut:
-                converter = std::make_unique<G4RToEConvForProton>();
-                break;
-            default:
-                CELER_ASSERT_UNREACHABLE();
+            result.emplace_back(gi, std::move(converter));
         }
-
-        cut_converters.emplace_back(gi, std::move(converter));
-    }
+        return result;
+    }();
 
     double const len_scale = native_value_from_clhep(ImportUnits::len);
 
@@ -641,13 +637,18 @@ import_phys_materials(GeantImporter::DataSelection::Flags particle_flags,
         // Populate material production cut values
         auto const* g4prod_cuts = mcc->GetProductionCuts();
         CELER_ASSERT(g4prod_cuts);
-        for (auto const& idx_convert : cut_converters)
+        for (auto&& [g4i, converter] : cut_converters)
         {
-            G4ProductionCutsIndex g4i = idx_convert.first;
-            G4VRangeToEnergyConverter& converter = *idx_convert.second;
+            PDGNumber pdg = to_pdg(g4i);
+            if (!include_particle(pdg))
+            {
+                continue;
+            }
+
+            CELER_ASSERT(converter);
 
             double const range = g4prod_cuts->GetProductionCut(g4i);
-            double const energy = converter.Convert(range, g4material);
+            double const energy = converter->Convert(range, g4material);
 
             ImportProductionCut cutoffs;
             cutoffs.energy = energy * mev_scale;
@@ -721,7 +722,8 @@ auto import_processes(GeantImporter::DataSelection selected,
         // Load per-particle data (runs alongside process-level loader)
         // TODO: should call legacy_import_process if needed, and return early
         // if data is imported
-        load_physics(GeantParticleView{particle}, process);
+        bool const loaded_particle
+            = load_physics(GeantParticleView{particle}, process);
 
         // TODO: move implementation to GeantPhysicsLoader
         if (auto const* gg_process
@@ -765,7 +767,7 @@ auto import_processes(GeantImporter::DataSelection selected,
                               std::make_move_iterator(new_msc_models.begin()),
                               std::make_move_iterator(new_msc_models.end()));
         }
-        else
+        else if (!loaded_particle)
         {
             CELER_LOG(error)
                 << "Cannot load unknown process '" << process.GetProcessName()
@@ -775,27 +777,17 @@ auto import_processes(GeantImporter::DataSelection selected,
 
     for (auto const& p : particles)
     {
-        G4ParticleDefinition* g4_particle_def;
-        if (G4VERSION_NUMBER < 1070 && p.pdg == g4_optical_pdg)
-        {
-            // Optical photon PDG in Geant4 is 0 before version 10.7
-            g4_particle_def = G4OpticalPhoton::OpticalPhoton();
-        }
-        else
-        {
-            g4_particle_def = G4ParticleTable::GetParticleTable()->FindParticle(
-                p.pdg.get());
-        }
-        CELER_ASSERT(g4_particle_def);
+        auto const& g4_particle_def
+            = GeantParticleView::from_pdg(p.pdg).definition();
 
         if (!include_particle(p.pdg))
         {
             CELER_LOG(debug) << "Filtered all processes from particle '"
-                             << g4_particle_def->GetParticleName() << "'";
+                             << g4_particle_def.GetParticleName() << "'";
             continue;
         }
 
-        auto const& process_vec = get_process_vec(*g4_particle_def);
+        auto const& process_vec = get_process_vec(g4_particle_def);
 
         for (auto j : range(process_vec.size()))
         {
@@ -806,7 +798,7 @@ auto import_processes(GeantImporter::DataSelection selected,
                 continue;
             }
 
-            append_process(*g4_particle_def, process);
+            append_process(g4_particle_def, process);
         }
     }
 
@@ -836,8 +828,8 @@ G4Transportation const& find_transportation(G4ParticleDefinition const& p)
 /*!
  * Store particle-dependent transportation parameters.
  */
-ImportTransParameters
-import_trans_parameters(GeantImporter::DataSelection::Flags particle_flags)
+ImportTransParameters import_trans_parameters(
+    GeantImporter::DataSelection::Flags particle_flags)
 {
     ImportTransParameters result;
 
@@ -847,15 +839,7 @@ import_trans_parameters(GeantImporter::DataSelection::Flags particle_flags)
     ParticleFilter include_particle{particle_flags};
     while (particle_iterator())
     {
-        PDGNumber pdg = [&particle_iterator] {
-            GeantParticleView particle{*(particle_iterator.value())};
-            if (G4VERSION_NUMBER < 1070 && particle.is_optical_photon())
-            {
-                // Before 10.7, geant4 uses PDG 0 plus a unique string name
-                return g4_optical_pdg;
-            }
-            return particle.pdg();
-        }();
+        PDGNumber pdg = GeantParticleView{*particle_iterator.value()}.pdg();
 
         if (!include_particle(pdg))
         {

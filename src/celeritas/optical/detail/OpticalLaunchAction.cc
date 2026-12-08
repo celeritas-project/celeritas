@@ -10,17 +10,13 @@
 
 #include "corecel/data/AuxParamsRegistry.hh"
 #include "corecel/data/AuxStateVec.hh"
-#include "corecel/io/Logger.hh"
 #include "corecel/sys/ActionRegistry.hh"
 #include "celeritas/global/CoreParams.hh"
 #include "celeritas/global/CoreState.hh"
-#include "celeritas/phys/GeneratorRegistry.hh"
 
 #include "../CoreParams.hh"
 #include "../CoreState.hh"
 #include "../Transporter.hh"
-#include "../action/ActionGroups.hh"
-#include "../gen/GeneratorData.hh"
 
 namespace celeritas
 {
@@ -30,8 +26,8 @@ namespace detail
 /*!
  * Construct and add to core params.
  */
-std::shared_ptr<OpticalLaunchAction>
-OpticalLaunchAction::make_and_insert(CoreParams const& core, Input&& input)
+std::shared_ptr<OpticalLaunchAction> OpticalLaunchAction::make_and_insert(
+    CoreParams const& core, Input&& input)
 {
     CELER_EXPECT(input);
     ActionRegistry& actions = *core.action_reg();
@@ -48,9 +44,8 @@ OpticalLaunchAction::make_and_insert(CoreParams const& core, Input&& input)
 /*!
  * Construct with action ID, generator storage.
  */
-OpticalLaunchAction::OpticalLaunchAction(ActionId action_id,
-                                         AuxId aux_id,
-                                         Input&& input)
+OpticalLaunchAction::OpticalLaunchAction(
+    ActionId action_id, AuxId aux_id, Input&& input)
     : action_id_{action_id}, aux_id_{aux_id}, data_(std::move(input))
 {
     CELER_EXPECT(data_);
@@ -87,8 +82,8 @@ std::string_view OpticalLaunchAction::description() const
 /*!
  * Build state data for a stream.
  */
-auto OpticalLaunchAction::create_state(MemSpace m, StreamId sid, size_type) const
-    -> UPState
+auto OpticalLaunchAction::create_state(
+    MemSpace m, StreamId sid, size_type) const -> UPState
 {
     if (m == MemSpace::host)
     {
@@ -134,20 +129,55 @@ void OpticalLaunchAction::execute_impl(CoreParams const&,
     auto& state = get<optical::CoreState<M>>(core_state.aux(), this->aux_id());
     CELER_ASSERT(state.size() > 0);
 
-    auto const core_counters = core_state.sync_get_counters();
-    auto const counters = state.sync_get_counters();
-
-    if ((counters.num_pending < data_.auto_flush
-         && (core_counters.num_alive > 0 || core_counters.num_initializers > 0))
-        || counters.num_pending == 0)
+    // Number of pending photons copied at the end of the previous step: the
+    // copy has completed unless the previous step result was not retrieved
+    auto const& counters = state.host_counters().wait();
+    if (counters.num_pending >= data_.auto_flush)
     {
-        // Don't launch the optical loop if the number of pending tracks is
-        // below the threshold and the core stepping loop hasn't completed yet
-        return;
+        // Transport pending optical tracks
+        (*transport_)(state);
     }
 
-    // Transport pending optical tracks
-    (*transport_)(state);
+    // Copy the counters, including the photons offloaded during this step
+    state.async_copy_counters();
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Transport the remaining optical photons with host data.
+ */
+void OpticalLaunchAction::end_transport(CoreParams const&,
+                                        CoreStateHost& state) const
+{
+    this->end_transport_impl(state);
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Transport the remaining optical photons with device data.
+ */
+void OpticalLaunchAction::end_transport(CoreParams const&,
+                                        CoreStateDevice& state) const
+{
+    this->end_transport_impl(state);
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Transport any optical photons remaining at the end of core transport.
+ */
+template<MemSpace M>
+void OpticalLaunchAction::end_transport_impl(CoreState<M>& core_state) const
+{
+    auto& state = get<optical::CoreState<M>>(core_state.aux(), this->aux_id());
+
+    // The counters were copied at the end of the last step, after all the
+    // photons were offloaded, and the transporter keeps them up to date
+    if (state.host_counters().wait().num_pending > 0)
+    {
+        // Transport pending optical tracks
+        (*transport_)(state);
+    }
 }
 
 //---------------------------------------------------------------------------//
@@ -171,6 +201,7 @@ void OpticalLaunchAction::begin_run_impl(CoreState<M>& core_state)
             optical::Transporter::Input inp;
             inp.params = data_.optical_params;
             inp.action_times = data_.action_times;
+            inp.sync_stream = data_.sync_stream;
             transport_ = std::make_shared<optical::Transporter>(std::move(inp));
         }
     }

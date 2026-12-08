@@ -126,14 +126,8 @@ class VolumeParams final : public ParamsDataInterface<VolumeParamsData>
     inline VolumeId volume(VolumeInstanceId vi_id) const;
 
     // Get the raw unique-instance offset for a volume instance
-    inline VolumeUniqueInstanceId::size_type
-    offset(VolumeInstanceId vi_id) const;
-
-    //!@{
-    //! \deprecated Use \c get instead
-    [[deprecated]] inline SpanVolInst parents(VolumeId v_id) const;
-    [[deprecated]] inline GeoMatId material(VolumeId v_id) const;
-    //!@}
+    inline VolumeUniqueInstanceId::size_type offset(
+        VolumeInstanceId vi_id) const;
 
     //!@{
     //! \name Data interface
@@ -144,17 +138,15 @@ class VolumeParams final : public ParamsDataInterface<VolumeParamsData>
     DeviceRef const& device_ref() const final { return data_.device_ref(); }
     //!@}
 
+    // Write volume hierarchy to a stream (defined in IO.json.cc)
+    // see scripts/user/volumes-to-dot.py
+    friend std::ostream& operator<<(std::ostream& os, VolumeParams const& vp);
+
   private:
     VolumeMap v_labels_;
     VolInstMap vi_labels_;
     ParamsDataStore<VolumeParamsData> data_;
 };
-
-// FREE FUNCTIONS
-//---------------------------------------------------------------------------//
-// Write volume hierarchy to a stream (defined in IO.json.cc)
-// see scripts/user/volumes-to-dot.py
-std::ostream& operator<<(std::ostream& os, VolumeParams const& vp);
 
 //---------------------------------------------------------------------------//
 // INLINE DEFINITIONS
@@ -251,18 +243,6 @@ auto VolumeParams::offset(VolumeInstanceId vi_id) const
     -> VolumeUniqueInstanceId::size_type
 {
     return this->view().offset(vi_id);
-}
-
-//---------------------------------------------------------------------------//
-// DEPRECATED
-//---------------------------------------------------------------------------//
-auto VolumeParams::parents(VolumeId v_id) const -> SpanVolInst
-{
-    return remove_ldg_wrapper(this->get(v_id).parents());
-}
-GeoMatId VolumeParams::material(VolumeId v_id) const
-{
-    return this->get(v_id).material();
 }
 
 //---------------------------------------------------------------------------//

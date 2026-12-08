@@ -50,6 +50,7 @@ OpticalCollector::OpticalCollector(CoreParams const& core, Input&& inp)
     la_inp.num_track_slots = inp.num_track_slots;
     la_inp.auto_flush = inp.auto_flush;
     la_inp.action_times = action_times_;
+    la_inp.sync_stream = inp.sync_stream;
     la_inp.optical_params = inp.optical_params;
     launch_ = detail::OpticalLaunchAction::make_and_insert(core,
                                                            std::move(la_inp));
@@ -104,8 +105,8 @@ OpticalCollector::OpticalCollector(CoreParams const& core, Input&& inp)
 /*!
  * Access optical state.
  */
-optical::CoreStateBase const&
-OpticalCollector::optical_state(CoreStateInterface const& core) const
+optical::CoreStateBase const& OpticalCollector::optical_state(
+    CoreStateInterface const& core) const
 {
     auto& state = dynamic_cast<optical::CoreStateBase const&>(
         core.aux().at(launch_->aux_id()));
@@ -124,6 +125,8 @@ GeneratorRegistry const& OpticalCollector::gen_reg() const
 //---------------------------------------------------------------------------//
 /*!
  * Get and reset cumulative statistics on optical generation from a state.
+ *
+ * This synchronizes the generator counters with the device.
  */
 CounterAccumStats OpticalCollector::exchange_counters(AuxStateVec& aux) const
 {
@@ -134,8 +137,9 @@ CounterAccumStats OpticalCollector::exchange_counters(AuxStateVec& aux) const
     accum.generators.resize(this->gen_reg().size());
     for (auto id : range(GeneratorId{this->gen_reg().size()}))
     {
-        auto& gen_accum = this->gen_reg().at(id)->counters(aux).accum;
-        accum.generators[id.get()] = std::exchange(gen_accum, {});
+        auto& gen_state = this->gen_reg().at(id)->counters(aux);
+        gen_state.sync_counters();
+        accum.generators[id.get()] = std::exchange(gen_state.accum, {});
     }
 
     return std::exchange(accum, {});
@@ -144,15 +148,20 @@ CounterAccumStats OpticalCollector::exchange_counters(AuxStateVec& aux) const
 //---------------------------------------------------------------------------//
 /*!
  * Get info on the number of tracks in the buffer.
+ *
+ * This synchronizes the generator counters with the device, so it should not
+ * be called while stepping.
  */
-auto OpticalCollector::buffer_counts(AuxStateVec const& aux) const
+auto OpticalCollector::sync_buffer_counts(AuxStateVec& aux) const
     -> OpticalBufferSize
 {
     OpticalBufferSize result;
 
     for (auto id : range(GeneratorId{this->gen_reg().size()}))
     {
-        auto const& counters = this->gen_reg().at(id)->counters(aux).counters;
+        auto& gen_state = this->gen_reg().at(id)->counters(aux);
+        gen_state.sync_counters();
+        auto const& counters = gen_state.counters;
         result.buffer_size += counters.buffer_size;
         result.num_pending += counters.num_pending;
         result.num_generated += counters.num_generated;
@@ -165,8 +174,7 @@ auto OpticalCollector::buffer_counts(AuxStateVec const& aux) const
 /*!
  * Get the accumulated action times.
  */
-auto OpticalCollector::get_action_times(AuxStateVec const& aux) const
-    -> MapStrDbl
+auto OpticalCollector::get_action_times(AuxStateVec& aux) const -> MapStrDbl
 {
     if (action_times_)
     {

@@ -93,7 +93,7 @@ class SimpleCmsNaviTest : public NaviTouchableUpdaterBase
 TEST_F(SimpleCmsNaviTest, correct)
 {
     TouchableUpdater update = this->make_touchable_updater();
-    auto update_cm = [&](Real3 const& pos_cm, std ::string lv_name) {
+    auto update_cm = [&](Real3 const& pos_cm, std::string lv_name) {
         return update(from_cm(pos_cm),
                       Real3{1, 0, 0},
                       this->find_lv(lv_name),

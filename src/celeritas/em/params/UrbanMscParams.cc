@@ -36,10 +36,10 @@ namespace celeritas
 /*!
  * Construct if Urban model is present, or else return nullptr.
  */
-std::shared_ptr<UrbanMscParams>
-UrbanMscParams::from_import(ParticleParams const& particles,
-                            MaterialParams const& materials,
-                            ImportData const& data)
+std::shared_ptr<UrbanMscParams> UrbanMscParams::from_import(
+    ParticleParams const& particles,
+    MaterialParams const& materials,
+    ImportData const& data)
 {
     if (!has_msc_model(data, ImportModelClass::urban_msc))
     {
@@ -150,11 +150,8 @@ UrbanMscParams::UrbanMscParams(ParticleParams const& particles,
         }
     }
 
-    // Get the cross section energy grid limits (this checks that the limits
-    // are the same for all particles/materials)
-    auto energy_limit = helper.energy_grid_bounds();
-    host_data.params.low_energy_limit = energy_limit[0];
-    host_data.params.high_energy_limit = energy_limit[1];
+    // Save the energy limits for each particle
+    helper.build_energy_limits(host_data.energy_limits);
 
     CELER_ASSERT(host_data);
 
@@ -170,8 +167,8 @@ UrbanMscParams::UrbanMscParams(ParticleParams const& particles,
  * Tabulated data based on G4UrbanMscModel::InitialiseModelCache() and
  * documented in section 8.1.5 of the Geant4 10.7 Physics Reference Manual.
  */
-UrbanMscMaterialData
-UrbanMscParams::calc_material_data(MaterialView const& material_view)
+UrbanMscMaterialData UrbanMscParams::calc_material_data(
+    MaterialView const& material_view)
 {
     using PolyQuad = PolyEvaluator<double, 2>;
 

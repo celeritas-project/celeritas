@@ -8,6 +8,7 @@
 
 #include "corecel/math/Atomics.hh"
 #include "corecel/random/engine/RngEngine.hh"
+#include "corecel/sys/ThreadId.hh"
 #include "geocel/AllVolumesView.hh"
 #include "geocel/DetectorView.hh"
 #include "geocel/VolumeSurfaceView.hh"
@@ -44,9 +45,8 @@ class CoreTrackView
 
   public:
     // Construct directly from a track slot ID
-    inline CELER_FUNCTION CoreTrackView(ParamsRef const& params,
-                                        StateRef const& states,
-                                        TrackSlotId slot);
+    inline CELER_FUNCTION CoreTrackView(
+        ParamsRef const& params, StateRef const& states, TrackSlotId slot);
 
     // Initialize the track states
     inline CELER_FUNCTION CoreTrackView& operator=(TrackInitializer const&);
@@ -58,7 +58,8 @@ class CoreTrackView
     inline CELER_FUNCTION MaterialView material_record() const;
 
     // Return a material view (using an existing geo view)
-    inline CELER_FUNCTION MaterialView material_record(GeoTrackView const&) const;
+    inline CELER_FUNCTION MaterialView material_record(
+        GeoTrackView const&) const;
 
     // Return a material view for a specific optical material
     inline CELER_FUNCTION MaterialView material_record(OptMatId) const;
@@ -117,10 +118,8 @@ class CoreTrackView
  *
  * For optical tracks, the value of the track slot is the same as the track ID.
  */
-CELER_FUNCTION
-CoreTrackView::CoreTrackView(ParamsRef const& params,
-                             StateRef const& states,
-                             TrackSlotId track_slot)
+CELER_FUNCTION CoreTrackView::CoreTrackView(
+    ParamsRef const& params, StateRef const& states, TrackSlotId track_slot)
     : params_(params), states_(states), track_slot_id_(track_slot)
 {
     CELER_EXPECT(track_slot_id_ < states_.size());
@@ -130,8 +129,8 @@ CoreTrackView::CoreTrackView(ParamsRef const& params,
 /*!
  * Initialize the track states.
  */
-CELER_FUNCTION CoreTrackView&
-CoreTrackView::operator=(TrackInitializer const& init)
+CELER_FUNCTION CoreTrackView& CoreTrackView::operator=(
+    TrackInitializer const& init)
 {
     // Initialiize the sim state
     this->sim() = SimTrackView::Initializer{init.primary, init.time};
@@ -148,6 +147,19 @@ CoreTrackView::operator=(TrackInitializer const& init)
             // track is outside
             CELER_LOG_LOCAL(error) << "Track started outside the geometry";
         }
+#endif
+        this->apply_errored();
+        return *this;
+    }
+
+    if (CELER_UNLIKELY(!this->material_record(geo)))
+    {
+        // Track started in a volume without optical properties (e.g., a
+        // point on a boundary that rounds into a neighboring volume): it
+        // can't be transported, and physics views can't be constructed
+#if !CELER_DEVICE_COMPILE
+        CELER_LOG_LOCAL(error)
+            << "Track started in a volume without an optical material";
 #endif
         this->apply_errored();
         return *this;
@@ -190,8 +202,8 @@ CELER_FORCEINLINE_FUNCTION auto CoreTrackView::material_record() const
 /*!
  * Return a material view using an existing geo track view.
  */
-CELER_FUNCTION auto
-CoreTrackView::material_record(GeoTrackView const& geo) const -> MaterialView
+CELER_FUNCTION auto CoreTrackView::material_record(
+    GeoTrackView const& geo) const -> MaterialView
 {
     CELER_EXPECT(!geo.is_outside());
     return MaterialView{params_.material, geo.impl_volume_id()};

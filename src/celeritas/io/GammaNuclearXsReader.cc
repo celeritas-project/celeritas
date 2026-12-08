@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #include "GammaNuclearXsReader.hh"
 
+#include <filesystem>
 #include <fstream>
 
 #include "corecel/Assert.hh"
@@ -28,7 +29,7 @@ GammaNuclearXsReader::GammaNuclearXsReader()
     CELER_VALIDATE(!dir.empty(),
                    << "environment variable G4PARTICLEXSDATA is not defined "
                       "(needed to locate gamma-nuclear cross section data)");
-    path_ = dir + "/gamma";
+    path_ = std::filesystem::path(dir) / "gamma";
 }
 
 //---------------------------------------------------------------------------//
@@ -38,18 +39,14 @@ GammaNuclearXsReader::GammaNuclearXsReader()
 GammaNuclearXsReader::GammaNuclearXsReader(char const* path) : path_(path)
 {
     CELER_EXPECT(!path_.empty());
-    if (path_.back() == '/')
-    {
-        path_.pop_back();
-    }
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Read the data for the given element.
  */
-GammaNuclearXsReader::result_type
-GammaNuclearXsReader::operator()(AtomicNumber atomic_number) const
+GammaNuclearXsReader::result_type GammaNuclearXsReader::operator()(
+    AtomicNumber atomic_number) const
 {
     CELER_EXPECT(atomic_number);
 
@@ -60,10 +57,10 @@ GammaNuclearXsReader::operator()(AtomicNumber atomic_number) const
 
     // Read gamma-nuclear cross section data for the given atomic_number
     {
-        std::string filename = path_ + "/inel" + z_str;
+        auto filename = path_ / ("inel" + z_str);
         std::ifstream infile(filename);
         CELER_VALIDATE(infile,
-                       << "failed to open '" << filename
+                       << "failed to open '" << filename.string()
                        << "' (should contain cross section data)");
 
         // Read tabulated energies and cross sections
@@ -84,8 +81,7 @@ GammaNuclearXsReader::operator()(AtomicNumber atomic_number) const
             // from clhep::mm^2 as stored in G4PARTICLEXS/gamma/inelXX data
             infile >> result.x[i] >> input_xs.value();
             result.y[i]
-                = native_value_to<units::BarnXs>(native_value_from(input_xs))
-                      .value();
+                = native_value_to<units::BarnXs>(native_value_from(input_xs)).value();
         }
     }
 

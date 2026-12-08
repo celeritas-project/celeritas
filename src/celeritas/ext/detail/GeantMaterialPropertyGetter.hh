@@ -41,8 +41,8 @@ class GeantMaterialPropertyGetter
     explicit operator bool() const { return mpt_ != nullptr; }
 
     // Get scalar property
-    inline bool
-    operator()(double& dst, std::string const& name, ImportUnits q) const;
+    inline bool operator()(
+        double& dst, std::string const& name, ImportUnits q) const;
 
     // Get physics vector property
     inline bool operator()(inp::Grid& dst,
@@ -56,14 +56,21 @@ class GeantMaterialPropertyGetter
         return desc_;
     }
 
+    //! Write description or "[INVALID]" if the properties table is null.
+    friend std::ostream& operator<<(std::ostream& os,
+                                    GeantMaterialPropertyGetter const& g)
+    {
+        if (!g)
+        {
+            return os << "[INVALID]";
+        }
+        return os << g.c_str();
+    }
+
   private:
     MPT const* mpt_{nullptr};
     char const* desc_{nullptr};
 };
-
-// Write a description of the properties being queried
-inline std::ostream&
-operator<<(std::ostream&, GeantMaterialPropertyGetter const&);
 
 //---------------------------------------------------------------------------//
 // INLINE DEFINITIONS
@@ -84,9 +91,8 @@ GeantMaterialPropertyGetter::GeantMaterialPropertyGetter(MPT const* mpt,
 /*!
  * Get property for a scalar.
  */
-bool GeantMaterialPropertyGetter::operator()(double& dst,
-                                             std::string const& name,
-                                             ImportUnits q) const
+bool GeantMaterialPropertyGetter::operator()(
+    double& dst, std::string const& name, ImportUnits q) const
 {
     if (!*this || !mpt_->ConstPropertyExists(name.c_str()))
     {
@@ -100,9 +106,8 @@ bool GeantMaterialPropertyGetter::operator()(double& dst,
 /*!
  * Get property for a physics vector.
  */
-bool GeantMaterialPropertyGetter::operator()(inp::Grid& dst,
-                                             std::string const& name,
-                                             Array<ImportUnits, 2> q) const
+bool GeantMaterialPropertyGetter::operator()(
+    inp::Grid& dst, std::string const& name, Array<ImportUnits, 2> q) const
 {
     if (!*this)
     {
@@ -117,19 +122,6 @@ bool GeantMaterialPropertyGetter::operator()(inp::Grid& dst,
     }
     dst = import_physics_vector(*g4vector, q);
     return true;
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Write description or "[INVALID]" if the properties table is null.
- */
-std::ostream& operator<<(std::ostream& os, GeantMaterialPropertyGetter const& g)
-{
-    if (!g)
-    {
-        return os << "[INVALID]";
-    }
-    return os << g.c_str();
 }
 
 //---------------------------------------------------------------------------//

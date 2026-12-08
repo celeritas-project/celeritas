@@ -58,7 +58,7 @@ class ProcessBuilder
     //!@{
     //! \name Type aliases
     using IPC = ImportProcessClass;
-    using SPProcess = std::shared_ptr<Process>;
+    using SPProcess = std::shared_ptr<InteractionProcess>;
     using SPConstParticle = std::shared_ptr<ParticleParams const>;
     using SPConstMaterial = std::shared_ptr<MaterialParams const>;
     using SPConstImported = std::shared_ptr<ImportedProcesses const>;
@@ -73,8 +73,8 @@ class ProcessBuilder
 
   public:
     // Get an ordered set of all available processes
-    static std::set<IPC>
-    get_all_process_classes(std::vector<ImportProcess> const& processes);
+    static std::set<IPC> get_all_process_classes(
+        std::vector<ImportProcess> const& processes);
 
     // Construct from imported and shared data and user construction
     ProcessBuilder(ImportData const& data,

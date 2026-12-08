@@ -8,6 +8,7 @@
 
 #include <memory>
 
+#include "corecel/Assert.hh"
 #include "corecel/cont/Span.hh"
 #include "corecel/data/AuxInterface.hh"
 #include "celeritas/optical/action/ActionInterface.hh"
@@ -28,6 +29,19 @@ class CoreStateBase;
 
 //---------------------------------------------------------------------------//
 /*!
+ * Construct a generator state for the given memory space and stream.
+ */
+template<MemSpace M, template<MemSpace> class GenerateState>
+auto make_state(StreamId stream, size_type size)
+{
+    auto result = std::make_unique<GenerateState<M>>(stream, size);
+
+    CELER_ENSURE(*result);
+    return result;
+}
+
+//---------------------------------------------------------------------------//
+/*!
  * Generate photons from optical distribution data.
  *
  * This samples and initializes optical photons directly in a track slot in a
@@ -44,8 +58,8 @@ class GeneratorAction final : public GeneratorBase
 
   public:
     // Construct and add to core params
-    static std::shared_ptr<GeneratorAction>
-    make_and_insert(CoreParams const&, size_type capacity);
+    static std::shared_ptr<GeneratorAction> make_and_insert(
+        CoreParams const&, size_type capacity);
 
     // Construct with action ID, data IDs, and optical properties
     GeneratorAction(ActionId, AuxId, GeneratorId, size_type capacity);

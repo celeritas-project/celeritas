@@ -11,9 +11,8 @@
 
 #include "corecel/data/StateDataStore.hh"
 #include "geocel/UnitUtils.hh"
+#include "celeritas/FourSteelSlabsData.hh"
 #include "celeritas/Quantities.hh"
-#include "celeritas/ext/RootImporter.hh"
-#include "celeritas/ext/ScopedRootErrorHandler.hh"
 #include "celeritas/io/ImportData.hh"
 #include "celeritas/mat/ElementView.hh"
 #include "celeritas/mat/IsotopeView.hh"
@@ -90,20 +89,21 @@ TEST(MaterialUtils, radiation_length)
     };
 
     // Hydrogen
-    EXPECT_SOFT_NEAR(63.04, calc_inv_rad_coeff(1, 1.008), 1e-3);
+    EXPECT_SOFT_NEAR(63.04, calc_inv_rad_coeff(1, 1.008), 1e-3_r);
     // Helium
-    EXPECT_SOFT_NEAR(94.32, calc_inv_rad_coeff(2, 4.002602), 1e-3);
+    EXPECT_SOFT_NEAR(94.32, calc_inv_rad_coeff(2, 4.002602), 1e-3_r);
     // Lithium
-    EXPECT_SOFT_NEAR(82.77, calc_inv_rad_coeff(3, 6.94), 1e-3);
+    EXPECT_SOFT_NEAR(82.77, calc_inv_rad_coeff(3, 6.94), 1e-3_r);
     // Beryllium
-    EXPECT_SOFT_NEAR(65.19, calc_inv_rad_coeff(4, 9.0121831), 1e-3);
+    EXPECT_SOFT_NEAR(65.19, calc_inv_rad_coeff(4, 9.0121831), 1e-3_r);
     // Aluminum
-    EXPECT_SOFT_NEAR(24.01, calc_inv_rad_coeff(13, 26.9815385), 1e-3);
+    EXPECT_SOFT_NEAR(24.01, calc_inv_rad_coeff(13, 26.9815385), 1e-3_r);
     // Uranium
-    EXPECT_SOFT_NEAR(6.00, calc_inv_rad_coeff(92, 238.02891), 1e-3);
+    EXPECT_SOFT_NEAR(6.00, calc_inv_rad_coeff(92, 238.02891), 1e-3_r);
     // Plutonium-244 [NOTE: accuracy decreases compared to tabulated values]
-    EXPECT_SOFT_NEAR(5.93, calc_inv_rad_coeff(94, 244.06420), 1e-2);
+    EXPECT_SOFT_NEAR(5.93, calc_inv_rad_coeff(94, 244.06420), 1e-2_r);
 }
+
 //---------------------------------------------------------------------------//
 }  // namespace test
 }  // namespace detail
@@ -334,16 +334,9 @@ class MaterialParamsImportTest : public Test
 {
 };
 
-TEST_F(MaterialParamsImportTest, TEST_IF_CELERITAS_USE_ROOT(root_materials))
+TEST_F(MaterialParamsImportTest, hardcoded_materials)
 {
-    ImportData data = [this] {
-        ScopedRootErrorHandler scoped_root_error_;
-
-        auto filename
-            = this->test_data_path("celeritas", "four-steel-slabs.root");
-        RootImporter import_from_root(filename.c_str());
-        return import_from_root();
-    }();
+    ImportData const data = four_steel_slabs_import_data();
 
     auto const material_params = MaterialParams::from_import(data);
     ASSERT_TRUE(material_params);

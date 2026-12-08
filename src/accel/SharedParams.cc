@@ -132,7 +132,7 @@ std::mutex& updating_mutex()
  * Currently the mode is set by querying the environment variables \c
  * CELER_KILL_OFFLOAD and \c CELER_DISABLE .
  *
- * \todo This will be refactored for 0.7 to take a \c celeritas::inp object and
+ * \todo This will be refactored to take a \c celeritas::inp object and
  * determine values rather than from the environment .
  */
 auto SharedParams::GetMode() -> Mode
@@ -144,8 +144,8 @@ auto SharedParams::GetMode() -> Mode
 
         if (result.value)
         {
-            CELER_LOG(info) << "Killing Geant4 tracks supported by Celeritas "
-                               "offloading";
+            CELER_LOG(info)
+                << "Killing Geant4 tracks supported by Celeritas offloading";
         }
         return result.value;
     }();
@@ -160,7 +160,7 @@ auto SharedParams::GetMode() -> Mode
 
         CELER_LOG(info)
             << "Disabling Celeritas offloading since the 'CELER_DISABLE' "
-            << "environment variable is present and non-empty";
+               "environment variable is present and non-empty";
         return true;
     }();
 
@@ -215,18 +215,6 @@ auto SharedParams::default_offload_particles() -> VecG4PD const&
     };
 
     return default_particles;
-}
-
-//---------------------------------------------------------------------------//
-bool SharedParams::CeleritasDisabled()
-{
-    return GetMode() == Mode::disabled;
-}
-
-//---------------------------------------------------------------------------//
-bool SharedParams::KillOffloadTracks()
-{
-    return GetMode() == Mode::kill_offload;
 }
 
 //---------------------------------------------------------------------------//
@@ -312,25 +300,25 @@ SharedParams::SharedParams(SetupOptions const& options)
     // Create bounding box from navigator geometry
     bbox_ = loaded_.geo->get_clhep_bbox();
 
-    std::visit(
-        Overload{
-            [&](setup::ProblemLoaded const& p) {
-                // Translate supported particles
-                verify_offload(offload_particles_,
-                               *p.core_params->particle(),
-                               *p.core_params->physics());
+    std::visit(Overload{
+                   [&](setup::ProblemLoaded const& p) {
+                       // Translate supported particles
+                       verify_offload(offload_particles_,
+                                      *p.core_params->particle(),
+                                      *p.core_params->physics());
 
-                // Set streams and output registry from core params
-                output_reg_ = p.core_params->output_reg();
-                this->set_num_streams(p.core_params->max_streams());
-            },
-            [&](setup::OpticalProblemLoaded const& p) {
-                // Set streams and output registry from optical params
-                output_reg_ = p.transporter->params()->output_reg();
-                this->set_num_streams(p.transporter->params()->max_streams());
-            },
-        },
-        loaded_.problem);
+                       // Set streams and output registry from core params
+                       output_reg_ = p.core_params->output_reg();
+                       this->set_num_streams(p.core_params->sizes().streams);
+                   },
+                   [&](setup::OpticalProblemLoaded const& p) {
+                       // Set streams and output registry from optical params
+                       output_reg_ = p.transporter->params()->output_reg();
+                       this->set_num_streams(
+                           p.transporter->params()->sizes().streams);
+                   },
+               },
+               loaded_.problem);
 
     // Add timing output
     timer_ = std::make_shared<TimeOutput>(this->num_streams());
@@ -393,22 +381,6 @@ void SharedParams::Finalize()
 
 //---------------------------------------------------------------------------//
 /*!
- * Let LocalTransporter register the thread's state.
- */
-void SharedParams::set_state(unsigned int stream_id, SPState&& state)
-{
-    CELER_EXPECT(*this);
-    CELER_EXPECT(!states_.empty());
-
-    CELER_EXPECT(stream_id < states_.size());
-    CELER_EXPECT(state);
-    CELER_EXPECT(!states_[stream_id]);
-
-    states_[stream_id] = std::move(state);
-}
-
-//---------------------------------------------------------------------------//
-/*!
  * Lazily obtained number of streams.
  *
  * \todo This is currently needed due to some wackiness with the
@@ -418,7 +390,7 @@ void SharedParams::set_state(unsigned int stream_id, SPState&& state)
  */
 unsigned int SharedParams::num_streams() const
 {
-    if (CELER_UNLIKELY(states_.empty()))
+    if (CELER_UNLIKELY(num_streams_ == 0))
     {
         // Initial lock-free check failed; now lock and create if needed
         // Default to setting the maximum number of streams based on Geant4
@@ -427,8 +399,8 @@ unsigned int SharedParams::num_streams() const
             celeritas::get_geant_num_threads());
     }
 
-    CELER_ENSURE(!states_.empty());
-    return states_.size();
+    CELER_ENSURE(num_streams_ > 0);
+    return num_streams_;
 }
 
 //---------------------------------------------------------------------------//
@@ -442,12 +414,12 @@ void SharedParams::set_num_streams(unsigned int num_streams)
     CELER_EXPECT(num_streams > 0);
 
     std::lock_guard scoped_lock{updating_mutex()};
-    if (!states_.empty() && states_.size() != num_streams)
+    if (num_streams_ > 0 && num_streams_ != num_streams)
     {
         // This could happen if someone queries the number of streams
         // before initializing celeritas
         CELER_LOG(warning) << "Changing number of streams from "
-                           << states_.size() << " to user-specified "
+                           << num_streams_ << " to user-specified "
                            << num_streams;
     }
     else
@@ -455,7 +427,7 @@ void SharedParams::set_num_streams(unsigned int num_streams)
         CELER_LOG(debug) << "Setting number of streams to " << num_streams;
     }
 
-    states_.resize(num_streams);
+    num_streams_ = num_streams;
 }
 
 //---------------------------------------------------------------------------//
@@ -470,8 +442,8 @@ void SharedParams::try_output() const
     std::string filename = loaded_.output_file;
     if (filename.empty())
     {
-        CELER_LOG(debug) << "Skipping output: SetupOptions::output_file is "
-                            "empty";
+        CELER_LOG(debug)
+            << "Skipping output: SetupOptions::output_file is empty";
         return;
     }
 

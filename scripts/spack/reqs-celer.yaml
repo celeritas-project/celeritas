@@ -1,0 +1,77 @@
+packages:
+  cli11:
+    require:
+      - "@2.4:"
+  cmake:
+    require:
+      - "@3.21:"
+  covfie:
+    require:
+      - "@0.13:"
+  dd4hep:
+    require:
+      - "@1.33:"
+  g4vg:
+    require:
+      - "@1.0.3:"
+  geant4:
+    require:
+      - "@10.5:"
+    version:
+      - "11.3"
+  googletest:
+    require:
+      - "@1.10:"
+  nlohmann-json:
+    require:
+      - "@3.7.0:"
+  py-sphinx:
+    require:
+      # 9.1.1,9.2.0 pdf build fails: see https://github.com/sphinx-doc/sphinx/issues/14873
+      - "@:9.1.0,9.3:"
+  python:
+    require:
+      - "@3.9:"
+  root:
+    require:
+      - "@6.28:"
+  vecgeom:
+    require:
+      - "@1.2.11:1,2.2:"
+      - +gdml
+    version:
+      - "2"
+
+definitions:
+  - specs_celer_dev:
+      - ccache
+      - py-pre-commit
+      - cmake
+      - ninja
+      - git
+      - python
+  - specs_celer_lib_core:
+      - cli11
+      - nlohmann-json
+      - googletest
+  - specs_celer_lib_full:
+      - covfie
+      - geant4
+      - g4vg
+      - hepmc3
+      - vecgeom
+      - root
+  - specs_celer_lib:
+      - $specs_celer_lib_core
+      - $specs_celer_lib_full
+  - specs_celer_docs:
+      - doxygen
+      #- py-breathe
+      - py-sphinxcontrib-bibtex
+      - py-furo
+      - py-sphinx
+  - specs_celer_hip:
+      - hip+rocm
+      - hiprand+rocm
+      - hipcub+rocm
+      - rocthrust

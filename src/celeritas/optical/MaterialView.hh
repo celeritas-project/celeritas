@@ -35,8 +35,8 @@ class MaterialView
     inline CELER_FUNCTION MaterialView(ParamsRef const& params, MatId id);
 
     // Construct from params and volume ID
-    inline CELER_FUNCTION
-    MaterialView(ParamsRef const& params, ImplVolumeId vol);
+    inline CELER_FUNCTION MaterialView(ParamsRef const& params,
+                                       ImplVolumeId vol);
 
     // Whether the view is into an optical material
     inline CELER_FUNCTION operator bool() const;
@@ -55,9 +55,9 @@ class MaterialView
     inline CELER_FUNCTION NonuniformGridCalculator
     make_refractive_index_calculator() const;
 
-    // Access energy-dependent derivative of refractive index
+    // Access energy-dependent group velocity
     inline CELER_FUNCTION NonuniformGridCalculator
-    make_refractive_index_derivative_calculator() const;
+    make_group_velocity_calculator() const;
 
   private:
     //// DATA ////
@@ -72,8 +72,7 @@ class MaterialView
 /*!
  * Construct from an optical material.
  */
-CELER_FUNCTION
-MaterialView::MaterialView(ParamsRef const& params, MatId id)
+CELER_FUNCTION MaterialView::MaterialView(ParamsRef const& params, MatId id)
     : params_(params), mat_id_(id)
 {
     CELER_EXPECT(id < params_.size());
@@ -83,8 +82,8 @@ MaterialView::MaterialView(ParamsRef const& params, MatId id)
 /*!
  * Construct from the current geometry volume.
  */
-CELER_FUNCTION
-MaterialView::MaterialView(ParamsRef const& params, ImplVolumeId id)
+CELER_FUNCTION MaterialView::MaterialView(ParamsRef const& params,
+                                          ImplVolumeId id)
     : params_{params}
 {
     CELER_EXPECT(id < params_.optical_id.size());
@@ -135,14 +134,14 @@ MaterialView::make_refractive_index_calculator() const
 
 //---------------------------------------------------------------------------//
 /*!
- * Access energy-dependent derivative of refractive index.
+ * Access energy-dependent group velocity.
  */
 CELER_FUNCTION NonuniformGridCalculator
-MaterialView::make_refractive_index_derivative_calculator() const
+MaterialView::make_group_velocity_calculator() const
 {
     CELER_EXPECT(*this);
-    return NonuniformGridCalculator(
-        params_.refractive_index_derivative[mat_id_], params_.reals);
+    return NonuniformGridCalculator(params_.group_velocity[mat_id_],
+                                    params_.reals);
 }
 
 //---------------------------------------------------------------------------//

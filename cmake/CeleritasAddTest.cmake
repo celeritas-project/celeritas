@@ -158,8 +158,10 @@ if(CELERITAS_USE_MPI)
     list(APPEND _procs ${MPIEXEC_MAX_NUMPROCS})
   endif()
 endif()
-set(CELERITASTEST_NP_DEFAULT "${_procs}" CACHE INTERNAL
+set(CELERITASTEST_NP_DEFAULT "${_procs}" CACHE STRING
   "Default number of processes to use in CeleritasAddTest")
+mark_as_advanced(CELERITASTEST_NP_DEFAULT)
+
 set(_procs)
 
 if(NOT CELERITAS_USE_MPI)
@@ -304,8 +306,9 @@ function(celeritas_add_test SOURCE_FILE)
     # Create an executable and link libraries against it
     add_executable(${_TARGET} "${SOURCE_FILE}" ${PARSE_SOURCES})
 
-    set_property(TARGET ${_TARGET}
-      PROPERTY OUTPUT_NAME "${_OUTPUT_NAME}"
+    set_target_properties("${_TARGET}" PROPERTIES
+      OUTPUT_NAME "${_OUTPUT_NAME}"
+      FOLDER "test/${_PREFIX}"
     )
 
     # Note: for static linking the library order is relevant.

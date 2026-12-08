@@ -31,6 +31,7 @@
 #include "celeritas/inp/Control.hh"
 #include "celeritas/inp/Scoring.hh"
 #include "celeritas/phys/GeneratorRegistry.hh"
+#include "celeritas/setup/Control.hh"
 #include "celeritas/track/ExtendFromPrimariesAction.hh"
 #include "celeritas/track/StatusChecker.hh"
 
@@ -58,12 +59,13 @@ GlobalTestBase::~GlobalTestBase()
         try
         {
             std::string destination = this->make_unique_filename(".out.json");
-            std::cerr << "Writing diagnostic output because test failed\n";
+            std::clog << "Writing diagnostic output because test failed\n";
             this->write_output();
         }
         catch (std::exception const& e)
         {
-            std::cerr << "Failed to write diagnostics: " << e.what();
+            std::clog << "Failed to write diagnostics: " << e.what()
+                      << std::endl;
         }
     }
 }
@@ -90,15 +92,15 @@ auto GlobalTestBase::primaries_action() -> SPConstPrimariesAction const&
 void GlobalTestBase::insert_primaries(CoreStateInterface& state,
                                       SpanConstPrimary primaries)
 {
-    this->primaries_action()->insert(*core_, state, primaries);
+    this->primaries_action()->insert(state, primaries);
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Build a new geometry via LazyGeantGeoManager.
  */
-auto GlobalTestBase::build_geo_from_geant(SPConstGeantGeo const& geant_geo) const
-    -> SPConstGeoI
+auto GlobalTestBase::build_geo_from_geant(
+    SPConstGeantGeo const& geant_geo) const -> SPConstGeoI
 {
     CELER_EXPECT(geant_geo);
     return CoreGeoParams::from_geant(geant_geo);
@@ -215,8 +217,10 @@ optical::CoreParams::Input GlobalTestBase::optical_params_input()
     inp.volume = this->volumes();
     inp.cherenkov = this->cherenkov();
     inp.scintillation = this->scintillation();
-    inp.capacity = inp::OpticalStateCapacity::from_default(
-        celeritas::Device::num_devices());
+    inp.sizes = [] {
+        inp::OpticalStateCapacity cap;
+        return setup::capacity(cap, /* num_streams = */ 1);
+    }();
 
     CELER_ENSURE(inp);
     return inp;
@@ -261,6 +265,10 @@ auto GlobalTestBase::build_core() -> SPConstCore
     inp.action_reg = this->action_reg();
     inp.output_reg = this->output_reg();
     inp.aux_reg = this->aux_reg();
+    inp.sizes = [] {
+        inp::CoreStateCapacity cap;
+        return setup::capacity(cap, /* num_streams = */ 1);
+    }();
     CELER_ASSERT(inp);
 
     // Build along-step action to add to the stepping loop

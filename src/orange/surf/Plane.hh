@@ -6,12 +6,16 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <cmath>
+
 #include "corecel/Macros.hh"
 #include "corecel/cont/Array.hh"
 #include "corecel/cont/Span.hh"
 #include "corecel/math/ArrayUtils.hh"
 #include "orange/OrangeTypes.hh"
 #include "orange/SenseUtils.hh"
+
+#include "detail/Quantity.hh"
 
 namespace celeritas
 {
@@ -34,6 +38,7 @@ class Plane
     //! \name Type aliases
     using Intersections = Array<real_type, 1>;
     using StorageSpan = Span<real_type const, 4>;
+    using Gradient = detail::ScaledReal3<detail::Linear>;
     //@}
 
     //// CLASS ATTRIBUTES ////
@@ -83,12 +88,21 @@ class Plane
     // Determine the sense of the position relative to this surface
     inline CELER_FUNCTION SignedSense calc_sense(Real3 const& pos) const;
 
+    // Calculate the plane expression at a point
+    inline CELER_FUNCTION real_type calc_value(Real3 const& pos) const;
+
     // Calculate all possible straight-line intersections with this surface
     inline CELER_FUNCTION Intersections calc_intersections(
         Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const;
 
     // Calculate outward normal at a position on the surface
-    inline CELER_FUNCTION Real3 const& calc_normal(Real3 const&) const;
+    inline CELER_FUNCTION Real3 calc_normal(Real3 const&) const;
+
+    // Evaluate the gradient at a point
+    inline CELER_FUNCTION Gradient calc_gradient(Real3 const&) const;
+
+    // Calculate the distance to the nearest point on the surface
+    inline CELER_FUNCTION real_type calc_safety(Real3 const& pos) const;
 
   private:
     // Normal to plane (a,b,c)
@@ -147,24 +161,32 @@ CELER_FORCEINLINE_FUNCTION real_type Plane::dot_normal(Real3 const& x) const
  */
 CELER_FUNCTION SignedSense Plane::calc_sense(Real3 const& pos) const
 {
-    return real_to_sense(this->dot_normal(pos) - this->displacement());
+    return real_to_sense(this->calc_value(pos));
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Evaluate the plane expression at a point.
+ */
+CELER_FUNCTION real_type Plane::calc_value(Real3 const& pos) const
+{
+    return this->dot_normal(pos) - this->displacement();
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Calculate all possible straight-line intersections with this surface.
  */
-CELER_FUNCTION auto Plane::calc_intersections(Real3 const& pos,
-                                              Real3 const& dir,
-                                              SurfaceState on_surface) const
+CELER_FUNCTION auto Plane::calc_intersections(
+    Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const
     -> Intersections
 {
     real_type const n_pos = this->dot_normal(pos);
     real_type const n_dir = this->dot_normal(dir);
     real_type const dist = (this->displacement() - n_pos) / n_dir;
 
-    bool valid = celeritas::logical_all(
-        (on_surface == SurfaceState::off), (n_dir != 0), (dist > 0));
+    bool valid = celeritas::logical_all((on_surface == SurfaceState::off),
+                                        (dist > 0));
 
     return {valid ? dist : no_intersection()};
 }
@@ -173,9 +195,31 @@ CELER_FUNCTION auto Plane::calc_intersections(Real3 const& pos,
 /*!
  * Calculate outward normal at a position on the surface.
  */
-CELER_FORCEINLINE_FUNCTION Real3 const& Plane::calc_normal(Real3 const&) const
+CELER_FORCEINLINE_FUNCTION Real3 Plane::calc_normal(Real3 const&) const
 {
-    return normal_;
+    return this->calc_gradient({}).value();
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Calculate the gradient at a point.
+ */
+CELER_FORCEINLINE_FUNCTION auto Plane::calc_gradient(Real3 const&) const
+    -> Gradient
+{
+    return Gradient{normal_};
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Calculate the distance to the nearest point on the surface.
+ *
+ * This is the magnitude of the displacement along the normal:
+ * \f$ |\hat{n} \cdot \mathbf{x} - d| \f$.
+ */
+CELER_FUNCTION real_type Plane::calc_safety(Real3 const& pos) const
+{
+    return std::fabs(this->calc_value(pos));
 }
 
 //---------------------------------------------------------------------------//

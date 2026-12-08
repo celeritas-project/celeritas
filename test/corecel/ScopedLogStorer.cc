@@ -42,6 +42,7 @@ ScopedLogStorer::ScopedLogStorer(Logger* orig, LogLevel min_level)
     // Create a new logger that calls our operator(), replace orig and store
     saved_logger_ = std::make_unique<Logger>(
         std::exchange(*logger_, Logger{std::ref(*this), LogLevel::debug}));
+    mutex_ = std::make_unique<std::mutex>();
 }
 
 //---------------------------------------------------------------------------//
@@ -67,10 +68,11 @@ ScopedLogStorer::~ScopedLogStorer()
 
 //---------------------------------------------------------------------------//
 //! Save a log message
-void ScopedLogStorer::operator()(LogProvenance prov,
-                                 LogLevel lev,
-                                 std::string msg)
+void ScopedLogStorer::operator()(
+    LogProvenance prov, LogLevel lev, std::string msg)
 {
+    std::lock_guard<std::mutex> scoped_lock{*mutex_};
+
     static LogLevel const debug_level
         = getenv_loglevel("CELER_LOG_SCOPED", LogLevel::warning);
     if (lev >= debug_level)
@@ -93,6 +95,9 @@ void ScopedLogStorer::operator()(LogProvenance prov,
                 temp_msg
                     += "... [truncated: set CELER_LOG_SCOPED_VERBOSE to show]";
             }
+            // Trim trailing whitespace so that captured output stays
+            // consistent with whitespace-cleaned regression baselines
+            temp_msg.erase(temp_msg.find_last_not_of(" \t") + 1);
             debug_clog(prov, lev, temp_msg);
         }
     }
@@ -139,13 +144,11 @@ void ScopedLogStorer::print_expected() const
             "static char const* const expected_log_messages[] = "
          << repr(this->messages_)
          << ";\n"
-            "EXPECT_VEC_EQ(expected_log_messages, "
-            "scoped_log_.messages());\n"
+            "EXPECT_VEC_EQ(expected_log_messages, scoped_log_.messages());\n"
             "static char const* const expected_log_levels[] = "
          << repr(this->levels_)
          << ";\n"
-            "EXPECT_VEC_EQ(expected_log_levels, "
-            "scoped_log_.levels());\n"
+            "EXPECT_VEC_EQ(expected_log_levels, scoped_log_.levels());\n"
             "/*** END CODE ***/"
          << endl;
 }

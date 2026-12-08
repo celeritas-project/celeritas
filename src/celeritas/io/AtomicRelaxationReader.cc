@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #include "AtomicRelaxationReader.hh"
 
+#include <filesystem>
 #include <fstream>
 #include <vector>
 
@@ -29,8 +30,8 @@ AtomicRelaxationReader::AtomicRelaxationReader()
     CELER_VALIDATE(!dir.empty(),
                    << "environment variable G4LEDATA is not defined (needed "
                       "to locate atomic relaxation data)");
-    fluor_path_ = dir + "/fluor";
-    auger_path_ = dir + "/auger";
+    fluor_path_ = std::filesystem::path(dir) / "fluor";
+    auger_path_ = std::filesystem::path(dir) / "auger";
 }
 
 //---------------------------------------------------------------------------//
@@ -43,19 +44,14 @@ AtomicRelaxationReader::AtomicRelaxationReader(std::string fluor_path,
 {
     CELER_EXPECT(!fluor_path_.empty());
     CELER_EXPECT(!auger_path_.empty());
-
-    if (fluor_path_.back() == '/')
-        fluor_path_.pop_back();
-    if (auger_path_.back() == '/')
-        auger_path_.pop_back();
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Read the data for the given element.
  */
-AtomicRelaxationReader::result_type
-AtomicRelaxationReader::operator()(AtomicNumber atomic_number) const
+AtomicRelaxationReader::result_type AtomicRelaxationReader::operator()(
+    AtomicNumber atomic_number) const
 {
     CELER_EXPECT(atomic_number && atomic_number < AtomicNumber{101});
 
@@ -78,10 +74,10 @@ AtomicRelaxationReader::operator()(AtomicNumber atomic_number) const
     // transition probability, and transition energy. A row of -1 marks the end
     // of the shell data, and -2 marks the end of the file.
     {
-        std::string filename = fluor_path_ + "/fl-tr-pr-" + z_str + ".dat";
+        auto filename = fluor_path_ / ("fl-tr-pr-" + z_str + ".dat");
         std::ifstream infile(filename);
         CELER_VALIDATE(infile,
-                       << "failed to open '" << filename
+                       << "failed to open '" << filename.string()
                        << "' (should contain fluorescence data)");
 
         int des = 0;
@@ -124,10 +120,10 @@ AtomicRelaxationReader::operator()(AtomicNumber atomic_number) const
     // shell, transition probability, and transition energy. A row of -1 marks
     // the end of the shell data, and -2 marks the end of the file.
     {
-        std::string filename = auger_path_ + "/au-tr-pr-" + z_str + ".dat";
+        auto filename = auger_path_ / ("au-tr-pr-" + z_str + ".dat");
         std::ifstream infile(filename);
         CELER_VALIDATE(infile,
-                       << "failed to open '" << filename
+                       << "failed to open '" << filename.string()
                        << "' (should contain Auger transition data)");
 
         int des = 0;

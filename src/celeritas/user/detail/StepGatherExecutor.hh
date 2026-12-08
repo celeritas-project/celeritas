@@ -26,8 +26,8 @@ struct StepGatherExecutor
     NativeCRef<StepParamsData> const params;
     NativeRef<StepStateData> const state;
 
-    inline CELER_FUNCTION void
-    operator()(celeritas::CoreTrackView const& track);
+    inline CELER_FUNCTION void operator()(
+        celeritas::CoreTrackView const& track);
 
     inline CELER_FUNCTION void fill(celeritas::CoreTrackView const& track);
 };
@@ -39,8 +39,8 @@ struct StepGatherExecutor
  * Decide whether to fill data and fill key attributes if inactive.
  */
 template<StepPoint P>
-CELER_FUNCTION void
-StepGatherExecutor<P>::operator()(celeritas::CoreTrackView const& track)
+CELER_FUNCTION void StepGatherExecutor<P>::operator()(
+    celeritas::CoreTrackView const& track)
 {
     CELER_EXPECT(params && state);
 
@@ -112,16 +112,16 @@ StepGatherExecutor<P>::operator()(celeritas::CoreTrackView const& track)
  * Gather step data on device based on the user selection.
  */
 template<StepPoint P>
-CELER_FUNCTION void
-StepGatherExecutor<P>::fill(celeritas::CoreTrackView const& track)
+CELER_FUNCTION void StepGatherExecutor<P>::fill(
+    celeritas::CoreTrackView const& track)
 {
-#define SGL_SET_IF_SELECTED(ATTR, VALUE)                          \
-    do                                                            \
-    {                                                             \
-        if (this->params.selection.ATTR)                          \
-        {                                                         \
+#define SGL_SET_IF_SELECTED(ATTR, VALUE) \
+    do \
+    { \
+        if (this->params.selection.ATTR) \
+        { \
             this->state.data.ATTR[track.track_slot_id()] = VALUE; \
-        }                                                         \
+        } \
     } while (0)
 
     {
@@ -132,6 +132,7 @@ StepGatherExecutor<P>::fill(celeritas::CoreTrackView const& track)
         {
             SGL_SET_IF_SELECTED(event_id, sim.event_id());
             SGL_SET_IF_SELECTED(parent_id, sim.parent_id());
+            SGL_SET_IF_SELECTED(generation, sim.generation());
             SGL_SET_IF_SELECTED(primary_id, sim.primary_id());
             SGL_SET_IF_SELECTED(post_step_action_id, sim.post_step_action());
             SGL_SET_IF_SELECTED(track_step_count, sim.num_steps());

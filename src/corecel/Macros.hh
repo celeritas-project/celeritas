@@ -15,17 +15,25 @@
 #include "corecel/Config.hh"
 
 //---------------------------------------------------------------------------//
-//!@{
-//! \name Compiler type/version macros
+/*!@{
+ * \name Compiler type/version macros
+ *
+ * See macro definitions in:
+ * - [LLVM](https://llvm.org/docs/CompileCudaWithLLVM.html)
+ * - [ROCm](
+ *   https://rocm.docs.amd.com/projects/HIP/en/latest/how-to/hip_porting_guide.html)
+ * - [NVCC](
+ *   https://docs.nvidia.com/cuda/cuda-compiler-driver-nvcc/index.html#compilation-phases)
+ */
 
 /*!
  * \def CELER_FUNCTION
  *
  * Decorate a function that works on both host and device, with and without
- * NVCC. The name of this function and its siblings is based on the Kokkos
- * naming scheme.
+ * a device compiler. The name of this function and its siblings is based on
+ * the Kokkos naming scheme.
  */
-#if defined(__NVCC__) || defined(__HIP__)
+#if defined(__CUDACC__) || defined(__HIP__)
 #    define CELER_FUNCTION __host__ __device__
 #else
 #    define CELER_FUNCTION
@@ -58,6 +66,28 @@
 #    define CELER_COMPILER CELER_COMPILER_CLANG
 #else
 #    define CELER_COMPILER CELER_COMPILER_UNKNOWN
+#endif
+
+/*!
+ * \def CELER_CTAD_FUNCTION
+ *
+ * Compatibility function for older versions of Clang/ROCm that require
+ * host/device decorators for Class Template Argument Deduction (CTAD) guides.
+ * This bug exists in HIP/Clang versions without LLVM fix
+ * https://github.com/llvm/llvm-project/pull/168711 (see
+ * https://github.com/ROCm/ROCm/issues/5646), and compilers with the fix reject
+ * the decorators. Since some ROCm compilers report Clang 22 without the fix
+ * (e.g. ROCm 7.2), CMake checks the HIP compiler and sets
+ * \c CELERITAS_HIP_ANNOTATE_CTAD.
+ *
+ * This is only required for device-compatible classes and can be removed when
+ * older versions of Clang are no longer supported (maybe in 2031, five years
+ * after the fix). Most use cases will probably go away when we require C++20.
+ */
+#if defined(__HIP__) && CELERITAS_HIP_ANNOTATE_CTAD
+#    define CELER_CTAD_FUNCTION __host__ __device__
+#else
+#    define CELER_CTAD_FUNCTION
 #endif
 
 /*!
@@ -102,8 +132,6 @@
 #endif
 
 /*!
- * \def CELER_UNREACHABLE
- *
  * Mark a point in code as being impossible to reach in normal execution.
  *
  * See https://clang.llvm.org/docs/LanguageExtensions.html#builtin-unreachable
@@ -115,19 +143,20 @@
  * available in API version 11.3 or higher, which is encoded as
  * \code major*1000 + minor*10 \endcode).
  *
- * \note This macro should not generally be used; instead, the macro \c
- * CELER_ASSERT_UNREACHABLE() defined in base/Assert.hh should be used instead
- * (to provide a more detailed error message in case the point *is* reached).
+ * \note This macro should not generally be used; instead, use macro \c
+ * CELER_ASSERT_UNREACHABLE() to provide a more detailed error message in case
+ * * the point \em is reached, or call \c celeritas::unreachable(), which is
+ * equivalent to C++23 \c std::unreachable() .
  */
 #if (!defined(__CUDA_ARCH__) && (defined(__clang__) || defined(__GNUC__))) \
-    || defined(__NVCOMPILER)                                               \
-    || (defined(__CUDA_ARCH__) && CUDART_VERSION >= 11030)                 \
+    || defined(__NVCOMPILER) \
+    || (defined(__CUDA_ARCH__) && CUDART_VERSION >= 11030) \
     || defined(__HIP_DEVICE_COMPILE__)
-#    define CELER_UNREACHABLE __builtin_unreachable()
+#    define CELER_UNREACHABLE_ __builtin_unreachable()
 #elif defined(_MSC_VER)
-#    define CELER_UNREACHABLE __assume(false)
+#    define CELER_UNREACHABLE_ __assume(false)
 #else
-#    define CELER_UNREACHABLE
+#    define CELER_UNREACHABLE_
 #endif
 
 /*!
@@ -154,53 +183,6 @@
 #endif
 
 /*!
- * \def CELER_USE_THRUST
- * \def CELER_CUB_HAS_TRANSFORM
- * \def CELER_CUB_HAS_FLAGGEDIF
- * \def CELER_HIPCUB_HAS_TRANSFORM
- *
- * Determine if CUB or hipCUB is available, anf if so, check the version.
- *
- * CUDA has included CUB since CUDA 11, but ROCm does not include hipCUB by
- * default, so test for the availability of hipCUB and use thrust instead if
- * it's unavailable.
- *
- * DeviceTransform is unavailable in earlier versions of CUB/hipCUB, so the
- * code uses thrust::transform in that case.
- *
- * DeviceSelect::FlaggedIf is unavailable in earlier versions of CUB and
- * doesn't work with hipCUB versions 3.4.0 through 4.1.0 when using celeritas
- * OpaqueId data types, so use a transform and DeviceSelect::Flagged instead.
- *
- * \note These are unneeded and undefined if this isn't a HIP or CUDA source
- * file. This check is necessary because the version header file needs to be
- * included.
- */
-#if CELER_DEVICE_SOURCE
-#    if CELERITAS_USE_CUDA
-#        include <cub/version.cuh>
-#    elif CELERITAS_USE_HIP && CELERITAS_HAVE_HIPCUB
-#        include <hipcub/hipcub_version.hpp>
-#    endif
-#    if CELERITAS_USE_HIP && !CELERITAS_HAVE_HIPCUB
-#        define CELER_USE_THRUST 1
-#    endif
-#    if CELERITAS_USE_CUDA && CUB_VERSION >= 200800
-#        define CELER_CUB_HAS_TRANSFORM 1
-#        define CELER_CUB_HAS_FLAGGEDIF 1
-#    elif CELERITAS_USE_CUDA && CUB_VERSION >= 200500
-#        define CELER_CUB_HAS_FLAGGEDIF 1
-#    elif CELERITAS_USE_HIP && HIPCUB_VERSION >= 400100
-#        define CELER_HIPCUB_HAS_TRANSFORM 1
-#    endif
-#elif defined(__DOXYGEN__)
-#    define CELER_USE_THRUST 0
-#    define CELER_CUB_HAS_TRANSFORM 0
-#    define CELER_CUB_HAS_FLAGGEDIF 0
-#    define CELER_HIPCUB_HAS_TRANSFORM 0
-#endif
-
-/*!
  * \def CELER_DEVICE_COMPILE
  *
  * Defined and true if building device code in HIP or CUDA. This is a generic
@@ -212,7 +194,7 @@
 #    define CELER_DEVICE_COMPILE 0
 #endif
 
-#if CELERITAS_USE_CUDA            \
+#if CELERITAS_USE_CUDA \
     && (__CUDACC_VER_MAJOR__ < 11 \
         || (__CUDACC_VER_MAJOR__ == 11 && __CUDACC_VER_MINOR__ < 5))
 /*!
@@ -261,17 +243,17 @@
  * "Try" to execute the statement, and "handle" *all* thrown errors by calling
  * the given function-like error handler with a \c std::exception_ptr object.
  */
-#define CELER_TRY_HANDLE(STATEMENT, HANDLE_EXCEPTION)   \
-    do                                                  \
-    {                                                   \
-        try                                             \
-        {                                               \
-            STATEMENT;                                  \
-        }                                               \
-        catch (...)                                     \
-        {                                               \
+#define CELER_TRY_HANDLE(STATEMENT, HANDLE_EXCEPTION) \
+    do \
+    { \
+        try \
+        { \
+            STATEMENT; \
+        } \
+        catch (...) \
+        { \
             HANDLE_EXCEPTION(std::current_exception()); \
-        }                                               \
+        } \
     } while (0)
 
 /*!
@@ -298,19 +280,19 @@
     log_and_rethrow(std::move(capture_exception));
  * \endcode
  */
-#define CELER_TRY_HANDLE_CONTEXT(                          \
-    STATEMENT, HANDLE_EXCEPTION, CONTEXT_EXCEPTION)        \
-    CELER_TRY_HANDLE(                                      \
-        do {                                               \
-            try                                            \
-            {                                              \
-                STATEMENT;                                 \
-            }                                              \
-            catch (...)                                    \
-            {                                              \
+#define CELER_TRY_HANDLE_CONTEXT( \
+    STATEMENT, HANDLE_EXCEPTION, CONTEXT_EXCEPTION) \
+    CELER_TRY_HANDLE( \
+        do { \
+            try \
+            { \
+                STATEMENT; \
+            } \
+            catch (...) \
+            { \
                 std::throw_with_nested(CONTEXT_EXCEPTION); \
-            }                                              \
-        } while (0),                                       \
+            } \
+        } while (0), \
         HANDLE_EXCEPTION)
 
 //!@}
@@ -326,10 +308,10 @@
  * the "protected" section of an interface class to prevent assignment between
  * incompatible classes.
  */
-#define CELER_DEFAULT_COPY_MOVE(CLS)      \
-    CLS(CLS const&) = default;            \
+#define CELER_DEFAULT_COPY_MOVE(CLS) \
+    CLS(CLS const&) = default; \
     CLS& operator=(CLS const&) = default; \
-    CLS(CLS&&) = default;                 \
+    CLS(CLS&&) = default; \
     CLS& operator=(CLS&&) = default
 
 /*!
@@ -338,10 +320,10 @@
  * Explicitly declare *deleted* copy and move constructors and assignment
  * operators. Use this for scoped RAII classes.
  */
-#define CELER_DELETE_COPY_MOVE(CLS)      \
-    CLS(CLS const&) = delete;            \
+#define CELER_DELETE_COPY_MOVE(CLS) \
+    CLS(CLS const&) = delete; \
     CLS& operator=(CLS const&) = delete; \
-    CLS(CLS&&) = delete;                 \
+    CLS(CLS&&) = delete; \
     CLS& operator=(CLS&&) = delete
 
 /*!
@@ -351,9 +333,9 @@
  * operators. Use this if the destructor is declared explicitly.
  */
 #define CELER_DEFAULT_MOVE_DELETE_COPY(CLS) \
-    CLS(CLS const&) = delete;               \
-    CLS& operator=(CLS const&) = delete;    \
-    CLS(CLS&&) = default;                   \
+    CLS(CLS const&) = delete; \
+    CLS& operator=(CLS const&) = delete; \
+    CLS(CLS&&) = default; \
     CLS& operator=(CLS&&) = default
 
 //!@}

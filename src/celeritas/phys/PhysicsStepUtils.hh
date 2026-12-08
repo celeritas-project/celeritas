@@ -45,12 +45,12 @@ namespace celeritas
  * interaction
  */
 template<class Engine>
-inline CELER_FUNCTION ParticleProcessId
-find_ppid(MaterialView const& material,
-          ParticleTrackView const& particle,
-          PhysicsTrackView const& physics,
-          PhysicsStepView& pstep,
-          Engine& rng)
+inline CELER_FUNCTION ParticleProcessId find_ppid(
+    MaterialView const& material,
+    ParticleTrackView const& particle,
+    PhysicsTrackView const& physics,
+    PhysicsStepView& pstep,
+    Engine& rng)
 {
     if (physics.at_rest_process() && particle.is_stopped())
     {
@@ -88,34 +88,38 @@ find_ppid(MaterialView const& material,
 
 //---------------------------------------------------------------------------//
 /*!
- * Calculate physics step limits based on cross sections and range limiters.
+ * Calculate and save the cross sections of all processes.
  *
  * Processes with integral cross section rejection calculate an estimated
  * "maximum" over the step: see PhysicsTrackView.calc_max_xs .
  *
- * \todo For particles with decay, macro XS calculation will incorporate
- * decay probability, dividing decay constant by speed to become 1/len to
- * compete with interactions.
+ * The decay process competes with interactions using the inverse of the
+ * particle's mean decay length as its "cross section." It is zero for a
+ * stopped particle, which instead decays through the at-rest process.
  *
- * \todo For neutral particles that haven't changed material since the last
- * step, we can reuse the previously calculated cross section (but may not want
- * to if it's expensive).
+ * \return Total macroscopic cross section [1/len]
  */
-inline CELER_FUNCTION StepLimit
-calc_physics_step_limit(MaterialTrackView const& material,
-                        ParticleTrackView const& particle,
-                        PhysicsTrackView& physics,
-                        PhysicsStepView& pstep)
+inline CELER_FUNCTION real_type calc_macro_xs(
+    MaterialTrackView const& material,
+    ParticleTrackView const& particle,
+    PhysicsTrackView const& physics,
+    PhysicsStepView& pstep)
 {
-    CELER_EXPECT(physics.has_interaction_mfp());
-
     // Loop over all processes that apply to this track (based on particle
-    // type) and calculate cross section and particle range.
+    // type) and calculate the cross section
     real_type total_macro_xs = 0;
     for (auto ppid : range(ParticleProcessId{physics.num_particle_processes()}))
     {
         real_type process_xs = 0;
-        if (auto const& process = physics.integral_xs_process(ppid))
+        if (physics.process(ppid) == physics.scalars().decay)
+        {
+            // Decay rate per unit length is independent of the material
+            if (!particle.is_stopped())
+            {
+                process_xs = 1 / particle.decay_length();
+            }
+        }
+        else if (auto const& process = physics.integral_xs_process(ppid))
         {
             // If the integral approach is used and this particle has an energy
             // loss process, estimate the maximum cross section over the step
@@ -134,7 +138,29 @@ calc_physics_step_limit(MaterialTrackView const& material,
         pstep.per_process_xs(ppid) = process_xs;
     }
     pstep.macro_xs(total_macro_xs);
-    CELER_ASSERT(total_macro_xs > 0 || !particle.is_stopped());
+    return total_macro_xs;
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Calculate physics step limits based on cross sections and range limiters.
+ *
+ * \todo For neutral particles that haven't changed material since the last
+ * step, we can reuse the previously calculated cross section (but may not want
+ * to if it's expensive).
+ */
+inline CELER_FUNCTION StepLimit calc_physics_step_limit(
+    MaterialTrackView const& material,
+    ParticleTrackView const& particle,
+    PhysicsTrackView& physics,
+    PhysicsStepView& pstep)
+{
+    CELER_EXPECT(physics.has_interaction_mfp());
+
+    real_type const total_macro_xs
+        = calc_macro_xs(material, particle, physics, pstep);
+    CELER_ASSERT(total_macro_xs > 0 || !particle.is_stopped()
+                 || physics.at_rest_process());
 
     // Determine limits from discrete interactions
     StepLimit limit;
@@ -184,7 +210,7 @@ calc_physics_step_limit(MaterialTrackView const& material,
  * Calculate mean energy loss over the given "true" step length.
  *
  * Stopping power is an integral over low-exiting-energy
- * secondaries. Above some threshold energy \em T_c we treat exiting
+ * secondaries. Above some threshold energy \f$ T_c \f$ we treat exiting
  * secondaries discretely; below it, we lump them into this continuous loss
  * term that varies based on the energy, the atomic number density, and the
  * element number:
@@ -215,10 +241,10 @@ calc_physics_step_limit(MaterialTrackView const& material,
  * - The Urban model is selected and samples zero collisions (possible in thin
  *   materials and/or small steps)
  */
-inline CELER_FUNCTION ParticleTrackView::Energy
-calc_mean_energy_loss(ParticleTrackView const& particle,
-                      PhysicsTrackView const& physics,
-                      real_type step)
+inline CELER_FUNCTION ParticleTrackView::Energy calc_mean_energy_loss(
+    ParticleTrackView const& particle,
+    PhysicsTrackView const& physics,
+    real_type step)
 {
     CELER_EXPECT(step > 0);
     using Energy = ParticleTrackView::Energy;
@@ -288,22 +314,30 @@ calc_mean_energy_loss(ParticleTrackView const& particle,
  *   distribution (section 7.4 of the Geant4 Physics Reference release 10.6).
  */
 template<class Engine>
-CELER_FUNCTION ActionId
-select_discrete_interaction(MaterialView const& material,
-                            ParticleTrackView const& particle,
-                            PhysicsTrackView const& physics,
-                            PhysicsStepView& pstep,
-                            Engine& rng)
+CELER_FUNCTION ActionId select_discrete_interaction(
+    MaterialView const& material,
+    ParticleTrackView const& particle,
+    PhysicsTrackView const& physics,
+    PhysicsStepView& pstep,
+    Engine& rng)
 {
     // Nonzero MFP to interaction -- no interaction model
     CELER_EXPECT(physics.interaction_mfp() <= 0);
-    CELER_EXPECT(pstep.macro_xs() > 0);
+    CELER_EXPECT(pstep.macro_xs() > 0
+                 || (particle.is_stopped() && physics.at_rest_process()));
 
     // Sample the process from the pre-calculated cross sections
     auto ppid = find_ppid(material, particle, physics, pstep, rng);
     if (!ppid)
     {
         return physics.scalars().integral_rejection_action();
+    }
+
+    if (physics.process(ppid) == physics.scalars().decay)
+    {
+        // Decay through the particle's decay channel
+        CELER_ASSERT(physics.decay_action());
+        return physics.decay_action();
     }
 
     // Find the model that applies at the particle energy

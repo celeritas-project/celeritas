@@ -46,8 +46,8 @@ class CsgObjectTest : public ObjectTestBase
     }
 
     //! Create a translated object
-    SPConstObject
-    make_translated(SPConstObject const& shape, Real3 const& translation)
+    SPConstObject make_translated(SPConstObject const& shape,
+                                  Real3 const& translation)
     {
         return std::make_shared<Transformed>(shape, Translation{translation});
     }
@@ -89,7 +89,7 @@ TEST_F(NegatedObjectTest, just_neg)
     {
         // Note that print_expected goes through string simplifier
         ScopedStreamRedirect redirected(&std::cout);
-        this->print_expected();
+        print_expected(this->unit());
         EXPECT_EQ(1545, redirected.str().size());
     }
     {
@@ -334,10 +334,14 @@ TEST_F(CsgObjectTest, subtraction_sep)
     VecReal scaling1 = {1, 1, 1};
     VecReal scaling2 = {2, 2, 2};
 
-    auto inner = std::make_shared<StackedExtrudedPolygon>(
-        "outer", std::move(polygon1), std::move(polyline1), std::move(scaling1));
-    auto outer = std::make_shared<StackedExtrudedPolygon>(
-        "inner", std::move(polygon2), std::move(polyline2), std::move(scaling2));
+    auto inner = std::make_shared<StackedExtrudedPolygon>("outer",
+                                                          std::move(polygon1),
+                                                          std::move(polyline1),
+                                                          std::move(scaling1));
+    auto outer = std::make_shared<StackedExtrudedPolygon>("inner",
+                                                          std::move(polygon2),
+                                                          std::move(polyline2),
+                                                          std::move(scaling2));
 
     auto sub = make_subtraction("hollow_sep", outer, inner);
 
@@ -477,8 +481,6 @@ TEST_F(CsgObjectTest, subtraction_nested)
         to_string(*awalls));
 
     this->build_volume(*awalls);
-
-    // this->print_expected();
 
     static char const* const expected_volume_strings[] = {
         R"(all(+0, -1, +2, -3, +4, -5, !all(+6, -7, +8, -9, +10, -11), !all(+6, -7, +8, -9, +12, -13), !all(+6, -7, +8, -9, +14, -15), !all(+6, -7, +8, -9, +16, -17)))"};

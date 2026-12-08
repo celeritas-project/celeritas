@@ -212,57 +212,6 @@ BoundingBoxBumper<fast_real_type, real_type> make_bumper(Tolerance<> const& tol)
     return BoundingBoxBumper<fast_real_type, real_type>(std::move(bbox_tol));
 }
 
-struct ForceMax
-{
-    size_type faces = std::numeric_limits<size_type>::max();
-    size_type intersections = std::numeric_limits<size_type>::max();
-};
-
-static char const mfi_hack_envname[] = "ORANGE_MAX_FACE_INTERSECT";
-
-//---------------------------------------------------------------------------//
-/*!
- * Force maximum faces/intersections.
- *
- * This is if we know the "automatic" value is wrong, specifically if all
- * complicated/background cells are unreachable.
- *
- * See https://github.com/celeritas-project/celeritas/issues/1334 .
- */
-ForceMax const& forced_scalar_max()
-{
-    static ForceMax const result = [] {
-        std::string mfi = celeritas::getenv(mfi_hack_envname);
-        if (mfi.empty())
-        {
-            return ForceMax{};
-        }
-        CELER_LOG(warning)
-            << "Using a temporary, unsupported, and dangerous hack to "
-               "override maximum faces and intersections in ORANGE: "
-            << mfi_hack_envname << "='" << mfi << "'";
-
-        ForceMax result;
-        static std::regex const mfi_regex{R"re(^(\d+),(\d+)$)re"};
-        std::smatch mfi_match;
-        CELER_VALIDATE(std::regex_match(mfi, mfi_match, mfi_regex),
-                       << "invalid pattern for " << mfi_hack_envname);
-        auto get = [](char const* type, auto const& submatch) {
-            auto&& s = submatch.str();
-            auto updated = std::stoi(s);
-            CELER_VALIDATE(updated > 0,
-                           << "invalid maximum " << type << ": " << updated);
-            CELER_LOG(warning)
-                << "Forcing maximum " << type << " to " << updated;
-            return static_cast<size_type>(updated);
-        };
-        result.faces = get("faces", mfi_match[0]);
-        result.intersections = get("intersections", mfi_match[1]);
-        return result;
-    }();
-    return result;
-}
-
 //---------------------------------------------------------------------------//
 std::string to_string(VolumeInput::VariantLabel const& vlabel)
 {
@@ -283,9 +232,9 @@ std::string to_string(VolumeInput::VariantLabel const& vlabel)
  * local implementation volume IDs, even though the relationship they describe
  * is the "canonical" volume structure.
  */
-std::vector<LocalVolumeId>
-make_local_parent_vec(LocalVolumeId::size_type num_volumes,
-                      UnitInput::MapLocalParent const& local_parent_map)
+std::vector<LocalVolumeId> make_local_parent_vec(
+    LocalVolumeId::size_type num_volumes,
+    UnitInput::MapLocalParent const& local_parent_map)
 {
     CELER_EXPECT(num_volumes > 0);
     CELER_EXPECT(!local_parent_map.empty());
@@ -309,8 +258,8 @@ make_local_parent_vec(LocalVolumeId::size_type num_volumes,
  * Use a depth-first search to fill an array, indexed by local impl volumes, of
  * the volume relative to the top (most enclosing/closest to "world").
  */
-std::vector<vol_level_uint>
-make_local_level_vec(std::vector<LocalVolumeId> const& local_parents)
+std::vector<vol_level_uint> make_local_level_vec(
+    std::vector<LocalVolumeId> const& local_parents)
 {
     constexpr vol_level_uint not_visited{static_cast<vol_level_uint>(-1)};
     std::vector<vol_level_uint> local_vol_level(local_parents.size(),
@@ -387,8 +336,7 @@ void fixup_background_volume(LocalSurfaceId::size_type num_surfaces,
     v.faces.resize(num_surfaces);
     std::iota(v.faces.begin(), v.faces.end(), LocalSurfaceId{0});
     v.zorder = ZOrder::background;
-    v.flags = LocalVolumeRecord::implicit_vol
-              | LocalVolumeRecord::simple_safety;
+    v.flags = LocalVolumeRecord::implicit_vol;
     v.logic = nowhere_logic;
     v.bbox = {};
     v.obz = {};
@@ -429,7 +377,6 @@ UnitInserter::UnitInserter(UniverseInserter* insert_universe,
     CELER_EXPECT(orange_data->scalars.tol);
 
     // Initialize scalars
-    orange_data_->scalars.max_faces = 1;
     orange_data_->scalars.max_intersections = 1;
 }
 
@@ -598,8 +545,8 @@ UnivId UnitInserter::operator()(UnitInput&& inp)
 /*!
  * Insert data from a single volume.
  */
-LocalVolumeRecord UnitInserter::insert_volume(SurfacesRecord const& surf_record,
-                                              VolumeInput const& v)
+LocalVolumeRecord UnitInserter::insert_volume(
+    SurfacesRecord const& surf_record, VolumeInput const& v)
 {
     CELER_EXPECT(v);
     CELER_EXPECT(std::is_sorted(v.faces.begin(), v.faces.end()));
@@ -641,26 +588,8 @@ LocalVolumeRecord UnitInserter::insert_volume(SurfacesRecord const& surf_record,
         output.flags |= LocalVolumeRecord::Flags::simple_safety;
     }
 
-    if (output.max_intersections > forced_scalar_max().intersections
-        || output.faces.size() > forced_scalar_max().faces)
-    {
-        CELER_LOG(warning) << "Max intersections (" << output.max_intersections
-                           << ") and/or faces (" << output.faces.size()
-                           << ") exceed limits of '" << mfi_hack_envname
-                           << " in volume '" << to_string(v.label)
-                           << "': replacing with unreachable volume";
-
-        output.faces = {};
-        auto nowhere = detail::make_nowhere_expr(orange_tracking_logic);
-        output.logic = logic_ints_.insert_back(nowhere.begin(), nowhere.end());
-        output.max_intersections = 0;
-        output.flags = LocalVolumeRecord::implicit_vol
-                       | LocalVolumeRecord::Flags::simple_safety;
-    }
-
     // Update global max faces/intersections/logic
     OrangeParamsScalars& scalars = orange_data_->scalars;
-    inplace_max<size_type>(&scalars.max_faces, output.faces.size());
     inplace_max<size_type>(&scalars.max_intersections,
                            output.max_intersections);
 
@@ -681,8 +610,8 @@ LocalVolumeRecord UnitInserter::insert_volume(SurfacesRecord const& surf_record,
 /*!
  * Process a single oriented bounding zone record.
  */
-void UnitInserter::process_obz_record(LocalVolumeRecord* vol_record,
-                                      OrientedBoundingZoneInput const& obz_input)
+void UnitInserter::process_obz_record(
+    LocalVolumeRecord* vol_record, OrientedBoundingZoneInput const& obz_input)
 {
     CELER_EXPECT(obz_input);
 

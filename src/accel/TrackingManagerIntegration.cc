@@ -128,9 +128,8 @@ void verify_tracking_managers(Span<G4PD const* const> expected,
                       "active in Celeritas: missing "
                    << join(missing.begin(), missing.end(), ", ", printable_pd));
     CELER_VALIDATE(all_attached_correctly,
-                   << "tracking manager(s) are not attached correctly "
-                      "(maybe add TrackingManagerConstructor to your physics "
-                      "list?)");
+                   << "tracking manager(s) are not attached correctly (maybe "
+                      "add TrackingManagerConstructor to your physics list?)");
 }
 
 //---------------------------------------------------------------------------//
@@ -176,9 +175,25 @@ void TrackingManagerIntegration::verify_local_setup()
 
 //---------------------------------------------------------------------------//
 /*!
+ * Auto hooks drive begin/end run for tracking manager integration.
+ */
+bool TrackingManagerIntegration::use_auto_hooks() const
+{
+    return true;
+}
+
+//---------------------------------------------------------------------------//
+/*!
  * Only allow the singleton to construct.
  */
-TrackingManagerIntegration::TrackingManagerIntegration() = default;
+TrackingManagerIntegration::TrackingManagerIntegration()
+{
+    auto& singleton = detail::IntegrationSingleton::instance();
+
+    singleton.register_auto_hooks();
+    singleton.set_verify_callback(
+        [this](StreamId) { this->verify_local_setup(); });
+}
 
 //---------------------------------------------------------------------------//
 }  // namespace celeritas

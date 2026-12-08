@@ -189,8 +189,9 @@ TEST_F(EPlusGGInteractorTest, stress_test)
         RandomEngine::size_type num_particles_sampled = 0;
 
         // Loop over several incident directions
-        for (Real3 const& inc_dir :
-             {Real3{0, 0, 1}, Real3{1, 0, 0}, Real3{1e-9, 0, 1}, Real3{1, 1, 1}})
+        for (
+            Real3 const& inc_dir :
+            {Real3{0, 0, 1}, Real3{1, 0, 0}, Real3{1e-9, 0, 1}, Real3{1, 1, 1}})
         {
             SCOPED_TRACE("Incident direction: " + to_string(inc_dir));
             this->set_inc_direction(inc_dir);
@@ -213,11 +214,10 @@ TEST_F(EPlusGGInteractorTest, stress_test)
                       this->secondary_allocator().get().size());
             num_particles_sampled += num_samples;
         }
-        avg_engine_samples.push_back(real_type(rng_engine.count())
-                                     / real_type(num_particles_sampled));
+        avg_engine_samples.push_back(
+            real_type(rng_engine.count()) / real_type(num_particles_sampled));
     }
 
-    // PRINT_EXPECTED(avg_engine_samples);
     // Gold values for average number of calls to RNG
     real_type const expected_avg_engine_samples[]
         = {4, 9.8341064453125, 7.19775390625, 6.960205078125, 6.5401611328125};

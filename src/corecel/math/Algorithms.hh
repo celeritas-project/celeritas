@@ -2,6 +2,9 @@
 // Copyright Celeritas contributors: see top-level COPYRIGHT file for details
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
+// Keep standard-library-compatible signatures, including const-reference
+// returns from clamp, min, and max.
+// NOLINTBEGIN(bugprone-return-const-ref-from-parameter)
 //! \file corecel/math/Algorithms.hh
 //---------------------------------------------------------------------------//
 #pragma once
@@ -78,10 +81,10 @@ CELER_FORCEINLINE_FUNCTION void trivial_swap(T& a, T& b) noexcept
  * This has a similar signature to atomic updates.
  */
 template<class T, class U = T>
-CELER_FORCEINLINE_FUNCTION T exchange(T& dst, U&& src)
+CELER_CONSTEXPR_FUNCTION T exchange(T& dst, U&& src)
 {
-    T orig = std::move(dst);
-    dst = std::forward<U>(src);
+    T orig = ::celeritas::move(dst);
+    dst = ::celeritas::forward<U>(src);
     return orig;
 }
 
@@ -94,8 +97,8 @@ CELER_FORCEINLINE_FUNCTION T exchange(T& dst, U&& src)
 template<class T = void>
 struct Less
 {
-    CELER_CONSTEXPR_FUNCTION auto
-    operator()(T const& lhs, T const& rhs) const noexcept -> decltype(auto)
+    CELER_CONSTEXPR_FUNCTION auto operator()(
+        T const& lhs, T const& rhs) const noexcept -> decltype(auto)
     {
         return lhs < rhs;
     }
@@ -124,7 +127,7 @@ struct Identity
     template<class T>
     CELER_CONSTEXPR_FUNCTION T&& operator()(T&& value) const noexcept
     {
-        return std::forward<T>(value);
+        return ::celeritas::forward<T>(value);
     }
 };
 
@@ -248,8 +251,8 @@ CELER_CONSTEXPR_FUNCTION T clamp_to_nonneg(T v) noexcept
  * Find the insertion point for a value in a sorted list using a binary search.
  */
 template<class ForwardIt, class T, class Compare>
-CELER_FORCEINLINE_FUNCTION ForwardIt
-lower_bound(ForwardIt first, ForwardIt last, T const& value, Compare comp)
+CELER_FORCEINLINE_FUNCTION ForwardIt lower_bound(
+    ForwardIt first, ForwardIt last, T const& value, Compare comp)
 {
     using CompareRef = std::add_lvalue_reference_t<Compare>;
     return ::celeritas::detail::lower_bound_impl<CompareRef>(
@@ -262,9 +265,8 @@ lower_bound(ForwardIt first, ForwardIt last, T const& value, Compare comp)
  * Find the insertion point for a value in a sorted list using a binary search.
  */
 template<class ForwardIt, class T>
-CELER_FORCEINLINE_FUNCTION ForwardIt lower_bound(ForwardIt first,
-                                                 ForwardIt last,
-                                                 T const& value)
+CELER_FORCEINLINE_FUNCTION ForwardIt lower_bound(
+    ForwardIt first, ForwardIt last, T const& value)
 {
     return ::celeritas::lower_bound(first, last, value, Less<>{});
 }
@@ -275,10 +277,8 @@ CELER_FORCEINLINE_FUNCTION ForwardIt lower_bound(ForwardIt first,
  * Find the insertion point for a value in a sorted list using a linear search.
  */
 template<class ForwardIt, class T, class Compare>
-CELER_FORCEINLINE_FUNCTION ForwardIt lower_bound_linear(ForwardIt first,
-                                                        ForwardIt last,
-                                                        T const& value,
-                                                        Compare comp)
+CELER_FORCEINLINE_FUNCTION ForwardIt lower_bound_linear(
+    ForwardIt first, ForwardIt last, T const& value, Compare comp)
 {
     using CompareRef = std::add_lvalue_reference_t<Compare>;
     return ::celeritas::detail::lower_bound_linear_impl<CompareRef>(
@@ -291,9 +291,8 @@ CELER_FORCEINLINE_FUNCTION ForwardIt lower_bound_linear(ForwardIt first,
  * Find the insertion point for a value in a sorted list using a linear search.
  */
 template<class ForwardIt, class T>
-CELER_FORCEINLINE_FUNCTION ForwardIt lower_bound_linear(ForwardIt first,
-                                                        ForwardIt last,
-                                                        T const& value)
+CELER_FORCEINLINE_FUNCTION ForwardIt lower_bound_linear(
+    ForwardIt first, ForwardIt last, T const& value)
 {
     return ::celeritas::lower_bound_linear(first, last, value, Less<>{});
 }
@@ -304,8 +303,8 @@ CELER_FORCEINLINE_FUNCTION ForwardIt lower_bound_linear(ForwardIt first,
  * Find the first element which is greater than <value>.
  */
 template<class ForwardIt, class T, class Compare>
-CELER_FORCEINLINE_FUNCTION ForwardIt
-upper_bound(ForwardIt first, ForwardIt last, T const& value, Compare comp)
+CELER_FORCEINLINE_FUNCTION ForwardIt upper_bound(
+    ForwardIt first, ForwardIt last, T const& value, Compare comp)
 {
     using CompareRef = std::add_lvalue_reference_t<Compare>;
     return ::celeritas::detail::upper_bound_impl<CompareRef>(
@@ -318,9 +317,8 @@ upper_bound(ForwardIt first, ForwardIt last, T const& value, Compare comp)
  * Find the first element which is greater than <value>.
  */
 template<class ForwardIt, class T>
-CELER_FORCEINLINE_FUNCTION ForwardIt upper_bound(ForwardIt first,
-                                                 ForwardIt last,
-                                                 T const& value)
+CELER_FORCEINLINE_FUNCTION ForwardIt upper_bound(
+    ForwardIt first, ForwardIt last, T const& value)
 {
     return ::celeritas::upper_bound(first, last, value, Less<>{});
 }
@@ -331,8 +329,8 @@ CELER_FORCEINLINE_FUNCTION ForwardIt upper_bound(ForwardIt first,
  * Find the given element in a sorted range.
  */
 template<class ForwardIt, class T, class Compare>
-inline CELER_FUNCTION ForwardIt
-find_sorted(ForwardIt first, ForwardIt last, T const& value, Compare comp)
+inline CELER_FUNCTION ForwardIt find_sorted(
+    ForwardIt first, ForwardIt last, T const& value, Compare comp)
 {
     auto iter = ::celeritas::lower_bound(first, last, value, comp);
     if (iter == last || comp(*iter, value) || comp(value, *iter))
@@ -349,9 +347,8 @@ find_sorted(ForwardIt first, ForwardIt last, T const& value, Compare comp)
  * Find the given element in a sorted range.
  */
 template<class ForwardIt, class T>
-CELER_FORCEINLINE_FUNCTION ForwardIt find_sorted(ForwardIt first,
-                                                 ForwardIt last,
-                                                 T const& value)
+CELER_FORCEINLINE_FUNCTION ForwardIt find_sorted(
+    ForwardIt first, ForwardIt last, T const& value)
 {
     return ::celeritas::find_sorted(first, last, value, Less<>{});
 }
@@ -364,9 +361,8 @@ CELER_FORCEINLINE_FUNCTION ForwardIt find_sorted(ForwardIt first,
  * This is done by swapping elements until the range is partitioned.
  */
 template<class ForwardIt, class Predicate>
-CELER_FORCEINLINE_FUNCTION ForwardIt partition(ForwardIt first,
-                                               ForwardIt last,
-                                               Predicate pred)
+CELER_FORCEINLINE_FUNCTION ForwardIt partition(
+    ForwardIt first, ForwardIt last, Predicate pred)
 {
     using PredicateRef = std::add_lvalue_reference_t<Predicate>;
     return ::celeritas::detail::partition_impl<PredicateRef>(first, last, pred);
@@ -380,8 +376,8 @@ CELER_FORCEINLINE_FUNCTION ForwardIt partition(ForwardIt first,
  * from CUDA code.
  */
 template<class RandomAccessIt, class Compare>
-CELER_FORCEINLINE_FUNCTION void
-sort(RandomAccessIt first, RandomAccessIt last, Compare comp)
+CELER_FORCEINLINE_FUNCTION void sort(
+    RandomAccessIt first, RandomAccessIt last, Compare comp)
 {
     using CompareRef = std::add_lvalue_reference_t<Compare>;
     return ::celeritas::detail::heapsort_impl<CompareRef>(first, last, comp);
@@ -417,7 +413,8 @@ CELER_CONSTEXPR_FUNCTION T const& max(T const& a, T const& b) noexcept
 template<class T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 CELER_CONSTEXPR_FUNCTION T max(T a, T b) noexcept
 {
-    return std::fmax(a, b);
+    using std::fmax;
+    return fmax(a, b);
 }
 //!\endcond
 
@@ -439,7 +436,8 @@ CELER_CONSTEXPR_FUNCTION T const& min(T const& a, T const& b) noexcept
 template<class T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 CELER_CONSTEXPR_FUNCTION T min(T a, T b) noexcept
 {
-    return std::fmin(a, b);
+    using std::fmin;
+    return fmin(a, b);
 }
 //!\endcond
 
@@ -448,9 +446,8 @@ CELER_CONSTEXPR_FUNCTION T min(T a, T b) noexcept
  * Return an iterator to the lowest value in the range as defined by Compare.
  */
 template<class ForwardIt, class Compare>
-inline CELER_FUNCTION ForwardIt min_element(ForwardIt iter,
-                                            ForwardIt last,
-                                            Compare comp)
+inline CELER_FUNCTION ForwardIt min_element(
+    ForwardIt iter, ForwardIt last, Compare comp)
 {
     // Avoid incrementing past the end
     if (iter == last)
@@ -524,11 +521,13 @@ CELER_CONSTEXPR_FUNCTION T ipow(T v) noexcept
  \endcode
  */
 template<class T>
-inline CELER_FUNCTION std::enable_if_t<std::is_floating_point_v<T>, T>
-fastpow(T a, T b)
+inline CELER_FUNCTION std::enable_if_t<std::is_floating_point_v<T>, T> fastpow(
+    T a, T b)
 {
     CELER_EXPECT(a > 0 || (a == 0 && b != 0));
-    return std::exp(b * std::log(a));
+    using std::exp;
+    using std::log;
+    return exp(b * log(a));
 }
 
 //---------------------------------------------------------------------------//
@@ -547,7 +546,8 @@ fastpow(T a, T b)
 template<class T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 CELER_FORCEINLINE_FUNCTION T fma(T a, T b, T y)
 {
-    return std::fma(a, b, y);
+    using std::fma;
+    return fma(a, b, y);
 }
 
 //! \cond (CELERITAS_DOC_DEV)
@@ -578,7 +578,8 @@ CELER_CONSTEXPR_FUNCTION T fma(T a, T b, T y)
 template<class T>
 CELER_CONSTEXPR_FUNCTION T hypot(T a, T b)
 {
-    return std::sqrt(fma(b, b, ipow<2>(a)));
+    using std::sqrt;
+    return sqrt(fma(b, b, ipow<2>(a)));
 }
 
 //---------------------------------------------------------------------------//
@@ -588,9 +589,10 @@ CELER_CONSTEXPR_FUNCTION T hypot(T a, T b)
 template<class T>
 CELER_CONSTEXPR_FUNCTION T hypot(T a, T b, T c)
 {
+    using std::sqrt;
     T result = fma(b, b, ipow<2>(a));
     result = fma(c, c, result);
-    return std::sqrt(result);
+    return sqrt(result);
 }
 
 //---------------------------------------------------------------------------//
@@ -671,7 +673,8 @@ CELER_CONSTEXPR_FUNCTION T diffsq(T a, T b)
 template<class T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 CELER_CONSTEXPR_FUNCTION T eumod(T num, T denom)
 {
-    T r = std::fmod(num, denom);
+    using std::fmod;
+    T r = fmod(num, denom);
     if (r < 0)
     {
         if (denom >= 0)
@@ -724,7 +727,8 @@ CELER_FORCEINLINE_FUNCTION double rsqrt(double value)
 #ifdef __CUDACC__
     return ::rsqrt(value);
 #else
-    return 1.0 / std::sqrt(value);
+    using std::sqrt;
+    return 1.0 / sqrt(value);
 #endif
 }
 
@@ -744,7 +748,8 @@ CELER_FORCEINLINE_FUNCTION double floor(double value)
 #ifdef CELER_DEVICE_SOURCE
     return ::floor(value);
 #else
-    return std::floor(value);
+    using std::floor;
+    return floor(value);
 #endif
 }
 
@@ -864,3 +869,4 @@ CELER_FORCEINLINE_FUNCTION bool logical_any(Args const&... args)
 
 //---------------------------------------------------------------------------//
 }  // namespace celeritas
+// NOLINTEND(bugprone-return-const-ref-from-parameter)

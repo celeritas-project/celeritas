@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "corecel/Types.hh"
 #include "geocel/UnitUtils.hh"
 #include "geocel/VolumeParams.hh"
 #include "geocel/VolumePathFinder.hh"
@@ -21,6 +22,7 @@
 #include "celeritas/optical/Runner.hh"
 #include "celeritas/optical/Transporter.hh"
 #include "celeritas/optical/Types.hh"
+#include "celeritas/optical/action/DetectorAction.hh"
 #include "celeritas/optical/gen/DirectGeneratorAction.hh"
 #include "celeritas/optical/gen/PrimaryGeneratorAction.hh"
 #include "celeritas/optical/surface/SurfacePhysicsParams.hh"
@@ -37,7 +39,7 @@ using namespace ::celeritas::test;
 
 constexpr bool reference_configuration
     = ((CELERITAS_REAL_TYPE == CELERITAS_REAL_TYPE_DOUBLE)
-       && CELERITAS_CORE_RNG == CELERITAS_CORE_RNG_XORWOW);
+       && Test::is_reference_rng);
 
 //---------------------------------------------------------------------------//
 /*!
@@ -54,8 +56,8 @@ class DetectorTest : public Test
         osi_.problem.capacity = [] {
             inp::OpticalStateCapacity cap;
             cap.tracks = 4096;
-            cap.primaries = 8 * cap.tracks;
-            cap.generators = 2 * cap.tracks;
+            cap.primaries = 8 * *cap.tracks;
+            cap.generators = 2 * *cap.tracks;
             return cap;
         }();
 
@@ -99,6 +101,8 @@ struct SimpleScores
     std::vector<real_type> z_positions;
     std::vector<size_type> volume_instance_ids;
     std::vector<size_type> volume_unique_instance_ids;
+    std::vector<size_type> num_steps;
+    std::vector<real_type> path_lengths;
 };
 
 struct SimpleScorer
@@ -119,6 +123,8 @@ struct SimpleScorer
                 hit.volume_instance.unchecked_get());
             scores.volume_unique_instance_ids.push_back(
                 hit.unique_instance.unchecked_get());
+            scores.num_steps.push_back(hit.num_steps);
+            scores.path_lengths.push_back(hit.path_length);
         }
     }
 };
@@ -232,21 +238,34 @@ TEST_F(DetectorTest, simple)
         0,
         0,
     };
-    // adjusted by group velocity
+    // Normalize by the expected flight time: t / t_vacuum = c / v_g. The
+    // refractive index in optical-box-det-tra.gdml alternates between flat and
+    // rising linear intervals, so its slope is discontinuous at the grid
+    // points. At every interior point, one adjacent slope is zero, causing the
+    // harmonic-mean derivative to be zero.
     static double const expected_times[] = {
-        1.49995 * flight_time,
-        1.3333 * flight_time,
-        3.66675 * flight_time,
-        2 * flight_time,
-        2 * flight_time,
-        2 * flight_time,
-        flight_time,
+        1.49995,
+        1.3333,
+        3.66675,
+        3.27665278376179,
+        2.96157729252603,
+        2.70178023973369,
+        1,
     };
+    // Normalize hit times by the vacuum transit time so that
+    // t/t_vacuum = c/v_g.
+    for (real_type& time : scores.times)
+    {
+        time /= flight_time;
+    }
 
     static size_type const expected_volume_instance_ids[]
         = {5, 4, 6, 7, 5, 3, 5};
     static size_type const expected_volume_unique_instance_ids[]
         = {5, 4, 6, 7, 5, 3, 5};
+    static size_type const expected_num_steps[] = {1, 1, 1, 1, 1, 1, 1};
+    static real_type const expected_path_lengths[] = {
+        box_size, box_size, box_size, box_size, box_size, box_size, box_size};
 
     if (reference_configuration)
     {
@@ -259,6 +278,8 @@ TEST_F(DetectorTest, simple)
         EXPECT_VEC_EQ(expected_volume_instance_ids, scores.volume_instance_ids);
         EXPECT_VEC_EQ(expected_volume_unique_instance_ids,
                       scores.volume_unique_instance_ids);
+        EXPECT_VEC_EQ(expected_num_steps, scores.num_steps);
+        EXPECT_VEC_SOFT_EQ(expected_path_lengths, scores.path_lengths);
     }
 }
 

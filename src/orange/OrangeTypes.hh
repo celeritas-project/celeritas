@@ -62,7 +62,8 @@ using FastBBoxId = OpaqueId<FastBBox>;
 using FastReal3 = Array<float, 3>;
 
 //! Local identifier for a surface within a universe
-using LocalSurfaceId = OpaqueId<struct LocalSurface_, ImplSurfaceId::size_type>;
+using LocalSurfaceId
+    = OpaqueId<struct OrangeLocalSurface_, ImplSurfaceId::size_type>;
 
 //! Local identifier for an ImplVolume within a universe
 using LocalVolumeId = OpaqueId<struct LocalVolume_, ImplVolumeId::size_type>;
@@ -144,6 +145,7 @@ enum class SurfaceType : unsigned char
     kz,  //!< Cone parallel to Z axis
     sq,  //!< Simple quadric
     gq,  //!< General quadric
+    tor,  //!< Toroid
     inv,  //!< Involute
     size_  //!< Sentinel value for number of surface types
 };
@@ -393,6 +395,9 @@ char const* to_cstring(SurfaceType);
 
 // Get a string corresponding to a transform type
 char const* to_cstring(TransformType);
+
+// Get a string corresponding to a universe type
+char const* to_cstring(UnivType);
 
 // Get a string corresponding to a surface state
 inline char const* to_cstring(SurfaceState s)

@@ -57,9 +57,8 @@ class StateDataStore
 
     // Construct from parameters and stream ID
     template<template<Ownership, MemSpace> class P>
-    inline StateDataStore(HostCRef<P> const& p,
-                          StreamId stream_id,
-                          size_type size);
+    inline StateDataStore(
+        HostCRef<P> const& p, StreamId stream_id, size_type size);
 
     // Construct from just parameters
     template<template<Ownership, MemSpace> class P>
@@ -97,6 +96,9 @@ class StateDataStore
     // Get a reference to the mutable state data
     inline Ref const& ref() const;
 
+    // Access the owned data for reallocation (update reference afterward)
+    inline Value& value();
+
   private:
     Value val_;
     Ref ref_;
@@ -114,9 +116,8 @@ class StateDataStore
  */
 template<template<Ownership, MemSpace> class S, MemSpace M>
 template<template<Ownership, MemSpace> class P>
-StateDataStore<S, M>::StateDataStore(HostCRef<P> const& p,
-                                     StreamId sid,
-                                     size_type size)
+StateDataStore<S, M>::StateDataStore(
+    HostCRef<P> const& p, StreamId sid, size_type size)
 {
     CELER_EXPECT(sid);
     CELER_EXPECT(size > 0);
@@ -248,6 +249,19 @@ template<template<Ownership, MemSpace> class S, MemSpace M>
 auto StateDataStore<S, M>::ref() const -> Ref const&
 {
     return ref_;
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Access the owned state data so that it can be reallocated in place.
+ *
+ * Reallocating any collection invalidates the stored reference, so the
+ * reference must be updated before \c ref is used again.
+ */
+template<template<Ownership, MemSpace> class S, MemSpace M>
+auto StateDataStore<S, M>::value() -> Value&
+{
+    return val_;
 }
 
 //---------------------------------------------------------------------------//

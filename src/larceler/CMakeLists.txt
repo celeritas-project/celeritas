@@ -6,6 +6,7 @@
 # NOTE: the library should *not* contain any `art` dependencies
 set(SOURCES)
 set(PRIVATE_DEPS
+  nlohmann_json::nlohmann_json
   lardataobj::Simulation
   Celeritas::geocel
   Celeritas::celeritas
@@ -33,12 +34,14 @@ celeritas_target_link_libraries(larceler
 #-----------------------------------------------------------------------------#
 
 # Add an `art` plugin: separate the tool definition from the ART instantiation
+set(_celer_art_modules)
 macro(celeritas_add_art_module basename)
   set(tgt_ "${basename}_module")
   celeritas_add_src_library(${tgt_} MODULE
     "${basename}.cc"
     "${basename}_module.cc"
   )
+  list(APPEND _celer_art_modules ${tgt_})
 endmacro()
 
 celeritas_add_art_module(PDFullSimCeler)
@@ -109,7 +112,9 @@ foreach(_fcl IN LISTS _fcl_files)
 endforeach()
 
 add_custom_target(larceler_fcl ALL DEPENDS ${_fcl_outputs})
-add_dependencies(larceler larceler_fcl)
+foreach(_tgt IN LISTS _celer_art_modules)
+  add_dependencies(${_tgt} larceler_fcl)
+endforeach()
 
 # Install to $PREFIX/fcl
 install(FILES ${_fcl_files}
@@ -122,9 +127,16 @@ install(FILES ${_fcl_files}
 #-----------------------------------------------------------------------------#
 
 if(APPLE)
-  set(CELER_LDVAR DYLD_LIBRARY_PATH)
+  message(WARNING "larceler linking is untested on macOS")
+  set(CELER_LDVAR DYLD_FALLBACK_LIBRARY_PATH)
 else()
   set(CELER_LDVAR LD_LIBRARY_PATH)
+endif()
+
+if(CELERITAS_USE_OpenMP)
+  set(CELER_USE_OPENMP 1)
+else()
+  set(CELER_USE_OPENMP 0)
 endif()
 
 set(_filename "larceler-env")
@@ -140,6 +152,7 @@ configure_file(
 install(CODE "
   set(CELER_INSTALL_PREFIX \"\$(cd \\\"\$(dirname \\\"$0\\\")\\\"/.. && pwd)\")
   set(CELER_LDVAR \"${CELER_LDVAR}\")
+  set(CELER_USE_OPENMP \"${CELER_USE_OPENMP}\")
   set(CMAKE_INSTALL_LIBDIR \"${CMAKE_INSTALL_LIBDIR}\")
   set(CELERITAS_INSTALL_FHICLDIR \"${CELERITAS_INSTALL_FHICLDIR}\")
   message(STATUS \"Configuring: \${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}/${_filename}\")

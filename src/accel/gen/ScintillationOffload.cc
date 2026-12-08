@@ -6,6 +6,10 @@
 //---------------------------------------------------------------------------//
 #include "ScintillationOffload.hh"
 
+#include <type_traits>
+#include <G4ParticleDefinition.hh>
+#include <G4Track.hh>
+
 #include "corecel/io/Logger.hh"
 #include "celeritas/g4/GeantOffloadUtils.hh"
 #include "celeritas/optical/gen/GeneratorData.hh"
@@ -30,9 +34,8 @@ void ScintillationOffload::PreparePhysicsTable(
     if (this->GetStackPhotons())
     {
         CELER_LOG(warning)
-            << "ScintillationOffload requires stacking photons set "
-               "to false since it sends optical photon tracks "
-               "directly to Celeritas.";
+            << "ScintillationOffload requires stacking photons set to false "
+               "since it sends optical photon tracks directly to Celeritas.";
         this->SetStackPhotons(false);
     }
 }
@@ -46,8 +49,8 @@ void ScintillationOffload::PreparePhysicsTable(
  * creates a \c GeneratorDistributionData and pushes it to the local offload,
  * which should be \c LocalOpticalGenOffload.
  */
-G4VParticleChange*
-ScintillationOffload::PostStepDoIt(G4Track const& aTrack, G4Step const& aStep)
+G4VParticleChange* ScintillationOffload::PostStepDoIt(G4Track const& aTrack,
+                                                      G4Step const& aStep)
 {
     CELER_EXPECT(!this->GetStackPhotons());
 
@@ -55,18 +58,15 @@ ScintillationOffload::PostStepDoIt(G4Track const& aTrack, G4Step const& aStep)
 
     if (this->GetNumPhotons() > 0)
     {
-        auto data = distribution_from_step(aStep);
-        data.type = GeneratorType::scintillation;
-        data.num_photons = static_cast<size_type>(this->GetNumPhotons());
-        data.continuous_edep_fraction = 1;
+        auto data = this->MakeDistribution(aTrack, aStep);
 
         // Push generator distribution for this step to offload
         auto& local = detail::IntegrationSingleton::instance().local_offload();
         auto* gen_offload = dynamic_cast<LocalOpticalGenOffload*>(&local);
 
-        CELER_VALIDATE(gen_offload,
-                       << "LocalOpticalGenOffload required for "
-                          "ScintillationOffload");
+        CELER_VALIDATE(
+            gen_offload,
+            << "LocalOpticalGenOffload required for ScintillationOffload");
 
         CELER_LOG_LOCAL(debug)
             << "Offloading " << data.num_photons << " scintillation photons";
@@ -79,14 +79,36 @@ ScintillationOffload::PostStepDoIt(G4Track const& aTrack, G4Step const& aStep)
 
 //---------------------------------------------------------------------------//
 /*!
+ * Distribution for the photons sampled by the last \c PostStepDoIt.
+ *
+ * As in \c G4Scintillation, photons from a neutral particle's step (e.g. a
+ * gamma's local energy deposit) are emitted at its end point; those from a
+ * charged particle's step are emitted uniformly along it.
+ */
+optical::GeneratorDistributionData ScintillationOffload::MakeDistribution(
+    G4Track const& aTrack, G4Step const& aStep) const
+{
+    CELER_EXPECT(this->GetNumPhotons() > 0);
+    auto data = distribution_from_step(aStep);
+    data.type = GeneratorType::scintillation;
+    // Photon count is already an integer: the cast does not truncate
+    static_assert(std::is_integral_v<decltype(this->GetNumPhotons())>);
+    data.num_photons = static_cast<size_type>(this->GetNumPhotons());
+    data.continuous_edep_fraction
+        = (aTrack.GetDefinition()->GetPDGCharge() == 0 ? 0 : 1);
+    return data;
+}
+
+//---------------------------------------------------------------------------//
+/*!
  * Create a generator distribution for the given track and step.
  *
  * Since \c G4Scintillation has a qualified call to its own \c PostStepDoIt
  * method, this override defers to \c ScintillationOffload::PostStepDoIt
  * instead.
  */
-G4VParticleChange*
-ScintillationOffload::AtRestDoIt(G4Track const& aTrack, G4Step const& aStep)
+G4VParticleChange* ScintillationOffload::AtRestDoIt(G4Track const& aTrack,
+                                                    G4Step const& aStep)
 {
     return this->PostStepDoIt(aTrack, aStep);
 }

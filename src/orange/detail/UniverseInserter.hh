@@ -85,8 +85,8 @@ class UniverseInserter
     // Data being constructed
     CollectionBuilder<UnivType, MemSpace::host, UnivId> types_;
     CollectionBuilder<size_type, MemSpace::host, UnivId> indices_;
-    CollectionBuilder<size_type> surfaces_;
-    CollectionBuilder<size_type> volumes_;
+    CollectionBuilder<SurfId, MemSpace::host, UnivId> surfaces_;
+    CollectionBuilder<VolId, MemSpace::host, UnivId> volumes_;
 
     // Optional data being constructed
     CollectionBuilder<VolumeId, MemSpace::host, ImplVolumeId> volume_ids_;
@@ -97,9 +97,8 @@ class UniverseInserter
     SurfId::size_type accum_surface_{0};
     VolId::size_type accum_volume_{0};
 
-    UnivId update_counters(UnivType type,
-                           size_type num_surfaces,
-                           size_type num_volumes);
+    UnivId update_counters(
+        UnivType type, size_type num_surfaces, size_type num_volumes);
 };
 
 //---------------------------------------------------------------------------//

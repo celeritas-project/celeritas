@@ -7,8 +7,8 @@
 #include "corecel/cont/Range.hh"
 #include "corecel/math/ArrayUtils.hh"
 #include "corecel/random/Histogram.hh"
+#include "celeritas/FourSteelSlabsTestBase.hh"
 #include "celeritas/Quantities.hh"
-#include "celeritas/RootTestBase.hh"
 #include "celeritas/em/distribution/MuPPEnergyDistribution.hh"
 #include "celeritas/em/interactor/MuPairProductionInteractor.hh"
 #include "celeritas/em/model/MuPairProductionModel.hh"
@@ -29,9 +29,12 @@ namespace test
 // TEST HARNESS
 //---------------------------------------------------------------------------//
 
-class MuPairProductionTest : public InteractorHostBase, public RootTestBase
+class MuPairProductionTest : public InteractorHostBase,
+                             public FourSteelSlabsTestBase
 {
   protected:
+    //! \note These tests use a heavily trimmed MuPPET so will not
+    //! produce high-quality physical results.
     void fixup_data(ImportData& imported) const override
     {
         // Keep only the mu pair production process
@@ -114,12 +117,6 @@ class MuPairProductionTest : public InteractorHostBase, public RootTestBase
         this->check_energy_conservation(interaction);
     }
 
-    //! \note These tests use a trimmed element table
-    std::string_view gdml_basename() const final { return "four-steel-slabs"; }
-
-    SPConstTrackInit build_init() override { CELER_ASSERT_UNREACHABLE(); }
-    SPConstAction build_along_step() override { CELER_ASSERT_UNREACHABLE(); }
-
   protected:
     std::shared_ptr<MuPairProductionModel> model_;
 };
@@ -180,46 +177,46 @@ TEST_F(MuPairProductionTest, distribution)
     }
 
     static std::vector<double> const expected_loge_pdf[] = {
-        {0.059504749208598,
-         0.34955979216162,
-         0.46905904160111,
-         0.24842620605812,
-         0.077258223766719,
-         0.018365663335987,
+        {0.11839730963933,
+         0.28699409906369,
+         0.44983631397611,
+         0.2640982387715,
+         0.083502549300955,
+         0.019345165380573,
          0.001959004089172,
          0.0002448755111465},
-        {0.055817273482315,
-         0.21269962586766,
-         0.32110218673081,
-         0.21252492391623,
-         0.059835418365236,
-         0.0097833092801554,
-         0.0017470195143135,
-         0},
-        {0.036907454803994,
-         0.14616744836525,
-         0.22576220466896,
-         0.18593000816352,
-         0.084887146049187,
-         0.01497189204313,
-         0.001601644265079,
-         0.00013927341435469},
-        {0.030275229852726,
-         0.11756300940896,
-         0.17445956206322,
-         0.15729199877508,
-         0.079399980207627,
-         0.019603501322263,
-         0.0012759675416858,
-         0.00011599704924416},
-        {0.026490549171373,
-         0.09835796774887,
-         0.14607077676298,
-         0.12832757591085,
-         0.073805751443695,
-         0.021619866584517,
-         0.0022862387652592,
-         4.9700842723027e-05},
+        {0.077917070338381,
+         0.20221750878178,
+         0.29323722547752,
+         0.20929293781475,
+         0.074073627406891,
+         0.014587612944517,
+         0.0019217214657448,
+         0.00026205292714702},
+        {0.050347339289222,
+         0.14122324215566,
+         0.21253123030526,
+         0.17910561086014,
+         0.087881524457812,
+         0.022214109589574,
+         0.0027854682870939,
+         0.00027854682870939},
+        {0.040830961333944,
+         0.11419909498088,
+         0.16529579517293,
+         0.1505061713943,
+         0.08171992119251,
+         0.023837393619675,
+         0.0032479173788365,
+         0.00034799114773248},
+        {0.033249863781705,
+         0.09622083151178,
+         0.14010667563621,
+         0.12440120933574,
+         0.073706349758249,
+         0.024601917147898,
+         0.0045227766877954,
+         0.00019880337089211},
     };
     static double const expected_min_energy[] = {
         1.0219978922,
@@ -236,18 +233,18 @@ TEST_F(MuPairProductionTest, distribution)
         9999703.2353964,
     };
     static double const expected_avg_energy[] = {
-        11.634922704826,
-        42.584416898446,
-        216.27235630244,
-        1093.1529390214,
-        6041.4317155177,
+        12.242954862136,
+        46.278262441364,
+        244.56536657295,
+        1323.5225701849,
+        7887.6886393228,
     };
     static double const expected_avg_energy_fraction[] = {
-        0.50427657004076,
-        0.5011248037151,
-        0.49759910105122,
-        0.50543111979394,
-        0.50102592402615,
+        0.50429907442317,
+        0.50114918549126,
+        0.4976769807275,
+        0.50538260769498,
+        0.50103829636707,
     };
     EXPECT_VEC_SOFT_EQ(expected_loge_pdf, loge_pdf);
     EXPECT_VEC_SOFT_EQ(expected_min_energy, min_energy);
@@ -302,10 +299,10 @@ TEST_F(MuPairProductionTest, basic)
 
     // Note: these are "gold" values based on the host RNG.
     static double const expected_pair_energy[] = {
-        5.1919218572645,
-        21.387748984268,
-        39.319289836649,
-        1.2066173678828,
+        5.1473650006193,
+        21.765654536474,
+        41.193446548901,
+        1.1032989355451,
     };
     static double const expected_costheta[] = {
         0.99992128683238,
@@ -351,8 +348,9 @@ TEST_F(MuPairProductionTest, stress_test)
         double costheta = 0;
 
         // Loop over several incident directions
-        for (Real3 const& inc_dir :
-             {Real3{0, 0, 1}, Real3{1, 0, 0}, Real3{1e-9, 0, 1}, Real3{1, 1, 1}})
+        for (
+            Real3 const& inc_dir :
+            {Real3{0, 0, 1}, Real3{1, 0, 0}, Real3{1e-9, 0, 1}, Real3{1, 1, 1}})
         {
             SCOPED_TRACE("Incident direction: " + to_string(inc_dir));
             this->set_inc_direction(inc_dir);
@@ -383,8 +381,8 @@ TEST_F(MuPairProductionTest, stress_test)
                       this->secondary_allocator().get().size());
             num_particles_sampled += num_samples;
         }
-        avg_engine_samples.push_back(real_type(rng.count())
-                                     / num_particles_sampled);
+        avg_engine_samples.push_back(
+            real_type(rng.count()) / num_particles_sampled);
         avg_electron_energy.push_back(electron_energy / num_particles_sampled);
         avg_positron_energy.push_back(positron_energy / num_particles_sampled);
         avg_costheta.push_back(costheta / num_particles_sampled);
@@ -393,22 +391,22 @@ TEST_F(MuPairProductionTest, stress_test)
     // Gold values for average number of calls to RNG
     static double const expected_avg_engine_samples[] = {10, 10, 10, 10, 10};
     static double const expected_avg_electron_energy[] = {
-        5.9874014528792,
-        20.788005133512,
-        98.175982053115,
-        555.88642035635,
-        2856.0867088461,
+        6.3016796740796,
+        22.486682423915,
+        111.12828842729,
+        665.39558947779,
+        3656.4337224423,
     };
     static double const expected_avg_positron_energy[] = {
-        5.9071340808566,
-        21.495722289587,
-        100.9012745799,
-        546.91384743321,
-        2824.8532482048,
+        6.2140862485802,
+        23.310438216606,
+        114.85377166064,
+        654.566532401,
+        3596.3310363397,
     };
     static double const expected_avg_costheta[] = {
-        0.94178280002659,
-        0.99880165151033,
+        0.94178280052649,
+        0.99880165151995,
         0.99998776687485,
         0.99999983141391,
         0.99999999832285,

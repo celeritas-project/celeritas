@@ -10,7 +10,7 @@
 
 #include "corecel/data/StateDataStore.hh"
 #include "corecel/random/DiagnosticRngEngine.hh"
-#include "celeritas/RootTestBase.hh"
+#include "celeritas/FourSteelSlabsTestBase.hh"
 #include "celeritas/geo/CoreGeoTrackView.hh"
 #include "celeritas/geo/GeoData.hh"
 #include "celeritas/grid/RangeCalculator.hh"
@@ -31,7 +31,7 @@ namespace test
 /*!
  * Test harness base class for multiple scattering models.
  */
-class MscTestBase : public RootTestBase
+class MscTestBase : public FourSteelSlabsTestBase
 {
   public:
     //!@{
@@ -47,11 +47,6 @@ class MscTestBase : public RootTestBase
     virtual ~MscTestBase();
     //!@}
 
-    std::string_view gdml_basename() const final { return "four-steel-slabs"; }
-
-    SPConstTrackInit build_init() override { CELER_ASSERT_UNREACHABLE(); }
-    SPConstAction build_along_step() override { CELER_ASSERT_UNREACHABLE(); }
-
     //! Get random number generator with clean counter
     RandomEngine& rng()
     {
@@ -63,10 +58,10 @@ class MscTestBase : public RootTestBase
     ParticleTrackView make_par_view(PDGNumber pdg, MevEnergy energy) const;
 
     // Access physics track data
-    PhysicsTrackView
-    make_phys_view(ParticleTrackView const& par,
-                   std::string const& matname,
-                   HostCRef<PhysicsParamsData> const& host_ref) const;
+    PhysicsTrackView make_phys_view(
+        ParticleTrackView const& par,
+        std::string const& matname,
+        HostCRef<PhysicsParamsData> const& host_ref) const;
 
     // Access geometry track data
     GeoTrackView make_geo_view(real_type r) const;

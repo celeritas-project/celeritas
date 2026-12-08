@@ -36,7 +36,6 @@ Runner::Runner(Input&& osi)
 
     ScopedProfiling profile_this{"setup"};
     StreamId stream_id{0};
-    auto num_tracks = osi.problem.capacity.tracks;
 
     // Prepare problem input for json output before it's modified during setup
     auto osi_output = std::make_shared<OutputInterfaceAdapter<Input>>(
@@ -48,12 +47,13 @@ Runner::Runner(Input&& osi)
     // Save the optical transporter and generator
     CELER_ASSERT(loaded_.problem.transporter);
     CELER_ASSERT(loaded_.problem.generator);
-    CELER_ASSERT(stream_id < this->params()->max_streams());
+    CELER_ASSERT(stream_id < this->params()->sizes().streams);
 
     // Add problem input to output registry
     this->params()->output_reg()->insert(osi_output);
 
     // Allocate state data
+    auto num_tracks = this->params()->sizes().tracks;
     auto memspace = celeritas::device() ? MemSpace::device : MemSpace::host;
     if (memspace == MemSpace::device)
     {
@@ -117,50 +117,68 @@ void Runner::insert(SpanConstTrackInit data)
  */
 void Runner::insert(SpanConstGenDist data)
 {
+    ScopedProfiling profile_this{"insert"};
     auto generate = std::dynamic_pointer_cast<optical::GeneratorAction const>(
         loaded_.problem.generator);
     CELER_VALIDATE(generate,
                    << "runner call does not match input generator type");
-    // Insert optical distributions
-    generate->insert(*state_, data);
 
-    /*! \todo We could accumulate and update the number of pending tracks
-     * directly in GeneratorAction::insert, though this would be less efficient
-     * for some run modes, e.g. offloading distributions through accel where we
-     * already know the number of pending tracks.
-     */
-    auto counters = state_->sync_get_counters();
-    for (auto const& d : data)
-    {
-        counters.num_pending += d.num_photons;
-    }
-    state_->sync_put_counters(counters);
+    // Insert optical distributions and update the number of pending tracks
+    generate->insert(*state_, data);
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Generate optical photons and transport to completion.
  */
-auto Runner::operator()() const -> Result
+auto Runner::operator()() -> Result
 {
     ScopedProfiling profile_this{"run"};
     (*loaded_.problem.transporter)(*state_);
 
     Result result;
-    result.counters = state_->accum();
-    for (auto gen_id : range(GeneratorId(this->params()->gen_reg()->size())))
-    {
-        auto const gen = this->params()->gen_reg()->at(gen_id);
-        CELER_ASSERT(gen);
-        result.counters.generators.push_back(
-            gen->counters(*state_->aux()).accum);
-    }
-    result.action_times
-        = loaded_.problem.transporter->get_action_times(*state_->aux());
-    result.step_times
-        = loaded_.problem.transporter->get_step_times(*state_->aux());
+    result.counters = this->exchange_counters();
+    result.action_times = this->exchange_action_times();
+    result.step_times = this->exchange_step_times();
 
     return result;
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Get and reset accumulated track counters.
+ *
+ * \sa OpticalCollector::exchange_counters
+ */
+CounterAccumStats Runner::exchange_counters()
+{
+    CounterAccumStats counters = std::exchange(state_->accum(), {});
+    for (auto gen_id : range(GeneratorId(this->params()->gen_reg()->size())))
+    {
+        auto const& gen = this->params()->gen_reg()->at(gen_id);
+        CELER_ASSERT(gen);
+        counters.generators.push_back(
+            std::exchange(gen->counters(*state_->aux()).accum, {}));
+    }
+    return counters;
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Get accumulated wall times for each action.
+ */
+ActionTimes::MapStrDbl Runner::exchange_action_times()
+{
+    return loaded_.problem.transporter->exchange_action_times(*state_->aux());
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Get and reset the wall time for each step iteration.
+ */
+StepTimes::VecDbl Runner::exchange_step_times()
+{
+    return loaded_.problem.transporter->exchange_step_times(*state_->aux());
 }
 
 //---------------------------------------------------------------------------//

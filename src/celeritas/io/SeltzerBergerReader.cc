@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #include "SeltzerBergerReader.hh"
 
+#include <filesystem>
 #include <fstream>
 #include <vector>
 
@@ -25,7 +26,7 @@ SeltzerBergerReader::SeltzerBergerReader()
     CELER_VALIDATE(!dir.empty(),
                    << "environment variable G4LEDATA is not defined (needed "
                       "to locate Seltzer-Berger data)");
-    path_ = dir + "/brem_SB";
+    path_ = std::filesystem::path(dir) / "brem_SB";
 }
 
 //---------------------------------------------------------------------------//
@@ -38,10 +39,6 @@ SeltzerBergerReader::SeltzerBergerReader(std::string path)
     : path_(std::move(path))
 {
     CELER_VALIDATE(!path_.empty(), << "no path specified for SB data");
-    if (path_.back() == '/')
-    {
-        path_.pop_back();
-    }
 }
 
 //---------------------------------------------------------------------------//
@@ -50,8 +47,8 @@ SeltzerBergerReader::SeltzerBergerReader(std::string path)
  *
  * Standard data files encompass Z = [1, 100].
  */
-SeltzerBergerReader::result_type
-SeltzerBergerReader::operator()(AtomicNumber atomic_number) const
+SeltzerBergerReader::result_type SeltzerBergerReader::operator()(
+    AtomicNumber atomic_number) const
 {
     CELER_EXPECT(atomic_number);
 
@@ -59,10 +56,10 @@ SeltzerBergerReader::operator()(AtomicNumber atomic_number) const
     result_type result;
 
     // Open file for given atomic number
-    std::string file = path_ + "/br" + z_str;
-    std::ifstream input_stream(file.c_str());
+    auto file = path_ / ("br" + z_str);
+    std::ifstream input_stream(file);
     CELER_VALIDATE(input_stream,
-                   << "failed to open '" << file
+                   << "failed to open '" << file.string()
                    << "' (should contain SB cross section data)");
 
     // Fetch binning information
@@ -103,7 +100,7 @@ SeltzerBergerReader::operator()(AtomicNumber atomic_number) const
     // Check that we've reached the end of the file
     input_stream >> dummy;
     CELER_VALIDATE(!input_stream,
-                   << "unexpected end of file '" << file
+                   << "unexpected end of file '" << file.string()
                    << "' (data is inconsistent with boundaries)");
 
     CELER_ENSURE(!result.x.empty() && !result.y.empty());

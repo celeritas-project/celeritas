@@ -64,18 +64,21 @@ struct GeantMuonPhysicsOptions
     //! Enable multiple coulomb scattering and select a model.
     //! Muon MSC currently requires MSC enabled for electrons and positrons
     MscModelSelection msc{MscModelSelection::urban};
+    //! Enable muon decay
+    bool decay{true};
 };
 
 //! Equality operator
-constexpr bool
-operator==(GeantMuonPhysicsOptions const& a, GeantMuonPhysicsOptions const& b)
+constexpr bool operator==(GeantMuonPhysicsOptions const& a,
+                          GeantMuonPhysicsOptions const& b)
 {
     // clang-format off
     return a.pair_production == b.pair_production
            && a.ionization == b.ionization
            && a.bremsstrahlung == b.bremsstrahlung
            && a.coulomb == b.coulomb
-           && a.msc == b.msc;
+           && a.msc == b.msc
+           && a.decay == b.decay;
     // clang-format on
 }
 
@@ -110,6 +113,8 @@ struct GeantPhysicsOptions
     bool gamma_conversion{true};
     //! Use G4GammaGeneral instead of individual gamma processes
     bool gamma_general{false};
+    //! Enable Gamma nuclear interaction
+    bool gamma_nuclear{false};
     //!@}
 
     //!@{
@@ -121,6 +126,8 @@ struct GeantPhysicsOptions
     bool ionization{true};
     //! Enable positron annihilation
     bool annihilation{true};
+    //! Enable electro nuclear interaction
+    bool electro_nuclear{false};
     //! Enable bremsstrahlung and select a model
     BremsModelSelection brems{BremsModelSelection::all};
     //! Upper limit for the Seltzer-Berger bremsstrahlung model
@@ -208,9 +215,9 @@ struct GeantPhysicsOptions
     bool em() const
     {
         return compton_scattering || photoelectric || rayleigh_scattering
-               || gamma_conversion || gamma_general || coulomb_scattering
-               || ionization || annihilation
-               || brems != BremsModelSelection::none
+               || gamma_conversion || gamma_general || gamma_nuclear
+               || coulomb_scattering || ionization || annihilation
+               || electro_nuclear || brems != BremsModelSelection::none
                || msc != MscModelSelection::none;
     }
 
@@ -224,10 +231,12 @@ struct GeantPhysicsOptions
         opt.rayleigh_scattering = false;
         opt.gamma_conversion = false;
         opt.gamma_general = false;
+        opt.gamma_nuclear = false;
         // Electron/positron
         opt.coulomb_scattering = false;
         opt.ionization = false;
         opt.annihilation = false;
+        opt.electro_nuclear = false;
         opt.brems = BremsModelSelection::none;
         opt.msc = MscModelSelection::none;
         opt.relaxation = RelaxationSelection::none;
@@ -235,23 +244,31 @@ struct GeantPhysicsOptions
         opt.mucf_physics = false;
         return opt;
     }
-};
 
-//! Equality operator, mainly for test harness
-// TODO: when we require C++20, use `friend bool operator==(...) = default;`
-constexpr bool
-operator==(GeantPhysicsOptions const& a, GeantPhysicsOptions const& b)
-{
-    // clang-format off
+    // Helper to write the options to a file or stream.
+    friend std::ostream& operator<<(std::ostream& os,
+                                    GeantPhysicsOptions const&);
+
+    // Helper to read the options from a file or stream.
+    friend std::istream& operator>>(std::istream& is, GeantPhysicsOptions&);
+
+    //! Equality operator, mainly for test harness
+    // TODO: when we require C++20, use `friend bool operator==(...) = default;`
+    friend constexpr bool operator==(GeantPhysicsOptions const& a,
+                                     GeantPhysicsOptions const& b)
+    {
+        // clang-format off
     return a.compton_scattering == b.compton_scattering
         && a.photoelectric == b.photoelectric
         && a.rayleigh_scattering == b.rayleigh_scattering
         && a.gamma_conversion == b.gamma_conversion
         && a.gamma_general == b.gamma_general
+        && a.gamma_nuclear == b.gamma_nuclear
         // Electron and positron
         && a.coulomb_scattering == b.coulomb_scattering
         && a.ionization == b.ionization
         && a.annihilation == b.annihilation
+        && a.electro_nuclear == b.electro_nuclear
         && a.brems == b.brems
         && a.seltzer_berger_limit == b.seltzer_berger_limit
         && a.msc == b.msc
@@ -287,8 +304,9 @@ operator==(GeantPhysicsOptions const& a, GeantPhysicsOptions const& b)
         && a.form_factor == b.form_factor
         && a.verbose == b.verbose
         && a.optical == b.optical;
-    // clang-format on
-}
+        // clang-format on
+    }
+};
 
 //---------------------------------------------------------------------------//
 // FREE FUNCTIONS
@@ -297,14 +315,6 @@ operator==(GeantPhysicsOptions const& a, GeantPhysicsOptions const& b)
 char const* to_cstring(BremsModelSelection value);
 char const* to_cstring(MscModelSelection value);
 char const* to_cstring(RelaxationSelection value);
-
-//---------------------------------------------------------------------------//
-// Helper to read the options from a file or stream.
-std::istream& operator>>(std::istream& is, GeantPhysicsOptions&);
-
-//---------------------------------------------------------------------------//
-// Helper to write the options to a file or stream.
-std::ostream& operator<<(std::ostream& os, GeantPhysicsOptions const&);
 
 //---------------------------------------------------------------------------//
 }  // namespace celeritas

@@ -6,10 +6,9 @@
 //---------------------------------------------------------------------------//
 #include "EmPhysicsList.hh"
 
-#include <memory>
-
 #include "corecel/io/ScopedStreamRedirect.hh"
 #include "celeritas/Quantities.hh"
+#include "celeritas/g4/SupportedDecayPhysics.hh"
 #include "celeritas/g4/SupportedEmStandardPhysics.hh"
 #include "celeritas/g4/SupportedOpticalPhysics.hh"
 
@@ -25,6 +24,8 @@ EmPhysicsList::EmPhysicsList(Options const& options)
 {
     using ClhepLen = Quantity<units::ClhepTraits::Length, double>;
 
+    // Redirection from stdout is required for old versions of G4; but we should
+    // at least be printing the scoped result (currently it's being discarded)
     ScopedStreamRedirect scoped_log(&std::cout);
 
     this->SetVerboseLevel(options.verbose);
@@ -35,6 +36,12 @@ EmPhysicsList::EmPhysicsList(Options const& options)
     {
         // Celeritas-supported EM Physics
         detail::emplace_physics<SupportedEmStandardPhysics>(*this, options);
+    }
+
+    if (options.muon && options.muon->decay)
+    {
+        // Celeritas-supported decay physics
+        detail::emplace_physics<SupportedDecayPhysics>(*this, options);
     }
 
     if (options.optical)

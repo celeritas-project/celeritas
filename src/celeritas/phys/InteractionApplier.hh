@@ -89,7 +89,7 @@ struct InteractionApplier<F, std::enable_if_t<kernel_max_blocks<F>>>
 // DEDUCTION GUIDES
 //---------------------------------------------------------------------------//
 template<class F>
-CELER_FUNCTION InteractionApplier(F&&) -> InteractionApplier<F>;
+CELER_CTAD_FUNCTION InteractionApplier(F&&) -> InteractionApplier<F>;
 
 //---------------------------------------------------------------------------//
 // INLINE DEFINITIONS
@@ -101,8 +101,8 @@ CELER_FUNCTION InteractionApplier(F&&) -> InteractionApplier<F>;
  * ID.
  */
 template<class F>
-CELER_FUNCTION void
-InteractionApplierBaseImpl<F>::operator()(celeritas::CoreTrackView const& track)
+CELER_FUNCTION void InteractionApplierBaseImpl<F>::operator()(
+    celeritas::CoreTrackView const& track)
 {
     Interaction result = this->sample_interaction(track);
 
@@ -153,8 +153,9 @@ InteractionApplierBaseImpl<F>::operator()(celeritas::CoreTrackView const& track)
             {
                 // Secondary is an electron, positron or gamma with energy
                 // below the production cut -- deposit the energy locally
-                // and clear the secondary
-                deposition += value_as<Energy>(secondary.energy) * sim.weight();
+                // and clear the secondary. Like all energy deposition, this
+                // is unweighted: the track weight is applied during scoring.
+                deposition += value_as<Energy>(secondary.energy);
                 auto sec_par = track.particle_record(secondary.particle_id);
                 if (sec_par.is_antiparticle())
                 {

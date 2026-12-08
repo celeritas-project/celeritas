@@ -7,9 +7,9 @@
 #include <limits>
 
 #include "corecel/data/StateDataStore.hh"
+#include "corecel/math/ArrayUtils.hh"
 #include "geocel/UnitUtils.hh"
 #include "celeritas/GeantTestBase.hh"
-#include "celeritas/RootTestBase.hh"
 #include "celeritas/geo/CoreGeoParams.hh"
 #include "celeritas/geo/CoreGeoTrackView.hh"
 #include "celeritas/geo/GeoData.hh"
@@ -72,13 +72,7 @@ auto GeoMaterialTestBase::trace_materials(Real3 const& pos_cm, Real3 dir)
 
 //---------------------------------------------------------------------------//
 
-#if CELERITAS_USE_ROOT
-#    define CMS_TEST_BASE RootTestBase
-#else
-#    define CMS_TEST_BASE GeantTestBase
-#endif
-
-class SimpleCmsTest : public CMS_TEST_BASE, public GeoMaterialTestBase
+class SimpleCmsTest : public GeantTestBase, public GeoMaterialTestBase
 {
   public:
     std::string_view gdml_basename() const override { return "simple-cms"sv; }

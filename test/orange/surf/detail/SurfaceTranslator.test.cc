@@ -98,7 +98,7 @@ TEST_F(SurfaceTranslatorTest, simple_quadric)
 
     // Tiny ellipsoid translated in macro length scale: {0.008, 0.004, 0.005}))
     sq = translate(SimpleQuadric{{0.5, 2, 1.28}, {0, 0, 0}, -3.2e-05});
-    constexpr auto coarse_eps
+    constexpr real_type coarse_eps
         = (CELERITAS_REAL_TYPE == CELERITAS_REAL_TYPE_DOUBLE ? 1e-11 : 1e-3);
 
     distances = sq.calc_intersections({1, 3, 4}, {1, 0, 0}, SurfaceState::off);
@@ -161,6 +161,15 @@ TEST_F(SurfaceTranslatorTest, involute)
         EXPECT_SOFT_EQ(1.0, invo.tmin());
         EXPECT_SOFT_EQ(3.0, invo.tmax());
     }
+}
+
+TEST_F(SurfaceTranslatorTest, toroid)
+{
+    auto tor = translate(Toroid{{0, 1, 2}, 2, 1, 3});
+    EXPECT_VEC_SOFT_EQ((Real3{2, 4, 6}), tor.origin());
+    EXPECT_SOFT_EQ(2.0, tor.major_radius());
+    EXPECT_SOFT_EQ(1.0, tor.ellipse_xy_radius());
+    EXPECT_SOFT_EQ(3.0, tor.ellipse_z_radius());
 }
 
 //---------------------------------------------------------------------------//

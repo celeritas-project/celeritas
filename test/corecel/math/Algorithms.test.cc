@@ -133,6 +133,8 @@ TEST(AlgorithmsTest, all_adjacent)
 
 TEST(AlgorithmsTest, clamp)
 {
+    static_assert(std::is_same_v<int const&, decltype(clamp(123, 100, 200))>);
+
     EXPECT_EQ(123, clamp(123, 100, 200));
     EXPECT_EQ(100, clamp(99, 100, 200));
     EXPECT_EQ(200, clamp(999, 100, 200));
@@ -281,6 +283,9 @@ TEST(AlgorithmsTest, sort)
 }
 TEST(AlgorithmsTest, minmax)
 {
+    static_assert(std::is_same_v<int const&, decltype(min(1, 2))>);
+    static_assert(std::is_same_v<int const&, decltype(max(1, 2))>);
+
     EXPECT_EQ(1, min<int>(1, 2));
     EXPECT_EQ(2, max<int>(1, 2));
 
@@ -627,8 +632,7 @@ TEST(MathTest, TEST_IF_CELER_DEVICE(device))
 
         // Input for testing sincospi
         std::vector<double> pi_frac = {0.123, 0.0, 0.5, 1.0, 1.5};
-        make_builder(&host_input.pi_frac)
-            .insert_back(pi_frac.begin(), pi_frac.end());
+        make_builder(&host_input.pi_frac).insert_back(pi_frac.begin(), pi_frac.end());
 
         // Input for testing fastpow, etc.
         std::vector<double> a = {0.0, 0.0, 1234.0, 123.456, 1000.0, 2.0};

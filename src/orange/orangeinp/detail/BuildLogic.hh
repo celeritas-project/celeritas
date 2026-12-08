@@ -77,11 +77,13 @@ class BaseLogicBuilder
                   "unsupported: add enum logic conversion for different-sized "
                   "face and surface ints");
 
+  private:
+    // Construct with optional mapping pointer.  To enforce the CRTP pattern,
+    // the constructor is accessible only to the template parameter.
+    BaseLogicBuilder(
+        CsgTree const& tree, VecLogic& logic, VecSurface const* vs = nullptr);
+
   public:
-    // Construct with optional mapping pointer
-    BaseLogicBuilder(CsgTree const& tree,
-                     VecLogic& logic,
-                     VecSurface const* vs = nullptr);
     //! Build from a node ID
     void operator()(NodeId const& n);
 
@@ -105,6 +107,8 @@ class BaseLogicBuilder
     VecLogic& logic_;
     ContainerVisitor<CsgTree const&, NodeId> visit_node_;
     VecSurface const* mapping_{nullptr};
+    // Allow only the template parameter to access the private constructor.
+    friend VisitorImpl;
 };
 
 //---------------------------------------------------------------------------//
@@ -119,11 +123,18 @@ class BaseLogicBuilder
 class PostfixLogicBuilder : public BaseLogicBuilder<PostfixLogicBuilder>
 {
   public:
-    using BaseLogicBuilder::BaseLogicBuilder;
+    using Base = BaseLogicBuilder<PostfixLogicBuilder>;
+
+    PostfixLogicBuilder(CsgTree const& tree,
+                        VecLogic& logic,
+                        VecSurface const* mapping = nullptr)
+        : Base{tree, logic, mapping}
+    {
+    }
 
     //!@{
     //! \name Visit a node directly
-    using BaseLogicBuilder::operator();
+    using Base::operator();
 
     // Visit a negated node and append 'not'.
     void operator()(Negated const& n);
@@ -145,11 +156,18 @@ class PostfixLogicBuilder : public BaseLogicBuilder<PostfixLogicBuilder>
 class InfixLogicBuilder : public BaseLogicBuilder<InfixLogicBuilder>
 {
   public:
-    using BaseLogicBuilder::BaseLogicBuilder;
+    using Base = BaseLogicBuilder<InfixLogicBuilder>;
+
+    InfixLogicBuilder(CsgTree const& tree,
+                      VecLogic& logic,
+                      VecSurface const* mapping = nullptr)
+        : Base{tree, logic, mapping}
+    {
+    }
 
     //!@{
     //! \name Visit a node directly
-    using BaseLogicBuilder::operator();
+    using Base::operator();
 
     // Append 'not' and visit a negated node.
     void operator()(Negated const& n);
@@ -248,12 +266,12 @@ class DynamicBuildLogicPolicy
 extern template class BaseLogicBuilder<PostfixLogicBuilder>;
 extern template class BaseLogicBuilder<InfixLogicBuilder>;
 
-extern template BuildLogicResult
-build_logic(PostfixBuildLogicPolicy const&, NodeId);
-extern template BuildLogicResult
-build_logic(InfixBuildLogicPolicy const&, NodeId);
-extern template BuildLogicResult
-build_logic(DynamicBuildLogicPolicy const&, NodeId);
+extern template BuildLogicResult build_logic(PostfixBuildLogicPolicy const&,
+                                             NodeId);
+extern template BuildLogicResult build_logic(InfixBuildLogicPolicy const&,
+                                             NodeId);
+extern template BuildLogicResult build_logic(DynamicBuildLogicPolicy const&,
+                                             NodeId);
 
 //---------------------------------------------------------------------------//
 }  // namespace detail

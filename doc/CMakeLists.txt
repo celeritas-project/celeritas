@@ -4,6 +4,7 @@
 #-----------------------------------------------------------------------------#
 
 celeritas_version_to_hex(_doxy_version_hex DOXYGEN_VERSION)
+set(CMAKE_FOLDER doc)
 
 #-----------------------------------------------------------------------------#
 # DEVELOPER MANUAL (Doxygen)
@@ -15,7 +16,11 @@ set(DOXYGEN_VERBATIM_VARS DOXYGEN_ALIASES)
 set(DOXYGEN_PROJECT_NUMBER "${Celeritas_VERSION_STRING}")
 
 # File setup
-set(DOXYGEN_EXCLUDE_PATTERNS)
+set(DOXYGEN_EXCLUDE_PATTERNS
+  # AI agent instructions
+  "*/AGENTS.md"
+  "*/CLAUDE.md"
+)
 if(NOT CELERITAS_DEBUG)
   list(APPEND DOXYGEN_EXCLUDE_PATTERNS "*/detail/*")
 endif()
@@ -262,6 +267,7 @@ file(GLOB _DOXYGEN_SOURCE
   "${PROJECT_SOURCE_DIR}/src/corecel/random/data/*.hh"
   "${PROJECT_SOURCE_DIR}/src/corecel/random/engine/*.hh"
   "${PROJECT_SOURCE_DIR}/src/corecel/random/distribution/*.hh"
+  "${PROJECT_SOURCE_DIR}/src/celeritas/decay/channel/*.hh"
   "${PROJECT_SOURCE_DIR}/src/celeritas/decay/interactor/*.hh"
   "${PROJECT_SOURCE_DIR}/src/celeritas/em/data/*.hh"
   "${PROJECT_SOURCE_DIR}/src/celeritas/em/interactor/*.hh"
@@ -288,6 +294,8 @@ file(GLOB _DOXYGEN_SOURCE
   "${PROJECT_SOURCE_DIR}/src/celeritas/optical/surface/*.hh"
   "${PROJECT_SOURCE_DIR}/src/celeritas/optical/surface/model/*.hh"
   "${PROJECT_SOURCE_DIR}/test/*.hh"
+  "${PROJECT_SOURCE_DIR}/test/corecel/*.hh"
+  "${PROJECT_SOURCE_DIR}/test/corecel/random/*.hh"
 )
 
 # IMPORTANT: the target name and USE_STAMP_FILE generate a dependency used by

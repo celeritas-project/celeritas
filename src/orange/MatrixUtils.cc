@@ -68,8 +68,8 @@ T trace(SquareMatrix<T, 3> const& mat)
  * \warning This implementation is limited and slow.
  */
 template<class T, std::size_t N>
-SquareMatrix<T, N>
-gemm(SquareMatrix<T, N> const& a, SquareMatrix<T, N> const& b)
+SquareMatrix<T, N> gemm(SquareMatrix<T, N> const& a,
+                        SquareMatrix<T, N> const& b)
 {
     SquareMatrix<T, N> result;
     for (std::size_t i = 0; i != N; ++i)
@@ -157,6 +157,86 @@ void orthonormalize(SquareMatrix<T, N>* mat)
 
     // Check result for orthonormality
     CELER_ENSURE(soft_equal(std::fabs(determinant(*mat)), T{1}));
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Whether a small, dense matrix is the identity within a tolerance.
+ */
+template<class T, std::size_t N>
+bool is_identity(SquareMatrix<T, N> const& mat, T tol)
+{
+    CELER_EXPECT(tol > 0);
+    SoftClose<T> const soft_close{tol};
+
+    for (std::size_t i = 0; i != N; ++i)
+    {
+        for (std::size_t j = 0; j != N; ++j)
+        {
+            T const expected = (i == j ? T{1} : T{0});
+            if (!soft_close(expected, mat[i][j]))
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Whether a small, dense matrix is orthonormal within a tolerance.
+ *
+ * An orthonormal matrix satisfies \f$ \mathbf{A}^T \mathbf{A} = \mathbf{I} \f$.
+ */
+template<class T, std::size_t N>
+bool is_orthonormal(SquareMatrix<T, N> const& mat, T tol)
+{
+    return is_identity(gemm(matrix::transpose, mat, mat), tol);
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Whether a small, dense matrix is a signed permutation within a tolerance.
+ *
+ * A signed permutation matrix has exactly one entry of \f$ \pm 1 \f$ in each
+ * row and each column and zeros elsewhere.
+ */
+template<class T, std::size_t N>
+bool is_signed_permutation(SquareMatrix<T, N> const& mat, T tol)
+{
+    CELER_EXPECT(tol > 0);
+    SoftClose<T> const soft_close{tol};
+
+    Array<int, N> col_count{};
+    for (std::size_t i = 0; i != N; ++i)
+    {
+        int row_count = 0;
+        for (std::size_t j = 0; j != N; ++j)
+        {
+            if (soft_close(T{1}, std::fabs(mat[i][j])))
+            {
+                ++row_count;
+                ++col_count[j];
+            }
+            else if (!soft_close(T{0}, mat[i][j]))
+            {
+                return false;
+            }
+        }
+        if (row_count != 1)
+        {
+            return false;
+        }
+    }
+    for (std::size_t j = 0; j != N; ++j)
+    {
+        if (col_count[j] != 1)
+        {
+            return false;
+        }
+    }
+    return true;
 }
 
 //---------------------------------------------------------------------------//
@@ -374,12 +454,12 @@ template void orthonormalize(SquareMatrix<float, 3>*);
 template void orthonormalize(SquareMatrix<double, 3>*);
 
 // GEMM
-template SquareMatrix<int, 3>
-gemm(SquareMatrix<int, 3> const&, SquareMatrix<int, 3> const&);
-template SquareMatrix<float, 3>
-gemm(SquareMatrix<float, 3> const&, SquareMatrix<float, 3> const&);
-template SquareMatrix<double, 3>
-gemm(SquareMatrix<double, 3> const&, SquareMatrix<double, 3> const&);
+template SquareMatrix<int, 3> gemm(SquareMatrix<int, 3> const&,
+                                   SquareMatrix<int, 3> const&);
+template SquareMatrix<float, 3> gemm(SquareMatrix<float, 3> const&,
+                                     SquareMatrix<float, 3> const&);
+template SquareMatrix<double, 3> gemm(SquareMatrix<double, 3> const&,
+                                      SquareMatrix<double, 3> const&);
 
 // GEMM transpose
 template SquareMatrix<int, 3> gemm(matrix::TransposePolicy,
@@ -393,11 +473,19 @@ template SquareMatrix<double, 3> gemm(matrix::TransposePolicy,
                                       SquareMatrix<double, 3> const&);
 
 // 4x4 real GEMM and transpose
-template SquareMatrix<real_type, 4>
-gemm(SquareMatrix<real_type, 4> const&, SquareMatrix<real_type, 4> const&);
+template SquareMatrix<real_type, 4> gemm(SquareMatrix<real_type, 4> const&,
+                                         SquareMatrix<real_type, 4> const&);
 template SquareMatrix<real_type, 4> gemm(matrix::TransposePolicy,
                                          SquareMatrix<real_type, 4> const&,
                                          SquareMatrix<real_type, 4> const&);
+
+// Identity, orthonormality, and permutation checks
+template bool is_identity(SquareMatrix<float, 3> const&, float);
+template bool is_identity(SquareMatrix<double, 3> const&, double);
+template bool is_orthonormal(SquareMatrix<float, 3> const&, float);
+template bool is_orthonormal(SquareMatrix<double, 3> const&, double);
+template bool is_signed_permutation(SquareMatrix<float, 3> const&, float);
+template bool is_signed_permutation(SquareMatrix<double, 3> const&, double);
 
 //---------------------------------------------------------------------------//
 }  // namespace celeritas

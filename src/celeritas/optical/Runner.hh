@@ -29,6 +29,8 @@ class CoreParams;
 /*!
  * Manage execution of a standalone Celeritas optical stepping loop.
  *
+ * Used by the \c celer-optical app and the \c LarStandaloneRunner .
+ *
  * \note When parallelizing on the CPU using OpenMP, this class expects
  * track-level parallelism be enabled (transporting all tracks with a single
  * stream and state) rather than event-level parallelism (transporting events
@@ -67,7 +69,16 @@ class Runner
     void insert(SpanConstGenDist);
 
     // Generate optical photons and transport to completion
-    Result operator()() const;
+    Result operator()();
+
+    // Get and reset accumulated track counters
+    CounterAccumStats exchange_counters();
+
+    // Get and reset accumulated wall times for each action
+    ActionTimes::MapStrDbl exchange_action_times();
+
+    // Get and reset the wall time for each step iteration
+    StepTimes::VecDbl exchange_step_times();
 
     //! Access the shared params
     SPConstParams const& params() const

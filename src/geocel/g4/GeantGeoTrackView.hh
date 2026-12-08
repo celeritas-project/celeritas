@@ -70,9 +70,8 @@ class GeantGeoTrackView
 
   public:
     // Construct from params and state data
-    inline GeantGeoTrackView(ParamsRef const& params,
-                             StateRef const& state,
-                             TrackSlotId tid);
+    inline GeantGeoTrackView(
+        ParamsRef const& params, StateRef const& state, TrackSlotId tid);
 
     // Initialize the state
     inline GeantGeoTrackView& operator=(Initializer_t const& init);
@@ -202,9 +201,8 @@ class GeantGeoTrackView
 /*!
  * Construct from params and state data.
  */
-GeantGeoTrackView::GeantGeoTrackView(ParamsRef const& params,
-                                     StateRef const& states,
-                                     TrackSlotId tid)
+GeantGeoTrackView::GeantGeoTrackView(
+    ParamsRef const& params, StateRef const& states, TrackSlotId tid)
     : params_{params}
     , state_(states)
     , tid_(tid)
@@ -239,8 +237,9 @@ GeantGeoTrackView& GeantGeoTrackView::operator=(Initializer_t const& init)
     // Initialize position/direction
     std::copy(init.pos.begin(), init.pos.end(), pos_.begin());
     std::copy(init.dir.begin(), init.dir.end(), dir_.begin());
-    next_step_ = 0;
+    next_step_ = -1;
     safety_radius_ = -1;  // Assume *not* on a boundary
+    normal_ = {0, 0, 0};
 
     g4pos_ = native_to_geant<ClhepLength>(pos_);
     g4dir_ = to_g4vector(dir_);
@@ -274,6 +273,7 @@ GeantGeoTrackView& GeantGeoTrackView::operator=(DetailedInitializer const& init)
         // Copy values from the parent state
         GeantGeoTrackView other(ParamsRef{}, state_, init.parent);
         pos_ = other.pos_;
+        normal_ = other.normal_;
         safety_radius_ = other.safety_radius_;
         g4pos_ = other.g4pos_;
         g4dir_ = other.g4dir_;
@@ -282,13 +282,15 @@ GeantGeoTrackView& GeantGeoTrackView::operator=(DetailedInitializer const& init)
         // Update the touchable and navigator
         touch_handle_ = other.touch_handle_;
         navi_.ResetHierarchyAndLocate(
-            g4pos_, g4dir_, dynamic_cast<G4TouchableHistory&>(*touch_handle_()));
+            g4pos_,
+            g4dir_,
+            dynamic_cast<G4TouchableHistory&>(*touch_handle_()));
         this->geo_status(state_.status[init.parent]);
     }
 
     // Set up the next state and initialize the direction
     std::copy(init.dir.begin(), init.dir.end(), dir_.begin());
-    next_step_ = 0;
+    next_step_ = -1;
 
     CELER_ENSURE(!this->has_next_step());
     return *this;
@@ -313,9 +315,9 @@ VolumeId GeantGeoTrackView::volume_id() const
 VolumeInstanceId GeantGeoTrackView::volume_instance_id() const
 {
     CELER_EXPECT(!this->is_outside());
-    G4VPhysicalVolume* pv = touch_handle_()->GetVolume(0);
-    CELER_ASSERT(pv);
-    return params_.vi_mapper->geant_to_id(*pv);
+    auto* touch = touch_handle_();
+    return params_.vi_mapper->geant_to_id(*touch->GetHistory(),
+                                          this->volume_level());
 }
 
 //---------------------------------------------------------------------------//
@@ -351,21 +353,19 @@ void GeantGeoTrackView::volume_instance_id(Span<VolumeInstanceId> levels) const
  * Apply the function with the volume instance ID and level.
  *
  * This can be used to construct a unique volume instance ID or fill a vector
- * with volume levels. It is performed in local-to-global order.
+ * with volume levels. It is performed in global-to-local order.
  */
 template<class F>
 void GeantGeoTrackView::foreach_volume_path(F&& visit) const
 {
+    CELER_EXPECT(!this->is_outside());
+
     auto* touch = touch_handle_();
     auto const num_vol_levels
         = id_cast<VolumeLevelId>(touch->GetHistoryDepth());
     for (auto lev : range(num_vol_levels + 1))
     {
-        VolumeInstanceId vi_id;
-        G4VPhysicalVolume* pv = touch->GetVolume(num_vol_levels - lev);
-        CELER_ASSERT(pv);
-        vi_id = params_.vi_mapper->geant_to_id(*pv);
-        visit(lev, vi_id);
+        visit(lev, params_.vi_mapper->geant_to_id(*touch->GetHistory(), lev));
     }
 }
 
@@ -376,8 +376,8 @@ void GeantGeoTrackView::foreach_volume_path(F&& visit) const
 ImplVolumeId GeantGeoTrackView::impl_volume_id() const
 {
     CELER_EXPECT(!this->is_outside());
-    return id_cast<ImplVolumeId>(this->volume()->GetInstanceID()
-                                 - params_.lv_offset);
+    return id_cast<ImplVolumeId>(
+        this->volume()->GetInstanceID() - params_.lv_offset);
 }
 
 //---------------------------------------------------------------------------//
@@ -431,6 +431,9 @@ auto GeantGeoTrackView::normal() const -> Real3 const&
 //---------------------------------------------------------------------------//
 /*!
  * Find the distance to the next geometric boundary.
+ *
+ * Geant4 can return a zero-distance boundary hit within its surface tolerance.
+ * Cache it like any other hit, and finalize the boundary in move_to_boundary.
  */
 Propagation GeantGeoTrackView::find_next_step(real_type max_step)
 {
@@ -440,6 +443,8 @@ Propagation GeantGeoTrackView::find_next_step(real_type max_step)
     if (this->geo_status() == GeoStatus::boundary_inc)
     {
         // On a boundary, headed in: next step is zero
+        // TODO: add a test for this
+        next_step_ = 0;
         return {0, true};
     }
 
@@ -473,15 +478,6 @@ Propagation GeantGeoTrackView::find_next_step(real_type max_step)
     result.distance = native_value_from(ClhepLength{g4step});
     if (result.distance <= max_step)
     {
-        if (CELER_UNLIKELY(result.distance == 0))
-        {
-            CELER_LOG_LOCAL(warning) << "Boundary direction was inconsistent";
-            // Oops, we might be on the inside of a concave object (boundary
-            // direction was incorrect)
-            this->geo_status(GeoStatus::boundary_inc);
-            // On a boundary, headed in: next step is zero
-            return {0, true};
-        }
         result.boundary = true;
     }
     else
@@ -493,7 +489,8 @@ Propagation GeantGeoTrackView::find_next_step(real_type max_step)
     // Save the next step
     next_step_ = result.distance;
 
-    CELER_ENSURE(result.distance > 0);
+    CELER_ENSURE(result.distance >= 0);
+    CELER_ENSURE(result.distance > 0 || result.boundary);
     CELER_ENSURE(result.distance <= max_step);
     CELER_ENSURE(result.boundary || result.distance == max_step);
     CELER_ENSURE(this->has_next_step());
@@ -538,10 +535,19 @@ void GeantGeoTrackView::move_to_boundary()
 {
     CELER_EXPECT(this->has_next_step());
 
+    if (this->geo_status() == GeoStatus::boundary_inc)
+    {
+        // Already on the surface, e.g. after reversing the direction.
+        CELER_ASSERT(this->is_on_boundary());
+        CELER_ASSERT(next_step_ == 0);
+        next_step_ = -1;
+        return;
+    }
+
     // Move next step
     axpy(next_step_, dir_, &pos_);
     axpy(native_to_geant<ClhepLength>(next_step_), g4dir_, &g4pos_);
-    next_step_ = 0;
+    next_step_ = -1;
     safety_radius_ = 0;
     g4safety_ = 0;
 
@@ -608,6 +614,11 @@ void GeantGeoTrackView::move_internal(real_type dist)
     axpy(dist, dir_, &pos_);
     axpy(native_to_geant<ClhepLength>(dist), g4dir_, &g4pos_);
     next_step_ -= dist;
+    if (next_step_ == 0)
+    {
+        // A non-boundary limited step has been consumed: require a new query.
+        next_step_ = -1;
+    }
     navi_.LocateGlobalPointWithinVolume(g4pos_);
 
     safety_radius_ = -1;
@@ -626,7 +637,7 @@ void GeantGeoTrackView::move_internal(Real3 const& pos)
 {
     pos_ = pos;
     g4pos_ = native_to_geant<ClhepLength>(pos_);
-    next_step_ = 0;
+    next_step_ = -1;
     navi_.LocateGlobalPointWithinVolume(g4pos_);
 
     safety_radius_ = -1;
@@ -673,7 +684,7 @@ void GeantGeoTrackView::set_dir(Real3 const& newdir)
 
     dir_ = newdir;
     g4dir_ = to_g4vector(newdir);
-    next_step_ = 0;
+    next_step_ = -1;
 }
 
 //---------------------------------------------------------------------------//
@@ -691,11 +702,11 @@ G4NavigationHistory const* GeantGeoTrackView::nav_history() const
 // PRIVATE MEMBER FUNCTIONS
 //---------------------------------------------------------------------------//
 /*!
- * Whether a next step has been calculated.
+ * Whether a next step has been calculated, including zero-distance hits.
  */
 CELER_FORCEINLINE bool GeantGeoTrackView::has_next_step() const
 {
-    return next_step_ != 0;
+    return next_step_ >= 0;
 }
 
 //---------------------------------------------------------------------------//

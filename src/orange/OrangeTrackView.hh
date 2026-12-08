@@ -41,6 +41,12 @@ namespace celeritas
  * track is currently in. On the boundary this is determined by the sense
  * of the track rather than its direction.
  *
+ * Initialization may start exactly on a surface: the track is placed in the
+ * volume on the side of the surface that its direction points toward, and its
+ * status is \c GeoStatus::boundary_out as though it had just crossed into
+ * that volume. Starting on a surface while moving exactly tangent to it is an
+ * error, since neither side is preferred.
+ *
  * \todo \c move_internal with a position \em should depend on the safety
  * distance, but that check is not yet implemented.
  */
@@ -59,9 +65,8 @@ class OrangeTrackView
 
   public:
     // Construct from params and state
-    inline CELER_FUNCTION OrangeTrackView(ParamsRef const& params,
-                                          StateRef const& states,
-                                          TrackSlotId tid);
+    inline CELER_FUNCTION OrangeTrackView(
+        ParamsRef const& params, StateRef const& states, TrackSlotId tid);
 
     // Initialize the state
     inline CELER_FUNCTION OrangeTrackView& operator=(Initializer_t const& init);
@@ -98,10 +103,13 @@ class OrangeTrackView
 
     //// OPERATIONS ////
 
+    // DEPRECATED (remove in v0.8): infinite find_next_step
+    inline CELER_FUNCTION Propagation find_next_step();
+
     // Find the distance to the next boundary, up to and including a step
     inline CELER_FUNCTION Propagation find_next_step(real_type max_step);
 
-    // Find the distance to the nearest boundary in any direction
+    // DEPRECATED (remove in v0.8): infinite find_safety
     inline CELER_FUNCTION real_type find_safety();
 
     // Find the distance to the nearest nearby boundary in any direction
@@ -109,6 +117,9 @@ class OrangeTrackView
 
     // Move to the boundary in preparation for crossing it
     inline CELER_FUNCTION void move_to_boundary();
+
+    // Forward compatibility: move to the boundary
+    inline CELER_FUNCTION void move_to_boundary(real_type distance);
 
     // Move within the volume
     inline CELER_FUNCTION void move_internal(real_type step);
@@ -162,8 +173,8 @@ class OrangeTrackView
     //// PRIVATE STATE MUTATORS ////
 
     inline CELER_FUNCTION void univ_level(UnivLevelId);
-    inline CELER_FUNCTION void
-    surface(UnivLevelId ulev_id, detail::OnLocalSurface surf);
+    inline CELER_FUNCTION void surface(UnivLevelId ulev_id,
+                                       detail::OnLocalSurface surf);
     inline CELER_FUNCTION void geo_status(GeoStatus);
 
     inline CELER_FUNCTION void next_step(real_type dist);
@@ -182,18 +193,18 @@ class OrangeTrackView
     //// HELPER FUNCTIONS ////
 
     // Initialize the state from a parent state and new direction
-    inline CELER_FUNCTION OrangeTrackView&
-    operator=(DetailedInitializer const& init);
+    inline CELER_FUNCTION OrangeTrackView& operator=(
+        DetailedInitializer const& init);
 
     // Iterate over universe levels to find the next step
-    inline CELER_FUNCTION Propagation
-    find_next_step_impl(detail::Intersection isect);
+    inline CELER_FUNCTION Propagation find_next_step_impl(
+        detail::Intersection isect);
 
     // Create local distance
     inline CELER_FUNCTION detail::TempNextFace make_temp_next() const;
 
-    inline CELER_FUNCTION detail::LocalState
-    make_local_state(UnivLevelId ulev_id) const;
+    inline CELER_FUNCTION detail::LocalState make_local_state(
+        UnivLevelId ulev_id) const;
 
     // Whether the next distance-to-boundary has been found
     inline CELER_FUNCTION bool has_next_step() const;
@@ -211,13 +222,15 @@ class OrangeTrackView
     inline CELER_FUNCTION DaughterId get_daughter(LSA const& lsa) const;
 
     // Get the transform ID for the given daughter.
-    inline CELER_FUNCTION TransformId get_transform(DaughterId daughter_id) const;
+    inline CELER_FUNCTION TransformId get_transform(
+        DaughterId daughter_id) const;
 
     // Get the transform ID to increase the universe level by 1
     inline CELER_FUNCTION TransformId get_transform(UnivLevelId ulev_id) const;
 
     // The implementation volume ID at a given level
-    inline CELER_FUNCTION ImplVolumeId impl_volume_id(UnivLevelId ulev_id) const;
+    inline CELER_FUNCTION ImplVolumeId impl_volume_id(
+        UnivLevelId ulev_id) const;
 
     // Get the surface normal as defined by the geometry
     inline CELER_FUNCTION Real3 geo_normal() const;
@@ -229,10 +242,8 @@ class OrangeTrackView
 /*!
  * Construct from persistent and state data.
  */
-CELER_FUNCTION
-OrangeTrackView::OrangeTrackView(ParamsRef const& params,
-                                 StateRef const& states,
-                                 TrackSlotId tid)
+CELER_FUNCTION OrangeTrackView::OrangeTrackView(
+    ParamsRef const& params, StateRef const& states, TrackSlotId tid)
     : params_(params), states_(states), track_slot_(tid)
 {
     CELER_EXPECT(params_);
@@ -247,9 +258,15 @@ OrangeTrackView::OrangeTrackView(ParamsRef const& params,
  * Expensive. This function should only be called to initialize an event from a
  * starting location and direction. Secondaries will initialize their states
  * from a copy of the parent.
+ *
+ * If the starting point is exactly on a surface, the track is placed in the
+ * volume it is heading into and marked as being on the boundary
+ * (\c GeoStatus::boundary_out). Only the outermost universe level with such
+ * a surface stores it. Starting on a surface while moving tangent to it is an
+ * error.
  */
-CELER_FUNCTION OrangeTrackView&
-OrangeTrackView::operator=(Initializer_t const& init)
+CELER_FUNCTION OrangeTrackView& OrangeTrackView::operator=(
+    Initializer_t const& init)
 {
     CELER_EXPECT(is_soft_unit_vector(init.dir));
 
@@ -290,18 +307,18 @@ OrangeTrackView::operator=(Initializer_t const& init)
         auto tinit = visit_tracker(
             [&local](auto&& t) { return t.initialize(local); }, univ_id);
 
-        if (CELER_UNLIKELY(!tinit.volume || tinit.surface))
+        if (CELER_UNLIKELY(!tinit.volume))
         {
 #if !CELER_DEVICE_COMPILE
             auto msg = CELER_LOG_LOCAL(error);
             msg << "Failed to initialize geometry state: ";
-            if (!tinit.volume)
+            if (!tinit.surface)
             {
                 msg << "could not find associated volume";
             }
             else
             {
-                msg << "started on a surface ("
+                msg << "started on and moving tangent to a surface ("
                     << tinit.surface.id().unchecked_get() << ")";
             }
             msg << " in universe " << univ_id.unchecked_get()
@@ -312,12 +329,26 @@ OrangeTrackView::operator=(Initializer_t const& init)
             this->geo_status(GeoStatus::error);
             tinit.volume = orange_exterior_volume;
         }
+        else if (tinit.surface && !this->is_on_boundary())
+        {
+            // Started exactly on a surface, logically on the side that the
+            // track is heading toward: the state is as though it just
+            // crossed the surface into the new volume
+            this->surface(ulev_id, tinit.surface);
+            this->geo_status(GeoStatus::boundary_out);
+        }
 
         auto lsa = this->make_lsa(ulev_id);
         lsa.vol() = tinit.volume;
         lsa.pos() = local.pos;
         lsa.dir() = local.dir;
         lsa.univ() = univ_id;
+
+        if (CELER_UNLIKELY(this->failed()))
+        {
+            // Don't descend into a daughter of the placeholder volume
+            break;
+        }
 
         daughter_id = visit_tracker(
             [&tinit](auto&& t) { return t.daughter(tinit.volume); }, univ_id);
@@ -345,8 +376,8 @@ OrangeTrackView::operator=(Initializer_t const& init)
 /*!
  * Construct the state from a direction and a copy of the parent state.
  */
-CELER_FUNCTION
-OrangeTrackView& OrangeTrackView::operator=(DetailedInitializer const& init)
+CELER_FUNCTION OrangeTrackView& OrangeTrackView::operator=(
+    DetailedInitializer const& init)
 {
     CELER_EXPECT(is_soft_unit_vector(init.dir));
 
@@ -547,8 +578,8 @@ CELER_FUNCTION VolumeLevelId OrangeTrackView::volume_level() const
  * volumes have higher level IDs. Note that Geant4 uses the \em reverse
  * nomenclature.
  */
-CELER_FUNCTION void
-OrangeTrackView::volume_instance_id(Span<VolumeInstanceId> levels) const
+CELER_FUNCTION void OrangeTrackView::volume_instance_id(
+    Span<VolumeInstanceId> levels) const
 {
     this->foreach_volume_path(
         [levels](VolumeLevelId lev, VolumeInstanceId vol_inst) {
@@ -624,6 +655,18 @@ CELER_FUNCTION Real3 OrangeTrackView::normal() const
 
 //---------------------------------------------------------------------------//
 /*!
+ * Find a geometric boundary up to an infinite difference
+ *
+ * \deprecated Remove in v0.8: pass finite maximum step (precalculate from
+ * world bbox if needed).
+ */
+[[deprecated]] CELER_FUNCTION Propagation OrangeTrackView::find_next_step()
+{
+    return this->find_next_step(numeric_limits<real_type>::infinity());
+}
+
+//---------------------------------------------------------------------------//
+/*!
  * Find a nearby distance to the next geometric boundary up to a distance.
  *
  * Providing the "next step" (e.g., from the next collision point in a
@@ -687,44 +730,50 @@ CELER_FUNCTION Propagation OrangeTrackView::find_next_step(real_type next_step)
  * The safety distance at a given point is the minimum safety distance over all
  * universe levels, since surface deduplication can potentionally elide
  * bounding surfaces at more deeply embedded universe levels.
+ *
+ * \deprecated Remove in v0.8: use finite search instead
  */
 CELER_FUNCTION real_type OrangeTrackView::find_safety()
 {
-    CELER_EXPECT(!this->is_on_boundary());
-
-    TrackerVisitor visit_tracker{params_};
-
-    // If we're intersecting a surface, the safety cannot be more than that.
-    // Use that as a bound for degenerate cases such as starting in the exact
-    // center of a sphere (where the safety can't correctly be calculated).
-    // This fixes incorrectly large safety when a next step has been found,
-    // necessary for CheckedGeoTrackView::find_next_step and more consistent in
-    // general .
-    real_type min_safety_dist = this->has_next_surface()
-                                    ? this->next_step()
-                                    : NumericLimits<real_type>::infinity();
-
-    for (auto ulev_id : range(this->univ_level() + 1))
-    {
-        auto lsa = this->make_lsa(ulev_id);
-        auto local_safety = visit_tracker(
-            [&lsa](auto&& t) { return t.safety(lsa.pos(), lsa.vol()); },
-            lsa.univ());
-        min_safety_dist = celeritas::min(min_safety_dist, local_safety);
-    }
-    return min_safety_dist;
+    return this->find_safety(numeric_limits<real_type>::infinity());
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Find the distance to the nearest nearby boundary.
  *
- * Since we currently support only "simple" safety distances, we can't
- * eliminate anything by checking only nearby surfaces.
+ * The safety distance at a given point is the minimum safety distance over all
+ * universe levels, since surface deduplication can potentionally elide
+ * bounding surfaces at more deeply embedded universe levels.
+ *
+ * The result is no larger than the maximum step. The smallest distance found
+ * so far limits the search at each universe level, which allows a universe to
+ * check only nearby volumes.
  */
-CELER_FUNCTION real_type OrangeTrackView::find_safety(real_type)
+CELER_FUNCTION real_type OrangeTrackView::find_safety(real_type max_step)
 {
-    return this->find_safety();
+    CELER_EXPECT(!this->is_on_boundary());
+    CELER_EXPECT(max_step > 0);
+
+    TrackerVisitor visit_tracker{params_};
+    real_type min_safety_dist = max_step;
+
+    for (auto ulev_id : range(this->univ_level() + 1))
+    {
+        auto lsa = this->make_lsa(ulev_id);
+        auto local_safety = visit_tracker(
+            [&lsa, min_safety_dist](auto&& t) {
+                return t.safety(lsa.pos(), lsa.vol(), min_safety_dist);
+            },
+            lsa.univ());
+        min_safety_dist = celeritas::min(min_safety_dist, local_safety);
+        if (min_safety_dist == 0)
+        {
+            // No deeper level can reduce the safety further
+            break;
+        }
+    }
+    return min_safety_dist;
 }
 
 //---------------------------------------------------------------------------//
@@ -733,6 +782,8 @@ CELER_FUNCTION real_type OrangeTrackView::find_safety(real_type)
  *
  * Even though this does not change the universe or volume, it \em may change
  * the universe of the current surface.
+ *
+ * \deprecated Remove in v0.8: pass step length to boundary
  */
 CELER_FUNCTION void OrangeTrackView::move_to_boundary()
 {
@@ -753,6 +804,16 @@ CELER_FUNCTION void OrangeTrackView::move_to_boundary()
     this->clear_next();
 
     CELER_ENSURE(this->geo_status() == GeoStatus::boundary_inc);
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * For forward compatibility with 0.8: step is managed independently.
+ */
+CELER_FUNCTION void OrangeTrackView::move_to_boundary(real_type step)
+{
+    CELER_EXPECT(step == this->next_step());
+    this->move_to_boundary();
 }
 
 //---------------------------------------------------------------------------//
@@ -890,8 +951,12 @@ CELER_FUNCTION void OrangeTrackView::cross_boundary()
 
     // Starting with the current level (i.e., next_univ_level), iterate
     // down into the deepest level: *initializing* not *crossing*
-    auto daughter_id = visit_tracker(
-        [volume](auto&& t) { return t.daughter(volume); }, univ);
+    DaughterId daughter_id;
+    if (!this->failed())
+    {
+        daughter_id = visit_tracker(
+            [volume](auto&& t) { return t.daughter(volume); }, univ);
+    }
     while (daughter_id)
     {
         ++ulev_id;
@@ -913,12 +978,15 @@ CELER_FUNCTION void OrangeTrackView::cross_boundary()
 
         if (CELER_UNLIKELY(!volume))
         {
-            // Print message, change state, prepare to end loop
+            // Print message, change state, and end the loop
             fail();
             daughter_id = {};
         }
-        daughter_id = visit_tracker(
-            [volume](auto&& t) { return t.daughter(volume); }, univ);
+        else
+        {
+            daughter_id = visit_tracker(
+                [volume](auto&& t) { return t.daughter(volume); }, univ);
+        }
 
         auto lsa = make_lsa(ulev_id);
         lsa.vol() = volume;
@@ -1096,8 +1164,8 @@ CELER_FORCEINLINE_FUNCTION auto OrangeTrackView::make_lsa() const -> LSA
  * cross_boundary locally updates the univ_level before committing the
  * change.
  */
-CELER_FORCEINLINE_FUNCTION auto
-OrangeTrackView::make_lsa(UnivLevelId ulev_id) const -> LSA
+CELER_FORCEINLINE_FUNCTION auto OrangeTrackView::make_lsa(
+    UnivLevelId ulev_id) const -> LSA
 {
     return LSA(params_.scalars, &states_, track_slot_, ulev_id);
 }
@@ -1112,8 +1180,8 @@ CELER_FORCEINLINE_FUNCTION void OrangeTrackView::univ_level(UnivLevelId ulev_id)
 }
 
 //! Assign the surface on the current universe level
-CELER_FORCEINLINE_FUNCTION void
-OrangeTrackView::surface(UnivLevelId ulev_id, detail::OnLocalSurface surf)
+CELER_FORCEINLINE_FUNCTION void OrangeTrackView::surface(
+    UnivLevelId ulev_id, detail::OnLocalSurface surf)
 {
     states_.surface_univ_level[track_slot_] = ulev_id;
     states_.surf[track_slot_] = surf.id();
@@ -1133,8 +1201,8 @@ CELER_FORCEINLINE_FUNCTION void OrangeTrackView::next_step(real_type dist)
 }
 
 //! The next surface to be encountered
-CELER_FORCEINLINE_FUNCTION void
-OrangeTrackView::next_surf(UnivLevelId ulev_id, detail::OnLocalSurface s)
+CELER_FORCEINLINE_FUNCTION void OrangeTrackView::next_surf(
+    UnivLevelId ulev_id, detail::OnLocalSurface s)
 {
     states_.next_univ_level[track_slot_] = ulev_id;
     states_.next_surf[track_slot_] = s.id();
@@ -1206,8 +1274,8 @@ CELER_FUNCTION detail::TempNextFace OrangeTrackView::make_temp_next() const
 /*!
  * Create a local state.
  */
-CELER_FUNCTION detail::LocalState
-OrangeTrackView::make_local_state(UnivLevelId ulev_id) const
+CELER_FUNCTION detail::LocalState OrangeTrackView::make_local_state(
+    UnivLevelId ulev_id) const
 {
     detail::LocalState local;
 
@@ -1289,8 +1357,8 @@ CELER_FUNCTION DaughterId OrangeTrackView::get_daughter(LSA const& lsa) const
 /*!
  * Get the transform ID for the given daughter.
  */
-CELER_FUNCTION TransformId
-OrangeTrackView::get_transform(DaughterId daughter_id) const
+CELER_FUNCTION TransformId OrangeTrackView::get_transform(
+    DaughterId daughter_id) const
 {
     CELER_EXPECT(daughter_id);
     return params_.daughters[daughter_id].trans_id;
@@ -1300,7 +1368,8 @@ OrangeTrackView::get_transform(DaughterId daughter_id) const
 /*!
  * Get the transform ID for the given daughter.
  */
-CELER_FUNCTION TransformId OrangeTrackView::get_transform(UnivLevelId ulev_id) const
+CELER_FUNCTION TransformId OrangeTrackView::get_transform(
+    UnivLevelId ulev_id) const
 {
     CELER_EXPECT(ulev_id < this->univ_level());
     LSA lsa(params_.scalars, &states_, track_slot_, ulev_id);
@@ -1314,8 +1383,8 @@ CELER_FUNCTION TransformId OrangeTrackView::get_transform(UnivLevelId ulev_id) c
  * \note It is allowable to call this function when "outside", because the
  * outside in ORANGE is just a special volume.
  */
-CELER_FUNCTION ImplVolumeId
-OrangeTrackView::impl_volume_id(UnivLevelId ulev_id) const
+CELER_FUNCTION ImplVolumeId OrangeTrackView::impl_volume_id(
+    UnivLevelId ulev_id) const
 {
     CELER_EXPECT(ulev_id <= this->univ_level());
     auto lsa = this->make_lsa(ulev_id);

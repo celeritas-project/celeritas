@@ -23,7 +23,10 @@
 namespace celeritas
 {
 //---------------------------------------------------------------------------//
-static char const format_str[] = "primary-generator";
+namespace
+{
+char const primary_generator_format_str[] = "primary-generator";
+}  // namespace
 
 //---------------------------------------------------------------------------//
 // JSON serializers
@@ -67,8 +70,8 @@ void to_json(nlohmann::json& j, DistributionOptions const& opts)
  */
 void from_json(nlohmann::json const& j, PrimaryGeneratorOptions& opts)
 {
-    check_format(j, format_str);
-    check_units(j, format_str);
+    check_format(j, primary_generator_format_str);
+    check_units(j, primary_generator_format_str);
 
     if (auto iter = j.find("seed"); iter != j.end())
     {
@@ -76,9 +79,9 @@ void from_json(nlohmann::json const& j, PrimaryGeneratorOptions& opts)
     }
     else
     {
-        CELER_LOG(warning) << "Primary generator options are missing 'seed': "
-                              "defaulting to "
-                           << opts.seed;
+        CELER_LOG(warning)
+            << "Primary generator options are missing 'seed': defaulting to "
+            << opts.seed;
     }
     std::vector<int> pdg;
     auto&& pdg_input = j.at("pdg");
@@ -144,10 +147,10 @@ void from_json(nlohmann::json const& j, PrimaryGeneratorOptions& opts)
 void to_json(nlohmann::json& j, PrimaryGeneratorOptions const& opts)
 {
     std::vector<int> pdg(opts.pdg.size());
-    std::transform(
-        opts.pdg.begin(), opts.pdg.end(), pdg.begin(), [](PDGNumber p) {
-            return p.unchecked_get();
-        });
+    std::transform(opts.pdg.begin(),
+                   opts.pdg.end(),
+                   pdg.begin(),
+                   [](PDGNumber p) { return p.unchecked_get(); });
 
     j = nlohmann::json{
         {"pdg", pdg},
@@ -159,7 +162,7 @@ void to_json(nlohmann::json& j, PrimaryGeneratorOptions const& opts)
         CELER_JSON_PAIR(opts, direction),
     };
 
-    save_format(j, format_str);
+    save_format(j, primary_generator_format_str);
     save_units(j);
 }
 

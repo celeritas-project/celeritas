@@ -6,14 +6,19 @@
 //---------------------------------------------------------------------------//
 #include "ProtoConstructor.hh"
 
+#include <cmath>
 #include <iostream>
+#include <optional>
 
+#include "corecel/io/Logger.hh"
 #include "corecel/io/StreamableVariant.hh"
 #include "geocel/VolumeParams.hh"
+#include "orange/MatrixUtils.hh"
 #include "orange/inp/Import.hh"
 #include "orange/orangeinp/CsgObject.hh"
 #include "orange/orangeinp/PolySolid.hh"
 #include "orange/orangeinp/Transformed.hh"
+#include "orange/transform/RotationCounter.hh"
 #include "orange/transform/TransformIO.hh"
 
 #include "Volume.hh"
@@ -43,7 +48,62 @@ GeoMatId background_fill(GeoMatId mat)
 }
 
 //---------------------------------------------------------------------------//
+/*!
+ * Whether a matrix is a valid universe alignment rotation.
+ *
+ * A valid rotation matrix for universe alignment must be orthnormal with a
+ * determinant of 1. It cannot have a determinant of -1, i.e., it cannot be a
+ * reflection matrix.
+ */
+bool is_alignment_rotation(SquareMatrixReal3 const& mat, real_type tol)
+{
+    return is_orthonormal(mat, tol) && determinant(mat) > 0;
+}
+
+//---------------------------------------------------------------------------//
 }  // namespace
+
+//---------------------------------------------------------------------------//
+/*!
+ * Construct with volume parameters and options.
+ */
+ProtoConstructor::ProtoConstructor(VolumeParams const& vols,
+                                   Input const& options)
+    : volumes_{vols}, opts_{options}
+{
+    CELER_EXPECT(opts_.tol);
+    CELER_VALIDATE(opts_.align_daughter_fraction > 0.5
+                       && opts_.align_daughter_fraction <= 1,
+                   << "invalid daughter alignment fraction "
+                   << opts_.align_daughter_fraction
+                   << " [must be in (0.5, 1]]");
+
+    for (auto const& [name, rot] : opts_.universe_alignment)
+    {
+        VolumeId vol_id = volumes_.volume_labels().find_unique(name);
+        CELER_VALIDATE(vol_id,
+                       << "universe alignment refers to a nonexistent volume '"
+                       << name << "'");
+        CELER_VALIDATE(vol_id != volumes_.world(),
+                       << "the world volume '" << name
+                       << "' cannot be aligned");
+        CELER_VALIDATE(is_alignment_rotation(rot, opts_.tol.rel),
+                       << "universe alignment for volume '" << name
+                       << "' is not a valid rotation matrix: " << rot);
+
+        // Clean up a possibly low-precision matrix from user
+        auto rot_clean{rot};
+        orthonormalize(&rot_clean);
+
+        Alignment align;
+        align.rotation = Transformation{rot_clean, Real3{0, 0, 0}};
+        align.inverse = align.rotation.calc_inverse();
+        alignment_.insert({vol_id, std::move(align)});
+    }
+
+    // The world volume is never aligned
+    not_aligned_.insert(volumes_.world());
+}
 
 //---------------------------------------------------------------------------//
 /*!
@@ -51,14 +111,25 @@ GeoMatId background_fill(GeoMatId mat)
  *
  * We can use logical volume for the structure, but we need to associate the
  * world physical volume ID.
+ *
+ * If the volume is aligned, its boundary and daughters are rotated into the
+ * aligned frame.
  */
 auto ProtoConstructor::operator()(LogicalVolume const& lv) -> SPUnitProto
 {
     ++depth_;
     auto const& label = volumes_.volume_labels().at(lv.id);
 
+    // Rotation applied to the boundary and daughters of an aligned volume
+    VariantTransform rotation{NoTransformation{}};
+    if (Alignment const* align = this->cached_alignment(lv))
+    {
+        rotation = align->rotation;
+    }
+
     UnitProto::Input input;
-    input.boundary.interior = lv.solid;
+    input.boundary.interior
+        = orangeinp::Transformed::or_object(lv.solid, rotation);
     input.label = label;
 
     if (CELER_UNLIKELY(opts_.verbose_structure))
@@ -72,7 +143,7 @@ auto ProtoConstructor::operator()(LogicalVolume const& lv) -> SPUnitProto
     MaterialInputId local_parent;
     for (PhysicalVolume const& child_pv : lv.children)
     {
-        this->place_pv(NoTransformation{}, child_pv, local_parent, &input);
+        this->place_pv(rotation, child_pv, local_parent, &input);
     }
 
     // Heuristic: if LV has fewer than N daughters in the input, use an
@@ -86,8 +157,7 @@ auto ProtoConstructor::operator()(LogicalVolume const& lv) -> SPUnitProto
         local_parent = id_cast<MaterialInputId>(input.materials.size());
 
         orangeinp::UnitProto::MaterialInput background;
-        background.interior
-            = this->make_explicit_background(lv, NoTransformation{});
+        background.interior = this->make_explicit_background(lv, rotation);
         background.label = VolumeInstanceId{};
         background.fill = background_fill(lv.material_id);
         input.boundary.zorder = ZOrder::media;
@@ -123,6 +193,98 @@ auto ProtoConstructor::operator()(LogicalVolume const& lv) -> SPUnitProto
 
 //---------------------------------------------------------------------------//
 /*!
+ * Get the alignment for an LV (if applicable), calculating it on first use.
+ *
+ * The alignment is either 1) explicitly defined by the user, 2) calculated
+ * automatically if a sufficient number of daughters share a non-axis-aligned
+ * rotation, or 3) not aligned. The result is cached so that the daughters of
+ * each LV are searched only once. If the volume is not aligned, a nullptr
+ * is returned.
+ */
+auto ProtoConstructor::cached_alignment(LogicalVolume const& lv)
+    -> Alignment const*
+{
+    // If LV has already been determined to be not aligned, return nullptr
+    if (not_aligned_.count(lv.id))
+    {
+        return nullptr;
+    }
+
+    // If the LV has already been determined to be aligned, return the
+    // alignment
+    if (auto iter = alignment_.find(lv.id); iter != alignment_.end())
+    {
+        return &iter->second;
+    }
+
+    // First encounter: search the daughters for a common rotation. If one is
+    // found, return an alignment
+    if (auto rot = this->find_common_rotation(lv))
+    {
+        Real3 origin{0, 0, 0};
+
+        Alignment align;
+        align.rotation = Transformation{make_transpose(*rot), origin};
+        align.inverse = Transformation{*rot, origin};
+        auto iter = alignment_.emplace(lv.id, std::move(align)).first;
+        return &iter->second;
+    }
+
+    // A common rotation not found, cache this result and return a nullptr
+    not_aligned_.insert(lv.id);
+    return nullptr;
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Find a rotation shared by the majority of an LV's daughters.
+ *
+ * The volume must have at least \c align_daughter_threshold daughters, and at
+ * least the fraction \c align_daughter_fraction of them must have the same
+ * rotation. A rotation that is already axis-aligned (a signed permutation) is
+ * not returned, since nothing would be gained by aligning to it.
+ */
+auto ProtoConstructor::find_common_rotation(LogicalVolume const& lv) const
+    -> std::optional<SquareMatrixReal3>
+{
+    size_type const num_daughters = lv.children.size();
+
+    // Early return if we are prohibited from doing universe alignment
+    if (opts_.align_daughter_threshold == 0
+        || num_daughters < opts_.align_daughter_threshold || is_union(lv.solid))
+    {
+        return {};
+    }
+
+    // Process all rotations
+    RotationCounter rc;
+    for (PhysicalVolume const& pv : lv.children)
+    {
+        rc.count(pv.transform);
+    }
+
+    // Find most common rotation
+    auto result = rc.calc_most_common();
+
+    // Early return if we don't meet \c align_daughter_fraction or the most
+    // common rotation is already axis aligned.
+    auto const num_req_daughters = static_cast<size_type>(
+        std::ceil(opts_.align_daughter_fraction * num_daughters));
+    if (result.count < num_req_daughters
+        || is_signed_permutation(result.rotation, opts_.tol.rel))
+    {
+        return {};
+    }
+
+    CELER_LOG(info) << "Aligning volume '"
+                    << volumes_.volume_labels().at(lv.id)
+                    << "' to the rotation shared by " << result.count << " of "
+                    << num_daughters << " daughters";
+    return result.rotation;
+}
+
+//---------------------------------------------------------------------------//
+/*!
  * Whether we should inline a volume based on its pv's transform.
  */
 bool ProtoConstructor::can_inline_transform(VariantTransform const& vt) const
@@ -149,6 +311,8 @@ bool ProtoConstructor::can_inline_transform(VariantTransform const& vt) const
  *
  * It will return a "local child ID" if it generates a material input, or a
  * null ID if it spawns a daughter proto.
+ *
+ * An aligned volume is never inlined: it always becomes a daughter universe.
  */
 void ProtoConstructor::place_pv(VariantTransform const& parent_transform,
                                 PhysicalVolume const& pv,
@@ -163,6 +327,22 @@ void ProtoConstructor::place_pv(VariantTransform const& parent_transform,
     // Transform for this PV, whether as a "top level" volume or as a volume
     // that's subtracted from an inlined LV
     auto transform = apply_transform(parent_transform, pv.transform);
+
+    // Get alignment and check that it is applicable
+    Alignment const* align = this->cached_alignment(*pv.lv);
+    if (align)
+    {
+        auto const& label = volumes_.volume_labels().at(pv.lv->id);
+        CELER_VALIDATE(!pv.lv->children.empty(),
+                       << "aligned volume '" << label
+                       << "' has no daughters to align");
+
+        // FIXME: remove this VALIDATE after union boundaries are implemented
+        CELER_VALIDATE(!is_union(pv.lv->solid),
+                       << "aligned volume '" << label
+                       << "' has a union boundary, which currently cannot be "
+                          "a universe boundary");
+    }
 
     if (CELER_UNLIKELY(opts_.verbose_structure))
     {
@@ -195,25 +375,27 @@ void ProtoConstructor::place_pv(VariantTransform const& parent_transform,
 
         if (CELER_UNLIKELY(opts_.verbose_structure))
         {
-            std::clog << std::string(depth_, ' ') << " -> "
-                      << "material " << new_mat << " locally inside "
-                      << local_parent << " at "
+            std::clog << std::string(depth_, ' ') << " -> material " << new_mat
+                      << " locally inside " << local_parent << " at "
                       << StreamableVariant{pv.transform} << std::endl;
         }
     }
-    else if ((pv.lv.use_count() == 1 && this->can_inline_transform(pv.transform))
-             || (opts_.inline_unions && is_union(pv.lv->solid)))
+    else if (
+        !align
+        && ((pv.lv.use_count() == 1 && this->can_inline_transform(pv.transform))
+            || (opts_.inline_unions && is_union(pv.lv->solid))))
     {
         // Child can be inlined into the parent because it's used only once
         // *and* it doesn't have a rotation relative to the parent
-        // OR: it must be inlined if it's a union (see #1260)
+        // OR: it must be inlined if it's a union (see #1260). Aligned volumes
+        // are never inlined.
         add_material(this->make_explicit_background(*pv.lv, transform));
 
         if (CELER_UNLIKELY(opts_.verbose_structure))
         {
-            std::clog << std::string(depth_, ' ') << " -> inlined child to "
-                      << "material " << new_mat << " locally inside "
-                      << local_parent << " at "
+            std::clog << std::string(depth_, ' ')
+                      << " -> inlined child to material " << new_mat
+                      << " locally inside " << local_parent << " at "
                       << StreamableVariant{pv.transform} << "; subtracting "
                       << pv.lv->children.size() << " children" << std::endl;
         }
@@ -227,14 +409,14 @@ void ProtoConstructor::place_pv(VariantTransform const& parent_transform,
     else
     {
         // LV is referenced more than once *AND* has children *AND* has a
-        // transform *BUT* is not a union
+        // transform *BUT* is not a union, or it is aligned
         auto [iter, inserted] = protos_.emplace(pv.lv.get(), nullptr);
 
         if (CELER_UNLIKELY(opts_.verbose_structure))
         {
-            std::clog << std::string(depth_, ' ') << " -> "
-                      << "placing " << (inserted ? "new" : "existing")
-                      << " universe '"
+            std::clog << std::string(depth_, ' ') << " -> placing "
+                      << (inserted ? "new" : "existing")
+                      << (align ? " aligned" : "") << " universe '"
                       << volumes_.volume_labels().at(pv.lv->id)
                       << "' locally inside " << local_parent << " at "
                       << StreamableVariant{pv.transform} << std::endl;
@@ -249,7 +431,17 @@ void ProtoConstructor::place_pv(VariantTransform const& parent_transform,
 
         UnitProto::DaughterInput daughter;
         daughter.fill = iter->second;
-        daughter.transform = transform;
+        if (align)
+        {
+            // The universe is built in the rotated frame, so we have to place
+            // it with the inverse rotation so that the geometry itself
+            // remains the same.
+            daughter.transform = apply_transform(transform, align->inverse);
+        }
+        else
+        {
+            daughter.transform = transform;
+        }
         daughter.zorder = ZOrder::media;
         daughter.label = pv.id;
         daughter.local_parent = local_parent;
@@ -257,8 +449,7 @@ void ProtoConstructor::place_pv(VariantTransform const& parent_transform,
 
         if (CELER_UNLIKELY(opts_.verbose_structure))
         {
-            std::clog << std::string(depth_, ' ') << " :  "
-                      << "daughter shape is "
+            std::clog << std::string(depth_, ' ') << " :  daughter shape is "
                       << to_string(*proto->daughters.back().make_interior())
                       << std::endl;
         }

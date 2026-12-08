@@ -24,7 +24,10 @@ celeritas_add_test_library(testcel_harness ${_harness_sources})
 target_compile_features(testcel_harness PUBLIC cxx_std_17)
 celeritas_target_link_libraries(testcel_harness
   PUBLIC Celeritas::corecel GTest::gtest
-  PRIVATE nlohmann_json::nlohmann_json Celeritas::ExtMPI
+  PRIVATE
+    nlohmann_json::nlohmann_json
+    Celeritas::ExtMPI
+    Celeritas::ExtStdFilesystem
 )
 celeritas_target_include_directories(testcel_harness
   PUBLIC
@@ -37,7 +40,7 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU"
   # checking, initialization checking, ...
   celeritas_target_compile_options(testcel_harness
     PUBLIC
-    "$<$<COMPILE_LANGUAGE:CXX>:-Wno-array-bounds;-Wno-stringop-overflow;-Wno-uninitialized>"
+    "$<$<COMPILE_LANGUAGE:CXX>:-Wno-array-bounds;-Wno-nonnull;-Wno-stringop-overflow;-Wno-uninitialized>"
   )
 endif()
 
@@ -66,11 +69,20 @@ if(CELERITAS_USE_Geant4)
   celeritas_get_g4env(CELER_G4ENV)
 endif()
 
+# Some tests require GPU for any meaningful testing
+celeritas_get_disable_device(CELER_DISABLE_DEVICE)
+
 #-----------------------------------------------------------------------------#
 
 add_subdirectory(corecel)
 add_subdirectory(geocel)
 add_subdirectory(orange)
+
+if(CELERITAS_USE_Geant4)
+  # Set up support for G4 executable tests
+  include(CeleritasG4Tests)
+endif()
+
 add_subdirectory(celeritas)
 
 if(CELERITAS_USE_Geant4)

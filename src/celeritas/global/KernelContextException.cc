@@ -21,9 +21,8 @@ namespace
 {
 //---------------------------------------------------------------------------//
 template<class V, class S>
-void insert_if_valid(char const* key,
-                     OpaqueId<V, S> const& val,
-                     nlohmann::json* obj)
+void insert_if_valid(
+    char const* key, OpaqueId<V, S> const& val, nlohmann::json* obj)
 {
     if (val)
     {
@@ -99,6 +98,7 @@ void KernelContextException::output(JsonPimpl* json) const
     if (track_)
     {
         KCE_INSERT_IF_VALID(parent);
+        j["generation"] = generation_;
         KCE_INSERT_IF_VALID(primary);
         j["num_steps"] = num_steps_;
         KCE_INSERT_IF_VALID(particle);
@@ -129,6 +129,7 @@ void KernelContextException::initialize(CoreTrackView const& core)
         event_ = sim.event_id();
         track_ = sim.track_id();
         parent_ = sim.parent_id();
+        generation_ = sim.generation();
         primary_ = sim.primary_id();
         num_steps_ = sim.num_steps();
         {

@@ -6,6 +6,8 @@
 //---------------------------------------------------------------------------//
 #include "DebugIO.json.hh"
 
+#include "corecel/Config.hh"
+
 #include "corecel/io/JsonUtils.json.hh"
 #include "corecel/io/LabelIO.json.hh"
 #include "corecel/math/QuantityIO.json.hh"
@@ -99,17 +101,16 @@ struct IdToJson
 // Helper macros for writing data to JSON
 
 #define DIO_ASSIGN(NAME, TRANSFORM) j[#NAME] = TRANSFORM(view.NAME())
-#define DIO_ASSIGN_IF(NAME, TRANSFORM, COND)   \
+#define DIO_ASSIGN_IF(NAME, TRANSFORM, COND) \
     if (auto&& temp = view.NAME(); COND(temp)) \
-    {                                          \
-        j[#NAME] = TRANSFORM(temp);            \
+    { \
+        j[#NAME] = TRANSFORM(temp); \
     }
 
 //---------------------------------------------------------------------------//
 // Create JSON from geometry view, using host metadata if possible
-void to_json_impl(nlohmann::json& j,
-                  GeoTrackView const& view,
-                  IdToJson id_to_json)
+void to_json_impl(
+    nlohmann::json& j, GeoTrackView const& view, IdToJson id_to_json)
 {
     DIO_ASSIGN(pos, Labeled{NativeTraits::Length::label()});
     DIO_ASSIGN(dir, passthrough);
@@ -141,9 +142,8 @@ void to_json_impl(nlohmann::json& j,
 
 //---------------------------------------------------------------------------//
 // Create JSON from particle view, using host metadata if possible
-void to_json_impl(nlohmann::json& j,
-                  ParticleTrackView const& view,
-                  IdToJson id_to_json)
+void to_json_impl(
+    nlohmann::json& j, ParticleTrackView const& view, IdToJson id_to_json)
 {
     DIO_ASSIGN(particle_id, id_to_json);
     DIO_ASSIGN(energy, passthrough);
@@ -151,15 +151,15 @@ void to_json_impl(nlohmann::json& j,
 
 //---------------------------------------------------------------------------//
 // Create JSON from sim view, using host metadata if possible
-void to_json_impl(nlohmann::json& j,
-                  SimTrackView const& view,
-                  IdToJson id_to_json)
+void to_json_impl(
+    nlohmann::json& j, SimTrackView const& view, IdToJson id_to_json)
 {
     DIO_ASSIGN(status, to_cstring);
     if (view.status() != TrackStatus::inactive)
     {
         DIO_ASSIGN(track_id, passthrough);
         DIO_ASSIGN(parent_id, passthrough);
+        DIO_ASSIGN(generation, passthrough);
         DIO_ASSIGN(primary_id, passthrough);
         DIO_ASSIGN(event_id, passthrough);
         DIO_ASSIGN(num_steps, passthrough);
@@ -198,10 +198,14 @@ void to_json(nlohmann::json& j, CoreTrackView const& view)
 }
 
 //---------------------------------------------------------------------------//
+#if CELERITAS_CORE_GEO != CELERITAS_CORE_GEO_ORANGE
+// With ORANGE, GeoTrackView is OrangeTrackView, which is defined in
+// orange/DebugIO.json.cc
 void to_json(nlohmann::json& j, GeoTrackView const& view)
 {
     return to_json_impl(j, view, {});
 }
+#endif
 
 //---------------------------------------------------------------------------//
 void to_json(nlohmann::json& j, ParticleTrackView const& view)

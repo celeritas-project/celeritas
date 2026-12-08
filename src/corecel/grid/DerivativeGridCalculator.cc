@@ -13,17 +13,13 @@ namespace celeritas
 {
 //---------------------------------------------------------------------------//
 /*!
- * Construct the derivative grid of an imported grid.
+ * Construct the derivative grid using interval slopes.
  *
- * Since grid are piecewise functions, the left-derivatives and
- * right-derivatives might not agree at a grid point. Each x grid-point is
- * duplicated with the first value taking the left-derivative and the second
- * taking the right-derivative.
+ * Interior values are placed at the arithmetic mean of each interval's
+ * endpoints. The first and last values use their nearest interval slope.
  *
  * \todo Currently only linearly interpolated grids are supported since they
- * are necessary for calculating group velocity from refractive index. The
- * endpoints of the input grid are assumed to be constant, and thus have 0
- * derivative.
+ * are necessary for calculating group velocity from refractive index.
  */
 inp::Grid construct_derivative_grid(inp::Grid const& grid)
 {
@@ -32,35 +28,37 @@ inp::Grid construct_derivative_grid(inp::Grid const& grid)
                    << to_cstring(grid.interpolation.type)
                    << " derivative calculation is not supported on a "
                       "non-linear grid");
+    CELER_VALIDATE(
+        is_monotonic_increasing(make_span(grid.x)),
+        << "input grid points must be strictly increasing for derivative "
+           "calculation");
 
     inp::Grid result;
     result.interpolation = grid.interpolation;
 
-    result.x.reserve(2 * grid.x.size());
-    result.y.reserve(2 * grid.y.size());
+    size_type const n = grid.x.size();
+    result.x = grid.x;
+    result.y.resize(n);
 
-    // Calculate derivative for [i-1, i] grid interval
-    auto derivative = [&](size_type i) -> double {
-        if (i == 0 || i >= grid.x.size())
-        {
-            return 0;
-        }
-        return (grid.y[i] - grid.y[i - 1]) / (grid.x[i] - grid.x[i - 1]);
+    auto derivative = [&](size_type i) {
+        CELER_EXPECT(i + 1 < grid.x.size());
+        return (grid.y[i + 1] - grid.y[i]) / (grid.x[i + 1] - grid.x[i]);
     };
 
-    for (size_type i : range(grid.x.size()))
+    // One-sided derivatives at endpoints
+    result.y.front() = derivative(0);
+
+    // Interior points use the preceding interval slope at its midpoint
+    for (size_type i = 1; i + 1 < n; ++i)
     {
-        // Add left-derivative grid-point
-        result.x.push_back(grid.x[i]);
-        result.y.push_back(derivative(i));
-
-        // Add right-derivative grid-point
-        result.x.push_back(grid.x[i]);
-        result.y.push_back(derivative(i + 1));
+        result.x[i] = real_type(0.5) * (grid.x[i - 1] + grid.x[i]);
+        result.y[i] = derivative(i - 1);
     }
-    CELER_ASSERT(result.x.size() == 2 * grid.x.size());
-    CELER_ASSERT(result.y.size() == 2 * grid.y.size());
 
+    // Last point uses the final interval
+    result.y.back() = derivative(n - 2);
+
+    CELER_ASSERT(result.x.size() == result.y.size());
     // Ensure epsilon neighborhoods don't overlap
     CELER_ASSERT(is_monotonic_nondecreasing(make_span(result.x)));
 

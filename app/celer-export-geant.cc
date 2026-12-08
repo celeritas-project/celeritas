@@ -104,10 +104,10 @@ void run(std::string const& gdml_filename,
     }
     else
     {
-        celeritas::FileOrStdout outstream{out_filename};
+        celeritas::FileOrStdout outstream{out_filename, std::ios::out};
 
         // Write JSON to file
-        CELER_LOG(info) << "Opening JSON output at " << outstream.filename();
+        CELER_LOG(info) << "Dumping JSON output to " << outstream.filename();
         RootJsonDumper dump_json(outstream);
         dump_json(imported);
     }
@@ -151,8 +151,7 @@ int main(int argc, char* argv[])
 
     cli.add_flag("--dump-default", dump_default, "Dump default options");
     cli.add_flag("--gen-test", gen_test, "Generate test data");
-    cli.add_option("gdml", gdml_filename, "Input GDML file")
-        ->check(CLI::ExistingFile);
+    cli.add_option("gdml", gdml_filename, "Input GDML file")->check(CLI::ExistingFile);
     cli.add_option("physopt", opts_filename, "Geant physics options JSON")
         ->check(CLI::ExistingFile | dash_validator()
                 | empty_string_validator());

@@ -11,7 +11,8 @@ if(NOT CELERITAS_USE_covfie)
   set(_needs_covfie DISABLE)
 endif()
 
-include(CeleritasG4Tests)
+# Associate helper targets with test targets for IDEs
+set(CMAKE_FOLDER test/accel)
 
 #-----------------------------------------------------------------------------#
 # Library
@@ -39,9 +40,49 @@ celeritas_setup_tests(SERIAL
 #-----------------------------------------------------------------------------#
 # Variables
 
-set(_optical_rm_type "serial")
+set(_optical_args "RMTYPE" "serial")
 if(NOT (CELERITAS_CORE_GEO STREQUAL "Geant4"))
-  list(APPEND _optical_rm_type "mt")
+  list(APPEND _optical_args "mt")
+endif()
+if(CELERITAS_CORE_GEO STREQUAL "VecGeom" AND VecGeom_VERSION VERSION_LESS 2)
+  # VecGeom < 2.2 does not provide surface normals: required for optical
+  # (hack the run manager
+  list(APPEND _optical_args "DISABLE")
+endif()
+
+
+# When CELERITASTEST_ACCEL_WRAPPER is enabled (see the
+# "ndebug-vecgeom-regression" preset in ci-ubuntu-github.json,
+# launched by .github/workflows/build-regression.yml), you can wrap the
+# googletest call in a script that dumps or compares the output.
+# For convenience, you can set the variable to "regression" to compare or "regression-update"
+# to force an update.
+set(CELERITASTEST_ACCEL_WRAPPER "" CACHE STRING
+  "Arguments to add before calls to accel integration test executables (or 'regression' or 'regression-update')"
+)
+mark_as_advanced(CELERITASTEST_ACCEL_WRAPPER)
+
+if(CELERITASTEST_ACCEL_WRAPPER MATCHES "^regression(-update)?$")
+  set(_force)
+  if(CMAKE_MATCH_1)
+    set(_force "--force")
+  endif()
+  set(CELERITASTEST_ACCEL_WRAPPER
+    "${PROJECT_SOURCE_DIR}/scripts/ci/run-output-regression.py"
+    "--source-dir" "${PROJECT_SOURCE_DIR}" # Relative to Celeritas
+    "--build-dir" "${CMAKE_BINARY_DIR}" # In top-level build directory
+    ${_force}
+    "--"
+  )
+
+  # Regression tests require G4 threading to be 1 for reproducibility
+  set(CELERITASTEST_G4NT 1)
+endif()
+if(CELERITASTEST_ACCEL_WRAPPER)
+  message(VERBOSE "Using wrapper script for accel integration tests "
+    "with CELERITASTEST_G4NT=${CELERITASTEST_G4NT}: "
+    "${CELERITASTEST_ACCEL_WRAPPER}"
+  )
 endif()
 
 #-----------------------------------------------------------------------------#
@@ -61,14 +102,19 @@ celeritas_add_test(CylMapMagneticField.test.cc)
 # INTEGRATION TESTS
 #-----------------------------------------------------------------------------#
 
-function(celeritas_add_integration_tests basename suite test)
+add_custom_target(test_accel_integration
+  COMMENT "Build accel integration test executables"
+)
+
+function(add_integration_tests basename suite test)
   set(_target "${CELERITASTEST_DIR}_${basename}")
   set(_name "${CELERITASTEST_DIR}/${basename}")
 
   if(NOT TARGET "${_target}")
-    add_executable(${_target} "${basename}.test.cc")
-    set_property(TARGET ${_target}
-      PROPERTY OUTPUT_NAME "${basename}"
+    add_executable("${_target}" "${basename}.test.cc")
+    add_dependencies(test_accel_integration "${_target}")
+    set_target_properties("${_target}" PROPERTIES
+      OUTPUT_NAME "${basename}"
     )
     celeritas_target_link_libraries(${_target}
       ${CELERITASTEST_LINK_LIBRARIES}
@@ -87,89 +133,129 @@ function(celeritas_add_integration_tests basename suite test)
 
   celeritas_g4_add_tests(${_target}
     NAME "${_name}:${suite}.${test}"
+    WRAP "${CELERITASTEST_ACCEL_WRAPPER}"
     ARGS "--gtest_filter=${suite}.${test}"
-    LABELS unit
+    LABELS unit integration
     ${ARGN}
     ${fail_if_unsupported}
   )
 endfunction()
 
 #-----------------------------------------------------------------------------#
+# Tests common to all Integration implementations
 
-foreach(_basename IN ITEMS UserActionIntegration TrackingManagerIntegration FastSimulationIntegration)
+foreach(_basename IN ITEMS FastSimulationIntegration TrackingManagerIntegration UserActionIntegration)
   # Add every combination of test for LArSphere.run
-  celeritas_add_integration_tests(
+  add_integration_tests(
     ${_basename} LarSphere run
   )
 
+  # Test OpNovice with optical-friendly run manager types
+  add_integration_tests(
+    ${_basename} OpNoviceOptical run
+    OFFLOAD cpu gpu g4
+    ${_optical_args}
+  )
+
   # Do TestEm3 only with celeritas cpu/gpu and serial run manager
-  celeritas_add_integration_tests(
+  add_integration_tests(
     ${_basename} TestEm3 run
     OFFLOAD cpu gpu
     RMTYPE serial
   )
 
-  # Test OpNovice with optical-friendly run manager types
-  celeritas_add_integration_tests(
-    ${_basename} OpNoviceOptical run
-    OFFLOAD cpu gpu g4
-    RMTYPE ${_optical_rm_type}
-  )
 endforeach()
 
+#-------------------------------------#
+# FastSimulationIntegration
+
+# Test that Fast Simulation setup fails if particles/regions are not correct
+add_integration_tests(
+  FastSimulationIntegration LarSphereSetupFailure run
+  OFFLOAD cpu
+  RMTYPE serial
+)
+
+#-------------------------------------#
+# TrackingManagerIntegration
+
 # Test state dependent output
-celeritas_add_integration_tests(
+add_integration_tests(
   TrackingManagerIntegration LarSphere state_dep
   OFFLOAD g4
 )
 
 # Test that the UI integration works (and ignores if Celeritas is disabled)
-celeritas_add_integration_tests(
+add_integration_tests(
   TrackingManagerIntegration LarSphere run_ui
   OFFLOAD cpu g4
   RMTYPE serial mt
 )
 
 # Test that the UI integration fails if options aren't set
-celeritas_add_integration_tests(
+add_integration_tests(
   TrackingManagerIntegration LarSphere no_set_options
   OFFLOAD cpu
   RMTYPE serial mt
 )
 
-# Test optical
-celeritas_add_integration_tests(
-  TrackingManagerIntegration LarSphereOptical run
-  OFFLOAD cpu gpu g4
-  RMTYPE ${_optical_rm_type}
+# Test automatic/legacy state-dependent hooks
+foreach(_test_suite IN ITEMS TMIAutoHooks LegacyTMIHooks)
+  add_integration_tests(
+    TrackingManagerIntegration ${_test_suite} run
+    OFFLOAD cpu
+    RMTYPE serial mt
+  )
+endforeach()
+
+# Test optical bulk and surface physics
+foreach(_test_suite IN ITEMS LarSphereOptical OpticalSurfaces)
+  add_integration_tests(
+    TrackingManagerIntegration ${_test_suite} run
+    OFFLOAD cpu gpu g4
+    ${_optical_args}
+  )
+endforeach()
+
+# Test cleanup after runtime error
+add_integration_tests(
+  TrackingManagerIntegration TestEm3 max_step_iters_error
+  OFFLOAD cpu gpu
+  RMTYPE serial
+)
+
+# Test muon offloading with decay
+add_integration_tests(
+  TrackingManagerIntegration TestEm3MuDecay run
+  OFFLOAD cpu gpu
+  RMTYPE serial
+)
+
+foreach(_test_case IN ITEMS run_small_flush run_small_initializers)
+  add_integration_tests(
+    TrackingManagerIntegration WaterSphere ${_test_case}
+    OFFLOAD cpu gpu
+    RMTYPE serial mt
+  )
+endforeach()
+
+#-------------------------------------#
+# UserActionIntegration
+
+# Test without g4 baseline (requires offload)
+add_integration_tests(
+  UserActionIntegration LarSphereGammaScintOffload run
+  OFFLOAD cpu gpu
+  ${_optical_args}
 )
 
 # Test with optical physics offloading distributions
-celeritas_add_integration_tests(
-  UserActionIntegration LarSphereOpticalOffload run
-  OFFLOAD cpu gpu g4
-  RMTYPE ${_optical_rm_type}
-)
-
-# Test optical surface physics
-celeritas_add_integration_tests(
-  TrackingManagerIntegration OpticalSurfaces run
-  OFFLOAD cpu gpu g4
-  RMTYPE ${_optical_rm_type}
-)
-
-# Test with optical physics offloading distributions
-celeritas_add_integration_tests(
-  UserActionIntegration LarSphereOpticalTrackOffload run
-  OFFLOAD cpu gpu g4
-  RMTYPE ${_optical_rm_type}
-)
-
-# Test that we can safely flush and restore primaries multiple times per event
-celeritas_add_integration_tests(
-  TrackingManagerIntegration WaterSphere run_small_flush
-  OFFLOAD cpu
-  RMTYPE serial mt
-)
+foreach(_test_suite IN ITEMS LarSphereOpticalOffload LarSphereOpticalTrackOffload)
+  add_integration_tests(
+    UserActionIntegration ${_test_suite} run
+    OFFLOAD cpu gpu g4
+    ${_optical_args}
+  )
+endforeach()
 
 #-----------------------------------------------------------------------------#

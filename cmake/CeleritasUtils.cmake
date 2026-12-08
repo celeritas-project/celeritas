@@ -8,6 +8,16 @@ CeleritasUtils
 
 Miscellaneous utility functions.
 
+.. command:: celeritas_filter_minimum_cuda_arch
+
+  Check CUDA compute architecture compatibility::
+
+    celeritas_filter_minimum_cuda_arch(<var> <minimum>)
+
+  The code will copy versions from CMAKE_CUDA_ARCHITECTURES that meet the minimum
+  compute variable to the output variable. The result may be empty if no provided
+  versions are supported.
+
 .. command:: celeritas_version_to_hex
 
   Convert a version number to a C-formatted hexadecimal string::
@@ -60,9 +70,36 @@ Miscellaneous utility functions.
 include_guard(GLOBAL)
 
 #-----------------------------------------------------------------------------#
+function(celeritas_filter_minimum_cuda_arch var min_version)
+  set(_result)
+  foreach(_arch IN LISTS CMAKE_CUDA_ARCHITECTURES)
+    # Preserve CMake meta-values
+    if(_arch STREQUAL "all" OR _arch STREQUAL "all-major" OR _arch STREQUAL "native")
+      list(APPEND _result "${_arch}")
+      continue()
+    endif()
 
+    # Strip optional CMake architecture suffix (e.g. "80-real", "90-virtual")
+    string(REGEX REPLACE "-.*$" "" _arch_num "${_arch}")
+    if(_arch_num MATCHES "^[0-9]+$")
+      if(_arch_num GREATER_EQUAL min_version)
+        list(APPEND _result "${_arch}")
+      endif()
+    else()
+      message(AUTHOR_WARNING "Unknown CUDA architecture entry '${_arch}'")
+    endif()
+  endforeach()
+
+  set(${var} "${_result}" PARENT_SCOPE)
+endfunction()
+
+#-----------------------------------------------------------------------------#
 function(celeritas_version_to_hex var version)
-  if(NOT DEFINED "${version}_MAJOR" AND DEFINED "${version}")
+  if(DEFINED "${version}_MAJOR")
+    set(_MAJOR "${${version}_MAJOR}")
+    set(_MINOR "${${version}_MINOR}")
+    set(_PATCH "${${version}_PATCH}")
+  elseif(DEFINED "${version}")
     # Split version into components
     string(REGEX MATCH "^([0-9]+)\\.([0-9]+)\\.([0-9]+)" _match "${${version}}")
     if(NOT _match)
@@ -71,19 +108,22 @@ function(celeritas_version_to_hex var version)
         _match=${_match}"
       )
     endif()
-    set(${version}_MAJOR "${CMAKE_MATCH_1}")
-    set(${version}_MINOR "${CMAKE_MATCH_2}")
-    set(${version}_PATCH "${CMAKE_MATCH_3}")
+    set(_MAJOR "${CMAKE_MATCH_1}")
+    set(_MINOR "${CMAKE_MATCH_2}")
+    set(_PATCH "${CMAKE_MATCH_3}")
   endif()
   # Set any empty or undefined values to zero
-  foreach(_ext MAJOR MINOR PATCH)
-    if(NOT ${version}_${_ext})
-      set(${version}_${_ext} 0)
+  foreach(var IN ITEMS _MAJOR _MINOR _PATCH)
+    if(NOT "${${var}}")
+      set(${var} 0)
+    elseif("${${var}}" GREATER 255)
+      # Prevent overflow: e.g. hip 7.14.60850
+      set(${var} 255)
     endif()
   endforeach()
   # Add an extra 1 up front and strip it to zero-pad
   math(EXPR _temp_version
-    "((256 + ${${version}_MAJOR}) * 256 + ${${version}_MINOR}) * 256 + ${${version}_PATCH}"
+    "((256 + ${_MAJOR}) * 256 + ${_MINOR}) * 256 + ${_PATCH}"
     OUTPUT_FORMAT HEXADECIMAL
   )
   string(SUBSTRING "${_temp_version}" 3 -1 _temp_version)

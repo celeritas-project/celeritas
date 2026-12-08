@@ -8,12 +8,13 @@
 
 #include <algorithm>
 #include <cctype>
-#include <fstream>
+#include <filesystem>
 
 #include "celeritas_test_config.h"
 
 #include "corecel/Assert.hh"
 #include "corecel/Types.hh"
+#include "corecel/io/Logger.hh"
 #include "corecel/sys/Environment.hh"
 
 namespace celeritas
@@ -24,21 +25,22 @@ namespace test
 /*!
  * Get the path to a test file at `{source}/test/{subdir}/data/{filename}`.
  *
- * \post The given input file exists. (ifstream is used to check this)
+ * \post The given input file exists.
  */
-std::string
-Test::test_data_path(std::string_view subdir, std::string_view filename)
+std::string Test::test_data_path(std::string_view subdir,
+                                 std::string_view filename)
 {
-    std::ostringstream os;
-    os << celeritas_source_dir << "/test/" << subdir << "/data/" << filename;
+    namespace fs = std::filesystem;
 
-    std::string path = os.str();
+    fs::path path = fs::path(celeritas_source_dir) / "test" / subdir / "data"
+                    / filename;
     if (!filename.empty())
     {
-        CELER_VALIDATE(std::ifstream(path).good(),
-                       << "Failed to open test data file at '" << path << "'");
+        CELER_VALIDATE(fs::exists(path),
+                       << "Failed to open test data file at '" << path.string()
+                       << "'");
     }
-    return path;
+    return path.string();
 }
 
 //---------------------------------------------------------------------------//
@@ -68,10 +70,10 @@ std::string Test::make_unique_filename(std::string_view ext)
                 pos = str->rfind(replace);
             }
         }
-        std::transform(
-            str->begin(), str->end(), str->begin(), [](unsigned char c) {
-                return std::tolower(c);
-            });
+        std::transform(str->begin(),
+                       str->end(),
+                       str->begin(),
+                       [](unsigned char c) { return std::tolower(c); });
         if (str->empty())
         {
             *str = "test";
@@ -104,7 +106,7 @@ std::string Test::make_unique_filename(std::string_view ext)
     std::ostringstream os;
     os << case_name << '-' << test_name;
 
-    if (filename_counter_)
+    if (filename_counter_ > 0)
     {
         os << '-' << filename_counter_;
     }
@@ -124,27 +126,16 @@ std::string Test::make_unique_filename(std::string_view ext)
  */
 bool Test::strict_testing()
 {
-    std::string const& envstr = ::celeritas::getenv("CELER_TEST_STRICT");
-    if (envstr == "0")
-    {
-        return false;
-    }
-    if (CELERITAS_CORE_GEO == CELERITAS_CORE_GEO_GEANT4)
-    {
-        // Disable strict testing for Geant4
-        return false;
-    }
-    if (CELERITAS_REAL_TYPE != CELERITAS_REAL_TYPE_DOUBLE)
-    {
-        // Disable strict testing for single precision
-        return false;
-    }
-    if (CELERITAS_UNITS != CELERITAS_UNITS_CGS)
-    {
-        // Disable strict testing for non-CLHEP units
-        return false;
-    }
-    return !envstr.empty();
+    static bool result = [] {
+        constexpr bool is_ref = is_reference_rng && is_reference_geo
+                                && is_reference_phys;
+        auto flag = getenv_flag("CELER_TEST_STRICT", is_ref);
+        CELER_LOG(info)
+            << "Set strict_testing to " << std::boolalpha << flag.value << ' '
+            << (flag.defaulted ? "by default" : "from CELER_TEST_STRICT");
+        return flag.value;
+    }();
+    return result;
 }
 
 //---------------------------------------------------------------------------//

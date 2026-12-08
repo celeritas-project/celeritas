@@ -6,11 +6,13 @@
 //---------------------------------------------------------------------------//
 #include "orange/detail/BvhIntersectingVolFinder.hh"
 
+#include <cstddef>
 #include <limits>
 #include <unordered_map>
 #include <vector>
 
 #include "corecel/StringSimplifier.hh"
+#include "corecel/Types.hh"
 #include "orange/BoundingBoxUtils.hh"
 #include "orange/OrangeParamsOutput.hh"
 #include "orange/OrangeTypes.hh"
@@ -87,6 +89,8 @@ class MockIntersector
 
 struct IntersectResult
 {
+    static constexpr char class_str[] = "IntersectResult";
+
     real_type distance{};
     LocalSurfaceId intersect_surface;
 
@@ -100,52 +104,35 @@ struct IntersectResult
      */
     std::vector<int> hit_count;
     std::vector<int> miss_count;
-};
 
-std::ostream& operator<<(std::ostream& os, IntersectResult const& ref)
-{
-    // clang-format off
-    os << "/*** INTERSECT RESULT ***/\n"
-          "IntersectResult ref;\n"
-       << CELER_REF_ATTR(distance)
-       << CELER_REF_ATTR(intersect_surface)
-       << CELER_REF_ATTR(hit_count)
-       << CELER_REF_ATTR(miss_count)
-       << "EXPECT_REF_EQ(ref, result) << result;\n"
-          "/*** END CODE ***/\n";
-    // clang-format on
-    return os;
-}
-
-::testing::AssertionResult IsRefEq(char const* expr1,
-                                   char const* expr2,
-                                   IntersectResult const& val1,
-                                   IntersectResult const& val2)
-{
-    ::celeritas::test::AssertionHelper result{expr1, expr2};
-
-#define IRE_COMPARE(ATTR)                                          \
-    if (val1.ATTR != val2.ATTR)                                    \
-    {                                                              \
-        result.fail() << "Expected " #ATTR ": " << repr(val1.ATTR) \
-                      << " but got " << repr(val2.ATTR);           \
-    }                                                              \
-    else                                                           \
-        CELER_DISCARD(int)
-
-    if (!testdetail::make_soft_comparator<real_type>()(val1.distance,
-                                                       val2.distance))
+    friend std::ostream& operator<<(std::ostream& os,
+                                    IntersectResult const& ref)
     {
-        result.fail() << "Expected distance: " << repr(val1.distance)
-                      << " but got " << repr(val2.distance);
+        return os << '{' << CELER_REPR_ATTR(ref, distance) << ", "
+                  << CELER_REPR_ATTR(ref, intersect_surface) << ", "
+                  << CELER_REPR_ATTR(ref, hit_count) << ", "
+                  << CELER_REPR_ATTR(ref, miss_count) << '}';
     }
-    IRE_COMPARE(intersect_surface);
-    IRE_COMPARE(hit_count);
-    IRE_COMPARE(miss_count);
 
-#undef IRE_COMPARE
-    return result;
-}
+    friend bool is_ref_eq(::celeritas::test::AssertionHelper& helper,
+                          IntersectResult const& val1,
+                          IntersectResult const& val2)
+    {
+        using namespace ::celeritas::test;
+        using SoftEqT = SoftComparator_t<real_type>;
+
+        RefComparer<IntersectResult> compare{helper, val1, val2};
+        compare.record_result(
+            is_soft_eq(helper, val1.distance, val2.distance, SoftEqT()));
+        compare.record_result(is_eq(helper,
+                                    "intersect_surface",
+                                    val1.intersect_surface,
+                                    val2.intersect_surface));
+        CELER_INVOKE_TYPE_ATTR(compare.is_eq, IntersectResult, hit_count);
+        CELER_INVOKE_TYPE_ATTR(compare.is_eq, IntersectResult, miss_count);
+        return static_cast<bool>(compare);
+    }
+};
 
 //---------------------------------------------------------------------------//
 /*!
@@ -235,8 +222,8 @@ class BvhIntersectingVolFinderTest : public ::celeritas::test::Test
 
     // Get results for a ray across all leaf-size intersectors, with a max
     // search distance
-    IntersectResult
-    get_result(Ray ray, DistMap const& dist_map, real_type max_search_dist)
+    IntersectResult get_result(
+        Ray ray, DistMap const& dist_map, real_type max_search_dist)
     {
         IntersectResult result;
         for (auto& tester : testers_)
@@ -484,8 +471,9 @@ TEST_F(BasicBvhTest, inside_first)
     // Ray starts in V2 and intersects V2
     pos = {2., 2., 50.};
     dir = {0., -1., 0.};
-    dist_map = {
-        {LocalVolumeId{2}, 1.}, {LocalVolumeId{4}, 2.}, {LocalVolumeId{5}, 2.}};
+    dist_map = {{LocalVolumeId{2}, 1.},
+                {LocalVolumeId{4}, 2.},
+                {LocalVolumeId{5}, 2.}};
     {
         IntersectResult ref;
         ref.distance = 1;
@@ -794,12 +782,8 @@ TEST_F(KebabTest, all)
         ref.distance = 2.1;
         ref.intersect_surface = LocalSurfaceId{510ul};
         ref.hit_count = {1, 1, 1, 1, 1, 2, 2, 2};
-        ref.miss_count = {2, 2, 3, 7, 7, 14, 14, 14};
-        if (CELERITAS_REAL_TYPE == CELERITAS_REAL_TYPE_FLOAT)
-        {
-            // Overconservative hits
-            ref.miss_count = {3, 3, 4, 8, 8, 15, 15, 15};
-        }
+        // Overconservative bbox hits (testing unnecessary volumes)
+        ref.miss_count = {3, 3, 4, 8, 8, 15, 15, 15};
         EXPECT_REF_EQ(ref, result) << result;
     }
 }

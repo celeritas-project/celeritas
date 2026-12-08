@@ -22,7 +22,8 @@ namespace celeritas
 /*!
  * Construct with output filename.
  */
-OpticalDistributionWriter::OpticalDistributionWriter(std::string const& filename)
+OpticalDistributionWriter::OpticalDistributionWriter(
+    std::string const& filename)
     : outfile_(filename)
 {
     CELER_EXPECT(!filename.empty());
@@ -35,7 +36,7 @@ OpticalDistributionWriter::OpticalDistributionWriter(std::string const& filename
     CELER_LOG(info) << "Creating JSON event file at " << filename;
 
     // Write metadata as the first record in the file
-    nlohmann::json j = {"_version", stream_to_string(celer_version())};
+    nlohmann::json j = {"_version", stream_to_string(json_celer_version())};
     outfile_ << j.dump() << '\n';
 }
 

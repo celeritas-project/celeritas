@@ -36,8 +36,8 @@ class DTMucfInteractorTest : public MucfInteractorHostTestBase
     }
 
     // Detailed validation of the interaction result
-    void
-    validate_interaction(Interaction const& interaction, Channel channel) const
+    void validate_interaction(Interaction const& interaction,
+                              Channel channel) const
     {
         EXPECT_LT(channel, Channel::size_);
 
@@ -68,7 +68,7 @@ class DTMucfInteractorTest : public MucfInteractorHostTestBase
             {
                 total_kinetic_energy += sec.energy.value();
             }
-            EXPECT_SOFT_NEAR(17.6, total_kinetic_energy, 0.5);
+            EXPECT_SOFT_NEAR(17.6, total_kinetic_energy, 0.5_r);
 
             if constexpr (CELERITAS_REAL_TYPE == CELERITAS_REAL_TYPE_DOUBLE)
             {
@@ -121,9 +121,9 @@ class DTMucfInteractorTest : public MucfInteractorHostTestBase
     // Momentum magnitude (p = \sqrt{K^2 + 2mK})
     real_type calc_momentum(MevEnergy energy, MevMass mass) const
     {
-        return std::sqrt(ipow<2>(value_as<MevEnergy>(energy))
-                         + 2 * value_as<MevMass>(mass)
-                               * value_as<MevEnergy>(energy));
+        return std::sqrt(
+            ipow<2>(value_as<MevEnergy>(energy))
+            + 2 * value_as<MevMass>(mass) * value_as<MevEnergy>(energy));
     }
 
   protected:

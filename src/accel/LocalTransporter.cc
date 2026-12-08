@@ -10,6 +10,8 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <utility>
+#include <vector>
 #include <CLHEP/Units/SystemOfUnits.h>
 #include <G4EventManager.hh>
 #include <G4MTRunManager.hh>
@@ -22,11 +24,11 @@
 #include "corecel/Assert.hh"
 #include "corecel/Macros.hh"
 #include "corecel/Types.hh"
-#include "corecel/cont/Span.hh"
 #include "corecel/io/BuildOutput.hh"
 #include "corecel/io/Logger.hh"
 #include "corecel/sys/Device.hh"
 #include "corecel/sys/Environment.hh"
+#include "corecel/sys/ScopeExit.hh"
 #include "corecel/sys/ScopedProfiling.hh"
 #include "corecel/sys/ScopedSignalHandler.hh"
 #include "corecel/sys/TraceCounter.hh"
@@ -46,6 +48,8 @@
 #include "celeritas/optical/CoreState.hh"
 #include "celeritas/optical/OpticalCollector.hh"
 #include "celeritas/phys/ParticleParams.hh"  // IWYU pragma: keep
+#include "celeritas/phys/Primary.hh"
+#include "celeritas/user/StepCollector.hh"
 
 #include "SetupOptions.hh"
 #include "SharedParams.hh"
@@ -65,7 +69,7 @@ bool nonfatal_flush()
 
 bool not_release_build()
 {
-    std::string_view build_props{cmake::build_type};
+    std::string_view build_props{config::build_type};
     // Instead of searching for `release`, which may not be present in some
     // build systems, see if we have debug or relwithdebinfo.
     if (build_props.find("debug") != std::string_view::npos)
@@ -118,26 +122,26 @@ void trace(StepperResult const& track_counts)
     trace_(track_counts);
 }
 
-#define CELER_VALIDATE_OR_KILL_ACTIVE(COND, MSG, STEPPER)           \
-    do                                                              \
-    {                                                               \
-        if (CELER_UNLIKELY(!(COND)))                                \
-        {                                                           \
-            std::ostringstream celer_runtime_msg_;                  \
-            celer_runtime_msg_ MSG;                                 \
-            if (nonfatal_flush())                                   \
-            {                                                       \
+#define CELER_VALIDATE_OR_KILL_ACTIVE(COND, MSG, STEPPER) \
+    do \
+    { \
+        if (CELER_UNLIKELY(!(COND))) \
+        { \
+            std::ostringstream celer_runtime_msg_; \
+            celer_runtime_msg_ MSG; \
+            if (nonfatal_flush()) \
+            { \
                 CELER_LOG_LOCAL(error) << celer_runtime_msg_.str(); \
-                (STEPPER).kill_active();                            \
-            }                                                       \
-            else                                                    \
-            {                                                       \
-                CELER_RUNTIME_FAIL(                                 \
-                    ::celeritas::RuntimeError::validate_err_str,    \
-                    celer_runtime_msg_.str(),                       \
-                    #COND);                                         \
-            }                                                       \
-        }                                                           \
+                (STEPPER).kill_active(); \
+            } \
+            else \
+            { \
+                CELER_RUNTIME_FAIL( \
+                    ::celeritas::RuntimeError::validate_err_str, \
+                    celer_runtime_msg_.str(), \
+                    #COND); \
+            } \
+        } \
     } while (0)
 }  // namespace
 
@@ -147,8 +151,8 @@ void trace(StepperResult const& track_counts)
  */
 LocalTransporter::LocalTransporter(SetupOptions const& options,
                                    SharedParams& params)
-    : max_step_iters_(options.max_step_iters)
-    , dump_primaries_{params.offload_writer()}
+    : dump_primaries_{params.offload_writer()}
+    , max_step_iters_(options.max_step_iters)
 {
     CELER_VALIDATE(params.mode() == SharedParams::Mode::enabled,
                    << "cannot create local transporter when Celeritas "
@@ -159,24 +163,12 @@ LocalTransporter::LocalTransporter(SetupOptions const& options,
                    << "invalid optical photon generation mechanism for local "
                       "transporter");
 
-    if (options.auto_flush)
-    {
-        auto_flush_ = options.auto_flush;
-    }
-    else
-    {
-        // Get default *per-process* auto flush and divide by number of streams
-        auto capacity = inp::CoreStateCapacity::from_default(
-            celeritas::Device::num_devices());
-        auto_flush_ = capacity.primaries / params.Params()->max_streams();
-    }
-
     particles_ = params.Params()->particle();
     CELER_ASSERT(particles_);
     bbox_ = params.bbox();
 
     // Check the thread ID and MT model
-    validate_geant_threading(params.Params()->max_streams());
+    validate_geant_threading(params.Params()->sizes().streams);
 
     // Create hit processor on the local thread so that it's deallocated when
     // this object is destroyed
@@ -204,14 +196,19 @@ LocalTransporter::LocalTransporter(SetupOptions const& options,
     if (celeritas::device())
     {
         step_ = std::make_shared<Stepper<MemSpace::device>>(std::move(inp));
+        if (hit_processor_)
+        {
+            // Allocate pinned hit output now rather than while stepping
+            auto const& step_collector = params.problem_loaded().step_collector;
+            CELER_ASSERT(step_collector);
+            hit_processor_->reserve(
+                step_collector->step_state<MemSpace::device>(step_->state()));
+        }
     }
     else
     {
         step_ = std::make_shared<Stepper<MemSpace::host>>(std::move(inp));
     }
-
-    // Save state for reductions at the end
-    params.set_state(stream_id.get(), step_->sp_state());
 
     // Save optical pointers if available, for diagnostics
     optical_ = params.problem_loaded().optical_collector;
@@ -228,6 +225,13 @@ void LocalTransporter::InitializeEvent(int id)
     CELER_EXPECT(*this);
     CELER_EXPECT(id >= 0);
     CELER_EXPECT(id != event_id_);
+    // Restarting track IDs (and reseeding) requires the previous event to be
+    // fully transported
+    CELER_VALIDATE(!step_->has_outstanding_result() && !transport_active_
+                       && this->GetBufferSize() == 0,
+                   << "cannot start event " << id
+                   << " before tracks from event " << event_id_
+                   << " are flushed");
 
     event_id_ = id;
     ++run_accum_.events;
@@ -243,6 +247,9 @@ void LocalTransporter::InitializeEvent(int id)
             step_->reseed(id_cast<UniqueEventId>(event_id_));
         }
     }
+    // Track IDs are unique per event and mapped to Geant4 track IDs, so they
+    // must restart at every event even without reseeding
+    step_->reset_track_ids();
 
     // Initialize Geant4 event reconstruction and primary ID mapping
     track_reconstruction_->init_event();
@@ -250,18 +257,324 @@ void LocalTransporter::InitializeEvent(int id)
 
 //---------------------------------------------------------------------------//
 /*!
- * Convert a Geant4 track to a Celeritas primary and add to buffer.
+ * Stage buffered primaries for transport.
+ *
+ * This overlaps primary staging, including the device H2D copy, with later
+ * Geant4 \c Push calls. It does not start GPU transport: same-stream ordering
+ * guarantees that when stepping begins later, kernels observe the copied
+ * primaries. Only one staged batch is currently supported.
+ *
+ * Primaries are admitted regardless of the current initializer capacity: the
+ * stepper grows the initializer buffer as needed before the next step.
  */
-void LocalTransporter::Push(G4Track& g4track)
+void LocalTransporter::stage_buffered_primaries()
+{
+    CELER_EXPECT(*this);
+    CELER_EXPECT(step_->num_buffered_primaries() > 0);
+    CELER_EXPECT(buffered_accum_.primaries == step_->num_buffered_primaries());
+    CELER_EXPECT(step_->staged_primaries().empty());
+    CELER_EXPECT(staged_accum_.empty());
+
+    step_->stage_primaries();
+    staged_accum_ = std::exchange(buffered_accum_, {});
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Launch a step, submitting staged primaries if present.
+ */
+void LocalTransporter::launch_step()
+{
+    CELER_EXPECT(*this);
+    CELER_EXPECT(!step_->has_outstanding_result());
+    CELER_EXPECT(in_flight_accum_.empty());
+
+    auto const staged_primaries = step_->staged_primaries();
+    bool const has_staged = !staged_primaries.empty();
+    CELER_EXPECT(has_staged || transport_active_);
+    if (has_staged && !transport_active_)
+    {
+        // A batch submitted into an empty state starts a new transport epoch;
+        // adding a batch to active tail tracks continues the existing epoch.
+        step_iters_ = 0;
+    }
+    if (has_staged)
+    {
+        CELER_ASSERT(staged_accum_.primaries == staged_primaries.size());
+
+        if (run_accum_.flushes == 0)
+        {
+            CELER_LOG_LOCAL(status)
+                << R"(Executing the first Celeritas stepping loop)";
+        }
+        if (celeritas::device())
+        {
+            CELER_LOG_LOCAL(debug)
+                << "Transporting " << staged_accum_.primaries << " tracks ("
+                << units::ClhepEnergy{staged_accum_.energy}
+                << " cumulative kinetic energy) from event " << event_id_
+                << " with Celeritas";
+        }
+        if (staged_accum_.lost_primaries > 0)
+        {
+            CELER_LOG_LOCAL(info)
+                << "Lost " << units::ClhepEnergy{staged_accum_.lost_energy}
+                << " cumulative kinetic energy from "
+                << staged_accum_.lost_primaries
+                << " primaries that started outside the geometry in event "
+                << event_id_;
+        }
+        if (dump_primaries_)
+        {
+            std::vector<Primary> dump_buffer(staged_primaries.begin(),
+                                             staged_primaries.end());
+            (*dump_primaries_)(dump_buffer);
+        }
+    }
+
+    step_->async();
+    CELER_ENSURE(step_->has_outstanding_result());
+    CELER_ENSURE(step_->staged_primaries().empty());
+    if (has_staged)
+    {
+        in_flight_accum_ = std::exchange(staged_accum_, {});
+        CELER_ENSURE(staged_accum_.empty());
+        CELER_ENSURE(in_flight_accum_.primaries == staged_primaries.size());
+    }
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Consume the result from the current step.
+ */
+auto LocalTransporter::complete_step() -> StepperResult
+{
+    CELER_EXPECT(*this);
+    CELER_EXPECT(step_->has_outstanding_result());
+
+    if (hit_processor_)
+    {
+        // Process hits from the previous step while this one runs
+        hit_processor_->process_copied_steps();
+    }
+    auto result = step_->get();
+    if (hit_processor_)
+    {
+        // Hits were compacted on device during the step: enqueue their copy
+        // to the host, which the next step's compaction waits for
+        hit_processor_->copy_pending_steps();
+    }
+    ++step_iters_;
+    transport_active_ = static_cast<bool>(result);
+    run_accum_.steps += result.active;
+    trace(result);
+
+    if (transport_active_)
+    {
+        if (step_->staged_primaries().empty())
+        {
+            CELER_VALIDATE_OR_KILL_ACTIVE(
+                step_iters_ < max_step_iters_,
+                << "number of step iterations exceeded the allowed maximum ("
+                << max_step_iters_ << ")",
+                *step_);
+        }
+        else
+        {
+            // kill_active rejects staged input, so abort rather than discard a
+            // successor batch while recovering from excessive iterations.
+            CELER_VALIDATE(
+                step_iters_ < max_step_iters_,
+                << "number of step iterations exceeded the allowed maximum ("
+                << max_step_iters_ << ")");
+        }
+    }
+
+    if (!in_flight_accum_.empty())
+    {
+        ++run_accum_.flushes;
+        run_accum_.primaries += in_flight_accum_.primaries;
+        run_accum_.lost_primaries += in_flight_accum_.lost_primaries;
+        in_flight_accum_ = {};
+    }
+    return result;
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Advance ready transport without blocking.
+ */
+void LocalTransporter::advance_if_ready()
+{
+    CELER_EXPECT(*this);
+
+    if (hit_processor_)
+    {
+        // Process lagged hits whose copy to the host has completed
+        hit_processor_->process_copied_steps_if_ready();
+    }
+
+    if (!step_->has_outstanding_result())
+    {
+        if (!step_->staged_primaries().empty())
+        {
+            // Submit queued input immediately whenever the Stepper is idle.
+            this->launch_step();
+        }
+        return;
+    }
+    if (!step_->ready())
+    {
+        return;
+    }
+
+    // Polling consumes at most one result and refills the stream when needed.
+    auto result = this->complete_step();
+    // Launch staged input even if the preceding transport just became idle.
+    if (result || !step_->staged_primaries().empty())
+    {
+        this->launch_step();
+    }
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Advance existing transport by one step.
+ */
+auto LocalTransporter::advance_transport() -> StepperResult
+{
+    CELER_EXPECT(*this);
+    CELER_EXPECT(!step_->has_outstanding_result());
+
+    this->launch_step();
+    return this->complete_step();
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Complete all transport without consuming the producer buffer.
+ */
+void LocalTransporter::drain_transport()
+{
+    CELER_EXPECT(*this);
+    CELER_EXPECT(step_->has_outstanding_result());
+    CELER_EXPECT(step_->staged_primaries().empty());
+
+    /*!
+     * Abort cleanly for interrupt and user-defined (i.e., job manager)
+     * signals.
+     *
+     * \todo The signal handler is \em not thread safe. We may need to set an
+     * atomic/volatile bit so all local transporters abort.
+     */
+    ScopedSignalHandler interrupted{SIGINT, SIGUSR2};
+
+    auto track_counts = this->complete_step();
+    while (track_counts)
+    {
+        track_counts = this->advance_transport();
+        CELER_VALIDATE_OR_KILL_ACTIVE(
+            !interrupted(), << "caught interrupt signal", *step_);
+    }
+
+    // Complete deferred work such as transporting buffered optical photons
+    step_->end_transport();
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Launch any staged primaries, then admit and launch buffered primaries.
+ */
+void LocalTransporter::launch_pending_primaries()
+{
+    CELER_EXPECT(*this);
+
+    // Launch any batch that was staged while the current step was in flight
+    if (!step_->staged_primaries().empty())
+    {
+        if (step_->has_outstanding_result())
+        {
+            // Retrieve the previous step result before submitting another
+            // step. This records whether any active tracks remain so
+            // launch_step can distinguish between continuing transport and
+            // starting a new batch
+            this->complete_step();
+        }
+        this->launch_step();
+    }
+
+    // Stage and launch any batch remaining in the producer buffer
+    if (step_->num_buffered_primaries() > 0)
+    {
+        if (step_->has_outstanding_result())
+        {
+            // Retrieve the previous step result as above
+            this->complete_step();
+        }
+        this->stage_buffered_primaries();
+        this->launch_step();
+    }
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Reset thread-local state when terminating run.
+ */
+void LocalTransporter::reset_local_state()
+{
+    CELER_EXPECT(*this);
+
+    // Ensure asynchronous work is complete before destroying the stepper/state
+    if (step_ && step_->has_outstanding_result())
+    {
+        try
+        {
+            step_->wait();
+        }
+        catch (...)
+        {
+            CELER_LOG(error)
+                << "Failed to synchronize transport during cleanup";
+        }
+    }
+
+    if constexpr (CELERITAS_CORE_GEO == CELERITAS_CORE_GEO_GEANT4)
+    {
+        // Geant4 navigation states *MUST* be deallocated on the thread in
+        // which they're allocated
+        auto* state = dynamic_cast<CoreState<MemSpace::host>*>(&step_->state());
+        CELER_ASSERT(state);
+#if CELERITAS_CORE_GEO == CELERITAS_CORE_GEO_GEANT4
+        state->ref().geometry.reset();
+#endif
+    }
+
+    // Flush any remaining performance counters on the worker thread
+    TracingSession::flush();
+
+    // Reset all data
+    *this = {};
+
+    CELER_ENSURE(!*this);
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Convert a Geant4 track and add it to the Stepper producer buffer.
+ */
+void LocalTransporter::push_impl(G4Track& g4track)
 {
     CELER_EXPECT(*this);
 
     ScopedProfiling profile_this{"push"};
 
+    // Use each push to advance any ready transport and keep the device busy
+    this->advance_if_ready();
+
     // Always check the event ID when pushing the first EM track, since the
     // GeantTrackReconstruction needs to be initialized before we "acquire" the
     // track
-    if (CELER_UNLIKELY(buffer_.empty()))
+    if (CELER_UNLIKELY(step_->num_buffered_primaries() == 0))
     {
         if (CELER_UNLIKELY(!event_manager_))
         {
@@ -293,8 +606,8 @@ void LocalTransporter::Push(G4Track& g4track)
             << " from " << gtv.particle().name() << " at " << gtv.pos()
             << " along " << gtv.dir();
 
-        buffer_accum_.lost_energy += gtv.energy().value();
-        ++buffer_accum_.lost_primaries;
+        buffered_accum_.lost_energy += gtv.energy().value();
+        ++buffered_accum_.lost_primaries;
         return;
     }
 
@@ -314,118 +627,85 @@ void LocalTransporter::Push(G4Track& g4track)
                    << "' particles");
 
     /*!
-     * \todo Eliminate event ID from primary.
+     * \todo Eliminate the local event ID from primary: it is only used as the
+     * slot for counting tracks.
      */
     track.event_id = EventId{0};
+    // Seed per-track RNGs from the Geant4 event
+    track.unique_event_id = id_cast<UniqueEventId>(event_id_);
 
-    buffer_.push_back(track);
-    buffer_accum_.energy += gtv.energy().value();
-    if (buffer_.size() >= auto_flush_)
+    step_->push_primary(track);
+    ++buffered_accum_.primaries;
+    buffered_accum_.energy += gtv.energy().value();
+
+    if (step_->num_buffered_primaries() < step_->primary_capacity())
     {
-        this->Flush();
+        // Keep buffering until the batch is full
+        return;
+    }
+
+    if (celeritas::device())
+    {
+        // Launch staged and buffered primaries
+        this->launch_pending_primaries();
+    }
+    else
+    {
+        // Host transport runs synchronously, so flush the whole batch immediately
+        this->flush_impl();
     }
 }
 
 //---------------------------------------------------------------------------//
 /*!
- * Transport the buffered tracks and all secondaries produced.
+ * Transport all buffered tracks and produced secondaries.
  */
-void LocalTransporter::Flush()
+void LocalTransporter::flush_impl()
 {
     CELER_EXPECT(*this);
 
+    bool const has_buffered = step_->num_buffered_primaries() > 0;
+    bool const has_staged = !step_->staged_primaries().empty();
+    bool const has_hits = hit_processor_ && hit_processor_->has_pending_steps();
+
+    // Rejected primaries have no Stepper state but still need loss accounting,
+    // and hits from a completed step may still need processing.
+    if (!step_->has_outstanding_result() && !has_staged && !has_buffered
+        && !has_hits && buffered_accum_.lost_primaries == 0)
+    {
+        return;
+    }
+
     ScopedProfiling profile_this("flush");
 
-    if (celeritas::device() && !buffer_.empty())
+    // Launch staged and buffered primaries
+    this->launch_pending_primaries();
+
+    // Complete all remaining transport
+    if (step_->has_outstanding_result())
     {
-        CELER_LOG_LOCAL(debug)
-            << "Transporting " << buffer_.size() << " tracks ("
-            << units::ClhepEnergy{buffer_accum_.energy}
-            << " cumulative kinetic energy) from event " << event_id_
-            << " with Celeritas";
+        this->drain_transport();
     }
-    if (buffer_accum_.lost_primaries > 0)
+
+    // Account for rejected primaries that were never transported
+    if (buffered_accum_.lost_primaries > 0)
     {
+        CELER_ASSERT(buffered_accum_.primaries == 0);
         CELER_LOG_LOCAL(info)
-            << "Lost " << units::ClhepEnergy{buffer_accum_.lost_energy}
+            << "Lost " << units::ClhepEnergy{buffered_accum_.lost_energy}
             << " cumulative kinetic energy from "
-            << buffer_accum_.lost_primaries
+            << buffered_accum_.lost_primaries
             << " primaries that started outside the geometry in event "
             << event_id_;
+        run_accum_.lost_primaries += buffered_accum_.lost_primaries;
+        buffered_accum_ = {};
     }
 
-    if (dump_primaries_)
-    {
-        // Write offload particles if user requested
-        (*dump_primaries_)(buffer_);
-    }
-
-    if (!buffer_.empty())
-    {
-        // Run Celeritas
-        this->flush_impl();
-    }
-    else
-    {
-        run_accum_.lost_primaries += buffer_accum_.lost_primaries;
-        buffer_accum_ = {};
-    }
-
-    // Clear any saved user information but do *not* reset the primary counter
-    track_reconstruction_->clear();
-
-    CELER_ENSURE(buffer_accum_.energy == 0);
-}
-
-void LocalTransporter::flush_impl()
-{
-    CELER_EXPECT(!buffer_.empty());
-    if (run_accum_.steps == 0)
-    {
-        CELER_LOG_LOCAL(status)
-            << R"(Executing the first Celeritas stepping loop)";
-    }
-
-    /*!
-     * Abort cleanly for interrupt and user-defined (i.e., job manager)
-     * signals.
-     *
-     * \todo The signal handler is \em not thread safe. We may need to set an
-     * atomic/volatile bit so all local transporters abort.
-     */
-    ScopedSignalHandler interrupted{SIGINT, SIGUSR2};
-
-    // Copy buffered tracks to device and transport the first step
-    auto track_counts = (*step_)(make_span(buffer_));
-    ++run_accum_.flushes;
-    run_accum_.steps += track_counts.active;
-    run_accum_.primaries += buffer_.size();
-    run_accum_.lost_primaries += buffer_accum_.lost_primaries;
-    trace(track_counts);
-
-    buffer_.clear();
-    buffer_accum_ = {};
-
-    size_type step_iters = 1;
-
-    while (track_counts)
-    {
-        CELER_VALIDATE_OR_KILL_ACTIVE(step_iters < max_step_iters_,
-                                      << "number of step iterations exceeded "
-                                         "the allowed maximum ("
-                                      << max_step_iters_ << ")",
-                                      *step_);
-
-        track_counts = (*step_)();
-        run_accum_.steps += track_counts.active;
-        ++step_iters;
-        trace(track_counts);
-        CELER_VALIDATE_OR_KILL_ACTIVE(
-            !interrupted(), << "caught interrupt signal", *step_);
-    }
-
+    // Record the number of hits processed during this flush
     if (hit_processor_)
     {
+        // Process hits from the final step
+        hit_processor_->process_copied_steps();
         auto num_hits = hit_processor_->exchange_hits();
         if (num_hits > 0)
         {
@@ -434,6 +714,59 @@ void LocalTransporter::flush_impl()
             run_accum_.hits += num_hits;
         }
     }
+
+    // Release reconstruction data now that all offloaded tracks are complete
+    track_reconstruction_->clear();
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Convert a Geant4 track and add it to the Stepper producer buffer.
+ */
+void LocalTransporter::Push(G4Track& g4track)
+{
+    try
+    {
+        this->push_impl(g4track);
+    }
+    catch (...)
+    {
+        this->reset_local_state();
+        throw;
+    }
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Transport all buffered tracks and produced secondaries.
+ */
+void LocalTransporter::Flush()
+{
+    try
+    {
+        this->flush_impl();
+    }
+    catch (...)
+    {
+        this->reset_local_state();
+        throw;
+    }
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Number of accepted primaries not yet accounted as transported.
+ */
+size_type LocalTransporter::GetBufferSize() const
+{
+    if (!step_)
+    {
+        return 0;
+    }
+    CELER_ASSERT(buffered_accum_.primaries == step_->num_buffered_primaries());
+    CELER_ASSERT(staged_accum_.primaries == step_->staged_primaries().size());
+    return buffered_accum_.primaries + staged_accum_.primaries
+           + in_flight_accum_.primaries;
 }
 
 //---------------------------------------------------------------------------//
@@ -446,9 +779,19 @@ void LocalTransporter::flush_impl()
 void LocalTransporter::Finalize()
 {
     CELER_EXPECT(*this);
-    CELER_VALIDATE(buffer_.empty(),
-                   << "offloaded tracks (" << buffer_.size()
-                   << " in buffer) were not flushed");
+
+    ScopeExit reset_state{[this] { this->reset_local_state(); }};
+
+    auto const buffer_size = this->GetBufferSize();
+    // Submitted-batch accounting may already be clear while active tail tracks
+    // or an unconsumed Stepper result still require transport.
+    CELER_VALIDATE(
+        !step_->has_outstanding_result() && !transport_active_
+            && buffer_size == 0,
+        << "offloaded tracks were not flushed (" << buffer_size
+        << " primaries buffered"
+        << (step_->has_outstanding_result() ? ", step in flight" : "")
+        << (transport_active_ ? ", transport incomplete" : "") << ")");
 
     std::size_t num_optical_steps{0};
     {
@@ -487,26 +830,6 @@ void LocalTransporter::Finalize()
             have_warned_slow = true;
         }
     }
-
-    if constexpr (CELERITAS_CORE_GEO == CELERITAS_CORE_GEO_GEANT4)
-    {
-        // Geant4 navigation states *MUST* be deallocated on the thread in
-        // which they're allocated
-        auto state = std::dynamic_pointer_cast<CoreState<MemSpace::host>>(
-            step_->sp_state());
-        CELER_ASSERT(state);
-#if CELERITAS_CORE_GEO == CELERITAS_CORE_GEO_GEANT4
-        state->ref().geometry.reset();
-#endif
-    }
-
-    // Flush any remaining performance counters on the worker thread
-    TracingSession::flush();
-
-    // Reset all data
-    *this = {};
-
-    CELER_ENSURE(!*this);
 }
 
 //---------------------------------------------------------------------------//
@@ -518,11 +841,12 @@ auto LocalTransporter::GetActionTime() const -> MapStrDbl
     CELER_EXPECT(*this);
 
     auto const& action_seq = step_->actions();
-    MapStrDbl result = action_seq.get_action_times(step_->state().aux());
+    auto& aux = step_->state().aux();
+    MapStrDbl result = action_seq.get_action_times(aux);
     if (optical_)
     {
         // Save optical loop action times
-        auto optical_times = optical_->get_action_times(step_->state().aux());
+        auto optical_times = optical_->get_action_times(aux);
         for (auto&& [label, time] : optical_times)
         {
             // Prefix label to distinguish from core actions
@@ -551,9 +875,7 @@ CoreStateInterface& LocalTransporter::GetState()
 {
     CELER_EXPECT(*this);
 
-    // NOTE: the Stepper will be removed in the near term in a major refactor
-    // of the shared params and state, so we allow this as a convenience hack
-    return const_cast<CoreStateInterface&>(step_->state());
+    return step_->state();
 }
 
 //---------------------------------------------------------------------------//

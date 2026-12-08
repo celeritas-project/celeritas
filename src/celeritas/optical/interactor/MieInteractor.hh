@@ -67,15 +67,14 @@ class MieInteractor
 /*!
  * Construct with shared and state data.
  */
-CELER_FUNCTION
-MieInteractor::MieInteractor(NativeCRef<MieData> const& shared,
-                             ParticleTrackView const& particle,
-                             Real3 const& direction,
-                             OptMatId const& mat_id)
+CELER_FUNCTION MieInteractor::MieInteractor(NativeCRef<MieData> const& shared,
+                                            ParticleTrackView const& particle,
+                                            Real3 const& direction,
+                                            OptMatId const& mat_id)
     : inc_dir_(direction)
     , inc_pol_(particle.polarization())
     , mie_params_(shared.mie_record[mat_id])
-    , sample_forward_(mie_params_.forward_g)
+    , sample_forward_(mie_params_.forward_ratio)
 {
     CELER_EXPECT(shared);
     CELER_EXPECT(mat_id < shared.mie_record.size());
@@ -127,8 +126,8 @@ CELER_FUNCTION Interaction MieInteractor::operator()(Engine& rng) const
         UniformRealDist sample_phi(0, real_type(2 * constants::pi));
         real_type phi = sample_phi(rng);
 
-        // Creating new direction
-        new_dir = from_spherical(costheta, phi);
+        // Creating new direction, relative to the incident direction
+        new_dir = rotate(from_spherical(costheta, phi), inc_dir_);
 
         // Project polarization onto plane perpendicular to new direction
         new_pol = make_unit_vector(make_orthogonal(inc_pol_, new_dir));

@@ -1,5 +1,6 @@
 //---------------------------------------------------------------------------//
 // Job execution for optical fast simulation on DUNE 1x2x6 geometry
+// - PDFastSim_dune is part of `duneopdet`
 //---------------------------------------------------------------------------//
 #include "services_dune.fcl"
 #include "PDFastSim_dune.fcl"
@@ -42,10 +43,10 @@ physics:
 {
     producers:
     {
-        OpticalSim: @local::dunefd_pdfastsim
+        PDSim: @local::dunefd_pdfastsim
         rns: { module_type: "RandomNumberSaver" }
     }
-    simulate: [ rns, OpticalSim ]
+    simulate: [ rns, PDSim ]
     stream:  [ out ]
     trigger_paths: [ simulate ]
     end_paths: [ stream ]

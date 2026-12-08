@@ -11,7 +11,6 @@
 
 #include "corecel/cont/Range.hh"
 #include "corecel/data/CollectionBuilder.hh"
-#include "corecel/grid/DerivativeGridCalculator.hh"
 #include "corecel/grid/NonuniformGridData.hh"
 #include "corecel/grid/VectorUtils.hh"
 #include "corecel/io/Logger.hh"
@@ -23,6 +22,8 @@
 #include "celeritas/io/ImportData.hh"
 #include "celeritas/mat/MaterialParams.hh"
 
+#include "detail/GroupVelocityGridBuilder.hh"
+
 namespace celeritas
 {
 namespace optical
@@ -33,10 +34,10 @@ namespace optical
  *
  * TODO: use logical volumes or geo materials or something!!
  */
-std::shared_ptr<MaterialParams>
-MaterialParams::from_import(ImportData const& data,
-                            ::celeritas::GeoMaterialParams const& geo_mat,
-                            ::celeritas::MaterialParams const& mat)
+std::shared_ptr<MaterialParams> MaterialParams::from_import(
+    ImportData const& data,
+    ::celeritas::GeoMaterialParams const& geo_mat,
+    ::celeritas::MaterialParams const& mat)
 {
     CELER_EXPECT(!data.optical_materials.empty());
     CELER_EXPECT(geo_mat.num_volumes() > 0);
@@ -97,8 +98,9 @@ MaterialParams::MaterialParams(Input const& inp)
 
     HostVal<MaterialParamsData> data;
     NonuniformGridInserter insert_grid(&data.reals, &data.refractive_index);
-    NonuniformGridInserter insert_derivative_grid(
-        &data.reals, &data.refractive_index_derivative);
+    NonuniformGridInserter insert_group_velocity(&data.reals,
+                                                 &data.group_velocity);
+
     for (auto opt_mat_idx : range(inp.properties.size()))
     {
         auto const& mat = inp.properties[opt_mat_idx];
@@ -107,30 +109,38 @@ MaterialParams::MaterialParams(Input const& inp)
         // In a dispersive medium, the index of refraction is an increasing
         // function of photon energy
         auto const& ri = mat.refractive_index;
-        CELER_VALIDATE(ri,
-                       << "no refractive index data is defined for optical "
-                          "material "
-                       << opt_mat_idx);
+        CELER_VALIDATE(
+            ri,
+            << "no refractive index data is defined for optical material "
+            << opt_mat_idx);
+        CELER_VALIDATE(ri.x.size() >= 2,
+                       << "refractive index for optical material "
+                       << opt_mat_idx << " has " << ri.x.size()
+                       << " point(s) but at least 2 are required");
         CELER_VALIDATE(is_monotonic_increasing(make_span(ri.x)),
                        << "refractive index energy grid values are not "
                           "monotonically increasing");
-        CELER_VALIDATE(is_monotonic_nondecreasing(make_span(ri.y)),
-                       << "refractive index values are not constant or "
-                          "increasing");
+        CELER_VALIDATE(
+            is_monotonic_nondecreasing(make_span(ri.y)),
+            << "refractive index values are not constant or increasing");
         if (ri.y.front() < 1)
         {
             CELER_LOG(warning) << "Encountered refractive index below unity "
                                   "for optical material "
                                << opt_mat_idx;
         }
-        insert_grid(ri);
+        auto const rindex_id = insert_grid(ri);
 
-        // Add refractive index derivative grid
-        insert_derivative_grid(construct_derivative_grid(ri));
+        NonuniformGridCalculator rindex_calc{data.refractive_index[rindex_id],
+                                             make_ref(data.reals)};
+
+        // Build dn/dE from the input samples and interpolate n(E) from the
+        // stored refractive-index grid at the derivative-grid energies
+        insert_group_velocity(
+            detail::build_group_velocity_grid(ri, rindex_calc));
     }
     CELER_ASSERT(data.refractive_index.size() == inp.properties.size());
-    CELER_ASSERT(data.refractive_index_derivative.size()
-                 == inp.properties.size());
+    CELER_ASSERT(data.group_velocity.size() == inp.properties.size());
 
     for (auto optmat : inp.volume_to_mat)
     {

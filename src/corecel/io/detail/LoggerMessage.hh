@@ -30,13 +30,13 @@ class LoggerMessage
     //!@{
     //! \name Type aliases
     using StreamManip = std::ios_base& (*)(std::ios_base&);
+    using IoState = std::ios_base::iostate;
     //!@}
 
   public:
     // Construct with reference to function object, etc.
-    inline LoggerMessage(LogHandler const* handle,
-                         LogProvenance&& prov,
-                         LogLevel lev);
+    inline LoggerMessage(
+        LogHandler const* handle, LogProvenance&& prov, LogLevel lev);
 
     // Flush message on destruction
     inline ~LoggerMessage();
@@ -52,7 +52,7 @@ class LoggerMessage
     inline LoggerMessage& operator<<(StreamManip manip);
 
     // Update the stream state
-    inline void setstate(std::ostream::iostate state);
+    inline void setstate(IoState state);
 
   private:
     LogHandler const* handle_;
@@ -74,9 +74,8 @@ class LoggerMessage
  * The handle *may be* null, indicating that the output of this message will
  * not be displayed.
  */
-CELER_FORCEINLINE LoggerMessage::LoggerMessage(LogHandler const* handle,
-                                               LogProvenance&& prov,
-                                               LogLevel lev)
+CELER_FORCEINLINE LoggerMessage::LoggerMessage(
+    LogHandler const* handle, LogProvenance&& prov, LogLevel lev)
     : handle_(handle)
 {
     if (CELER_UNLIKELY(handle_))

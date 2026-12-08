@@ -50,18 +50,19 @@ celeritas_target_link_libraries(celer-g4
 # TESTS
 #-----------------------------------------------------------------------------#
 
-if(NOT BUILD_TESTING)
+if(NOT CELERITAS_ENABLE_TESTING)
   return()
 endif()
 
 set(_driver "${CMAKE_CURRENT_SOURCE_DIR}/test-harness.py")
 set(_exe "$<TARGET_FILE:celer-g4>")
+
 set(_model "${CELER_APP_DATA_DIR}/simple-cms.gdml")
 set(_test_ext "cms")
 if(NOT CELERITAS_DEBUG)
   set(_events
     "${CELER_APP_DATA_DIR}/ttbarsplit-12evt-1108prim.hepmc3")
-  set(_test_ext "${_label}-large")
+  set(_test_ext "${_test_ext}-large")
 else()
   # Use fewer events for debug
   set(_events

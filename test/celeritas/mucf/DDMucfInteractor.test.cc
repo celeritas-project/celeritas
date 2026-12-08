@@ -36,8 +36,8 @@ class DDMucfInteractorTest : public MucfInteractorHostTestBase
     }
 
     // Detailed validation of the interaction result
-    void
-    validate_interaction(Interaction const& interaction, Channel channel) const
+    void validate_interaction(Interaction const& interaction,
+                              Channel channel) const
     {
         EXPECT_LT(channel, Channel::size_);
 
@@ -66,7 +66,7 @@ class DDMucfInteractorTest : public MucfInteractorHostTestBase
                 total_kinetic_energy += s.energy.value();
             }
             // The total kinetic energy range is within [3.2, 3.5] MeV
-            EXPECT_SOFT_NEAR(3.3, total_kinetic_energy, 0.3);
+            EXPECT_SOFT_NEAR(3.3, total_kinetic_energy, 0.3_r);
 
             // Check momentum conservation
             auto const neutron_p_mag = this->calc_momentum(
@@ -131,7 +131,7 @@ class DDMucfInteractorTest : public MucfInteractorHostTestBase
             {
                 total_kinetic_energy += s.energy.value();
             }
-            EXPECT_SOFT_NEAR(4.03, total_kinetic_energy, 0.5);
+            EXPECT_SOFT_NEAR(4.03, total_kinetic_energy, 0.5_r);
 
             // Check momentum conservation
             auto const proton_p_mag = this->calc_momentum(
@@ -159,9 +159,9 @@ class DDMucfInteractorTest : public MucfInteractorHostTestBase
     // Momentum magnitude (p = \sqrt{K^2 + 2mK})
     real_type calc_momentum(MevEnergy energy, MevMass mass) const
     {
-        return std::sqrt(ipow<2>(value_as<MevEnergy>(energy))
-                         + 2 * value_as<MevMass>(mass)
-                               * value_as<MevEnergy>(energy));
+        return std::sqrt(
+            ipow<2>(value_as<MevEnergy>(energy))
+            + 2 * value_as<MevMass>(mass) * value_as<MevEnergy>(energy));
     }
 
   protected:

@@ -57,6 +57,22 @@ class Stream;
  * \endcode
  * Use \c my_kernel.sync() before the kernel launch to wait on the previous
  * kernel launch before going again.
+ *
+ * \par Timing
+ * By default the event is created with timing disabled, which minimizes the
+ * overhead of recording and synchronizing. Construct with \c with_timing
+ * to measure the elapsed device time between two recorded events with
+ * \c query_elapsed_time :
+ * \code
+  auto start = DeviceEvent::with_timing(device());
+  auto stop = DeviceEvent::with_timing(device());
+  start.record(stream);
+  launch_kernel_async(stream);
+  stop.record(stream);
+  // ... later ...
+  stop.sync();
+  double seconds = query_elapsed_time(start, stop);
+ * \endcode
  */
 class DeviceEvent
 {
@@ -73,8 +89,11 @@ class DeviceEvent
 #endif
 
   public:
+    // Construct an event that can measure elapsed time
+    static inline DeviceEvent with_timing(Device const& d);
+
     // Construct with a device context
-    explicit DeviceEvent(Device const& d);
+    explicit inline DeviceEvent(Device const& d);
     // Construct a null event
     DeviceEvent(std::nullptr_t);
     CELER_DEFAULT_MOVE_DELETE_COPY(DeviceEvent);
@@ -82,6 +101,9 @@ class DeviceEvent
 
     // Whether the event is valid (not null or moved-from)
     inline explicit operator bool() const;
+
+    // Whether the event was constructed with timing enabled
+    bool use_timing() const;
 
 #if defined(CELER_DEVICE_RUNTIME_INCLUDED) || !CELER_USE_DEVICE
     EventT get() const;
@@ -106,7 +128,37 @@ class DeviceEvent
     };
 
     std::unique_ptr<Impl, ImplDeleter> impl_{};
+
+    // Construct with a device context and timing option
+    DeviceEvent(Device const& d, bool use_timing);
 };
+
+//---------------------------------------------------------------------------//
+// FREE FUNCTIONS
+//---------------------------------------------------------------------------//
+
+// Query the device runtime for the elapsed time [s] between two events
+double query_elapsed_time(DeviceEvent const& start, DeviceEvent const& stop);
+
+//---------------------------------------------------------------------------//
+// INLINE DEFINITIONS
+//---------------------------------------------------------------------------//
+/*!
+ * Construct an event that can measure elapsed time.
+ *
+ * Timing events have slightly higher overhead and are only needed for
+ * \c query_elapsed_time .
+ */
+DeviceEvent DeviceEvent::with_timing(Device const& d)
+{
+    return DeviceEvent{d, true};
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Construct a device event without timing.
+ */
+DeviceEvent::DeviceEvent(Device const& d) : DeviceEvent{d, false} {}
 
 //---------------------------------------------------------------------------//
 /*!
