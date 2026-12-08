@@ -136,6 +136,10 @@ class SimpleUnitTracker
     inline CELER_FUNCTION LocalVolumeId find_volume_where(Real3 const& pos,
                                                           F&& predicate) const;
 
+    template<class F>
+    static inline CELER_FUNCTION bool eval_logic(VolumeView const& vol,
+                                                 F&& calc_sense);
+
     inline CELER_FUNCTION Intersection simple_intersect(
         LocalState const&, VolumeView const&, size_type) const;
     inline CELER_FUNCTION Intersection complex_intersect(
@@ -201,7 +205,7 @@ CELER_FUNCTION auto SimpleUnitTracker::initialize(
         VolumeView vol = this->make_local_volume(id);
         auto calc_senses = detail::SenseCalculator(
             this->make_surface_visitor(), vol, state.pos, state.dir, face);
-        bool inside = LogicEvaluator(vol.logic())(calc_senses);
+        bool inside = eval_logic(vol, calc_senses);
         on_surface = detail::get_surface(vol, face);
         return inside;
     };
@@ -247,7 +251,7 @@ CELER_FUNCTION auto SimpleUnitTracker::cross_boundary(
         auto calc_senses = detail::SenseCalculator(
             this->make_surface_visitor(), vol, state.pos, face);
 
-        if (LogicEvaluator(vol.logic())(calc_senses))
+        if (eval_logic(vol, calc_senses))
         {
             // Inside: find and save the local surface ID, and end the search
             on_surface = get_surface(vol, face);
@@ -472,6 +476,34 @@ CELER_FUNCTION LocalVolumeId SimpleUnitTracker::find_volume_where(
 
 //---------------------------------------------------------------------------//
 /*!
+ * Evaluate whether the volume's logic holds for the given senses.
+ *
+ * A pure-conjunction volume (see \c UnitInserter) loops over its packed
+ * (face, sense) terms instead of interpreting the logic tokens.
+ */
+template<class F>
+CELER_FUNCTION bool SimpleUnitTracker::eval_logic(VolumeView const& vol,
+                                                  F&& calc_sense)
+{
+    if (vol.pure_conjunction())
+    {
+        std::uint64_t terms = vol.conjunction_terms();
+        for (auto n = vol.num_faces(); n != 0; --n, terms >>= 5)
+        {
+            FaceId const face{static_cast<FaceId::size_type>(terms & 0xfu)};
+            if (static_cast<bool>(calc_sense(face))
+                != static_cast<bool>(terms & 0x10u))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+    return LogicEvaluator(vol.logic())(calc_sense);
+}
+
+//---------------------------------------------------------------------------//
+/*!
  * Calculate distance to the next boundary for nonreentrant volumes.
  */
 CELER_FUNCTION auto SimpleUnitTracker::simple_intersect(
@@ -559,13 +591,12 @@ CELER_FUNCTION auto SimpleUnitTracker::complex_intersect(
 
     // Calculate local senses, taking current face into account
     // Current senses should put us inside the volume
-    LogicEvaluator is_inside(vol.logic());
 
     // Log a warning if the current sense already matches the target sense
 #if !CELER_DEVICE_COMPILE
     if constexpr (CELERITAS_DEBUG)
     {
-        if (is_inside(calc_sense) == (target_sense == Sense::inside))
+        if (eval_logic(vol, calc_sense) == (target_sense == Sense::inside))
         {
             CELER_LOG_LOCAL(warning)
                 << "Calculated surface sense at position " << repr(pos)
@@ -604,7 +635,7 @@ CELER_FUNCTION auto SimpleUnitTracker::complex_intersect(
 
         // Intersection is found if is_inside is true and the target sense
         // is inside, or vice-versa
-        if (is_inside(calc_sense) == (target_sense == Sense::inside))
+        if (eval_logic(vol, calc_sense) == (target_sense == Sense::inside))
         {
             // Flipping this sense puts us outside the current volume: in
             // other words, only after crossing all the internal surfaces along
