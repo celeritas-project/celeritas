@@ -63,7 +63,7 @@ class GenericGeoTestInterface : public LazyGeantGeoManager
     VolumeStackResult volume_stack(Real3 const& pos_cm);
 
     // Check exiting and relocating inside every enclosing volume
-    void check_ancestor_exit(size_type num_tracks);
+    void check_ancestor_exit(size_type num_tracks, real_type tol);
 
     //// BASE INTERFACE ////
 
@@ -80,6 +80,9 @@ class GenericGeoTestInterface : public LazyGeantGeoManager
 
     //! Create a track view (TODO: replace geo test base view)
     virtual UPGeoTrack make_geo_track_view_interface() = 0;
+
+    //! Whether the geometry can exit and relocate inside enclosing volumes
+    virtual bool has_ancestor_exit() const = 0;
 
     // Create a checked track view
     virtual CheckedGeoTrackView make_checked_track_view();

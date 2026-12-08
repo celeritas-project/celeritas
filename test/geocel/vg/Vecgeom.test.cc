@@ -47,8 +47,6 @@ namespace
 {
 constexpr auto vecgeom_version
     = celeritas::Version::from_hex_xxyyzz(CELERITAS_VECGEOM_VERSION);
-constexpr bool has_ancestor_exit
-    = celeritas::GeoTraits<celeritas::VecgeomParams>::has_ancestor_exit;
 
 }  // namespace
 
@@ -200,11 +198,7 @@ TEST_F(CmsEeBackDeeTest, accessors)
 
 TEST_F(CmsEeBackDeeTest, ancestor_exit)
 {
-    if (!has_ancestor_exit)
-    {
-        GTEST_SKIP() << "Not implemented for VecGeom " << vecgeom_version;
-    }
-    this->check_ancestor_exit(40);
+    this->check_ancestor_exit(40, 1e-6);
 }
 
 TEST_F(CmsEeBackDeeTest, trace)
@@ -324,11 +318,7 @@ TEST_F(FourLevelsTest, TEST_IF_CELERITAS_DOUBLE(small_steps))
 
 TEST_F(FourLevelsTest, ancestor_exit)
 {
-    if (!has_ancestor_exit)
-    {
-        GTEST_SKIP() << "Not implemented for VecGeom " << vecgeom_version;
-    }
-    this->check_ancestor_exit(100);
+    this->check_ancestor_exit(100, 1e-6);
 }
 
 TEST_F(FourLevelsTest, trace)
@@ -400,11 +390,7 @@ using MultiLevelTest
 
 TEST_F(MultiLevelTest, ancestor_exit)
 {
-    if (!has_ancestor_exit)
-    {
-        GTEST_SKIP() << "Not implemented for VecGeom " << vecgeom_version;
-    }
-    this->check_ancestor_exit(100);
+    this->check_ancestor_exit(100, 1e-6);
 }
 
 TEST_F(MultiLevelTest, trace)
@@ -435,11 +421,7 @@ using PolyhedraTest
 
 TEST_F(PolyhedraTest, ancestor_exit)
 {
-    if (!has_ancestor_exit)
-    {
-        GTEST_SKIP() << "Not implemented for VecGeom " << vecgeom_version;
-    }
-    this->check_ancestor_exit(60);
+    this->check_ancestor_exit(60, 1e-6);
 }
 
 TEST_F(PolyhedraTest, trace)
@@ -465,11 +447,7 @@ class ReplicaTest
 
 TEST_F(ReplicaTest, ancestor_exit)
 {
-    if (!has_ancestor_exit)
-    {
-        GTEST_SKIP() << "Not implemented for VecGeom " << vecgeom_version;
-    }
-    this->check_ancestor_exit(100);
+    this->check_ancestor_exit(100, 1e-6);
 }
 
 TEST_F(ReplicaTest, trace)
@@ -575,11 +553,7 @@ TEST_F(SimpleCmsTest, TEST_IF_CELERITAS_CUDA(device))
 
 TEST_F(SimpleCmsTest, ancestor_exit)
 {
-    if (!has_ancestor_exit)
-    {
-        GTEST_SKIP() << "Not implemented for VecGeom " << vecgeom_version;
-    }
-    this->check_ancestor_exit(60);
+    this->check_ancestor_exit(60, 1e-6);
 }
 
 TEST_F(SimpleCmsTest, trace)

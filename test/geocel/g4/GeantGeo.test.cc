@@ -243,7 +243,7 @@ TEST_F(CmsEeBackDeeTest, model)
 
 TEST_F(CmsEeBackDeeTest, ancestor_exit)
 {
-    this->check_ancestor_exit(40);
+    this->check_ancestor_exit(40, 1e-6);
 }
 
 TEST_F(CmsEeBackDeeTest, trace)
@@ -388,7 +388,7 @@ TEST_F(FourLevelsTest, TEST_IF_CELERITAS_DOUBLE(small_steps))
 
 TEST_F(FourLevelsTest, ancestor_exit)
 {
-    this->check_ancestor_exit(100);
+    this->check_ancestor_exit(100, 1e-6);
 }
 
 TEST_F(FourLevelsTest, trace)
@@ -484,7 +484,7 @@ TEST_F(MultiLevelTest, sd_creation)
 
 TEST_F(MultiLevelTest, ancestor_exit)
 {
-    this->check_ancestor_exit(100);
+    this->check_ancestor_exit(100, 1e-6);
 }
 
 TEST_F(MultiLevelTest, trace)
@@ -596,7 +596,7 @@ TEST_F(PolyhedraTest, volumes)
 
 TEST_F(PolyhedraTest, ancestor_exit)
 {
-    this->check_ancestor_exit(60);
+    this->check_ancestor_exit(60, 1e-6);
 }
 
 TEST_F(PolyhedraTest, trace)
@@ -743,7 +743,7 @@ TEST_F(SimpleCmsTest, model)
 
 TEST_F(SimpleCmsTest, ancestor_exit)
 {
-    this->check_ancestor_exit(60);
+    this->check_ancestor_exit(60, 1e-6);
 }
 
 TEST_F(SimpleCmsTest, trace)
