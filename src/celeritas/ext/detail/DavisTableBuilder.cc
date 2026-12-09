@@ -137,8 +137,8 @@ inp::SurfaceLookupTable DavisTableBuilder::operator()(
     size_type const num_section_blocks = lut.size() / (2 * block_size);
     CELER_VALIDATE(num_section_blocks >= num_bins,
                    << "Davis angular distribution table has "
-                   << num_section_blocks << " blocks per section but " << num_bins
-                   << " reflectivities");
+                   << num_section_blocks << " blocks per section but "
+                   << num_bins << " reflectivities");
     auto get_block = [&](size_type block) {
         return lut.subspan(block * block_size, block_size);
     };

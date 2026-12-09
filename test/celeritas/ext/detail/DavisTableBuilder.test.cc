@@ -9,8 +9,8 @@
 #include <cmath>
 #include <vector>
 
-#include "corecel/math/Algorithms.hh"
 #include "corecel/Constants.hh"
+#include "corecel/math/Algorithms.hh"
 
 #include "celeritas_test.hh"
 
@@ -119,8 +119,8 @@ TEST_F(DavisTableBuilderTest, sizes_from_data)
         small_lut[b * 4 + 1] = (b < 3) ? 0.5f : 2.5f;
     }
     std::vector<float> small_refl{0.25f, 0.75f};
-    auto table = DavisTableBuilder{}(
-        make_span(small_lut), make_span(small_refl), 2);
+    auto table
+        = DavisTableBuilder{}(make_span(small_lut), make_span(small_refl), 2);
     EXPECT_EQ(3, table.incident_polar_grid.num);
     ASSERT_EQ(2, table.reflection.size());
     ASSERT_EQ(2, table.transmission.size());
