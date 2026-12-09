@@ -185,6 +185,7 @@ list(APPEND SOURCES
   user/StepCollector.cc
   user/StepDiagnosticBase.cc
   user/StepTimes.cc
+  user/detail/OnloadParams.cc
   user/detail/StepParams.cc
 )
 
@@ -256,6 +257,7 @@ if(CELERITAS_USE_Geant4)
     ext/EmPhysicsList.cc
     ext/FtfpBertPhysicsList.cc
     ext/GeantImporter.cc
+    ext/GeantOnload.cc
     ext/GeantSd.cc
     ext/GeantSdOutput.cc
     ext/GeantSetup.cc
@@ -464,6 +466,7 @@ celeritas_polysource(track/InitializeTracksAction)
 celeritas_polysource(track/StatusChecker)
 celeritas_polysource(user/ActionDiagnostic)
 celeritas_polysource(user/DetectorSteps)
+celeritas_polysource(user/OnloadAction)
 celeritas_polysource(user/OnloadSteps)
 celeritas_polysource(user/SlotDiagnostic)
 celeritas_polysource(user/StepDiagnostic)
