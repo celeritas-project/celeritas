@@ -729,12 +729,12 @@ auto GeantPhysicsLoader::property_getter(OptMatId opt_id) const -> PropGetter
  * Returns an empty grid if no properties table exists for the material or
  * the property is not found.
  */
-inp::Grid GeantPhysicsLoader::load_mfp(OptMatId opt_id,
-                                       std::string const& prop_name) const
+inp::MfpGrid GeantPhysicsLoader::load_mfp(OptMatId opt_id,
+                                          std::string const& prop_name) const
 {
     auto get_property = this->property_getter(opt_id);
-    inp::Grid mfp;
-    get_property(mfp, prop_name, CLHEP::cm);
+    inp::MfpGrid mfp;
+    get_property(mfp, prop_name);
     return mfp;
 }
 

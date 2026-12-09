@@ -106,10 +106,11 @@ class OpticalPhysicsTest : public OpticalMockTestBase
  */
 void OpticalPhysicsTest::build_import_data(ImportData& data) const
 {
-    // Create a mock MFP grid
+    // Create a mock MFP grid [MeV -> cm]
     auto get_mfp = [](ModelId mod_id, OptMatId mat_id) {
         size_type n = (mod_id.get() + 1) * 10 + mat_id.get();
-        inp::Grid grid;
+        inp::MfpGrid mfp;
+        auto& grid = mfp.grid;
         grid.x.reserve(n + 1);
         grid.y.reserve(n + 1);
         for (size_type i : range(n + 1))
@@ -117,7 +118,7 @@ void OpticalPhysicsTest::build_import_data(ImportData& data) const
             grid.x.push_back(15 * std::log(double(i) / n + 1));
             grid.y.push_back(ipow<2>(double(i)));
         }
-        return grid;
+        return mfp;
     };
 
     data.units = units::NativeTraits::label();

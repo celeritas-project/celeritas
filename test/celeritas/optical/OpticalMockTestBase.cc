@@ -162,9 +162,9 @@ void OpticalMockTestBase::build_import_data(ImportData& data) const
 
     // MFP grids [MeV -> cm]
     auto mfp = [&](std::vector<double> x, std::vector<double> y) {
-        inp::Grid result;
-        result.x = std::move(x);
-        result.y = std::move(y);
+        inp::MfpGrid result;
+        result.grid.x = std::move(x);
+        result.grid.y = std::move(y);
         return result;
     };
 
@@ -244,7 +244,8 @@ void OpticalMockTestBase::build_import_data(ImportData& data) const
 auto OpticalMockTestBase::get_mfp_table(ImportModelClass imc) const -> VecGrid
 {
     VecGrid result;
-    auto push_native = [&result](inp::Grid grid) {
+    auto push_native = [&result](inp::MfpGrid const& mfp) {
+        inp::Grid grid = mfp.grid;
         for (double& y : grid.y)
         {
             y = native_value_from(inp::Length{y});
@@ -267,8 +268,8 @@ auto OpticalMockTestBase::get_mfp_table(ImportModelClass imc) const -> VecGrid
         case ImportModelClass::rayleigh: {
             for (auto&& [id, omm] : bulk.rayleigh.materials)
             {
-                CELER_ASSERT(std::holds_alternative<inp::Grid>(omm.mfp));
-                push_native(std::get<inp::Grid>(omm.mfp));
+                CELER_ASSERT(std::holds_alternative<inp::MfpGrid>(omm.mfp));
+                push_native(std::get<inp::MfpGrid>(omm.mfp));
             }
             break;
         }

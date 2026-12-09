@@ -60,7 +60,7 @@ void RayleighModel::build_mfps(OptMatId mat, MfpBuilder& build) const
     {
         CELER_ASSERT(iter->second);
         std::visit(
-            (Overload{[&](inp::Grid const& grid) { build(grid); },
+            (Overload{[&](inp::MfpGrid const& mfp) { build(mfp); },
                       [&](inp::OpticalRayleighAnalytic const& analytic) {
                           // MFPs can be calculated from user given propcerties
                           auto mat_view = materials_->get(mat);
@@ -75,19 +75,13 @@ void RayleighModel::build_mfps(OptMatId mat, MfpBuilder& build) const
                               mat_view, analytic, core_mat_view);
                           auto energy = calc_mfp.grid().values();
 
-                          // Use refractive index energy grid for MFP. The
-                          // calculator returns native lengths, but the MFP
-                          // builder expects input grids in centimeters and
-                          // converts them back to native units.
+                          // Use refractive index energy grid for MFP
                           inp::Grid grid;
                           grid.x = {energy.begin(), energy.end()};
                           grid.y.reserve(grid.x.size());
                           for (real_type e : grid.x)
                           {
-                              grid.y.push_back(
-                                  native_value_to<inp::Length>(
-                                      calc_mfp(units::MevEnergy{e}))
-                                      .value());
+                              grid.y.push_back(calc_mfp(units::MevEnergy{e}));
                           }
                           build(grid);
                       }}),

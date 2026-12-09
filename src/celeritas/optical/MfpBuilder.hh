@@ -12,7 +12,7 @@
 #include "corecel/io/Logger.hh"
 #include "corecel/math/NumericLimits.hh"
 #include "celeritas/grid/NonuniformGridInserter.hh"
-#include "celeritas/inp/Quantities.hh"
+#include "celeritas/inp/OpticalPhysics.hh"
 
 namespace celeritas
 {
@@ -23,9 +23,9 @@ namespace optical
  * Helper class for optical models to build MFP tables.
  *
  * Tracks individual grid IDs that have been built, and returns them
- * as an ItemRange which may be used by model MFP tables. Input grids are
- * functions of energy in MeV with MFP values in centimeters (see
- * \c inp::Length ), which are converted to native units.
+ * as an ItemRange which may be used by model MFP tables. Input MFP grids
+ * (\c inp::MfpGrid ) are converted to native units; grids calculated from
+ * runtime data are already native.
  */
 class MfpBuilder
 {
@@ -44,7 +44,10 @@ class MfpBuilder
     // Construct with given inserter
     inline MfpBuilder(Values* real_data, GridValues* grid_data);
 
-    // Build the grid
+    // Build a grid from input MFPs
+    inline void operator()(inp::MfpGrid const& mfp);
+
+    // Build a grid from MFPs in native units
     inline void operator()(inp::Grid const& grid);
 
     // Build an empty grid for models that do not apply in the material
@@ -74,7 +77,23 @@ MfpBuilder::MfpBuilder(Values* real_data, GridValues* grid_data)
 
 //---------------------------------------------------------------------------//
 /*!
- * Build a grid.
+ * Build a grid from input MFPs, converting them to native units.
+ */
+void MfpBuilder::operator()(inp::MfpGrid const& mfp)
+{
+    using InputMfp = Quantity<inp::MfpGrid::YUnit, double>;
+
+    auto native_grid = mfp.grid;
+    for (double& y : native_grid.y)
+    {
+        y = native_value_from(InputMfp{y});
+    }
+    (*this)(native_grid);
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Build a grid from MFPs in native units.
  */
 void MfpBuilder::operator()(inp::Grid const& grid)
 {
@@ -91,17 +110,18 @@ void MfpBuilder::operator()(inp::Grid const& grid)
         CELER_LOG(warning) << "MFP grid contains one or more nonpositive "
                               "values: replacing with epsilon="
                            << numeric_limits<double>::epsilon();
-    }
 
-    // Convert from centimeters to native units, replacing zero or negative
-    // (unphysical) MFPs with a small positive value
-    auto native_grid = grid;
-    for (double& y : native_grid.y)
-    {
-        y = (y <= 0 ? numeric_limits<double>::epsilon()
-                    : native_value_from(inp::Length{y}));
+        // Zero or negative MFPs are unphysical: replace with a small positive
+        auto new_grid = grid;
+        std::replace_if(
+            new_grid.y.begin(),
+            new_grid.y.end(),
+            [](double y) { return y <= 0.0; },
+            numeric_limits<double>::epsilon());
+        insert_grid_(new_grid);
+        return;
     }
-    insert_grid_(native_grid);
+    insert_grid_(grid);
 }
 
 //---------------------------------------------------------------------------//

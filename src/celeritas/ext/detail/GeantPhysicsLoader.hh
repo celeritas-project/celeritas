@@ -88,7 +88,7 @@ class GeantPhysicsLoader
     // Make a material table accessor for an optical material
     PropGetter property_getter(OptMatId) const;
 
-    inp::Grid load_mfp(OptMatId opt_id, std::string const& prop_name) const;
+    inp::MfpGrid load_mfp(OptMatId opt_id, std::string const& prop_name) const;
 };
 
 //---------------------------------------------------------------------------//

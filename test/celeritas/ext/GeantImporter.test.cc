@@ -1816,10 +1816,10 @@ TEST_F(LarSphere, optical)
 
     auto& bulk = imported.optical_physics.bulk;
     // Check Rayleigh optical properties
-    CELER_ASSERT(std::holds_alternative<inp::Grid>(
+    CELER_ASSERT(std::holds_alternative<inp::MfpGrid>(
         bulk.rayleigh.materials.at(OptMatId{0}).mfp));
     auto const& rayleigh_mfp
-        = std::get<inp::Grid>(bulk.rayleigh.materials.at(OptMatId{0}).mfp);
+        = std::get<inp::MfpGrid>(bulk.rayleigh.materials.at(OptMatId{0}).mfp).grid;
     EXPECT_EQ(11, rayleigh_mfp.x.size());
     EXPECT_DOUBLE_EQ(1.55e-06, rayleigh_mfp.x.front());
     EXPECT_DOUBLE_EQ(1.55e-05, rayleigh_mfp.x.back());
@@ -1827,7 +1827,8 @@ TEST_F(LarSphere, optical)
     EXPECT_REAL_EQ(54.6429, rayleigh_mfp.y.back());
 
     // Check absorption optical properties
-    auto const& absorption_mfp = bulk.absorption.materials.at(OptMatId{0}).mfp;
+    auto const& absorption_mfp
+        = bulk.absorption.materials.at(OptMatId{0}).mfp.grid;
     EXPECT_EQ(2, absorption_mfp.x.size());
     EXPECT_DOUBLE_EQ(1.3778e-06, absorption_mfp.x.front());
     EXPECT_DOUBLE_EQ(1.55e-05, absorption_mfp.x.back());
@@ -1837,7 +1838,7 @@ TEST_F(LarSphere, optical)
     {
         // Check WLS optical properties
         auto const& mat = bulk.wls.materials.at(OptMatId{0});
-        auto const& mfp = mat.mfp;
+        auto const& mfp = mat.mfp.grid;
         EXPECT_EQ(2, mfp.x.size());
         EXPECT_EQ(mfp.x.size(), mfp.y.size());
 
@@ -1864,7 +1865,7 @@ TEST_F(LarSphere, optical)
     {
         // Check WLS2 optical properties
         auto const& mat = bulk.wls2.materials.at(OptMatId{0});
-        auto const& mfp = mat.mfp;
+        auto const& mfp = mat.mfp.grid;
         EXPECT_EQ(2, mfp.x.size());
         EXPECT_EQ(mfp.x.size(), mfp.y.size());
 
@@ -1954,10 +1955,10 @@ TEST_F(LarSphereExtramat, optical)
     EXPECT_FALSE(bulk.wls2.materials.count(OptMatId{0}));
 
     // Check Rayleigh optical properties
-    CELER_ASSERT(std::holds_alternative<inp::Grid>(
+    CELER_ASSERT(std::holds_alternative<inp::MfpGrid>(
         bulk.rayleigh.materials.at(OptMatId{0}).mfp));
     auto const& rayleigh_mfp
-        = std::get<inp::Grid>(bulk.rayleigh.materials.at(OptMatId{0}).mfp);
+        = std::get<inp::MfpGrid>(bulk.rayleigh.materials.at(OptMatId{0}).mfp).grid;
     EXPECT_EQ(2, rayleigh_mfp.x.size());
     EXPECT_DOUBLE_EQ(1.55e-06, rayleigh_mfp.x.front());
     EXPECT_DOUBLE_EQ(1.55e-05, rayleigh_mfp.x.back());

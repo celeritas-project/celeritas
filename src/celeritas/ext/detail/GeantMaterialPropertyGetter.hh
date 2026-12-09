@@ -15,6 +15,7 @@
 #include "corecel/cont/Range.hh"
 #include "corecel/inp/Grid.hh"
 #include "corecel/math/Quantity.hh"
+#include "celeritas/inp/OpticalPhysics.hh"
 
 #include "ClhepUnits.hh"
 
@@ -33,12 +34,12 @@ inline constexpr double unitless{1};
  * Construct with a pointer to the material properties table (may be null).
  * All accessors return false if the table is null.
  *
- * Geant4 stores properties as raw values in CLHEP units. Quantities are
- * converted to their own unit with \c from_clhep . Other accessors take the
- * CLHEP value of the unit to store the result in: for example, \c CLHEP::cm
- * to load a length in centimeters, or \c unitless for a dimensionless value.
- * Property vectors are always functions of photon energy, which is loaded in
- * MeV.
+ * Geant4 stores properties as raw values in CLHEP units. Quantities and MFP
+ * grids are converted to their own units (see \c ClhepUnitValue ). Other
+ * accessors take the CLHEP value of the unit to store the result in: for
+ * example, \c CLHEP::cm to load a length in centimeters, or \c unitless for a
+ * dimensionless value. Property vectors are always functions of photon
+ * energy, which is loaded in MeV.
  */
 class GeantMaterialPropertyGetter
 {
@@ -66,6 +67,9 @@ class GeantMaterialPropertyGetter
     // Get energy-dependent property with values in the given units
     inline bool operator()(
         inp::Grid& dst, std::string const& name, double unit) const;
+
+    // Get a mean free path grid in its own units
+    inline bool operator()(inp::MfpGrid& dst, std::string const& name) const;
 
     //! Get the string label
     char const* c_str() const
@@ -168,6 +172,17 @@ bool GeantMaterialPropertyGetter::operator()(
     }
     CELER_ENSURE(dst);
     return true;
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Get a mean free path grid in its own units.
+ */
+bool GeantMaterialPropertyGetter::operator()(inp::MfpGrid& dst,
+                                             std::string const& name) const
+{
+    return (*this)(
+        dst.grid, name, ClhepUnitValue<inp::MfpGrid::YUnit>::value());
 }
 
 //---------------------------------------------------------------------------//

@@ -122,12 +122,32 @@ struct OpticalGenPhysics
 // VOLUMETRIC (BULK) MODELS
 //---------------------------------------------------------------------------//
 /*!
+ * Mean free path of an optical photon as a function of its energy.
+ *
+ * The grid's \c x values are photon energies [MeV] and its \c y values are
+ * mean free paths in \c YUnit [cm]. The unit alias is used both to load the
+ * values from Geant4 and to convert them to native units.
+ */
+struct MfpGrid
+{
+    //! Unit of the mean free path values
+    using YUnit = units::Centimeter;
+
+    //! Mean free path grid [MeV -> cm]
+    Grid grid;
+
+    //! Whether the grid is assigned
+    explicit operator bool() const { return static_cast<bool>(grid); }
+};
+
+//---------------------------------------------------------------------------//
+/*!
  * Absorption properties for a single material.
  */
 struct AbsorptionMaterial
 {
-    //! Mean free path grid [MeV -> cm]
-    inp::Grid mfp;
+    //! Mean free path grid
+    MfpGrid mfp;
 
     //! Whether all data are assigned and valid
     explicit operator bool() const { return static_cast<bool>(mfp); }
@@ -148,8 +168,8 @@ struct MieMaterial
     //! Fraction of forward vs backward scattering
     double forward_ratio{};
 
-    //! Mean free path grid [MeV -> cm]
-    inp::Grid mfp;
+    //! Mean free path grid
+    MfpGrid mfp;
 
     //! Whether all data are assigned and valid
     explicit operator bool() const
@@ -185,8 +205,8 @@ struct OpticalRayleighAnalytic
  */
 struct OpticalRayleighMaterial
 {
-    //! Mean free path grid [MeV -> cm]
-    std::variant<inp::Grid, OpticalRayleighAnalytic> mfp;
+    //! Mean free path grid, or parameters to calculate it
+    std::variant<MfpGrid, OpticalRayleighAnalytic> mfp;
 
     //! Whether all data are assigned and valid
     explicit operator bool() const
@@ -215,8 +235,8 @@ struct WavelengthShiftMaterial
     //! Reemission population [MeV, unitless]
     inp::Grid component;
 
-    //! Mean free path grid [MeV -> cm]
-    inp::Grid mfp;
+    //! Mean free path grid
+    MfpGrid mfp;
 
     //! Whether all data are assigned and valid
     explicit operator bool() const
