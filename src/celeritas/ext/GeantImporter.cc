@@ -77,6 +77,7 @@
 #include "GeantParticleView.hh"
 #include "GeantSetup.hh"
 
+#include "detail/ClhepUnits.hh"
 #include "detail/GeantMaterialPropertyGetter.hh"
 #include "detail/GeantPhysicsLoader.hh"
 #include "detail/GeantProcessImporter.hh"
@@ -466,10 +467,8 @@ std::vector<ImportOpticalMaterial> import_optical_materials(
         CELER_ASSERT(!optical);
 
         // Save common properties
-        bool has_rindex
-            = get_property(optical.properties.refractive_index,
-                           "RINDEX",
-                           {ImportUnits::mev, ImportUnits::unitless});
+        bool has_rindex = get_property(
+            optical.properties.refractive_index, "RINDEX", detail::unitless);
         // Existence of RINDEX should correspond to GeoOpticalIdMap
         // construction
         CELER_ASSERT(has_rindex);
@@ -857,8 +856,8 @@ inp::LoopingOptions import_looping(
         // Get the threshold values for killing looping tracks
         inp::LoopingThreshold threshold;
         threshold.max_trials = trans.GetThresholdTrials();
-        threshold.threshold_energy
-            = inp::Energy{trans.GetThresholdImportantEnergy() * mev_scale};
+        threshold.threshold_energy = detail::from_clhep<inp::Energy>(
+            trans.GetThresholdImportantEnergy());
         CELER_ASSERT(threshold);
         result.thresholds.insert({pdg, threshold});
     }
@@ -887,9 +886,9 @@ inp::EmPhysicsOptions import_em_options()
         eloss.fluctuations = g4.LossFluctuation();
         eloss.linear_loss_limit = g4.LinearLossLimit();
         eloss.light.tracking_cut
-            = inp::Energy{g4.LowestElectronEnergy() * mev_scale};
+            = detail::from_clhep<inp::Energy>(g4.LowestElectronEnergy());
         eloss.heavy.tracking_cut
-            = inp::Energy{g4.LowestMuHadEnergy() * mev_scale};
+            = detail::from_clhep<inp::Energy>(g4.LowestMuHadEnergy());
         return eloss;
     }();
 
@@ -913,7 +912,7 @@ inp::EmPhysicsOptions import_em_options()
         }();
 #if G4VERSION_NUMBER >= 1060
         msc.safety_factor = g4.MscSafetyFactor();
-        msc.lambda_limit = inp::Length{g4.MscLambdaLimit() / CLHEP::cm};
+        msc.lambda_limit = detail::from_clhep<inp::Length>(g4.MscLambdaLimit());
 #endif
         return msc;
     }();

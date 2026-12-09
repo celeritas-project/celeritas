@@ -471,13 +471,10 @@ size_type GeantPhysicsLoader::op_mie_hg(G4VProcess const&)
             auto get_property = this->property_getter(opt_id);
             inp::MieMaterial model_mat;
             model_mat.mfp = std::move(mfp);
-            get_property(model_mat.forward_ratio,
-                         "MIEHG_FORWARD_RATIO",
-                         ImportUnits::unitless);
             get_property(
-                model_mat.forward_g, "MIEHG_FORWARD", ImportUnits::unitless);
-            get_property(
-                model_mat.backward_g, "MIEHG_BACKWARD", ImportUnits::unitless);
+                model_mat.forward_ratio, "MIEHG_FORWARD_RATIO", unitless);
+            get_property(model_mat.forward_g, "MIEHG_FORWARD", unitless);
+            get_property(model_mat.backward_g, "MIEHG_BACKWARD", unitless);
             model.materials.emplace(opt_id, std::move(model_mat));
         }
     }
@@ -500,9 +497,7 @@ size_type GeantPhysicsLoader::op_rayleigh(G4VProcess const&)
 
         auto grid = this->load_mfp(opt_id, "RAYLEIGH");
         inp::OpticalRayleighAnalytic analytic;
-        get_property(analytic.compressibility,
-                     "ISOTHERMAL_COMPRESSIBILITY",
-                     ImportUnits::len_time_sq_per_mass);
+        get_property(analytic.compressibility, "ISOTHERMAL_COMPRESSIBILITY");
         if (!grid && !analytic)
         {
             // Check for G4 special case for water if no other data given
@@ -519,8 +514,7 @@ size_type GeantPhysicsLoader::op_rayleigh(G4VProcess const&)
 
         // Check for optional scale factor
         double scale_factor;
-        if (get_property(
-                scale_factor, "RS_SCALE_FACTOR", ImportUnits::unitless))
+        if (get_property(scale_factor, "RS_SCALE_FACTOR", unitless))
         {
             analytic.scale_factor = scale_factor;
         }
@@ -564,14 +558,10 @@ size_type GeantPhysicsLoader::op_wls(G4VProcess const&)
             auto get_property = this->property_getter(opt_id);
             inp::WavelengthShiftMaterial model_mat;
             model_mat.mfp = std::move(mfp);
-            get_property(model_mat.mean_num_photons,
-                         "WLSMEANNUMBERPHOTONS",
-                         ImportUnits::unitless);
             get_property(
-                model_mat.time_constant, "WLSTIMECONSTANT", ImportUnits::time);
-            get_property(model_mat.component,
-                         "WLSCOMPONENT",
-                         {ImportUnits::mev, ImportUnits::unitless});
+                model_mat.mean_num_photons, "WLSMEANNUMBERPHOTONS", unitless);
+            get_property(model_mat.time_constant, "WLSTIMECONSTANT");
+            get_property(model_mat.component, "WLSCOMPONENT", unitless);
             model.materials.emplace(opt_id, std::move(model_mat));
         }
     }
@@ -600,15 +590,10 @@ size_type GeantPhysicsLoader::op_wls2(G4VProcess const&)
             auto get_property = this->property_getter(opt_id);
             inp::WavelengthShiftMaterial model_mat;
             model_mat.mfp = std::move(mfp);
-            get_property(model_mat.mean_num_photons,
-                         "WLSMEANNUMBERPHOTONS2",
-                         ImportUnits::unitless);
-            get_property(model_mat.time_constant,
-                         "WLSTIMECONSTANT2",
-                         ImportUnits::time);
-            get_property(model_mat.component,
-                         "WLSCOMPONENT2",
-                         {ImportUnits::mev, ImportUnits::unitless});
+            get_property(
+                model_mat.mean_num_photons, "WLSMEANNUMBERPHOTONS2", unitless);
+            get_property(model_mat.time_constant, "WLSTIMECONSTANT2");
+            get_property(model_mat.component, "WLSCOMPONENT2", unitless);
             model.materials.emplace(opt_id, std::move(model_mat));
         }
     }
@@ -749,14 +734,7 @@ inp::Grid GeantPhysicsLoader::load_mfp(OptMatId opt_id,
 {
     auto get_property = this->property_getter(opt_id);
     inp::Grid mfp;
-    if (get_property(mfp, prop_name, {ImportUnits::mev, ImportUnits::len}))
-    {
-        // Convert MFPs from native units to centimeters
-        for (double& y : mfp.y)
-        {
-            y = native_value_to<inp::Length>(y).value();
-        }
-    }
+    get_property(mfp, prop_name, CLHEP::cm);
     return mfp;
 }
 

@@ -8,24 +8,37 @@
 
 #include <ostream>
 #include <string>
+#include <CLHEP/Units/SystemOfUnits.h>
 #include <G4Material.hh>
 
+#include "corecel/Assert.hh"
+#include "corecel/cont/Range.hh"
 #include "corecel/inp/Grid.hh"
 #include "corecel/math/Quantity.hh"
-#include "celeritas/io/ImportUnits.hh"
 
-#include "GeantProcessImporter.hh"
+#include "ClhepUnits.hh"
 
 namespace celeritas
 {
 namespace detail
 {
 //---------------------------------------------------------------------------//
+//! Unit scale for dimensionless properties
+inline constexpr double unitless{1};
+
+//---------------------------------------------------------------------------//
 /*!
  * Retrieve and store optical material properties, if present.
  *
  * Construct with a pointer to the material properties table (may be null).
  * All accessors return false if the table is null.
+ *
+ * Geant4 stores properties as raw values in CLHEP units. Quantities are
+ * converted to their own unit with \c from_clhep . Other accessors take the
+ * CLHEP value of the unit to store the result in: for example, \c CLHEP::cm
+ * to load a length in centimeters, or \c unitless for a dimensionless value.
+ * Property vectors are always functions of photon energy, which is loaded in
+ * MeV.
  */
 class GeantMaterialPropertyGetter
 {
@@ -41,20 +54,18 @@ class GeantMaterialPropertyGetter
     //! True if the properties table is non-null
     explicit operator bool() const { return mpt_ != nullptr; }
 
-    // Get scalar property
+    // Get scalar property in the given units
     inline bool operator()(
-        double& dst, std::string const& name, ImportUnits q) const;
+        double& dst, std::string const& name, double unit) const;
 
-    // Get scalar property as a fixed-unit quantity
+    // Get scalar property as a quantity in its own units
     template<class U>
     inline bool operator()(Quantity<U, double>& dst,
-                           std::string const& name,
-                           ImportUnits q) const;
+                           std::string const& name) const;
 
-    // Get physics vector property
-    inline bool operator()(inp::Grid& dst,
-                           std::string const& name,
-                           Array<ImportUnits, 2> q) const;
+    // Get energy-dependent property with values in the given units
+    inline bool operator()(
+        inp::Grid& dst, std::string const& name, double unit) const;
 
     //! Get the string label
     char const* c_str() const
@@ -96,46 +107,47 @@ GeantMaterialPropertyGetter::GeantMaterialPropertyGetter(MPT const* mpt,
 
 //---------------------------------------------------------------------------//
 /*!
- * Get property for a scalar.
+ * Get property for a scalar in the given units.
  */
 bool GeantMaterialPropertyGetter::operator()(
-    double& dst, std::string const& name, ImportUnits q) const
+    double& dst, std::string const& name, double unit) const
 {
+    CELER_EXPECT(unit > 0);
     if (!*this || !mpt_->ConstPropertyExists(name.c_str()))
     {
         return false;
     }
-    dst = mpt_->GetConstProperty(name.c_str()) * native_value_from_clhep(q);
+    dst = mpt_->GetConstProperty(name.c_str()) / unit;
     return true;
 }
 
 //---------------------------------------------------------------------------//
 /*!
- * Get property for a scalar quantity.
- *
- * The Geant4 value is converted using the given import units to native units
- * and then to the units of the quantity.
+ * Get property for a scalar quantity in its own units.
  */
 template<class U>
-bool GeantMaterialPropertyGetter::operator()(
-    Quantity<U, double>& dst, std::string const& name, ImportUnits q) const
+bool GeantMaterialPropertyGetter::operator()(Quantity<U, double>& dst,
+                                             std::string const& name) const
 {
-    double native;
-    if (!(*this)(native, name, q))
+    double clhep_value;
+    if (!(*this)(clhep_value, name, unitless))
     {
         return false;
     }
-    dst = native_value_to<Quantity<U, double>>(native);
+    dst = from_clhep<Quantity<U, double>>(clhep_value);
     return true;
 }
 
 //---------------------------------------------------------------------------//
 /*!
- * Get property for a physics vector.
+ * Get an energy-dependent property with values in the given units.
+ *
+ * The grid's x values are photon energies in MeV.
  */
 bool GeantMaterialPropertyGetter::operator()(
-    inp::Grid& dst, std::string const& name, Array<ImportUnits, 2> q) const
+    inp::Grid& dst, std::string const& name, double unit) const
 {
+    CELER_EXPECT(unit > 0);
     if (!*this)
     {
         return false;
@@ -147,7 +159,14 @@ bool GeantMaterialPropertyGetter::operator()(
     {
         return false;
     }
-    dst = import_physics_vector(*g4vector, q);
+    dst.x.resize(g4vector->GetVectorLength());
+    dst.y.resize(dst.x.size());
+    for (auto i : range(dst.x.size()))
+    {
+        dst.x[i] = g4vector->Energy(i) / CLHEP::MeV;
+        dst.y[i] = (*g4vector)[i] / unit;
+    }
+    CELER_ENSURE(dst);
     return true;
 }
 

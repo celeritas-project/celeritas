@@ -11,8 +11,6 @@
 
 #include "corecel/inp/Grid.hh"
 
-#include "ImportUnits.hh"
-
 namespace celeritas
 {
 //---------------------------------------------------------------------------//

@@ -75,7 +75,10 @@ void RayleighModel::build_mfps(OptMatId mat, MfpBuilder& build) const
                               mat_view, analytic, core_mat_view);
                           auto energy = calc_mfp.grid().values();
 
-                          // Use refractive index energy grid for MFP
+                          // Use refractive index energy grid for MFP. The
+                          // calculator returns native lengths, but the MFP
+                          // builder expects input grids in centimeters and
+                          // converts them back to native units.
                           inp::Grid grid;
                           grid.x = {energy.begin(), energy.end()};
                           grid.y.reserve(grid.x.size());
