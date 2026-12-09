@@ -239,17 +239,24 @@ void OpticalMockTestBase::build_import_data(ImportData& data) const
 
 //---------------------------------------------------------------------------//
 /*!
- * Get the imported optical model corresponding to the given \c
- * ImportModelClass.
+ * Get the imported MFP tables of the given optical model in native units.
  */
 auto OpticalMockTestBase::get_mfp_table(ImportModelClass imc) const -> VecGrid
 {
     VecGrid result;
+    auto push_native = [&result](inp::Grid grid) {
+        for (double& y : grid.y)
+        {
+            y = native_value_from(inp::Length{y});
+        }
+        result.push_back(std::move(grid));
+    };
+
     auto const& bulk = this->imported_data().optical_physics.bulk;
     auto make_table = [&](auto const& omb) {
         for (auto&& [id, omm] : omb.materials)
         {
-            result.push_back(omm.mfp);
+            push_native(omm.mfp);
         }
     };
     switch (imc)
@@ -261,7 +268,7 @@ auto OpticalMockTestBase::get_mfp_table(ImportModelClass imc) const -> VecGrid
             for (auto&& [id, omm] : bulk.rayleigh.materials)
             {
                 CELER_ASSERT(std::holds_alternative<inp::Grid>(omm.mfp));
-                result.push_back(std::get<inp::Grid>(omm.mfp));
+                push_native(std::get<inp::Grid>(omm.mfp));
             }
             break;
         }
