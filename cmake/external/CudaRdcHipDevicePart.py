@@ -59,6 +59,10 @@ def main(path, out):
         )
     (shoff,) = struct.unpack_from("<Q", data, 0x28)
     shentsize, shnum, shstrndx = struct.unpack_from("<HHH", data, 0x3A)
+    if shnum == 0 or shstrndx == 0xFFFF:
+        sys.exit(
+            f"{path}: ELF extended section numbering (65280 sections or more) is not supported"
+        )
     sections = []
     for i in range(shnum):
         name, stype, flags, addr, off, size, link, info, align, entsize = (
