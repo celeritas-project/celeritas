@@ -181,13 +181,16 @@ bool is_probability(inp::Grid const& grid)
  */
 inp::SurfaceLookupTable load_davis_table(G4OpticalSurface const& surf)
 {
-    DavisTableBuilder const build_table;
-    size_type const num_lut = build_table.lut_size();
-    size_type const num_refl = build_table.num_angles();
+    // Geant4's table sizes come from the data files
+    auto* g4surf = const_cast<G4OpticalSurface*>(&surf);
+    size_type const num_refl = g4surf->GetRefMax();
+    size_type const pairs_per_block = g4surf->GetLUTbins();
+    // Geant4's table length is one more than the data: use the largest whole
+    // number of blocks (two sections of two blocks' worth of floats)
+    size_type const group = 4 * pairs_per_block;
+    size_type const num_lut = g4surf->GetInmax() / group * group;
 
     // Copy from double (G4's accessor) to float (the file's precision)
-    // Geant4's table accessors are not const
-    auto* g4surf = const_cast<G4OpticalSurface*>(&surf);
     std::vector<float> lut(num_lut);
     for (size_type i = 0; i < num_lut; ++i)
     {
@@ -200,7 +203,8 @@ inp::SurfaceLookupTable load_davis_table(G4OpticalSurface const& surf)
         refl[i] = static_cast<float>(
             g4surf->GetReflectivityLUTValue(static_cast<int>(i)));
     }
-    return build_table(surf.GetFinish(), make_span(lut), make_span(refl));
+    return DavisTableBuilder{}(
+        make_span(lut), make_span(refl), pairs_per_block);
 }
 
 //---------------------------------------------------------------------------//
@@ -465,8 +469,6 @@ void GeantSurfacePhysicsLoader::insert_davis(
                    << " for Davis model on '" << surf.GetName()
                    << "' (surface id=" << helper.surface_id().unchecked_get()
                    << "): expected dielectric_LUTDAVIS");
-    // Reject an unsupported finish before reading any Geant4 table
-    DavisTableBuilder::block_shift(surf.GetFinish());
 
     inp::LookupTableInteraction interaction;
     helper.get_property(interaction.efficiency, "EFFICIENCY");

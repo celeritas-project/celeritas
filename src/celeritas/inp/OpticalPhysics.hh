@@ -512,18 +512,27 @@ struct DielectricInteraction
  * energy is positive (see \c LookupTableInteraction ). The wavelength does not
  * change and the tables do not depend on it.
  *
- * Directions are (azimuth, polar angle) pairs in radians: azimuth is measured
- * from the forward in-plane direction, and the polar angle from the surface
- * normal pointing into the incident medium. Reflected directions must have a
- * polar angle below \f$ \pi/2 \f$ and transmitted directions one above
- * \f$ \pi/2 \f$ . Values are single precision, as in the Geant4 data files:
- * a table holds millions of samples. Surfaces may share a table. Geant4 Davis
+ * Directions are \c Direction values (azimuth as a turn, cosine of the polar
+ * angle), the two arguments of \c from_spherical : azimuth is measured from
+ * the forward in-plane direction, and the polar angle from the surface normal
+ * pointing into the incident medium. Reflected directions have a positive
+ * cosine and transmitted directions a negative one. A bin without directions
+ * leaves the photon on its line (reversed on reflection, unchanged on
+ * transmission), which is how Geant4 treats incidence below one degree.
+ * Values are single precision, as in the Geant4 data files: a table holds
+ * millions of samples. Surfaces may share a table. Geant4 Davis
  * surfaces are imported into this form. The kernel and references are in
  * \rstref{Look-up-table model,optical_lookup_table_model} .
  */
 struct SurfaceLookupTable
 {
-    using AngleBin = std::vector<Array<float, 2>>;
+    //! Outgoing direction about the surface normal
+    struct Direction
+    {
+        Turn_t<float> azimuth;
+        float cos_polar{};
+    };
+    using DirectionBin = std::vector<Direction>;
     using AngleGrid = AxisGrid<Turn_t<double>>;
 
     //! Description of the table origin
@@ -533,9 +542,9 @@ struct SurfaceLookupTable
     //! Reflectivity for each incidence angle bin
     std::vector<float> reflectivity;
     //! Angular distribution of reflected photons for each bin
-    std::vector<AngleBin> reflection;
+    std::vector<DirectionBin> reflection;
     //! Angular distribution of transmitted photons (empty: no transmission)
-    std::vector<AngleBin> transmission;
+    std::vector<DirectionBin> transmission;
 
     // Whether the data are assigned
     explicit operator bool() const

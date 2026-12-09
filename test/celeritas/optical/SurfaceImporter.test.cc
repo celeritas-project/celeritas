@@ -481,15 +481,26 @@ TEST_F(DavisSurfaceImporterTest, import)
     EXPECT_EQ(0.082768f, polished.reflectivity[1]);
     EXPECT_EQ(0.083924f, polished.reflectivity[2]);
 
-    // Padding is removed; entry 87 uses data block 89
-    EXPECT_EQ(16872, polished.reflection[0].size());
-    EXPECT_EQ(15760, polished.reflection[1].size());
-    EXPECT_EQ(20000, polished.reflection[40].size());
-    EXPECT_EQ(11000, polished.reflection[87].size());
-    EXPECT_EQ(11000, polished.reflection[89].size());
-    EXPECT_EQ(20000, polished.transmission[0].size());
-    // Empty transmission blocks are filled from lower angles
-    EXPECT_FALSE(polished.transmission[40].empty());
+    // Bin zero has no directions; bin i reads block i - 1 (reflection) and
+    // block i (transmission), with padding removed
+    EXPECT_TRUE(polished.reflection[0].empty());
+    EXPECT_TRUE(polished.transmission[0].empty());
+    EXPECT_EQ(16872, polished.reflection[1].size());
+    EXPECT_EQ(16872, polished.reflection[2].size());
+    EXPECT_EQ(20000, polished.reflection[41].size());
+    EXPECT_FALSE(polished.transmission[1].empty());
+    EXPECT_FALSE(polished.transmission[20].empty());
+    // Past the critical angle the file has no transmitted directions
+    EXPECT_TRUE(polished.transmission[41].empty());
+    EXPECT_EQ(1.0f, polished.reflectivity[41]);
+    for (auto const& dir : polished.reflection[41])
+    {
+        EXPECT_GT(dir.cos_polar, 0);
+    }
+    for (auto const& dir : polished.transmission[20])
+    {
+        EXPECT_LT(dir.cos_polar, 0);
+    }
 }
 
 //---------------------------------------------------------------------------//

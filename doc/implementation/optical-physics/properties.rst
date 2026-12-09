@@ -214,10 +214,12 @@ surface normal selects the bin :math:`i` for which
 :math:`R_i` and two sets of outgoing directions,
 :math:`\{\mathbf{\Omega}^R_{i,k}\}` for reflection and
 :math:`\{\mathbf{\Omega}^T_{i,k}\}` for transmission, which are equally likely
-samples of the outgoing distribution. The directions are stored as (azimuth,
-polar angle) pairs relative to the surface normal and the plane of incidence.
-Reflected directions must have a polar angle below :math:`\pi/2` and transmitted
-directions above :math:`\pi/2`.
+samples of the outgoing distribution. The directions are stored as (azimuth as
+a turn, cosine of the polar angle) pairs relative to the surface normal and the
+plane of incidence. Reflected directions have a positive cosine and transmitted
+directions a negative one. A bin without directions leaves the photon on its
+line: reversed on reflection and unchanged on transmission, as Geant4 does
+below one degree of incidence.
 For incidence in bin :math:`i` the surface kernel is
 
 .. math::
@@ -245,17 +247,15 @@ refraction term (the transmitted directions already include refraction by the
 rough surface), and the refractive indices of the adjacent materials are not
 used: the tables are valid for the material pair they were computed for.
 
-Geant4's Davis tables are converted to 90 one-degree bins. Each reflectivity
-entry is paired with the angular data block that holds its incidence angle,
-which differs from Geant4 11.4.3 for some finishes. In all nine RealSurface
-2.2 files, block 88 of each section is byte-identical to block 87 and block 90
-to block 89. For a block shift of one, reflectivity entry 87 (87.13 deg) takes
-block 89, and entries 88 and 89 (no data above 87.13 deg) take blocks 89 and 90.
-Where a Geant4 table has no transmitted directions for a bin (above the
-critical angle of a polished surface the files hold placeholders), the bin
-takes the transmitted directions of the nearest lower-angle bin that has them.
-The conversion of Geant4's tables assumes the layout of the RealSurface 2.2
-data files.
+Geant4's Davis tables are converted to one-degree bins, with the number of
+bins, the number of pairs per block and the number of blocks taken from the
+data. As in Geant4's ``DielectricLUTDAVIS``, the bin for incidence angle
+:math:`\lfloor\theta\rfloor = i \ge 1` degrees draws its reflected
+directions from block :math:`i - 1` of the first half of the table and its
+transmitted directions from block :math:`i` of the second half. Bin zero has no
+directions. Padding pairs (0, 0) are dropped, as are transmitted pairs that
+do not point below the surface. Each (azimuth, polar angle) pair in radians is
+stored as the azimuth in turns and the cosine of the polar angle.
 
 Surfaces of this type are imported, but the interaction model is not yet
 available: building surface physics with a look-up-table surface raises a
