@@ -31,7 +31,7 @@
 # Variables that control this script:
 #   CLAUDE_EXCL_IMAGE  Image to run (default: the shared notex image)
 #   CLAUDE_EXCL_ROOT   Persistent root (default: ~/claude)
-
+#
 # Environment forwarded to the apptainer:
 #   https_proxy        Required: the proxy, forwarded to the container as both
 #                      https_proxy and HTTPS_PROXY (e.g. for npm)
@@ -43,9 +43,14 @@
 #   APPTAINERENV_X     Environment variables forwarded to apptainer:
 #                      recommended to forward GH_TOKEN
 #   APPTAINER_BIND     Additional directories to bind
-#-----------------------------------------------------------------------------#
+
 
 set -e
+
+# Construct usage by processing the comments above
+usage() {
+  sed -n '/^# Usage:/,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+}
 
 # Add a path to the comma-separated Apptainer bind list.
 _bind() {
@@ -58,11 +63,11 @@ _bind_ro() {
 }
 
 if [ "$#" -eq 0 ]; then
-  echo "usage: $0 COMMAND [ARGS...]" >&2
+  usage
   exit 2
 fi
 if [ "$1" = --help ]; then
-  echo "usage: $0 COMMAND [ARGS...]"
+  usage
   exit 0
 fi
 case "$1" in
@@ -77,6 +82,13 @@ shift
 IMAGE=${CLAUDE_EXCL_IMAGE:-/auto/projects/apptainer/claude-code-notex.sif}
 ROOT=${CLAUDE_EXCL_ROOT:-$HOME/claude}
 
+CLAUDE_HOME="$ROOT/home"
+
+if ! [ -d "$CLAUDE_HOME" ]; then
+  echo "error: $CLAUDE_HOME does not exist: run claude-excl-setup.sh" >&2
+  exit 1
+fi
+
 if [ -z "$https_proxy" ]; then
   echo "error: https_proxy is not set (needed by the container for npm, git)" >&2
   exit 1
@@ -89,21 +101,9 @@ if ! [ -r "$IMAGE" ]; then
 fi
 
 # Persistent directories
-CLAUDE_HOME="$ROOT/home"
 CLAUDE_CCACHE="$ROOT/ccache"
 CLAUDE_INSTALL="$ROOT/install"
 CLAUDE_RUN="$ROOT/run"
-for d in "$CLAUDE_HOME" "$CLAUDE_CCACHE" "$CLAUDE_INSTALL" "$CLAUDE_RUN"; do
-  if ! [ -d "$d" ]; then
-    echo "Creating $d" >&2
-    mkdir -p "$d"
-  fi
-done
-
-# Login shells reset PATH from /etc/profile: restore the user-install dir
-if ! [ -e "$CLAUDE_HOME/.profile" ]; then
-  printf '%s\n' 'export PATH="$HOME/.local/bin:$PATH"' > "$CLAUDE_HOME/.profile"
-fi
 
 # Scratch directories
 SCRATCHDIR=${SCRATCHDIR:-/scratch/$USER}
@@ -114,9 +114,15 @@ fi
 CLAUDE_CACHE="$SCRATCHDIR/claude/cache"
 CLAUDE_BUILD="$SCRATCHDIR/claude/build"
 CLAUDE_SCRATCH="$SCRATCHDIR/claude/scratch"
-mkdir -p "$CLAUDE_CACHE" "$CLAUDE_BUILD" "$CLAUDE_SCRATCH"
 
-# Temporary directory (one per launch, removed once idle for a while)
+for d in "$CLAUDE_CCACHE" "$CLAUDE_INSTALL" "$CLAUDE_RUN" "$CLAUDE_CACHE" "$CLAUDE_BUILD" "$CLAUDE_SCRATCH"; do
+  if ! [ -d "$d" ]; then
+    echo "Creating $d" >&2
+    mkdir -p "$d"
+  fi
+done
+
+# Temporary directory
 TMPBASE="${TMPDIR:-/tmp}/$USER"
 mkdir -p "$TMPBASE"
 CLAUDE_TMP="$(mktemp -d "$TMPBASE/claude.XXXXXXXX")"
@@ -127,6 +133,7 @@ if [ -z "$SLURM_CPUS_ON_NODE" ]; then
     | head -1)
 fi
 
+# GPU availability and argument setup
 _GPU_ARG=
 if [ -n "$SLURM_GPUS_ON_NODE" ]; then
   if [ -e /dev/nvidiactl ] || [ -e /dev/nvidia0 ]; then
@@ -144,6 +151,7 @@ export APPTAINERENV_HTTPS_PROXY=$https_proxy
 export APPTAINERENV_SLURM_CPUS_ON_NODE=$SLURM_CPUS_ON_NODE
 export APPTAINERENV_SLURM_GPUS_ON_NODE=$SLURM_GPUS_ON_NODE
 
+# Set up bind directories
 export APPTAINERENV_XDG_CACHE_HOME=/cache
 _bind "$CLAUDE_CACHE:/cache"
 export APPTAINERENV_CCACHE_DIR=/ccache
@@ -167,6 +175,7 @@ _bind_ro /var/run/munge
 
 export APPTAINER_BIND
 
+set -x
 exec apptainer "$APP_COMMAND" $_GPU_ARG --containall --cleanenv \
   --home "$CLAUDE_HOME:/home/claude" \
   --pwd /work \

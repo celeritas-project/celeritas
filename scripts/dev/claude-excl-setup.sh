@@ -12,9 +12,24 @@ set -e
 
 SCRIPT_DIR=$(dirname "$0")
 
+# Persistent directories
+CLAUDE_HOME="${CLAUDE_EXCL_ROOT:-$HOME/claude}/home"
+if ! [ -d "$CLAUDE_HOME" ]; then
+  echo "Creating $CLAUDE_HOME" >&2
+  mkdir -p "$CLAUDE_HOME"
+fi
+
+# Login shells reset PATH from /etc/profile: restore the user-install dir
+if ! [ -e "$CLAUDE_HOME/.profile" ]; then
+  printf '%s\n' 'export PATH="$HOME/.local/bin:$PATH"' > "$CLAUDE_HOME/.profile"
+fi
+
 exec "$SCRIPT_DIR/claude-excl-apptainer.sh" exec sh -c '
   if [ -x "$HOME/.local/bin/claude" ]; then
-    npm update -g @anthropic-ai/claude-code
+    _cmd=update
   else
-    npm install -g @anthropic-ai/claude-code
-  fi'
+    _cmd=install
+  fi
+  set -x
+  npm $_cmd -g @anthropic-ai/claude-code
+  '

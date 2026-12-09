@@ -33,6 +33,8 @@ set -e
 # Find the sibling script, even through a symlink
 SCRIPT_DIR=$(dirname "$0")
 
+CLAUDE_HOME="$ROOT/home"
+
 # Warn if github token is missing
 if [ "$MODE" = run ] && [ -z "$APPTAINERENV_GH_TOKEN" ]; then
   echo "No APPTAINERENV_GH_TOKEN is set: claude cannot interact with github" >&2
@@ -41,7 +43,7 @@ fi
 # Bind celeritas
 CLAUDE_SRC=${CELER_SOURCE_DIR:-$HOME/claude/celeritas}
 if ! [ -d "$CLAUDE_SRC" ]; then
-  echo "No celeritas checkout at $CLAUDE_SRC: skipping bind to /work/src"
+  echo "warning: no celeritas checkout at $CLAUDE_SRC: /work/src will NOT be bound"
 else
   export APPTAINER_BIND="${APPTAINER_BIND:+$APPTAINER_BIND,}$CLAUDE_SRC:/work/src"
 fi
@@ -49,4 +51,6 @@ fi
 # Set hostname for script usage
 export APPTAINERENV_CELER_HOSTNAME=claude-excl
 
-exec "$SCRIPT_DIR/claude-excl-apptainer.sh" run claude "$@"
+
+# Run for the claude image invokes 'claude' as an argument
+exec "$SCRIPT_DIR/claude-excl-apptainer.sh" run "$@"
