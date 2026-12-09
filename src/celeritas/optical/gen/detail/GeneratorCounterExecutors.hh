@@ -42,36 +42,6 @@ struct AssignGeneratorCountersExecutor
 
 //---------------------------------------------------------------------------//
 /*!
- * Clear the accumulated increments after they are read on the host.
- */
-struct ClearAccumExecutor
-{
-    GenCountersPtr counters;
-
-    CELER_FORCEINLINE_FUNCTION void operator()(ThreadId tid) const
-    {
-        CELER_EXPECT(tid == ThreadId{0});
-        counters->accum = {};
-    }
-};
-
-//---------------------------------------------------------------------------//
-/*!
- * Clear the number of generated photons at the start of a transport loop.
- */
-struct ClearGeneratedExecutor
-{
-    GenCountersPtr counters;
-
-    CELER_FORCEINLINE_FUNCTION void operator()(ThreadId tid) const
-    {
-        CELER_EXPECT(tid == ThreadId{0});
-        counters->current.num_generated = 0;
-    }
-};
-
-//---------------------------------------------------------------------------//
-/*!
  * Count the buffered distributions as queued.
  *
  * This is used when a generator starts generating from a buffer that only

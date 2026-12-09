@@ -29,16 +29,10 @@ GeneratorCounterState<M>::GeneratorCounterState(StreamId stream)
 {
     resize(&counters_, 1);
 
-    // Initialize the counters by copying a zeroed value rather than by
-    // assigning each member in a kernel. GeneratorStateCounters has four
-    // bytes of padding between the 32-bit current counters and the 64-bit
-    // accumulated increments: no kernel writes them, but every snapshot
-    // copies the whole struct back to the host, which read uninitialized
-    // device memory (reported by compute-sanitizer initcheck). The counter
-    // values are zero either way.
-    GeneratorStateCounters const zeros = GeneratorStateCounters();
-    Copier<GeneratorStateCounters, M> copy{this->device_counters(), stream_};
-    copy(ObserverPtr<GeneratorStateCounters const, MemSpace::host>{&zeros});
+    // Zero every byte, including the padding between the 32- and 64-bit
+    // counters: no kernel writes it, but the whole struct is copied back to
+    // the host
+    set_zero(this->device_counters(), stream_);
 }
 
 //---------------------------------------------------------------------------//
@@ -126,7 +120,9 @@ void GeneratorCounterState<M>::sync_counters()
     this->accum.buffer_size += value.accum.buffer_size;
     this->accum.num_pending += value.accum.num_pending;
     this->accum.num_generated += value.accum.num_generated;
-    detail::clear_accum(this->device_counters(), stream_);
+    set_zero(
+        make_observer(this->device_counters(), &GeneratorStateCounters::accum),
+        stream_);
 
     bound_ = value.current.buffer_size;
     growth_ = 0;
@@ -139,7 +135,9 @@ void GeneratorCounterState<M>::sync_counters()
 template<MemSpace M>
 void GeneratorCounterState<M>::clear_generated()
 {
-    detail::clear_generated(this->device_counters(), stream_);
+    auto current = make_observer(this->device_counters(),
+                                 &GeneratorStateCounters::current);
+    set_zero(make_observer(current, &CountersT::num_generated), stream_);
     this->counters.num_generated = 0;
 }
 
