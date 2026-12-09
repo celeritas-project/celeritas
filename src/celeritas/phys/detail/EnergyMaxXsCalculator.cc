@@ -21,9 +21,9 @@ namespace detail
 /*!
  * Construct with physics options and process.
  */
-EnergyMaxXsCalculator::EnergyMaxXsCalculator(PhysicsOptions const& opts,
+EnergyMaxXsCalculator::EnergyMaxXsCalculator(inp::EmPhysicsOptions const& opts,
                                              InteractionProcess const& proc)
-    : use_integral_xs_(!opts.disable_integral_xs && proc.supports_integral_xs())
+    : use_integral_xs_(opts.use_integral_xs && proc.supports_integral_xs())
     , is_annihilation_(dynamic_cast<EPlusAnnihilationProcess const*>(&proc))
 {
 }

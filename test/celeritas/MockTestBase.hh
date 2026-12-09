@@ -11,6 +11,7 @@
 
 #include "corecel/cont/Span.hh"
 #include "celeritas/Types.hh"
+#include "celeritas/inp/EmPhysicsOptions.hh"
 #include "celeritas/inp/Physics.hh"  // IWYU pragma: keep
 
 #include "GlobalTestBase.hh"
@@ -19,7 +20,6 @@
 namespace celeritas
 {
 struct Applicability;
-struct PhysicsOptions;
 }  // namespace celeritas
 
 namespace celeritas
@@ -77,7 +77,8 @@ class MockTestBase : virtual public GlobalTestBase, public OnlyCoreTestBase
     SPConstTrackInit build_init() override;
     SPConstWentzelOKVI build_wentzel() override { return nullptr; }
 
-    virtual PhysicsOptions build_physics_options() const;
+    virtual inp::EmPhysicsOptions build_physics_options() const;
+    virtual real_type fixed_step_limiter() const { return 0; }
     virtual inp::Interpolation interpolation() const;
 
   private:

@@ -1097,8 +1097,9 @@ TEST_F(FourSteelSlabsEmStandard, em_parameters)
     EXPECT_EQ(true, em.eloss.fluctuations);
     EXPECT_EQ(true, em.enable_lpm);
     EXPECT_EQ(true, em.use_integral_xs);
+    EXPECT_DOUBLE_EQ(0.8, em.min_eprime_over_e);
     EXPECT_DOUBLE_EQ(0.01, em.eloss.linear_loss_limit);
-    EXPECT_DOUBLE_EQ(0.001, em.eloss.tracking_cut.light.value());
+    EXPECT_DOUBLE_EQ(0.001, em.eloss.light.tracking_cut.value());
     EXPECT_EQ(RelaxationSelection::all, em.relaxation);
     EXPECT_EQ(MscStepLimitAlgorithm::safety, em.msc.light.step_limit_algorithm);
     EXPECT_DOUBLE_EQ(0.04, em.msc.light.range_factor);

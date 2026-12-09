@@ -149,29 +149,11 @@ auto build_physics(inp::Problem const& p,
     input.action_registry = params.action_reg.get();
 
     // Set physics options
-    input.options.fixed_step_limiter = p.tracking.force_step_limit;
-    input.options.secondary_stack_factor
+    input.options = imported.em_options;
+    input.fixed_step_limiter = p.tracking.force_step_limit;
+    input.secondary_stack_factor
         = static_cast<real_type>(params.sizes.secondaries)
           / static_cast<real_type>(params.sizes.tracks);
-    inp::EmPhysicsOptions const& em = imported.em_options;
-    input.options.linear_loss_limit = em.eloss.linear_loss_limit;
-    input.options.disable_integral_xs = !em.use_integral_xs;
-    input.options.light.lowest_energy
-        = ParticleOptions::Energy(em.eloss.tracking_cut.light.value());
-    input.options.heavy.lowest_energy
-        = ParticleOptions::Energy(em.eloss.tracking_cut.heavy.value());
-
-    // Set multiple scattering options
-    input.options.safety_factor = em.msc.safety_factor;
-    input.options.lambda_limit = em.msc.lambda_limit;
-    auto set_msc_options
-        = [](inp::MscParticleOptions const& src, ParticleOptions& dst) {
-              dst.range_factor = src.range_factor;
-              dst.displaced = src.lateral_displacement;
-              dst.step_limit_algorithm = src.step_limit_algorithm;
-          };
-    set_msc_options(em.msc.light, input.options.light);
-    set_msc_options(em.msc.heavy, input.options.heavy);
 
     // Build processes
     input.processes = build_physics_processes(p.physics.em, params, imported);

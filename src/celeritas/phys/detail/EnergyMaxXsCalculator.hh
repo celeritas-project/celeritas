@@ -7,7 +7,7 @@
 #pragma once
 
 #include "corecel/inp/Grid.hh"
-#include "celeritas/phys/PhysicsOptions.hh"
+#include "celeritas/inp/EmPhysicsOptions.hh"
 #include "celeritas/phys/Process.hh"
 
 namespace celeritas
@@ -25,7 +25,8 @@ class EnergyMaxXsCalculator
 {
   public:
     // Construct with physics options and process
-    EnergyMaxXsCalculator(PhysicsOptions const&, InteractionProcess const&);
+    EnergyMaxXsCalculator(inp::EmPhysicsOptions const&,
+                          InteractionProcess const&);
 
     // Calculate the energy of the maximum cross section in the grid
     real_type operator()(inp::XsGrid const&) const;

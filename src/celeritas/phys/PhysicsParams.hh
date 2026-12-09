@@ -19,10 +19,10 @@
 #include "celeritas/Types.hh"
 #include "celeritas/decay/DecayProcess.hh"
 #include "celeritas/global/ActionInterface.hh"
+#include "celeritas/inp/EmPhysicsOptions.hh"
 
 #include "Model.hh"
 #include "PhysicsData.hh"
-#include "PhysicsOptions.hh"
 #include "Process.hh"
 
 namespace celeritas
@@ -74,7 +74,6 @@ class PhysicsParams final : public ParamsDataInterface<PhysicsParamsData>
     using VecChannel = DecayProcess::VecChannel;
     using SpanConstProcessId = Span<ProcessId const>;
     using ActionIdRange = Range<ActionId>;
-    using Options = PhysicsOptions;
     //!@}
 
     //! Physics parameter construction arguments
@@ -87,7 +86,12 @@ class PhysicsParams final : public ParamsDataInterface<PhysicsParamsData>
         SPConstRelaxation relaxation;  //!< Optional atomic relaxation
         ActionRegistry* action_registry = nullptr;
 
-        Options options;
+        //! EM physics options
+        inp::EmPhysicsOptions options;
+        //! Maximum step length for charged particles (none if zero) [len]
+        real_type fixed_step_limiter{0};
+        //! Number of secondary slots allocated per track slot
+        real_type secondary_stack_factor{3};
     };
 
   public:
@@ -167,10 +171,10 @@ class PhysicsParams final : public ParamsDataInterface<PhysicsParamsData>
   private:
     VecModel build_models(ActionRegistry*) const;
     VecChannel build_channels(ActionRegistry*) const;
-    void build_options(Options const&, HostValue*) const;
-    void build_particle_options(ParticleOptions const&, ParticleScalars*) const;
+    void build_options(Input const&, HostValue*) const;
     void build_ids(ParticleParams const&, HostValue*) const;
-    void build_tables(Options const&, MaterialParams const&, HostValue*) const;
+    void build_tables(
+        inp::EmPhysicsOptions const&, MaterialParams const&, HostValue*) const;
     void build_model_tables(MaterialParams const&, HostValue*) const;
     void build_hardwired();
 };

@@ -11,6 +11,7 @@
 #include "celeritas/em/params/WentzelOKVIParams.hh"
 #include "celeritas/geo/GeoMaterialParams.hh"
 #include "celeritas/global/CoreParams.hh"
+#include "celeritas/inp/EmPhysicsOptions.hh"
 #include "celeritas/inp/Scoring.hh"
 #include "celeritas/io/ImportData.hh"
 #include "celeritas/mat/MaterialParams.hh"
@@ -22,7 +23,6 @@
 #include "celeritas/optical/surface/SurfacePhysicsParams.hh"
 #include "celeritas/phys/CutoffParams.hh"
 #include "celeritas/phys/ParticleParams.hh"
-#include "celeritas/phys/PhysicsOptions.hh"
 #include "celeritas/phys/PhysicsParams.hh"
 #include "celeritas/phys/ProcessBuilder.hh"
 #include "celeritas/track/SimParams.hh"
@@ -32,11 +32,10 @@ namespace celeritas
 namespace test
 {
 //---------------------------------------------------------------------------//
-auto ImportedDataTestBase::build_physics_options() const -> PhysicsOptions
+auto ImportedDataTestBase::build_physics_options() const
+    -> inp::EmPhysicsOptions
 {
-    PhysicsOptions options;
-    options.secondary_stack_factor = 3.0;
-    return options;
+    return this->imported_data().em_options;
 }
 
 //---------------------------------------------------------------------------//
