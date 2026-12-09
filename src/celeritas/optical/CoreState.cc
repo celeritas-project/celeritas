@@ -54,9 +54,8 @@ CoreState<M>::CoreState(
 
     if constexpr (M == MemSpace::device)
     {
-        device_ref_vec_ = DeviceVector<Ref>(1);
-        device_ref_vec_.copy_to_device({&this->ref(), 1});
-        ptr_ = make_observer(device_ref_vec_);
+        device_ref_value_ = DeviceValue<Ref>{this->ref()};
+        ptr_ = make_observer(device_ref_value_);
     }
     else if constexpr (M == MemSpace::host)
     {

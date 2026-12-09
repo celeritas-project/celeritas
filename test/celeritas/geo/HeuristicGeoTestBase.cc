@@ -11,7 +11,7 @@
 
 #include "corecel/Types.hh"
 #include "corecel/cont/Range.hh"
-#include "corecel/data/DeviceVector.hh"
+#include "corecel/data/DeviceValue.hh"
 #include "corecel/data/Ref.hh"
 #include "corecel/data/StateDataStore.hh"
 #include "corecel/io/Join.hh"
@@ -108,19 +108,17 @@ auto HeuristicGeoTestBase::run_impl(size_type num_states, size_type num_steps)
     }
     else
     {
-        // Create device vectors to hold params and state refs
-        DeviceVector<DeviceCRef<HeuristicGeoParamsData>> params_vec(1);
-        DeviceVector<DeviceRef<HeuristicGeoStateData>> state_vec(1);
-
-        params_vec.copy_to_device({&params, 1});
+        // Copy params and state refs to device
+        DeviceValue<DeviceCRef<HeuristicGeoParamsData>> params_val{params};
+        DeviceValue<DeviceRef<HeuristicGeoStateData>> state_val{state.ref()};
 
         auto state_ref = state.ref();
         for ([[maybe_unused]] auto step : range(num_steps))
         {
             state_ref.step = step;
-            state_vec.copy_to_device({&state_ref, 1});
-            heuristic_test_execute(make_observer(params_vec),
-                                   make_observer(state_vec),
+            state_val.assign(state_ref);
+            heuristic_test_execute(make_observer(params_val),
+                                   make_observer(state_val),
                                    num_states);
         }
     }

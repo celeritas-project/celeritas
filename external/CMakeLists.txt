@@ -132,9 +132,9 @@ endif()
 
 if(CELERITAS_BUILTIN_G4VG)
   celer_fetch_external(
-    G4VG 1.0.7
+    G4VG 1.1.0
     "https://github.com/celeritas-project/g4vg/releases/download/v@VERSION@/g4vg-@VERSION@.tar.gz"
-    fb70f509cc85b0d5311b70246e141ffdd47abf9b175cf95aa0fd1b75edae616e
+    681e127398f4ea4bb90d6b0830df130e775eb45da7001490e2fa1057c95ffb42
   )
   set(G4VG_DEBUG ${CELERITAS_DEBUG})
   # Don't build G4VG's own tests, which would also look for GTest

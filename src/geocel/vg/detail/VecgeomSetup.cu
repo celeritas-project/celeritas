@@ -6,10 +6,11 @@
 //---------------------------------------------------------------------------//
 #include "VecgeomSetup.hh"
 
-#include <VecGeom/base/Version.h>
 #include <VecGeom/management/BVHManager.h>
 
-#if VECGEOM_VERSION >= 0x020000
+#include "corecel/Config.hh"
+
+#if CELERITAS_VECGEOM_VERSION >= 0x020000
 #    include <VecGeom/management/DeviceGlobals.h>
 #endif
 
@@ -19,7 +20,7 @@
 
 #include "corecel/Assert.hh"
 #include "corecel/Macros.hh"
-#include "corecel/data/DeviceVector.hh"
+#include "corecel/data/DeviceValue.hh"
 #include "corecel/sys/KernelLauncher.device.hh"
 #include "corecel/sys/ThreadId.hh"
 
@@ -41,7 +42,7 @@ struct BvhGetter
     __device__ void operator()(ThreadId tid)
     {
         CELER_EXPECT(tid == ThreadId{0});
-        *dest = vecgeom::cuda::BVHManager::GetBVH(0);
+        *dest = vgdevice::BVHManager::GetBVH(0);
     }
 };
 
@@ -65,7 +66,7 @@ struct NavIndexGetter
 //! Copy the logical volume pointer table
 struct LogicalVolumesGetter
 {
-    using pointer_type = vecgeom::cuda::LogicalVolume const*;
+    using pointer_type = VgLogicalVolume<MemSpace::device> const*;
     static constexpr char const label[] = "logical-volumes";
 
     pointer_type* dest{nullptr};
@@ -73,7 +74,7 @@ struct LogicalVolumesGetter
     __device__ void operator()(ThreadId tid)
     {
         CELER_EXPECT(tid == ThreadId{0});
-#if VECGEOM_VERSION >= 0x020000
+#if CELERITAS_VECGEOM_VERSION >= 0x020000
         *dest = vecgeom::globaldevicegeomdata::gDeviceLogicalVolumes;
 #else
         *dest = nullptr;
@@ -85,7 +86,7 @@ struct LogicalVolumesGetter
 //! Copy the placed volume pointer table
 struct PlacedVolumesGetter
 {
-    using pointer_type = vecgeom::cuda::VPlacedVolume const*;
+    using pointer_type = VgPlacedVolume<MemSpace::device> const*;
     static constexpr char const label[] = "placed-volumes";
 
     pointer_type* dest{nullptr};
@@ -93,7 +94,7 @@ struct PlacedVolumesGetter
     __device__ void operator()(ThreadId tid)
     {
         CELER_EXPECT(tid == ThreadId{0});
-#if VECGEOM_VERSION >= 0x020000
+#if CELERITAS_VECGEOM_VERSION >= 0x020000
         *dest = vecgeom::globaldevicegeomdata::gCompactPlacedVolBuffer;
 #else
         *dest = nullptr;
@@ -109,7 +110,7 @@ auto get_device_pointer()
     using pointer_type = typename GetterT::pointer_type;
 
     // Copy address from inside kernel to GPU global memory
-    DeviceVector<pointer_type> temp_global{1, StreamId{}};
+    DeviceValue<pointer_type> temp_global{StreamId{}};
     GetterT execute_thread{temp_global.data()};
     static KernelLauncher<decltype(execute_thread)> const launch_kernel(
         "vecgeom-get-" + std::string{GetterT::label});
@@ -117,9 +118,7 @@ auto get_device_pointer()
     CELER_DEVICE_API_CALL(DeviceSynchronize());
 
     // Copy address to host
-    pointer_type result;
-    temp_global.copy_to_host({&result, 1});
-    return result;
+    return temp_global.copy_to_host();
 }
 
 template<class T>
@@ -146,12 +145,12 @@ CudaPointers<CudaBVH_t const> bvh_pointers_device()
     // Copy from symbol using runtime API
     CELER_DEVICE_API_CALL(
         MemcpyFromSymbol(static_cast<void*>(&result.symbol),
-#if VECGEOM_VERSION >= 0x020000
-                         vecgeom::cuda::dBVH<vgbvh_real_type>,
-                         sizeof(vecgeom::cuda::dBVH<vgbvh_real_type>),
+#if CELERITAS_VECGEOM_VERSION >= 0x020000
+                         vgdevice::dBVH<vgbvh_real_type>,
+                         sizeof(vgdevice::dBVH<vgbvh_real_type>),
 #else
-                         vecgeom::cuda::dBVH,
-                         sizeof(vecgeom::cuda::dBVH),
+                         vgdevice::dBVH,
+                         sizeof(vgdevice::dBVH),
 #endif
                          0,
                          CELER_DEVICE_API_SYMBOL(MemcpyDeviceToHost)));
@@ -185,7 +184,7 @@ CudaPointers<VgNavIndex const> navindex_pointers_device()
 
 void check_other_device_pointers()
 {
-    if constexpr (VECGEOM_VERSION >= 0x020000)
+    if constexpr (CELERITAS_VECGEOM_VERSION >= 0x020000)
     {
         CELER_VALIDATE(get_device_pointer<LogicalVolumesGetter>() != nullptr,
                        << "failed to copy VG logical volumes to GPU");
