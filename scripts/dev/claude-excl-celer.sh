@@ -5,19 +5,17 @@
 #-----------------------------------------------------------------------------#
 # Launch Claude Code from the apptainer image on ExCL.
 #
-# Usage: claude-excl-celer.sh [--nv | --no-nv] [CLAUDE_ARGS...]
+# Usage: claude-excl-celer.sh [CLAUDE_ARGS...]
 #
-# Arguments are forwarded to the containerized 'claude' executable. A leading
-# --nv exposes the GPU (off by default; see claude-excl-apptainer.sh).
+# Before first use:
+# - run claude-excl-setup.sh to install Claude Code into ~/claude/home
+# - clone celeritas into ~/claude/celeritas or set CELER_SOURCE_DIR
 #
-# First time: run claude-excl-setup.sh to install Claude Code into
-# ~/claude/home. To run something else in the image (a shell, or a manual
-# `npm update -g`), use claude-excl-apptainer.sh --shell / --exec. That script
-# also documents the container directories and how they map onto ExCL:
-#   /work/src     | ~/claude/celeritas (or $CELER_SOURCE_DIR)
-#   /work/build   | /scratch/$USER/claude/build
-#   /work/install | ~/claude/install
-#   /work/run     | ~/claude/run
+# Arguments are forwarded to the containerized 'claude' executable via
+# claude-excl-apptainer.sh .
+#
+# Additional mappings when running this script:
+#   /work/src  $CELER_SOURCE_DIR (default: ~/claude/celeritas)
 #
 # Recommended use: define in your .bashrc:
 # ```
@@ -27,25 +25,28 @@
 #  }
 #  alias claude-celer=_claude_celer
 # ```
-# (A shell function named claude-celer is not POSIX, hence the alias.)
+# (A shell function named claude-celer is not POSIX compliant, hence the alias.)
 #-----------------------------------------------------------------------------#
 
 set -e
 
 # Find the sibling script, even through a symlink
-self=$0
-if command -v readlink >/dev/null 2>&1; then
-  self=$(readlink -f "$0" 2>/dev/null || echo "$0")
+SCRIPT_DIR=$(dirname "$0")
+
+# Warn if github token is missing
+if [ "$MODE" = run ] && [ -z "$APPTAINERENV_GH_TOKEN" ]; then
+  echo "No APPTAINERENV_GH_TOKEN is set: claude cannot interact with github" >&2
 fi
-here=$(dirname "$self")
 
-case $1 in
-  --nv | --no-nv)
-    nv=$1
-    shift
-    ;;
-  *) nv= ;;
-esac
+# Bind celeritas
+CLAUDE_SRC=${CELER_SOURCE_DIR:-$HOME/claude/celeritas}
+if ! [ -d "$CLAUDE_SRC" ]; then
+  echo "No celeritas checkout at $CLAUDE_SRC: skipping bind to /work/src"
+else
+  export APPTAINER_BIND="${APPTAINER_BIND:+$APPTAINER_BIND,}$CLAUDE_SRC:/work/src"
+fi
 
-# shellcheck disable=SC2086  # $nv is a single option or empty
-exec "$here/claude-excl-apptainer.sh" $nv --run "$@"
+# Set hostname for script usage
+export APPTAINERENV_CELER_HOSTNAME=claude-excl
+
+exec "$SCRIPT_DIR/claude-excl-apptainer.sh" run claude "$@"
