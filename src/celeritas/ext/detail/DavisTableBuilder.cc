@@ -21,7 +21,7 @@ namespace
 {
 //---------------------------------------------------------------------------//
 //! Transmitted directions must point into the far medium by more than this
-constexpr double max_trans_cos = -1e-6;
+constexpr float max_trans_cos = -1e-6f;
 
 //---------------------------------------------------------------------------//
 //! Data block that repeats its predecessor (see DavisTableBuilder)
