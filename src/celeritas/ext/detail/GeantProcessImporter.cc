@@ -417,30 +417,6 @@ inp::UniformGrid import_physics_log_vector(G4PhysicsVector const& pv,
 
 //---------------------------------------------------------------------------//
 /*!
- * Import a generic physics vector with the given x, y units.
- */
-inp::Grid import_physics_vector(G4PhysicsVector const& pv,
-                                Array<ImportUnits, 2> units)
-{
-    // Convert units
-    double const x_scaling = native_value_from_clhep(units[0]);
-    double const y_scaling = native_value_from_clhep(units[1]);
-
-    inp::Grid grid;
-    grid.x.resize(pv.GetVectorLength());
-    grid.y.resize(grid.x.size());
-
-    for (auto i : range(pv.GetVectorLength()))
-    {
-        grid.x[i] = pv.Energy(i) * x_scaling;
-        grid.y[i] = pv[i] * y_scaling;
-    }
-    CELER_ENSURE(grid);
-    return grid;
-}
-
-//---------------------------------------------------------------------------//
-/*!
  * Import a 2D physics vector.
  *
  * \note In Geant4 the values are stored as a vector of vectors indexed as
