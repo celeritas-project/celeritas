@@ -56,22 +56,18 @@ class DecayProcessTest : public MockTestBase
         using namespace constants;
         using namespace units;
         constexpr auto zero = zero_quantity();
-        real_type const muon_decay_constant
-            = 1 / (muon_lifetime_s * units::second);
+        inp::InvTime const muon_decay_constant{1 / muon_lifetime_s};
 
         ParticleParams::Input inp;
-        inp.push_back(
-            {"gamma", pdg::gamma(), zero, zero, stable_decay_constant});
+        inp.push_back({"gamma", pdg::gamma(), zero, zero});
         inp.push_back({"electron",
                        pdg::electron(),
                        MevMass{0.5109989461},
-                       ElementaryCharge{-1},
-                       stable_decay_constant});
+                       ElementaryCharge{-1}});
         inp.push_back({"positron",
                        pdg::positron(),
                        MevMass{0.5109989461},
-                       ElementaryCharge{1},
-                       stable_decay_constant});
+                       ElementaryCharge{1}});
         inp.push_back({"mu-",
                        pdg::mu_minus(),
                        MevMass{105.6583755},

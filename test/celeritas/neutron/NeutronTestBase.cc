@@ -30,9 +30,9 @@ NeutronTestBase::NeutronTestBase()
     constexpr MevMass proton_mass{938.272013};
 
     // Setup default particle params
-    ParticleParams::Input par_inp = {
-        {"neutron", pdg::neutron(), neutron_mass, zero, stable_decay_constant},
-        {"proton", pdg::proton(), proton_mass, zero, stable_decay_constant}};
+    ParticleParams::Input par_inp
+        = {{"neutron", pdg::neutron(), neutron_mass, zero},
+           {"proton", pdg::proton(), proton_mass, zero}};
     this->set_particle_params(std::move(par_inp));
 
     // Setup default material params

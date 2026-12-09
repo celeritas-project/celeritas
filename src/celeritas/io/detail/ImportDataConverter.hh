@@ -21,12 +21,6 @@ struct ImportPhysicsTable;
 struct ImportProcess;
 struct ImportGeoMaterial;
 
-namespace inp
-{
-struct EmPhysicsOptions;
-struct Particle;
-}  // namespace inp
-
 namespace detail
 {
 //---------------------------------------------------------------------------//
@@ -43,14 +37,12 @@ class ImportDataConverter
     //! Convert imported data to the native unit type
     void operator()(ImportData* data);
     void operator()(ImportElement* data);
-    void operator()(inp::EmPhysicsOptions* data);
     void operator()(ImportGeoMaterial* data);
     void operator()(ImportPhysMaterial* data);
     void operator()(ImportOpticalMaterial* data);
     void operator()(ImportModel* data);
     void operator()(ImportModelMaterial* data);
     void operator()(ImportMscModel* data);
-    void operator()(inp::Particle* data);
     void operator()(ImportPhysicsTable* data);
     void operator()(ImportProcess* data);
     //!@}
@@ -59,7 +51,6 @@ class ImportDataConverter
     UnitSystem usys_;
     double len_;
     double numdens_;
-    double time_;
     double xs_;
 };
 

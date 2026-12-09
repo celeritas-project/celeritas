@@ -301,8 +301,8 @@ std::vector<inp::Particle> import_particles(
             result.pdg = pdg;
             result.mass = particle_view.mass();
             result.charge = particle_view.charge();
-            result.decay_constant
-                = native_value_from(particle_view.decay_constant());
+            result.decay_constant = native_value_to<inp::InvTime>(
+                native_value_from(particle_view.decay_constant()));
             return result;
         }());
     }
@@ -857,8 +857,8 @@ inp::LoopingOptions import_looping(
         // Get the threshold values for killing looping tracks
         inp::LoopingThreshold threshold;
         threshold.max_trials = trans.GetThresholdTrials();
-        threshold.threshold_energy = inp::LoopingThreshold::Energy{
-            trans.GetThresholdImportantEnergy() * mev_scale};
+        threshold.threshold_energy
+            = inp::Energy{trans.GetThresholdImportantEnergy() * mev_scale};
         CELER_ASSERT(threshold);
         result.thresholds.insert({pdg, threshold});
     }
@@ -883,14 +883,13 @@ inp::EmPhysicsOptions import_em_options()
     inp::EmPhysicsOptions result;
 
     result.eloss = [&g4] {
-        using Energy = inp::EnergyLossOptions::Energy;
-
         inp::EnergyLossOptions eloss;
         eloss.fluctuations = g4.LossFluctuation();
         eloss.linear_loss_limit = g4.LinearLossLimit();
         eloss.light.tracking_cut
-            = Energy{g4.LowestElectronEnergy() * mev_scale};
-        eloss.heavy.tracking_cut = Energy{g4.LowestMuHadEnergy() * mev_scale};
+            = inp::Energy{g4.LowestElectronEnergy() * mev_scale};
+        eloss.heavy.tracking_cut
+            = inp::Energy{g4.LowestMuHadEnergy() * mev_scale};
         return eloss;
     }();
 
@@ -914,8 +913,7 @@ inp::EmPhysicsOptions import_em_options()
         }();
 #if G4VERSION_NUMBER >= 1060
         msc.safety_factor = g4.MscSafetyFactor();
-        msc.lambda_limit = g4.MscLambdaLimit()
-                           * native_value_from_clhep(ImportUnits::len);
+        msc.lambda_limit = inp::Length{g4.MscLambdaLimit() / CLHEP::cm};
 #endif
         return msc;
     }();

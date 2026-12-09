@@ -66,27 +66,15 @@ void EventIOTestBase::SetUp()
 
     // Create shared standard model particle data
     particles_ = std::make_shared<ParticleParams>(ParticleParams::Input{
-        {"proton",
-         pdg::proton(),
-         MevMass{938.27208816},
-         ElementaryCharge{1},
-         stable_decay_constant},
-        {"d_quark",
-         PDGNumber(1),
-         MevMass{4.7},
-         ElementaryCharge{-1.0 / 3},
-         stable_decay_constant},
-        {"anti_u_quark",
-         PDGNumber(-2),
-         MevMass{2.2},
-         ElementaryCharge{-2.0 / 3},
-         stable_decay_constant},
+        {"proton", pdg::proton(), MevMass{938.27208816}, ElementaryCharge{1}},
+        {"d_quark", PDGNumber(1), MevMass{4.7}, ElementaryCharge{-1.0 / 3}},
+        {"anti_u_quark", PDGNumber(-2), MevMass{2.2}, ElementaryCharge{-2.0 / 3}},
         {"w_minus",
          PDGNumber(-24),
          MevMass{8.0379e4},
          zero,
-         1.0 / (3.157e-25 * second)},
-        {"gamma", pdg::gamma(), zero, zero, stable_decay_constant},
+         inp::InvTime{1 / 3.157e-25}},
+        {"gamma", pdg::gamma(), zero, zero},
     });
 }
 

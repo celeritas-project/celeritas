@@ -80,8 +80,8 @@ void build_particle_scalars(inp::EnergyLossParticleOptions const& eloss,
                             inp::MscParticleOptions const& msc,
                             ParticleScalars* scalars)
 {
-    CELER_VALIDATE(eloss.min_range > 0,
-                   << "invalid min_range=" << eloss.min_range
+    CELER_VALIDATE(eloss.min_range > zero_quantity(),
+                   << "invalid min_range=" << eloss.min_range.value()
                    << " (should be positive)");
     CELER_VALIDATE(eloss.max_step_over_range > 0,
                    << "invalid max_step_over_range="
@@ -98,7 +98,7 @@ void build_particle_scalars(inp::EnergyLossParticleOptions const& eloss,
         << "': use '" << MscStepLimitAlgorithm::minimal << "', "
         << MscStepLimitAlgorithm::safety << "', or "
         << MscStepLimitAlgorithm::safety_plus << "'");
-    scalars->min_range = eloss.min_range;
+    scalars->min_range = native_value_from(eloss.min_range);
     scalars->max_step_over_range = eloss.max_step_over_range;
     scalars->lowest_energy = eloss.tracking_cut;
     scalars->displaced = msc.lateral_displacement;
@@ -303,8 +303,8 @@ void PhysicsParams::build_options(Input const& input, HostValue* data) const
     CELER_VALIDATE(input.secondary_stack_factor > 0,
                    << "invalid secondary_stack_factor="
                    << input.secondary_stack_factor << " (should be positive)");
-    CELER_VALIDATE(opts.msc.lambda_limit > 0,
-                   << "invalid lambda_limit=" << opts.msc.lambda_limit
+    CELER_VALIDATE(opts.msc.lambda_limit > zero_quantity(),
+                   << "invalid lambda_limit=" << opts.msc.lambda_limit.value()
                    << " (should be positive)");
     CELER_VALIDATE(opts.msc.safety_factor >= 0.1,
                    << "invalid safety_factor=" << opts.msc.safety_factor
@@ -312,7 +312,7 @@ void PhysicsParams::build_options(Input const& input, HostValue* data) const
     data->scalars.min_eprime_over_e = opts.min_eprime_over_e;
     data->scalars.linear_loss_limit = opts.eloss.linear_loss_limit;
     data->scalars.secondary_stack_factor = input.secondary_stack_factor;
-    data->scalars.lambda_limit = opts.msc.lambda_limit;
+    data->scalars.lambda_limit = native_value_from(opts.msc.lambda_limit);
     data->scalars.safety_factor = opts.msc.safety_factor;
 
     // Construct particle-dependent options

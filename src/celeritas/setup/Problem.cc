@@ -150,7 +150,7 @@ auto build_physics(inp::Problem const& p,
 
     // Set physics options
     input.options = imported.em_options;
-    input.fixed_step_limiter = p.tracking.force_step_limit;
+    input.fixed_step_limiter = native_value_from(p.tracking.force_step_limit);
     input.secondary_stack_factor
         = static_cast<real_type>(params.sizes.secondaries)
           / static_cast<real_type>(params.sizes.tracks);

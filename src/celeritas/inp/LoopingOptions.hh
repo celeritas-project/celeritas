@@ -8,9 +8,9 @@
 
 #include <map>
 
-#include "corecel/math/Quantity.hh"
-#include "celeritas/UnitTypes.hh"
 #include "celeritas/phys/PDGNumber.hh"
+
+#include "Quantities.hh"
 
 namespace celeritas
 {
@@ -28,11 +28,9 @@ namespace inp
  */
 struct LoopingThreshold
 {
-    using Energy = Quantity<units::Mev, double>;
-
     //! Max looping steps above the threshold energy before the track is killed
     int max_trials{10};
-    //! Energy below which looping tracks are killed quickly [MeV]
+    //! Energy below which looping tracks are killed quickly
     Energy threshold_energy{250};
 
     //! Whether the parameters are valid

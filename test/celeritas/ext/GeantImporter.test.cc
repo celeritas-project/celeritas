@@ -1104,7 +1104,7 @@ TEST_F(FourSteelSlabsEmStandard, em_parameters)
     EXPECT_EQ(MscStepLimitAlgorithm::safety, em.msc.light.step_limit_algorithm);
     EXPECT_DOUBLE_EQ(0.04, em.msc.light.range_factor);
     EXPECT_DOUBLE_EQ(0.6, em.msc.safety_factor);
-    EXPECT_REAL_EQ(0.1, to_cm(em.msc.lambda_limit));
+    EXPECT_DOUBLE_EQ(0.1, em.msc.lambda_limit.value());
     EXPECT_DOUBLE_EQ(static_cast<double>(constants::pi),
                      em.coulomb_scattering.polar_angle_limit);
     EXPECT_EQ(false, em.apply_cuts);

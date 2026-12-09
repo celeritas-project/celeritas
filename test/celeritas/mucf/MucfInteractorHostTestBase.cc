@@ -20,13 +20,11 @@ namespace test
  */
 MucfInteractorHostBase::MucfInteractorHostBase()
 {
-    using constants::stable_decay_constant;
     using AtomicMassNumber = AtomicNumber;
     using units::AmuMass;
     using units::ElementaryCharge;
     using units::MevMass;
     using units::Second;
-    using InvSecond = RealQuantity<UnitInverse<Second>>;
 
     constexpr units::MevMass amu_mev{931.5};  // Convert from AMU to MeV
     auto const scalars = inp::MucfScalars::from_default();
@@ -47,8 +45,8 @@ MucfInteractorHostBase::MucfInteractorHostBase()
     // Muon: PDG, 110, 030001, 2024
     // Tritium: NUBASE 2020, Chinese Physics C 45 030001
     // (https://iopscience.iop.org/article/10.1088/1674-1137/abddae)
-    constexpr InvSecond muon_decay_constant{1 / 2.1969811e-6};
-    constexpr InvSecond tritium_decay_constant{1 / 3.8879e+8};
+    constexpr inp::InvTime muon_decay_constant{1 / 2.1969811e-6};
+    constexpr inp::InvTime tritium_decay_constant{1 / 3.8879e+8};
 
     // ParticlesParams used by the muCF process
     ParticleParams::Input par_inp = {
@@ -57,67 +55,48 @@ MucfInteractorHostBase::MucfInteractorHostBase()
          pdg::mu_minus(),
          muon_mass,
          ElementaryCharge{-1},
-         native_value_from(muon_decay_constant)},
+         muon_decay_constant},
         {"mu_plus",
          pdg::mu_plus(),
          muon_mass,
          ElementaryCharge{1},
-         native_value_from(muon_decay_constant)},
+         muon_decay_constant},
 
         // Ions
-        {"proton",
-         pdg::proton(),
-         protium_mass,
-         ElementaryCharge{1},
-         stable_decay_constant},
+        {"proton", pdg::proton(), protium_mass, ElementaryCharge{1}},
         {"tritium",
          pdg::triton(),
          tritium_mass,
          ElementaryCharge{1},
-         native_value_from(tritium_decay_constant)},
-        {"neutron",
-         pdg::neutron(),
-         neutron_mass,
-         zero_quantity(),
-         stable_decay_constant},
-        {"alpha",
-         pdg::alpha(),
-         alpha_mass,
-         ElementaryCharge{2},
-         stable_decay_constant},
-        {"he3", pdg::he3(), he3_mass, ElementaryCharge{2}, stable_decay_constant},
-        {"deuterium",
-         pdg::deuteron(),
-         deuterium_mass,
-         ElementaryCharge{1},
-         stable_decay_constant},
+         tritium_decay_constant},
+        {"neutron", pdg::neutron(), neutron_mass, zero_quantity()},
+        {"alpha", pdg::alpha(), alpha_mass, ElementaryCharge{2}},
+        {"he3", pdg::he3(), he3_mass, ElementaryCharge{2}},
+        {"deuterium", pdg::deuteron(), deuterium_mass, ElementaryCharge{1}},
 
         // Muonic atoms
         {"muonic_hydrogen",
          pdg::muonic_hydrogen(),
          protium_mass + muon_mass,
-         ElementaryCharge{1},
-         stable_decay_constant},
+         ElementaryCharge{1}},
         {"muonic_deuteron",
          pdg::muonic_deuteron(),
          deuterium_mass + muon_mass,
-         ElementaryCharge{1},
-         stable_decay_constant},
+         ElementaryCharge{1}},
         {"muonic_triton",
          pdg::muonic_triton(),
          tritium_mass + muon_mass,
-         ElementaryCharge{1},
-         stable_decay_constant},
+         ElementaryCharge{1}},
         {"muonic_alpha",
          pdg::muonic_alpha(),
          alpha_mass + muon_mass,
          ElementaryCharge{2},
-         native_value_from(muon_decay_constant)},
+         muon_decay_constant},
         {"muonic_he3",
          pdg::muonic_he3(),
          he3_mass + muon_mass,
          ElementaryCharge{2},
-         native_value_from(muon_decay_constant)},
+         muon_decay_constant},
     };
     this->set_particle_params(std::move(par_inp));
 
