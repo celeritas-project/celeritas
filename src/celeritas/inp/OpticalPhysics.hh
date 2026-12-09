@@ -513,13 +513,13 @@ struct DielectricInteraction
  *
  * Directions are \c Direction values (azimuth as a turn, cosine of the polar
  * angle), the quantities \c from_spherical takes (its azimuth in radians):
- * azimuth is measured from the forward in-plane direction, and the polar angle from the surface normal
- * pointing into the incident medium. Reflected directions have a positive
- * cosine and transmitted directions a negative one. A bin without directions
- * leaves the photon on its line (reversed on reflection, unchanged on
- * transmission), which is how Geant4 treats incidence below one degree.
- * Values are single precision, as in the Geant4 data files: a table holds
- * millions of samples. Surfaces may share a table. Geant4 Davis
+ * azimuth is measured from the forward in-plane direction, and the polar angle
+ * from the surface normal pointing into the incident medium. Reflected
+ * directions have a positive cosine and transmitted directions a negative one.
+ * A bin without directions leaves the photon on its line (reversed on
+ * reflection, unchanged on transmission), which is how Geant4 treats incidence
+ * below one degree. Values are single precision, as in the Geant4 data files:
+ * a table holds millions of samples. Surfaces may share a table. Geant4 Davis
  * surfaces are imported into this form. The kernel and references are in
  * \rstref{Look-up-table model,optical_lookup_table_model} .
  */
