@@ -6,7 +6,6 @@
 //---------------------------------------------------------------------------//
 
 #include <algorithm>
-#include <cstdlib>
 #include <filesystem>
 #include <iostream>
 #include <map>
@@ -17,6 +16,7 @@
 #include "corecel/ScopedLogStorer.hh"
 #include "corecel/cont/Range.hh"
 #include "corecel/io/Logger.hh"
+#include "corecel/sys/Environment.hh"
 #include "geocel/SurfaceParams.hh"
 #include "celeritas/GeantTestBase.hh"
 #include "celeritas/ext/GeantImporter.hh"
@@ -390,6 +390,7 @@ TEST_F(InvalidSurfaceImporterTest, errors)
         {"complex_and_tra", "unsupported optical 'REALRINDEX'"},
         {"davis_wrong_model", "only for the Davis model"},
         {"davis_wrong_type", "expected dielectric_LUTDAVIS"},
+        {"davis_wrong_finish", "invalid surface finish"},
     };
 
     auto const& messages = scoped_log.messages();
@@ -427,8 +428,8 @@ class DavisSurfaceImporterTest : public SurfaceImporterTest
     void SetUp() override
     {
         SurfaceImporterTest::SetUp();
-        char const* dir = std::getenv("G4REALSURFACEDATA");
-        if (!dir
+        std::string const dir = celeritas::getenv("G4REALSURFACEDATA");
+        if (dir.empty()
             || !std::filesystem::exists(
                 std::filesystem::path(dir) / "Polished_LUT.z"))
         {

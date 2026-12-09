@@ -13,7 +13,6 @@
 #include <variant>
 #include <vector>
 
-#include "corecel/cont/Array.hh"
 #include "corecel/cont/EnumArray.hh"
 #include "corecel/cont/Range.hh"
 #include "corecel/inp/Distributions.hh"
@@ -513,8 +512,8 @@ struct DielectricInteraction
  * change and the tables do not depend on it.
  *
  * Directions are \c Direction values (azimuth as a turn, cosine of the polar
- * angle), the two arguments of \c from_spherical : azimuth is measured from
- * the forward in-plane direction, and the polar angle from the surface normal
+ * angle), the quantities \c from_spherical takes (its azimuth in radians):
+ * azimuth is measured from the forward in-plane direction, and the polar angle from the surface normal
  * pointing into the incident medium. Reflected directions have a positive
  * cosine and transmitted directions a negative one. A bin without directions
  * leaves the photon on its line (reversed on reflection, unchanged on

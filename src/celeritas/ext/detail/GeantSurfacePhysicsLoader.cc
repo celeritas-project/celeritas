@@ -181,7 +181,7 @@ bool is_probability(inp::Grid const& grid)
  */
 inp::SurfaceLookupTable load_davis_table(G4OpticalSurface const& surf)
 {
-    // Geant4's table sizes come from the data files
+    // Geant4's accessors give the table sizes
     auto* g4surf = const_cast<G4OpticalSurface*>(&surf);
     size_type const num_refl = g4surf->GetRefMax();
     size_type const pairs_per_block = g4surf->GetLUTbins();
