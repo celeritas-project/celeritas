@@ -159,7 +159,7 @@ inp::SurfaceLookupTable DavisTableBuilder::operator()(
         result.reflectivity.push_back(refl[i]);
         if (i == 0)
         {
-            // Geant4 does not read the table at normal incidence
+            // Geant4 does not read the table below one degree
             continue;
         }
         result.reflection[i] = reflection_block(get_block(i - 1), i - 1);

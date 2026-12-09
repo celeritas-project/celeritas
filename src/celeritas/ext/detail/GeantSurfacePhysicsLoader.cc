@@ -186,7 +186,7 @@ inp::SurfaceLookupTable load_davis_table(G4OpticalSurface const& surf)
     size_type const num_refl = g4surf->GetRefMax();
     size_type const pairs_per_block = g4surf->GetLUTbins();
     // Geant4's table length is one more than the data: use the largest whole
-    // number of blocks (two sections of two blocks' worth of floats)
+    // number of blocks per section (two sections, two floats per pair)
     size_type const group = 4 * pairs_per_block;
     size_type const num_lut = g4surf->GetInmax() / group * group;
 
@@ -491,8 +491,15 @@ void GeantSurfacePhysicsLoader::insert_davis(
                    << "): the Davis model takes reflectivity and "
                       "transmission from its look-up table");
 
-    // Build the table for this finish if needed
+    // Geant4 reads a table only for the Davis finishes
     auto const finish = surf.GetFinish();
+    CELER_VALIDATE(finish >= G4OSF::Rough_LUT && finish <= G4OSF::Detector_LUT,
+                   << "invalid surface finish " << to_cstring(finish)
+                   << " for Davis model on '" << surf.GetName()
+                   << "' (surface id=" << helper.surface_id().unchecked_get()
+                   << ")");
+
+    // Build the table for this finish if needed
     auto iter = davis_tables_.find(finish);
     if (iter == davis_tables_.end())
     {
