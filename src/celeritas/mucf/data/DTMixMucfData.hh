@@ -127,7 +127,7 @@ struct DTMixMucfData
     //! Isotopic fractions per material: [mat_comp_id][isotope]
     MaterialItems<MaterialFractionsArray> isotopic_fractions;
     //! Cycle times per material: [mat_comp_id][muonic_molecule][spin_index]
-    MaterialItems<CycleTimesArray> cycle_times;  //!< In [s]
+    MaterialItems<CycleTimesArray> cycle_times;  //!< In [time]
     //! \todo Add mean atom spin flip times
     //! \todo Add mean atom transfer times
     //!@}
