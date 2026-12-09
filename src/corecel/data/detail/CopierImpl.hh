@@ -45,6 +45,13 @@ void copy_bytes_async(MemSpace dstmem,
                       std::size_t count,
                       StreamId stream);
 
+// Set bytes to zero in a memory space
+void zero_bytes_sync(MemSpace dstmem, void* dst, std::size_t count);
+
+// Asynchronously set bytes to zero on a stream ID
+void zero_bytes_async(
+    MemSpace dstmem, void* dst, std::size_t count, StreamId stream);
+
 //---------------------------------------------------------------------------//
 }  // namespace detail
 }  // namespace celeritas

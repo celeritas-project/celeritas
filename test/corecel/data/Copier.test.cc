@@ -152,6 +152,47 @@ TEST(LoadSyncTest, host)
     EXPECT_EQ(1234, load_sync(ObserverPtr<int, MemSpace::host>{&value}, {}));
 }
 
+struct TwoInts
+{
+    int first;
+    int second;
+};
+
+TEST(SetZeroTest, host)
+{
+    TwoInts value{1, 2};
+    set_zero(make_observer(make_observer(&value), &TwoInts::second));
+    EXPECT_EQ(1, value.first);
+    EXPECT_EQ(0, value.second);
+
+    // The stream is not used for host memory
+    set_zero(make_observer(&value), StreamId{0});
+    EXPECT_EQ(0, value.first);
+}
+
+TEST(SetZeroTest, TEST_IF_CELER_DEVICE(device))
+{
+    device().create_streams(1);
+    StreamId stream{0};
+    DeviceVector<TwoInts> device_vec(1);
+    {
+        TwoInts src{1, 2};
+        device_vec.copy_to_device({&src, 1});
+    }
+    ObserverPtr<TwoInts, MemSpace::device> ptr{device_vec.data()};
+
+    // Clear one member asynchronously
+    set_zero(make_observer(ptr, &TwoInts::second), stream);
+    TwoInts result = load_sync(ptr, stream);
+    EXPECT_EQ(1, result.first);
+    EXPECT_EQ(0, result.second);
+
+    // Clear everything synchronously
+    set_zero(ptr);
+    result = load_sync(ptr);
+    EXPECT_EQ(0, result.first);
+}
+
 //---------------------------------------------------------------------------//
 }  // namespace test
 }  // namespace celeritas

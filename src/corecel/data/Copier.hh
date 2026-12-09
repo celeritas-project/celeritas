@@ -180,6 +180,33 @@ inline void copy_bytes(ObserverPtr<void, D> dst,
 }
 
 /*!
+ * Set a value in the given memory space to all zero bytes.
+ *
+ * This clears padding bytes too. With a stream, clearing device memory is
+ * asynchronous; host memory is always cleared immediately. Use
+ * \c make_observer with a pointer to member to clear part of a struct:
+ * \code
+    set_zero(make_observer(counters_ptr, &Counters::num_vacancies), stream);
+ * \endcode
+ */
+template<class T, MemSpace M>
+inline void set_zero(ObserverPtr<T, M> dst, StreamId stream = {})
+{
+    static_assert(is_trivially_copyable_v<T>, "Data is not trivially copyable");
+    static_assert(!std::is_const_v<T>, "Destination is const");
+    CELER_EXPECT(dst);
+    if (stream)
+    {
+        detail::zero_bytes_async(
+            M, static_cast<void*>(dst.get()), sizeof(T), stream);
+    }
+    else
+    {
+        detail::zero_bytes_sync(M, static_cast<void*>(dst.get()), sizeof(T));
+    }
+}
+
+/*!
  * Copy data from the given source and memory space.
  */
 template<class T, MemSpace M>
