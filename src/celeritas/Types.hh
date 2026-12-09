@@ -125,6 +125,8 @@ enum class MatterState
  *   alive .
  * - During along-step or post-step a track can be marked as \c errored or
  *   \c killed .
+ * - During post-step a track whose final state is sampled on the host (e.g.,
+ *   by a Geant4 gamma- or electro-nuclear process) is marked as \c onloaded .
  */
 enum class TrackStatus : std::uint_least8_t
 {
@@ -134,6 +136,7 @@ enum class TrackStatus : std::uint_least8_t
     begin_dying_,
     errored = begin_dying_,  //!< Track failed during this step
     killed,  //!< Killed physically inside the step
+    onloaded,  //!< Track is onloaded for callback processes
     size_
 };
 
