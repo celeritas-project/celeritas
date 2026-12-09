@@ -1679,42 +1679,39 @@ std::vector<inp::Particle> particles()
     };
 }
 
-ImportEmParameters em_params()
+inp::EmPhysicsOptions em_options()
 {
-    ImportEmParameters p;
-    p.energy_loss_fluct = true;
-    p.lpm = true;
-    p.integral_approach = true;
-    p.linear_loss_limit = 0.01;
-    p.lowest_electron_energy = 0.001;
-    p.lowest_muhad_energy = 0.001;
-    p.fluorescence = false;
-    p.auger = false;
-    p.msc_step_algorithm = MscStepLimitAlgorithm::safety;
-    p.msc_muhad_step_algorithm = MscStepLimitAlgorithm::minimal;
-    p.msc_displaced = 1;
-    p.msc_muhad_displaced = 0;
-    p.msc_range_factor = 0.04;
-    p.msc_muhad_range_factor = 0.2;
-    p.msc_safety_factor = 0.6;
-    p.msc_lambda_limit = 0.1;
-    p.msc_theta_limit = 3.141592653589793;
+    using Energy = inp::EnergyLossOptions::Energy;
+    inp::EmPhysicsOptions p;
+    p.eloss.fluctuations = true;
+    p.eloss.linear_loss_limit = 0.01;
+    p.eloss.tracking_cut.light = Energy{0.001};
+    p.eloss.tracking_cut.heavy = Energy{0.001};
+    p.msc.light = {MscStepLimitAlgorithm::safety, true, 0.04};
+    p.msc.heavy = {MscStepLimitAlgorithm::minimal, false, 0.2};
+    p.msc.safety_factor = 0.6;
+    p.msc.lambda_limit = 0.1;
+    p.coulomb_scattering.polar_angle_limit = 3.141592653589793;
+    p.coulomb_scattering.screening_factor = 1;
+    p.coulomb_scattering.angle_limit_factor = 1;
+    p.coulomb_scattering.nuclear_form_factor
+        = NuclearFormFactorType::exponential;
+    p.enable_lpm = true;
+    p.use_integral_xs = true;
     p.apply_cuts = false;
-    p.screening_factor = 1;
-    p.angle_limit_factor = 1;
-    p.form_factor = NuclearFormFactorType::exponential;
+    p.relaxation = RelaxationSelection::none;
     return p;
 }
 
-ImportTransParameters trans_params()
+inp::LoopingOptions looping()
 {
-    ImportTransParameters p;
-    p.looping[-13] = {10, 250};
-    p.looping[-11] = {10, 250};
-    p.looping[11] = {10, 250};
-    p.looping[13] = {10, 250};
-    p.looping[22] = {10, 250};
-    p.max_substeps = 1000;
+    using Energy = inp::LoopingThreshold::Energy;
+    inp::LoopingOptions p;
+    for (int pdg : {-13, -11, 11, 13, 22})
+    {
+        p.thresholds[PDGNumber{pdg}] = {10, Energy{250}};
+    }
+    p.max_field_substeps = 1000;
     return p;
 }
 // clang-format on
@@ -1761,8 +1758,8 @@ ImportData four_steel_slabs_import_data()
                       mu_minus_mu_ioni(),
                       mu_minus_mu_brems()};
     data.msc_models = {msc_0(), msc_1(), msc_2(), msc_3()};
-    data.em_params = em_params();
-    data.trans_params = trans_params();
+    data.em_options = em_options();
+    data.looping = looping();
     data.mu_production = mu_pair_production_model();
     data.units = "cgs";
     convert_to_native(&data);

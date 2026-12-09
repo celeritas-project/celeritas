@@ -826,12 +826,12 @@ G4Transportation const& find_transportation(G4ParticleDefinition const& p)
 
 //---------------------------------------------------------------------------//
 /*!
- * Store particle-dependent transportation parameters.
+ * Store particle-dependent parameters for killing looping tracks.
  */
-ImportTransParameters import_trans_parameters(
+inp::LoopingOptions import_looping(
     GeantImporter::DataSelection::Flags particle_flags)
 {
-    ImportTransParameters result;
+    inp::LoopingOptions result;
 
     G4ParticleTable::G4PTblDicIterator& particle_iterator
         = *(G4ParticleTable::GetParticleTable()->GetIterator());
@@ -851,16 +851,16 @@ ImportTransParameters import_trans_parameters(
         if (auto const* fp
             = const_cast<G4Transportation&>(trans).GetPropagatorInField())
         {
-            result.max_substeps = fp->GetMaxLoopCount();
+            result.max_field_substeps = fp->GetMaxLoopCount();
         }
 
         // Get the threshold values for killing looping tracks
-        ImportLoopingThreshold looping;
-        looping.threshold_trials = trans.GetThresholdTrials();
-        looping.important_energy = trans.GetThresholdImportantEnergy()
-                                   * mev_scale;
-        CELER_ASSERT(looping);
-        result.looping.insert({pdg.get(), looping});
+        inp::LoopingThreshold threshold;
+        threshold.max_trials = trans.GetThresholdTrials();
+        threshold.threshold_energy = inp::LoopingThreshold::Energy{
+            trans.GetThresholdImportantEnergy() * mev_scale};
+        CELER_ASSERT(threshold);
+        result.thresholds.insert({pdg, threshold});
     }
 
     CELER_ENSURE(result);
@@ -869,44 +869,81 @@ ImportTransParameters import_trans_parameters(
 
 //---------------------------------------------------------------------------//
 /*!
- * Return a \c ImportData::ImportEmParamsMap .
+ * Import EM physics options from \c G4EmParameters .
+ *
+ * \note Geant4 models take their defaults from \c G4EmParameters, but a
+ * physics list can override them per model (e.g., \c
+ * G4VMscModel::SetRangeFactor). Such overrides cannot be read back from the
+ * model, so the imported options may not match what Geant4 actually uses.
  */
-ImportEmParameters import_em_parameters()
+inp::EmPhysicsOptions import_em_options()
 {
-    ImportEmParameters import;
-
     auto const& g4 = *G4EmParameters::Instance();
-    double const len_scale = native_value_from_clhep(ImportUnits::len);
 
-    import.energy_loss_fluct = g4.LossFluctuation();
-    import.lpm = g4.LPM();
-    import.integral_approach = g4.Integral();
-    import.linear_loss_limit = g4.LinearLossLimit();
-    import.lowest_electron_energy = g4.LowestElectronEnergy() * mev_scale;
-    import.lowest_muhad_energy = g4.LowestMuHadEnergy() * mev_scale;
-    import.fluorescence = g4.Fluo();
-    import.auger = g4.Auger();
-    import.msc_step_algorithm = to_msc_step_algorithm(g4.MscStepLimitType());
-    import.msc_muhad_step_algorithm
-        = to_msc_step_algorithm(g4.MscMuHadStepLimitType());
-    import.msc_displaced = g4.LateralDisplacement();
-    import.msc_muhad_displaced = g4.MuHadLateralDisplacement();
-    import.msc_range_factor = g4.MscRangeFactor();
-    import.msc_muhad_range_factor = g4.MscMuHadRangeFactor();
+    inp::EmPhysicsOptions result;
+
+    result.eloss = [&g4] {
+        using Energy = inp::EnergyLossOptions::Energy;
+
+        inp::EnergyLossOptions eloss;
+        eloss.fluctuations = g4.LossFluctuation();
+        eloss.linear_loss_limit = g4.LinearLossLimit();
+        eloss.tracking_cut.light
+            = Energy{g4.LowestElectronEnergy() * mev_scale};
+        eloss.tracking_cut.heavy = Energy{g4.LowestMuHadEnergy() * mev_scale};
+        return eloss;
+    }();
+
+    result.msc = [&g4] {
+        inp::MscOptions msc;
+        msc.light = [&g4] {
+            inp::MscParticleOptions light;
+            light.step_limit_algorithm
+                = to_msc_step_algorithm(g4.MscStepLimitType());
+            light.lateral_displacement = g4.LateralDisplacement();
+            light.range_factor = g4.MscRangeFactor();
+            return light;
+        }();
+        msc.heavy = [&g4] {
+            inp::MscParticleOptions heavy;
+            heavy.step_limit_algorithm
+                = to_msc_step_algorithm(g4.MscMuHadStepLimitType());
+            heavy.lateral_displacement = g4.MuHadLateralDisplacement();
+            heavy.range_factor = g4.MscMuHadRangeFactor();
+            return heavy;
+        }();
 #if G4VERSION_NUMBER >= 1060
-    import.msc_safety_factor = g4.MscSafetyFactor();
-    import.msc_lambda_limit = g4.MscLambdaLimit() * len_scale;
-#else
-    CELER_DISCARD(len_scale);
+        msc.safety_factor = g4.MscSafetyFactor();
+        msc.lambda_limit = g4.MscLambdaLimit()
+                           * native_value_from_clhep(ImportUnits::len);
 #endif
-    import.msc_theta_limit = g4.MscThetaLimit();
-    import.angle_limit_factor = g4.FactorForAngleLimit();
-    import.apply_cuts = g4.ApplyCuts();
-    import.screening_factor = g4.ScreeningFactor();
-    import.form_factor = to_form_factor_type(g4.NuclearFormfactorType());
+        return msc;
+    }();
 
-    CELER_ENSURE(import);
-    return import;
+    result.coulomb_scattering = [&g4] {
+        inp::CoulombScatteringOptions coulomb;
+        coulomb.polar_angle_limit = g4.MscThetaLimit();
+        coulomb.screening_factor = g4.ScreeningFactor();
+        coulomb.angle_limit_factor = g4.FactorForAngleLimit();
+        coulomb.nuclear_form_factor
+            = to_form_factor_type(g4.NuclearFormfactorType());
+        return coulomb;
+    }();
+
+    result.enable_lpm = g4.LPM();
+    result.use_integral_xs = g4.Integral();
+    result.apply_cuts = g4.ApplyCuts();
+    result.relaxation = [&g4] {
+        if (!g4.Fluo())
+        {
+            return RelaxationSelection::none;
+        }
+        return g4.Auger() ? RelaxationSelection::all
+                          : RelaxationSelection::radiative;
+    }();
+
+    CELER_ENSURE(result);
+    return result;
 }
 
 //---------------------------------------------------------------------------//
@@ -1023,12 +1060,12 @@ ImportData GeantImporter::operator()(DataSelection const& selected)
         imported.volumes = import_volumes();
         if (selected.particles != DataSelection::none)
         {
-            imported.trans_params = import_trans_parameters(selected.particles);
+            imported.looping = import_looping(selected.particles);
         }
         if (selected.processes & DataSelection::em)
         {
-            imported.em_params = import_em_parameters();
-            imported.em_params.interpolation = selected.interpolation;
+            imported.em_options = import_em_options();
+            imported.em_options.interpolation = selected.interpolation;
         }
     }
 

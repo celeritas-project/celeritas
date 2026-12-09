@@ -10,6 +10,8 @@
 
 #include "corecel/inp/Grid.hh"
 #include "celeritas/inp/DecayPhysics.hh"
+#include "celeritas/inp/EmPhysicsOptions.hh"
+#include "celeritas/inp/LoopingOptions.hh"
 #include "celeritas/inp/Particle.hh"
 #include "celeritas/inp/Physics.hh"
 #include "celeritas/inp/PhysicsModel.hh"
@@ -19,7 +21,6 @@
 #include "ImportMaterial.hh"
 #include "ImportOpticalMaterial.hh"
 #include "ImportOpticalModel.hh"
-#include "ImportParameters.hh"
 #include "ImportProcess.hh"
 #include "ImportVolume.hh"
 // IWYU pragma: end_exports
@@ -86,8 +87,8 @@ struct ImportData
 
     //!@{
     //! \name Physics configuration options
-    ImportEmParameters em_params;
-    ImportTransParameters trans_params;
+    inp::EmPhysicsOptions em_options;
+    inp::LoopingOptions looping;
     //!@}
 
     //!@{

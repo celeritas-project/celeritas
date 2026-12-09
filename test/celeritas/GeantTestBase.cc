@@ -79,7 +79,7 @@ auto GeantTestBase::build_along_step() -> SPConstAction
         *this->material(),
         *this->particle(),
         msc,
-        this->imported_data().em_params.energy_loss_fluct);
+        this->imported_data().em_options.eloss.fluctuations);
     CELER_ASSERT(result);
     CELER_ASSERT(result->has_fluct()
                  == this->build_geant_options().eloss_fluctuation);

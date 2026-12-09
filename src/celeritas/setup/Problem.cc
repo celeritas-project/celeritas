@@ -153,25 +153,25 @@ auto build_physics(inp::Problem const& p,
     input.options.secondary_stack_factor
         = static_cast<real_type>(params.sizes.secondaries)
           / static_cast<real_type>(params.sizes.tracks);
-    input.options.linear_loss_limit = imported.em_params.linear_loss_limit;
-    input.options.disable_integral_xs = !imported.em_params.integral_approach;
+    inp::EmPhysicsOptions const& em = imported.em_options;
+    input.options.linear_loss_limit = em.eloss.linear_loss_limit;
+    input.options.disable_integral_xs = !em.use_integral_xs;
     input.options.light.lowest_energy
-        = ParticleOptions::Energy(imported.em_params.lowest_electron_energy);
+        = ParticleOptions::Energy(em.eloss.tracking_cut.light.value());
     input.options.heavy.lowest_energy
-        = ParticleOptions::Energy(imported.em_params.lowest_muhad_energy);
+        = ParticleOptions::Energy(em.eloss.tracking_cut.heavy.value());
 
     // Set multiple scattering options
-    input.options.light.range_factor = imported.em_params.msc_range_factor;
-    input.options.heavy.range_factor
-        = imported.em_params.msc_muhad_range_factor;
-    input.options.safety_factor = imported.em_params.msc_safety_factor;
-    input.options.lambda_limit = imported.em_params.msc_lambda_limit;
-    input.options.light.displaced = imported.em_params.msc_displaced;
-    input.options.heavy.displaced = imported.em_params.msc_muhad_displaced;
-    input.options.light.step_limit_algorithm
-        = imported.em_params.msc_step_algorithm;
-    input.options.heavy.step_limit_algorithm
-        = imported.em_params.msc_muhad_step_algorithm;
+    input.options.safety_factor = em.msc.safety_factor;
+    input.options.lambda_limit = em.msc.lambda_limit;
+    auto set_msc_options
+        = [](inp::MscParticleOptions const& src, ParticleOptions& dst) {
+              dst.range_factor = src.range_factor;
+              dst.displaced = src.lateral_displacement;
+              dst.step_limit_algorithm = src.step_limit_algorithm;
+          };
+    set_msc_options(em.msc.light, input.options.light);
+    set_msc_options(em.msc.heavy, input.options.heavy);
 
     // Build processes
     input.processes = build_physics_processes(p.physics.em, params, imported);
@@ -213,7 +213,7 @@ auto build_along_step(inp::Field const& var_field,
                       CoreParams::Input const& params,
                       ImportData const& imported)
 {
-    bool const eloss = imported.em_params.energy_loss_fluct;
+    bool const eloss = imported.em_options.eloss.fluctuations;
     auto msc = UrbanMscParams::from_import(
         *params.particle, *params.material, imported);
 
@@ -542,11 +542,8 @@ ProblemLoaded problem(inp::Problem const& p, ImportData const& imported)
     params.rng = std::make_shared<RngParams>(p.control.seed);
 
     // Construct simulation params
-    params.sim = std::make_shared<SimParams>([&] {
-        auto input = SimParams::Input::from_import(
-            imported, params.particle, p.tracking.limits);
-        return input;
-    }());
+    params.sim = std::make_shared<SimParams>(
+        imported.looping, p.tracking.limits, *params.particle);
 
     // Construct track initialization params
     params.init = build_track_init(p.control, params);

@@ -41,7 +41,7 @@ struct EmPhysics
     //! \name Energy loss and slowing down
 
     // TODO: currently eloss fluctuations are set up via geant importer, then
-    // read into ImportEmParams
+    // read into ImportData::em_options (inp::EmPhysicsOptions)
 #if 0
      //! Energy loss fluctuations
      bool eloss_fluct{true};
@@ -78,7 +78,6 @@ struct OpticalPhysics
  *
  * \todo Move optical and hadronic physics options from
  *       \c celeritas::GeantPhysicsOptions
- * \todo Move particle data from \c celeritas::ImportParticle
  * \todo Add function for injecting user processes for
  *       \c celeritas::PhysicsParams
  */

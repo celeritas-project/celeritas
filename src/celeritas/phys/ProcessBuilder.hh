@@ -119,7 +119,6 @@ class ProcessBuilder
     auto build_mubrems() -> SPProcess;
     auto build_muioni() -> SPProcess;
     auto build_mupairprod() -> SPProcess;
-    auto build_msc() -> SPProcess;
     auto build_neutron_elastic() -> SPProcess;
     auto build_photoelectric() -> SPProcess;
     auto build_rayleigh() -> SPProcess;

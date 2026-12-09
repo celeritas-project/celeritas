@@ -26,13 +26,17 @@ ImportDataConverter::ImportDataConverter(UnitSystem usys)
     , numdens_(native_value_from(usys_, ImportUnits::inv_len_cb))
     , time_(native_value_from(usys_, ImportUnits::time))
     , xs_(native_value_from(usys_, ImportModelMaterial::xs_units))
-    , inv_pressure_(native_value_from(usys_, ImportUnits::len_time_sq_per_mass))
 {
 }
 
 //---------------------------------------------------------------------------//
 void ImportDataConverter::operator()(ImportData* data)
 {
+    for (auto& p : data->particles)
+    {
+        (*this)(&p);
+    }
+
     for (auto& m : data->geo_materials)
     {
         (*this)(&m);
@@ -58,7 +62,7 @@ void ImportDataConverter::operator()(ImportData* data)
         (*this)(&m);
     }
 
-    (*this)(&data->em_params);
+    (*this)(&data->em_options);
 
     // NOTE: optical data is not currently stored into ROOT so no
     // conversion needs to be done
@@ -73,10 +77,10 @@ void ImportDataConverter::operator()(ImportElement* data)
 }
 
 //---------------------------------------------------------------------------//
-void ImportDataConverter::operator()(ImportEmParameters* data)
+void ImportDataConverter::operator()(inp::EmPhysicsOptions* data)
 {
     CELER_EXPECT(data);
-    data->msc_lambda_limit *= len_;
+    data->msc.lambda_limit *= len_;
 }
 
 //---------------------------------------------------------------------------//
@@ -104,20 +108,6 @@ void ImportDataConverter::operator()(ImportOpticalMaterial* data)
     CELER_EXPECT(data);
 
     // No conversions currently needed for optical material properties
-}
-
-//---------------------------------------------------------------------------//
-void ImportDataConverter::operator()(ImportOpticalModel* data)
-{
-    CELER_EXPECT(data);
-
-    for (auto& mfp_grid : data->mfp_table)
-    {
-        for (auto& mfp : mfp_grid.y)
-        {
-            mfp *= len_;
-        }
-    }
 }
 
 //---------------------------------------------------------------------------//
@@ -166,15 +156,18 @@ void ImportDataConverter::operator()(ImportPhysicsTable* data)
 {
     CELER_EXPECT(data);
 
-    if (double const units = native_value_from(usys_, data->x_units);
-        units != 1)
+    if (!*data)
     {
-        for (auto& v : data->grids)
-        {
-            v.x[Bound::lo] *= units;
-            v.x[Bound::hi] *= units;
-        }
+        // Empty table: units may not be set
+        return;
     }
+
+    // The grid x values are log(E/MeV), and energy is always in MeV, so they
+    // never need conversion
+    CELER_VALIDATE(data->x_units == ImportUnits::mev,
+                   << "unexpected physics table x units '"
+                   << to_cstring(data->x_units) << "' (expected '"
+                   << to_cstring(ImportUnits::mev) << "')");
 
     if (double const units = native_value_from(usys_, data->y_units);
         units != 1)

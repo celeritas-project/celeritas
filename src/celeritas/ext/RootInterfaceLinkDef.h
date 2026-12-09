@@ -14,12 +14,10 @@
 #pragma link C++ class celeritas::ImportAtomicTransition+;
 #pragma link C++ class celeritas::ImportData+;
 #pragma link C++ class celeritas::ImportElement+;
-#pragma link C++ class celeritas::ImportEmParameters+;
 #pragma link C++ class celeritas::ImportGeoMaterial+;
 #pragma link C++ class celeritas::ImportIsotope+;
 #pragma link C++ class celeritas::ImportLivermorePE+;
 #pragma link C++ class celeritas::ImportLivermoreSubshell+;
-#pragma link C++ class celeritas::ImportLoopingThreshold+;
 #pragma link C++ class celeritas::ImportMatElemComponent+;
 #pragma link C++ class celeritas::ImportModel+;
 #pragma link C++ class celeritas::ImportModelMaterial+;
@@ -31,14 +29,21 @@
 #pragma link C++ class celeritas::ImportPhysMaterial+;
 #pragma link C++ class celeritas::ImportProcess+;
 #pragma link C++ class celeritas::ImportProductionCut+;
-#pragma link C++ class celeritas::ImportTransParameters+;
 #pragma link C++ class celeritas::ImportVolume+;
 
 
 // Input data
+#pragma link C++ class celeritas::inp::CoulombScatteringOptions+;
 #pragma link C++ class celeritas::inp::DecayPhysics+;
+#pragma link C++ class celeritas::inp::EmPhysicsOptions+;
+#pragma link C++ class celeritas::inp::EnergyLossOptions+;
+#pragma link C++ class celeritas::inp::EnergyLossOptions::TrackingCut+;
 #pragma link C++ class celeritas::inp::Grid+;
 #pragma link C++ class celeritas::inp::Interpolation+;
+#pragma link C++ class celeritas::inp::LoopingOptions+;
+#pragma link C++ class celeritas::inp::LoopingThreshold+;
+#pragma link C++ class celeritas::inp::MscOptions+;
+#pragma link C++ class celeritas::inp::MscParticleOptions+;
 #pragma link C++ class celeritas::inp::MucfAtomTransferRate+;
 #pragma link C++ class celeritas::inp::MucfAtomSpinFlipRate+;
 #pragma link C++ class celeritas::inp::MucfCycleRate+;
@@ -64,6 +69,7 @@
 
 // Quantities
 #pragma link C++ class celeritas::Quantity<celeritas::units::EElectron,double>+;
+#pragma link C++ class celeritas::Quantity<celeritas::units::Mev,double>+;
 #pragma link C++ class celeritas::Quantity<celeritas::units::MevPerCsq,double>+;
 #pragma link C++ class celeritas::Quantity<celeritas::units::Amu,double>+;
 #pragma link C++ class celeritas::Quantity<celeritas::units::InvCentimeterCubed,double>+;
@@ -82,6 +88,7 @@
 #pragma link C++ class celeritas::AtomicNumber+;
 #pragma link C++ class celeritas::PDGNumber+;
 #pragma link C++ class std::set<celeritas::PDGNumber>+;
+#pragma link C++ class std::map<celeritas::PDGNumber, celeritas::inp::LoopingThreshold>+;
 
 // clang-format on
 

@@ -41,18 +41,4 @@ char const* to_cstring(MscModelSelection value)
 }
 
 //---------------------------------------------------------------------------//
-/*!
- * Get a string corresponding to the atomic relaxation option.
- */
-char const* to_cstring(RelaxationSelection value)
-{
-    static EnumStringMapper<RelaxationSelection> const to_cstring_impl{
-        "none",
-        "radiative",
-        "all",
-    };
-    return to_cstring_impl(value);
-}
-
-//---------------------------------------------------------------------------//
 }  // namespace celeritas

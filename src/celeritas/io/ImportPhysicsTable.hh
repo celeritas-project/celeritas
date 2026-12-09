@@ -17,6 +17,9 @@ namespace celeritas
 //---------------------------------------------------------------------------//
 /*!
  * Imported physics table. Each table stores physics vectors for all materials.
+ *
+ * Each grid is uniform in log energy: its \c x bounds are the logarithm of the
+ * energy in units of \c x_units, which is always MeV.
  */
 struct ImportPhysicsTable
 {

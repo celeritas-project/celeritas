@@ -389,29 +389,52 @@
       }]
     }
   }],
-  "em_params" : {
-    "_typename" : "celeritas::ImportEmParameters",
-    "energy_loss_fluct" : true,
-    "lpm" : true,
-    "integral_approach" : true,
-    "linear_loss_limit" : 0.01,
-    "lowest_electron_energy" : 0.001,
-    "lowest_muhad_energy" : 0.001,
-    "fluorescence" : false,
-    "auger" : false,
-    "msc_step_algorithm" : 1,
-    "msc_muhad_step_algorithm" : 0,
-    "msc_displaced" : 1,
-    "msc_muhad_displaced" : 0,
-    "msc_range_factor" : 0.04,
-    "msc_muhad_range_factor" : 0.2,
-    "msc_safety_factor" : 0.6,
-    "msc_lambda_limit" : 0.1,
-    "msc_theta_limit" : 3.14159265358979,
+  "em_options" : {
+    "_typename" : "celeritas::inp::EmPhysicsOptions",
+    "eloss" : {
+      "_typename" : "celeritas::inp::EnergyLossOptions",
+      "fluctuations" : true,
+      "linear_loss_limit" : 0.01,
+      "tracking_cut" : {
+        "_typename" : "celeritas::inp::EnergyLossOptions::TrackingCut",
+        "light" : {
+          "_typename" : "celeritas::Quantity<celeritas::units::Mev,double>",
+          "value_" : 0.001
+        },
+        "heavy" : {
+          "_typename" : "celeritas::Quantity<celeritas::units::Mev,double>",
+          "value_" : 0.001
+        }
+      }
+    },
+    "msc" : {
+      "_typename" : "celeritas::inp::MscOptions",
+      "light" : {
+        "_typename" : "celeritas::inp::MscParticleOptions",
+        "step_limit_algorithm" : 1,
+        "lateral_displacement" : true,
+        "range_factor" : 0.04
+      },
+      "heavy" : {
+        "_typename" : "celeritas::inp::MscParticleOptions",
+        "step_limit_algorithm" : 0,
+        "lateral_displacement" : false,
+        "range_factor" : 0.2
+      },
+      "safety_factor" : 0.6,
+      "lambda_limit" : 0.1
+    },
+    "coulomb_scattering" : {
+      "_typename" : "celeritas::inp::CoulombScatteringOptions",
+      "polar_angle_limit" : 3.14159265358979,
+      "screening_factor" : 1,
+      "angle_limit_factor" : 1,
+      "nuclear_form_factor" : 2
+    },
+    "enable_lpm" : true,
+    "use_integral_xs" : true,
     "apply_cuts" : false,
-    "screening_factor" : 1,
-    "angle_limit_factor" : 1,
-    "form_factor" : 2,
+    "relaxation" : 0,
     "interpolation" : {
       "_typename" : "celeritas::inp::Interpolation",
       "type" : 0,
@@ -419,30 +442,60 @@
       "bc" : 2
     }
   },
-  "trans_params" : {
-    "_typename" : "celeritas::ImportTransParameters",
-    "looping" : [{"$pair" : "pair<int,celeritas::ImportLoopingThreshold>", "first" : -13, "second" : {
-      "_typename" : "celeritas::ImportLoopingThreshold",
-      "threshold_trials" : 10,
-      "important_energy" : 250
-    }}, {"$pair" : "pair<int,celeritas::ImportLoopingThreshold>", "first" : -11, "second" : {
-      "_typename" : "celeritas::ImportLoopingThreshold",
-      "threshold_trials" : 10,
-      "important_energy" : 250
-    }}, {"$pair" : "pair<int,celeritas::ImportLoopingThreshold>", "first" : 11, "second" : {
-      "_typename" : "celeritas::ImportLoopingThreshold",
-      "threshold_trials" : 10,
-      "important_energy" : 250
-    }}, {"$pair" : "pair<int,celeritas::ImportLoopingThreshold>", "first" : 13, "second" : {
-      "_typename" : "celeritas::ImportLoopingThreshold",
-      "threshold_trials" : 10,
-      "important_energy" : 250
-    }}, {"$pair" : "pair<int,celeritas::ImportLoopingThreshold>", "first" : 22, "second" : {
-      "_typename" : "celeritas::ImportLoopingThreshold",
-      "threshold_trials" : 10,
-      "important_energy" : 250
+  "looping" : {
+    "_typename" : "celeritas::inp::LoopingOptions",
+    "thresholds" : [{"$pair" : "pair<celeritas::PDGNumber,celeritas::inp::LoopingThreshold>", "first" : {
+      "_typename" : "celeritas::PDGNumber",
+      "value_" : -13
+    }, "second" : {
+      "_typename" : "celeritas::inp::LoopingThreshold",
+      "max_trials" : 10,
+      "threshold_energy" : {
+        "_typename" : "celeritas::Quantity<celeritas::units::Mev,double>",
+        "value_" : 250
+      }
+    }}, {"$pair" : "pair<celeritas::PDGNumber,celeritas::inp::LoopingThreshold>", "first" : {
+      "_typename" : "celeritas::PDGNumber",
+      "value_" : -11
+    }, "second" : {
+      "_typename" : "celeritas::inp::LoopingThreshold",
+      "max_trials" : 10,
+      "threshold_energy" : {
+        "_typename" : "celeritas::Quantity<celeritas::units::Mev,double>",
+        "value_" : 250
+      }
+    }}, {"$pair" : "pair<celeritas::PDGNumber,celeritas::inp::LoopingThreshold>", "first" : {
+      "_typename" : "celeritas::PDGNumber",
+      "value_" : 11
+    }, "second" : {
+      "_typename" : "celeritas::inp::LoopingThreshold",
+      "max_trials" : 10,
+      "threshold_energy" : {
+        "_typename" : "celeritas::Quantity<celeritas::units::Mev,double>",
+        "value_" : 250
+      }
+    }}, {"$pair" : "pair<celeritas::PDGNumber,celeritas::inp::LoopingThreshold>", "first" : {
+      "_typename" : "celeritas::PDGNumber",
+      "value_" : 13
+    }, "second" : {
+      "_typename" : "celeritas::inp::LoopingThreshold",
+      "max_trials" : 10,
+      "threshold_energy" : {
+        "_typename" : "celeritas::Quantity<celeritas::units::Mev,double>",
+        "value_" : 250
+      }
+    }}, {"$pair" : "pair<celeritas::PDGNumber,celeritas::inp::LoopingThreshold>", "first" : {
+      "_typename" : "celeritas::PDGNumber",
+      "value_" : 22
+    }, "second" : {
+      "_typename" : "celeritas::inp::LoopingThreshold",
+      "max_trials" : 10,
+      "threshold_energy" : {
+        "_typename" : "celeritas::Quantity<celeritas::units::Mev,double>",
+        "value_" : 250
+      }
     }}],
-    "max_substeps" : 1000
+    "max_field_substeps" : 1000
   },
   "optical_materials" : [],
   "units" : "cgs",
