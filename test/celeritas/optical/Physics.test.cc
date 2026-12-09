@@ -106,8 +106,6 @@ class OpticalPhysicsTest : public OpticalMockTestBase
  */
 void OpticalPhysicsTest::build_import_data(ImportData& data) const
 {
-    using TimeSecond = celeritas::RealQuantity<celeritas::units::Second>;
-
     // Create a mock MFP grid
     auto get_mfp = [](ModelId mod_id, OptMatId mat_id) {
         size_type n = (mod_id.get() + 1) * 10 + mat_id.get();
@@ -155,7 +153,7 @@ void OpticalPhysicsTest::build_import_data(ImportData& data) const
         {
             inp::WavelengthShiftMaterial model_mat;
             model_mat.mean_num_photons = 2;
-            model_mat.time_constant = native_value_from(TimeSecond(1e-9));
+            model_mat.time_constant = inp::Time{1e-9};
             model_mat.component.x = {1.65e-6, 2e-6, 2.4e-6, 2.8e-6, 3.26e-6};
             model_mat.component.y = {0.15, 0.25, 0.50, 0.40, 0.02};
             model_mat.mfp = get_mfp(ModelId{3}, mat_id);

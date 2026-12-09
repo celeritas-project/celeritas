@@ -11,6 +11,7 @@
 #include <G4Material.hh>
 
 #include "corecel/inp/Grid.hh"
+#include "corecel/math/Quantity.hh"
 #include "celeritas/io/ImportUnits.hh"
 
 #include "GeantProcessImporter.hh"
@@ -43,6 +44,12 @@ class GeantMaterialPropertyGetter
     // Get scalar property
     inline bool operator()(
         double& dst, std::string const& name, ImportUnits q) const;
+
+    // Get scalar property as a fixed-unit quantity
+    template<class U>
+    inline bool operator()(Quantity<U, double>& dst,
+                           std::string const& name,
+                           ImportUnits q) const;
 
     // Get physics vector property
     inline bool operator()(inp::Grid& dst,
@@ -99,6 +106,26 @@ bool GeantMaterialPropertyGetter::operator()(
         return false;
     }
     dst = mpt_->GetConstProperty(name.c_str()) * native_value_from_clhep(q);
+    return true;
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Get property for a scalar quantity.
+ *
+ * The Geant4 value is converted using the given import units to native units
+ * and then to the units of the quantity.
+ */
+template<class U>
+bool GeantMaterialPropertyGetter::operator()(
+    Quantity<U, double>& dst, std::string const& name, ImportUnits q) const
+{
+    double native;
+    if (!(*this)(native, name, q))
+    {
+        return false;
+    }
+    dst = native_value_to<Quantity<U, double>>(native);
     return true;
 }
 

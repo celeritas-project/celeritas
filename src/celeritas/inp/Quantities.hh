@@ -26,6 +26,7 @@ namespace inp
  */
 //!@{
 using Charge = Quantity<units::EElectron, double>;
+using Compressibility = Quantity<units::MeterCubedPerMev, double>;
 using Energy = Quantity<units::Mev, double>;
 using InvTime = Quantity<UnitInverse<units::Second>, double>;
 using Length = Quantity<units::Centimeter, double>;

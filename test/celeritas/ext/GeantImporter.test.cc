@@ -55,11 +55,6 @@ real_type to_inv_cm(real_type v)
     return native_value_to<InvCmXs>(v).value();
 }
 
-real_type to_sec(real_type v)
-{
-    return native_value_to<RealQuantity<Second>>(v).value();
-}
-
 auto const geant4_version = Version::from_package("Geant4");
 }  // namespace
 
@@ -492,8 +487,8 @@ TEST_F(DuneCryostat, optical_gen)
     ASSERT_EQ(2, m.components.size());
     EXPECT_SOFT_EQ(50000 * 0.8, m.components[0].yield);
     EXPECT_SOFT_EQ(50000 * 0.2, m.components[1].yield);
-    EXPECT_SOFT_EQ(6, m.components[0].fall_time / (1 * units::nanosecond));
-    EXPECT_SOFT_EQ(1590, m.components[1].fall_time / (1 * units::nanosecond));
+    EXPECT_SOFT_EQ(6e-9, m.components[0].fall_time.value());
+    EXPECT_SOFT_EQ(1590e-9, m.components[1].fall_time.value());
 }
 
 //---------------------------------------------------------------------------//
@@ -1788,8 +1783,8 @@ TEST_F(LarSphere, optical)
         if (auto* gauss
             = std::get_if<NormalDistribution>(&comp.spectrum_distribution))
         {
-            components.push_back(to_cm(gauss->mean));
-            components.push_back(to_cm(gauss->stddev));
+            components.push_back(gauss->mean);
+            components.push_back(gauss->stddev);
         }
         else if (
             auto* grid = std::get_if<inp::Grid>(&comp.spectrum_distribution))
@@ -1797,8 +1792,8 @@ TEST_F(LarSphere, optical)
             EXPECT_TRUE(*grid);
             components.push_back(static_cast<double>(grid->x.size()));
         }
-        components.push_back(to_sec(comp.rise_time));
-        components.push_back(to_sec(comp.fall_time));
+        components.push_back(comp.rise_time.value());
+        components.push_back(comp.fall_time.value());
     }
     // Rise times are ignored since finite rise time is disabled by default
     static double const expected_components[] = {
@@ -1828,16 +1823,16 @@ TEST_F(LarSphere, optical)
     EXPECT_EQ(11, rayleigh_mfp.x.size());
     EXPECT_DOUBLE_EQ(1.55e-06, rayleigh_mfp.x.front());
     EXPECT_DOUBLE_EQ(1.55e-05, rayleigh_mfp.x.back());
-    EXPECT_REAL_EQ(32142.9, to_cm(rayleigh_mfp.y.front()));
-    EXPECT_REAL_EQ(54.6429, to_cm(rayleigh_mfp.y.back()));
+    EXPECT_REAL_EQ(32142.9, rayleigh_mfp.y.front());
+    EXPECT_REAL_EQ(54.6429, rayleigh_mfp.y.back());
 
     // Check absorption optical properties
     auto const& absorption_mfp = bulk.absorption.materials.at(OptMatId{0}).mfp;
     EXPECT_EQ(2, absorption_mfp.x.size());
     EXPECT_DOUBLE_EQ(1.3778e-06, absorption_mfp.x.front());
     EXPECT_DOUBLE_EQ(1.55e-05, absorption_mfp.x.back());
-    EXPECT_REAL_EQ(86.4473, to_cm(absorption_mfp.y.front()));
-    EXPECT_REAL_EQ(0.000296154, to_cm(absorption_mfp.y.back()));
+    EXPECT_REAL_EQ(86.4473, absorption_mfp.y.front());
+    EXPECT_REAL_EQ(0.000296154, absorption_mfp.y.back());
 
     {
         // Check WLS optical properties
@@ -1848,13 +1843,13 @@ TEST_F(LarSphere, optical)
 
         EXPECT_TRUE(mat);
         EXPECT_SOFT_EQ(0.456, mat.mean_num_photons);
-        EXPECT_SOFT_EQ(6e-9, to_sec(mat.time_constant));
+        EXPECT_SOFT_EQ(6e-9, mat.time_constant.value());
 
         std::vector<double> abslen_grid, comp_grid;
         for (auto i : range(mfp.x.size()))
         {
             abslen_grid.push_back(mfp.x[i]);
-            abslen_grid.push_back(to_cm(mfp.y[i]));
+            abslen_grid.push_back(mfp.y[i]);
             comp_grid.push_back(mat.component.x[i]);
             comp_grid.push_back(mat.component.y[i]);
         }
@@ -1875,13 +1870,13 @@ TEST_F(LarSphere, optical)
 
         EXPECT_TRUE(mat);
         EXPECT_REAL_EQ(0.123, mat.mean_num_photons);
-        EXPECT_REAL_EQ(6e-9, to_sec(mat.time_constant));
+        EXPECT_REAL_EQ(6e-9, mat.time_constant.value());
 
         std::vector<double> abslen_grid, comp_grid;
         for (auto i : range(mfp.x.size()))
         {
             abslen_grid.push_back(mfp.x[i]);
-            abslen_grid.push_back(to_cm(mfp.y[i]));
+            abslen_grid.push_back(mfp.y[i]);
             comp_grid.push_back(mat.component.x[i]);
             comp_grid.push_back(mat.component.y[i]);
         }
@@ -1966,8 +1961,8 @@ TEST_F(LarSphereExtramat, optical)
     EXPECT_EQ(2, rayleigh_mfp.x.size());
     EXPECT_DOUBLE_EQ(1.55e-06, rayleigh_mfp.x.front());
     EXPECT_DOUBLE_EQ(1.55e-05, rayleigh_mfp.x.back());
-    EXPECT_REAL_EQ(32142.9, to_cm(rayleigh_mfp.y.front()));
-    EXPECT_REAL_EQ(54.6429, to_cm(rayleigh_mfp.y.back()));
+    EXPECT_REAL_EQ(32142.9, rayleigh_mfp.y.front());
+    EXPECT_REAL_EQ(54.6429, rayleigh_mfp.y.back());
 
     // Check common optical properties
     // Refractive index data in the geometry comes from the refractive index

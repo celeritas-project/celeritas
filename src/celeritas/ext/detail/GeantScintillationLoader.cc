@@ -183,6 +183,10 @@ std::optional<inp::NormalDistribution> GeantScintillationLoader::load_gaussian(
                                << prefix << suffix << '\'';
         }
     }
+
+    // Convert wavelengths from native units to centimeters
+    gaussian.mean = native_value_to<inp::Length>(gaussian.mean).value();
+    gaussian.stddev = native_value_to<inp::Length>(gaussian.stddev).value();
     return gaussian;
 }
 

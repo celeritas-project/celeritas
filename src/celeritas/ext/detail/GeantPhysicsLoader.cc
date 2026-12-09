@@ -107,12 +107,13 @@ class G4OpWLS2 : public G4OpWLS
 void load_rayleigh_water(inp::OpticalRayleighAnalytic& analytic,
                          G4Material const& g4mat)
 {
-    double const betat = 7.658e-23 * CLHEP::m3 / CLHEP::MeV;
-    constexpr auto units = ImportUnits::len_time_sq_per_mass;
-    analytic.compressibility = betat * native_value_from_clhep(units);
+    // Isothermal compressibility of water used by G4OpRayleigh
+    constexpr inp::Compressibility betat{7.658e-23};
+    analytic.compressibility = betat;
     CELER_LOG(warning) << "DEPRECATED: using Geant4 built-in Rayleigh "
                           "properties for water: setting compressibility to "
-                       << analytic.compressibility << " " << to_cstring(units);
+                       << analytic.compressibility.value() << " "
+                       << inp::Compressibility::unit_type::label();
 
     if (!soft_equal(g4mat.GetTemperature(), 283.15 * CLHEP::kelvin))
     {
@@ -373,7 +374,7 @@ size_type GeantPhysicsLoader::scintillation(G4VProcess const& p)
         {
             for (auto& comp : mat.components)
             {
-                comp.rise_time = 0;
+                comp.rise_time = zero_quantity();
             }
         }
     }
@@ -530,7 +531,7 @@ size_type GeantPhysicsLoader::op_rayleigh(G4VProcess const&)
                 = [](bool v) { return v ? "provided" : "missing"; };
             CELER_LOG(warning)
                 << "Inconsistent Rayleigh input data: compressibility ("
-                << to_given_str(analytic.compressibility)
+                << to_given_str(analytic.compressibility > zero_quantity())
                 << ") with optional scale ("
                 << to_given_str(static_cast<bool>(analytic.scale_factor))
                 << ") is ignored in favor of MFP grid";
@@ -748,7 +749,14 @@ inp::Grid GeantPhysicsLoader::load_mfp(OptMatId opt_id,
 {
     auto get_property = this->property_getter(opt_id);
     inp::Grid mfp;
-    get_property(mfp, prop_name, {ImportUnits::mev, ImportUnits::len});
+    if (get_property(mfp, prop_name, {ImportUnits::mev, ImportUnits::len}))
+    {
+        // Convert MFPs from native units to centimeters
+        for (double& y : mfp.y)
+        {
+            y = native_value_to<inp::Length>(y).value();
+        }
+    }
     return mfp;
 }
 

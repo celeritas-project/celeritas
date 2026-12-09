@@ -110,16 +110,16 @@ auto ScintSpectrumInserter::operator()(inp::ScintillationMaterial const& mat)
     auto const begin_components = scint_records_.size_id();
     for (auto const& comp : mat.components)
     {
-        CELER_VALIDATE(comp.rise_time >= 0,
-                       << "invalid rise_time=" << comp.rise_time
+        CELER_VALIDATE(comp.rise_time >= zero_quantity(),
+                       << "invalid rise_time=" << comp.rise_time.value()
                        << " (should be nonnegative)");
-        CELER_VALIDATE(comp.fall_time > 0,
-                       << "invalid fall_time=" << comp.fall_time
+        CELER_VALIDATE(comp.fall_time > zero_quantity(),
+                       << "invalid fall_time=" << comp.fall_time.value()
                        << " (should be positive)");
 
         ScintDistributionRecord scint;
-        scint.rise_time = comp.rise_time;
-        scint.fall_time = comp.fall_time;
+        scint.rise_time = native_value_from(comp.rise_time);
+        scint.fall_time = native_value_from(comp.fall_time);
 
         std::visit(
             SpectrumVisitor{scint, insert_energy_cdf_, comp.spectrum_argument},
@@ -172,8 +172,8 @@ void ScintSpectrumInserter::SpectrumVisitor::operator()(
     CELER_VALIDATE(norm_dist.stddev > 0,
                    << "invalid lambda_sigma=" << norm_dist.stddev
                    << " (should be positive)");
-    scint.lambda_mean = norm_dist.mean;
-    scint.lambda_sigma = norm_dist.stddev;
+    scint.lambda_mean = native_value_from(inp::Length{norm_dist.mean});
+    scint.lambda_sigma = native_value_from(inp::Length{norm_dist.stddev});
 }
 
 void ScintSpectrumInserter::SpectrumVisitor::operator()(inp::Grid const& grid)

@@ -81,7 +81,10 @@ void RayleighModel::build_mfps(OptMatId mat, MfpBuilder& build) const
                           grid.y.reserve(grid.x.size());
                           for (real_type e : grid.x)
                           {
-                              grid.y.push_back(calc_mfp(units::MevEnergy{e}));
+                              grid.y.push_back(
+                                  native_value_to<inp::Length>(
+                                      calc_mfp(units::MevEnergy{e}))
+                                      .value());
                           }
                           build(grid);
                       }}),

@@ -20,16 +20,6 @@ namespace test
 {
 using namespace ::celeritas::test;
 
-struct MeterCubedPerMeV
-{
-    static CELER_CONSTEXPR_FUNCTION Constant value()
-    {
-        return ipow<3>(units::meter) / units::Mev::value();
-    }
-
-    static char const* label() { return "m^3/MeV"; }
-};
-
 //---------------------------------------------------------------------------//
 // TEST HARNESS
 //---------------------------------------------------------------------------//
@@ -44,8 +34,6 @@ class RayleighMfpCalculatorTest : public OpticalMockTestBase
 // Check calculated MFPs match expected ones
 TEST_F(RayleighMfpCalculatorTest, mfp_table)
 {
-    using Compressibility = RealQuantity<MeterCubedPerMeV>;
-
     static constexpr auto expected_mfps = native_array_from<units::CmLength>(
         // clang-format off
         1189584.7068151, 682569.13017288, 343507.60086802, 12005096.767467,
@@ -60,14 +48,14 @@ TEST_F(RayleighMfpCalculatorTest, mfp_table)
     size_type num_materials = 5;
     CELER_ASSERT(this->optical_material()->num_materials() == num_materials);
     std::vector<inp::OpticalRayleighAnalytic> rayleigh(num_materials);
-    rayleigh[0].compressibility = native_value_from(Compressibility{7.658e-23});
+    rayleigh[0].compressibility = inp::Compressibility{7.658e-23};
     rayleigh[1].scale_factor = 1.7;
-    rayleigh[1].compressibility = native_value_from(Compressibility{4.213e-24});
-    rayleigh[2].compressibility = native_value_from(Compressibility{7.658e-23});
+    rayleigh[1].compressibility = inp::Compressibility{4.213e-24};
+    rayleigh[2].compressibility = inp::Compressibility{7.658e-23};
     rayleigh[3].scale_factor = 2;
-    rayleigh[3].compressibility = native_value_from(Compressibility{1e-20});
+    rayleigh[3].compressibility = inp::Compressibility{1e-20};
     rayleigh[4].scale_factor = 1.7;
-    rayleigh[4].compressibility = native_value_from(Compressibility{4.213e-24});
+    rayleigh[4].compressibility = inp::Compressibility{4.213e-24};
 
     std::vector<real_type> mfps;
     mfps.reserve(expected_mfps.size());

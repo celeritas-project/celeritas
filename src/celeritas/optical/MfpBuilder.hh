@@ -12,6 +12,7 @@
 #include "corecel/io/Logger.hh"
 #include "corecel/math/NumericLimits.hh"
 #include "celeritas/grid/NonuniformGridInserter.hh"
+#include "celeritas/inp/Quantities.hh"
 
 namespace celeritas
 {
@@ -22,7 +23,9 @@ namespace optical
  * Helper class for optical models to build MFP tables.
  *
  * Tracks individual grid IDs that have been built, and returns them
- * as an ItemRange which may be used by model MFP tables.
+ * as an ItemRange which may be used by model MFP tables. Input grids are
+ * functions of energy in MeV with MFP values in centimeters (see
+ * \c inp::Length ), which are converted to native units.
  */
 class MfpBuilder
 {
@@ -88,18 +91,17 @@ void MfpBuilder::operator()(inp::Grid const& grid)
         CELER_LOG(warning) << "MFP grid contains one or more nonpositive "
                               "values: replacing with epsilon="
                            << numeric_limits<double>::epsilon();
-
-        // Zero or negative MFPs are unphysical: replace with a small positive
-        auto new_grid = grid;
-        std::replace_if(
-            new_grid.y.begin(),
-            new_grid.y.end(),
-            [](double y) { return y <= 0.0; },
-            numeric_limits<double>::epsilon());
-        insert_grid_(new_grid);
-        return;
     }
-    insert_grid_(grid);
+
+    // Convert from centimeters to native units, replacing zero or negative
+    // (unphysical) MFPs with a small positive value
+    auto native_grid = grid;
+    for (double& y : native_grid.y)
+    {
+        y = (y <= 0 ? numeric_limits<double>::epsilon()
+                    : native_value_from(inp::Length{y}));
+    }
+    insert_grid_(native_grid);
 }
 
 //---------------------------------------------------------------------------//
