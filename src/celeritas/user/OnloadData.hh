@@ -160,6 +160,20 @@ struct OnloadStateData
 };
 
 //---------------------------------------------------------------------------//
+/*!
+ * Onloaded step data passed to the host callback at the end of a step.
+ */
+template<MemSpace M>
+struct OnloadState
+{
+    //! Externally owned onload state data
+    OnloadStateData<Ownership::reference, M> const& steps;
+
+    //! Stream ID (local to each core state)
+    StreamId stream_id;
+};
+
+//---------------------------------------------------------------------------//
 // HELPER FUNCTIONS
 //---------------------------------------------------------------------------//
 /*!
