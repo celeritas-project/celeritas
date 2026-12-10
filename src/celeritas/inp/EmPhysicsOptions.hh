@@ -19,40 +19,64 @@ namespace inp
 {
 //---------------------------------------------------------------------------//
 /*!
- * Continuous energy loss options for charged particles.
+ * Continuous energy loss options for a class of charged particles.
+ *
+ * Continuous energy loss limits the step of a track with range \f$ r \f$ to
+ * \f[
+   s = \alpha r + \rho (1 - \alpha) (2 - \frac{\rho}{r})
+ * \f]
+ * where \f$ \alpha \f$ is \c max_step_over_range and \f$ \rho \f$ is
+ * \c min_range. A track with a range below \f$ \rho \f$ can travel its full
+ * range in one step. This is Geant4's "step function"
+ * (\c G4EmParameters::SetStepFunction and \c SetStepFunctionMuHad). Geant4
+ * provides no way to read it back, so it is not imported.
+ *
+ * A track that slows below the \c tracking_cut kinetic energy during a step
+ * deposits all of its remaining energy along that step and stops; stopped
+ * tracks are killed unless they have an at-rest process. A track ending its
+ * step on a volume boundary keeps its energy until its next step.
  */
-struct EnergyLossOptions
+struct EnergyLossParticleOptions
 {
     using Energy = Quantity<units::Mev, double>;
 
-    /*!
-     * Tracking cut for charged particles with continuous energy loss.
-     *
-     * A track that slows below this kinetic energy during a step deposits all
-     * of its remaining energy along that step and stops; stopped tracks are
-     * killed unless they have an at-rest process. A track ending its step on
-     * a volume boundary keeps its energy until its next step.
-     */
-    struct TrackingCut
-    {
-        //! Particles with mass up to 1 MeV (electrons and positrons) [MeV]
-        Energy light{0.001};
-        //! More massive particles (muons and hadrons) [MeV]
-        Energy heavy{0.001};
-    };
-
-    //! Sample energy loss fluctuations
-    bool fluctuations{false};
-    //! Slowing down threshold for linearity assumption
-    double linear_loss_limit{0.01};
-    //! Tracking cut energies
-    TrackingCut tracking_cut;
+    //! Maximum step as a fraction of the range at high energy
+    double max_step_over_range{0.2};
+    //! Range below which the step is not scaled [len]
+    double min_range{1 * units::millimeter};
+    //! Tracking cut energy [MeV]
+    Energy tracking_cut{0.001};
 
     //! Whether the options are valid
     explicit operator bool() const
     {
-        return linear_loss_limit > 0 && tracking_cut.light > zero_quantity()
-               && tracking_cut.heavy >= zero_quantity();
+        return max_step_over_range > 0 && max_step_over_range <= 1
+               && min_range > 0 && tracking_cut > zero_quantity();
+    }
+};
+
+//---------------------------------------------------------------------------//
+/*!
+ * Continuous energy loss options for charged particles.
+ */
+struct EnergyLossOptions
+{
+    using Energy = EnergyLossParticleOptions::Energy;
+
+    //! Options for electrons and positrons
+    EnergyLossParticleOptions light;
+    //! Options for muons and hadrons
+    EnergyLossParticleOptions heavy{
+        0.2, 0.1 * units::millimeter, Energy{0.001}};
+    //! Sample energy loss fluctuations
+    bool fluctuations{false};
+    //! Slowing down threshold for linearity assumption
+    double linear_loss_limit{0.01};
+
+    //! Whether the options are valid
+    explicit operator bool() const
+    {
+        return light && heavy && linear_loss_limit > 0;
     }
 };
 
@@ -146,6 +170,8 @@ struct EmPhysicsOptions
     bool enable_lpm{true};
     //! Integral cross section rejection
     bool use_integral_xs{true};
+    //! Energy fraction for the maximum cross section in the integral approach
+    double min_eprime_over_e{0.8};
     //! Kill secondaries below the production cut
     bool apply_cuts{false};
     //! Atomic relaxation (fluorescence and Auger emission)
@@ -157,7 +183,8 @@ struct EmPhysicsOptions
     //! Whether the options are valid
     explicit operator bool() const
     {
-        return eloss && msc && coulomb_scattering
+        return eloss && msc && coulomb_scattering && min_eprime_over_e > 0
+               && min_eprime_over_e < 1
                && relaxation != RelaxationSelection::size_;
     }
 };

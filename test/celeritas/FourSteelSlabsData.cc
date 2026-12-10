@@ -1685,8 +1685,8 @@ inp::EmPhysicsOptions em_options()
     inp::EmPhysicsOptions p;
     p.eloss.fluctuations = true;
     p.eloss.linear_loss_limit = 0.01;
-    p.eloss.tracking_cut.light = Energy{0.001};
-    p.eloss.tracking_cut.heavy = Energy{0.001};
+    p.eloss.light.tracking_cut = Energy{0.001};
+    p.eloss.heavy.tracking_cut = Energy{0.001};
     p.msc.light = {MscStepLimitAlgorithm::safety, true, 0.04};
     p.msc.heavy = {MscStepLimitAlgorithm::minimal, false, 0.2};
     p.msc.safety_factor = 0.6;
@@ -1698,6 +1698,7 @@ inp::EmPhysicsOptions em_options()
         = NuclearFormFactorType::exponential;
     p.enable_lpm = true;
     p.use_integral_xs = true;
+    p.min_eprime_over_e = 0.8;
     p.apply_cuts = false;
     p.relaxation = RelaxationSelection::none;
     return p;

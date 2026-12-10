@@ -64,8 +64,7 @@ SimParams::SimParams(inp::LoopingOptions const& looping_options,
         auto& dst = looping[pid.get()];
         dst.max_subthreshold_steps = max_subthreshold_steps;
         dst.max_steps = src.max_trials * max_subthreshold_steps;
-        dst.threshold_energy
-            = LoopingThreshold::Energy(src.threshold_energy.value());
+        dst.threshold_energy = src.threshold_energy;
         CELER_ASSERT(dst);
     }
 

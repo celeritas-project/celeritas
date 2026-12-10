@@ -73,6 +73,40 @@ bool ignore_particle(PDGNumber pdg)
 }
 
 //---------------------------------------------------------------------------//
+/*!
+ * Construct on-device particle-dependent physics options.
+ */
+void build_particle_scalars(inp::EnergyLossParticleOptions const& eloss,
+                            inp::MscParticleOptions const& msc,
+                            ParticleScalars* scalars)
+{
+    CELER_VALIDATE(eloss.min_range > 0,
+                   << "invalid min_range=" << eloss.min_range
+                   << " (should be positive)");
+    CELER_VALIDATE(eloss.max_step_over_range > 0,
+                   << "invalid max_step_over_range="
+                   << eloss.max_step_over_range << " (should be positive)");
+    CELER_VALIDATE(eloss.tracking_cut > zero_quantity(),
+                   << "invalid tracking_cut=" << eloss.tracking_cut.value()
+                   << " (should be positive)");
+    CELER_VALIDATE(msc.range_factor > 0 && msc.range_factor < 1,
+                   << "invalid range_factor=" << msc.range_factor
+                   << " (should be within 0 < limit < 1)");
+    CELER_VALIDATE(
+        msc.step_limit_algorithm != MscStepLimitAlgorithm::distance_to_boundary,
+        << "Unsupported MSC step limit algorithm '" << msc.step_limit_algorithm
+        << "': use '" << MscStepLimitAlgorithm::minimal << "', "
+        << MscStepLimitAlgorithm::safety << "', or "
+        << MscStepLimitAlgorithm::safety_plus << "'");
+    scalars->min_range = eloss.min_range;
+    scalars->max_step_over_range = eloss.max_step_over_range;
+    scalars->lowest_energy = eloss.tracking_cut;
+    scalars->displaced = msc.lateral_displacement;
+    scalars->range_factor = msc.range_factor;
+    scalars->step_limit_algorithm = msc.step_limit_algorithm;
+}
+
+//---------------------------------------------------------------------------//
 }  // namespace
 
 //---------------------------------------------------------------------------//
@@ -144,13 +178,13 @@ PhysicsParams::PhysicsParams(Input inp)
 
     // Construct data
     HostValue host_data;
-    this->build_options(inp.options, &host_data);
+    this->build_options(inp, &host_data);
     this->build_ids(*inp.particles, &host_data);
     this->build_tables(inp.options, *inp.materials, &host_data);
     this->build_model_tables(*inp.materials, &host_data);
 
     // Add step limiter if being used (TODO: remove this hack from physics)
-    if (inp.options.fixed_step_limiter > 0)
+    if (inp.fixed_step_limiter > 0)
     {
         using std::make_shared;
         auto& action_reg = *inp.action_registry;
@@ -160,7 +194,7 @@ PhysicsParams::PhysicsParams(Input inp)
             "physics-fixed-step",
             "fixed step limiter for charged particles");
         inp.action_registry->insert(fixed_step_action);
-        host_data.scalars.fixed_step_limiter = inp.options.fixed_step_limiter;
+        host_data.scalars.fixed_step_limiter = inp.fixed_step_limiter;
         host_data.scalars.fixed_step_action = fixed_step_action->action_id();
         fixed_step_action_ = std::move(fixed_step_action);
     }
@@ -254,67 +288,38 @@ auto PhysicsParams::build_channels(ActionRegistry* mgr) const -> VecChannel
 
 //---------------------------------------------------------------------------//
 /*!
- * Construct on-device particle-dependent physics options.
- */
-void PhysicsParams::build_particle_options(ParticleOptions const& opts,
-                                           ParticleScalars* data) const
-{
-    CELER_VALIDATE(opts.min_range > 0,
-                   << "invalid min_range=" << opts.min_range
-                   << " (should be positive)");
-    CELER_VALIDATE(opts.max_step_over_range > 0,
-                   << "invalid max_step_over_range="
-                   << opts.max_step_over_range << " (should be positive)");
-    CELER_VALIDATE(opts.lowest_energy.value() > 0,
-                   << "invalid lowest_energy=" << opts.lowest_energy.value()
-                   << " (should be positive)");
-    CELER_VALIDATE(opts.range_factor > 0 && opts.range_factor < 1,
-                   << "invalid range_factor=" << opts.range_factor
-                   << " (should be within 0 < limit < 1)");
-    CELER_VALIDATE(opts.step_limit_algorithm
-                       != MscStepLimitAlgorithm::distance_to_boundary,
-                   << "Unsupported MSC step limit algorithm '"
-                   << opts.step_limit_algorithm << "': use '"
-                   << MscStepLimitAlgorithm::minimal << "', "
-                   << MscStepLimitAlgorithm::safety << "', or "
-                   << MscStepLimitAlgorithm::safety_plus << "'");
-    data->min_range = opts.min_range;
-    data->max_step_over_range = opts.max_step_over_range;
-    data->lowest_energy = opts.lowest_energy;
-    data->displaced = opts.displaced;
-    data->range_factor = opts.range_factor;
-    data->step_limit_algorithm = opts.step_limit_algorithm;
-}
-
-//---------------------------------------------------------------------------//
-/*!
  * Construct on-device physics options.
  */
-void PhysicsParams::build_options(Options const& opts, HostValue* data) const
+void PhysicsParams::build_options(Input const& input, HostValue* data) const
 {
+    auto const& opts = input.options;
     CELER_VALIDATE(opts.min_eprime_over_e > 0 && opts.min_eprime_over_e < 1,
                    << "invalid min_eprime_over_e=" << opts.min_eprime_over_e
                    << " (should be be within 0 < limit < 1)");
-    CELER_VALIDATE(opts.linear_loss_limit >= 0 && opts.linear_loss_limit <= 1,
-                   << "invalid linear_loss_limit=" << opts.linear_loss_limit
-                   << " (should be within 0 <= limit <= 1)");
-    CELER_VALIDATE(opts.secondary_stack_factor > 0,
+    CELER_VALIDATE(
+        opts.eloss.linear_loss_limit >= 0 && opts.eloss.linear_loss_limit <= 1,
+        << "invalid linear_loss_limit=" << opts.eloss.linear_loss_limit
+        << " (should be within 0 <= limit <= 1)");
+    CELER_VALIDATE(input.secondary_stack_factor > 0,
                    << "invalid secondary_stack_factor="
-                   << opts.secondary_stack_factor << " (should be positive)");
-    CELER_VALIDATE(opts.lambda_limit > 0,
-                   << "invalid lambda_limit=" << opts.lambda_limit
+                   << input.secondary_stack_factor << " (should be positive)");
+    CELER_VALIDATE(opts.msc.lambda_limit > 0,
+                   << "invalid lambda_limit=" << opts.msc.lambda_limit
                    << " (should be positive)");
-    CELER_VALIDATE(opts.safety_factor >= 0.1,
-                   << "invalid safety_factor=" << opts.safety_factor
+    CELER_VALIDATE(opts.msc.safety_factor >= 0.1,
+                   << "invalid safety_factor=" << opts.msc.safety_factor
                    << " (should be >= 0.1)");
     data->scalars.min_eprime_over_e = opts.min_eprime_over_e;
-    data->scalars.linear_loss_limit = opts.linear_loss_limit;
-    data->scalars.secondary_stack_factor = opts.secondary_stack_factor;
-    data->scalars.lambda_limit = opts.lambda_limit;
-    data->scalars.safety_factor = opts.safety_factor;
+    data->scalars.linear_loss_limit = opts.eloss.linear_loss_limit;
+    data->scalars.secondary_stack_factor = input.secondary_stack_factor;
+    data->scalars.lambda_limit = opts.msc.lambda_limit;
+    data->scalars.safety_factor = opts.msc.safety_factor;
 
-    this->build_particle_options(opts.light, &data->scalars.light);
-    this->build_particle_options(opts.heavy, &data->scalars.heavy);
+    // Construct particle-dependent options
+    build_particle_scalars(
+        opts.eloss.light, opts.msc.light, &data->scalars.light);
+    build_particle_scalars(
+        opts.eloss.heavy, opts.msc.heavy, &data->scalars.heavy);
 }
 
 //---------------------------------------------------------------------------//
@@ -567,8 +572,9 @@ void PhysicsParams::build_hardwired()
 /*!
  * Construct cross section data.
  */
-void PhysicsParams::build_tables(
-    Options const& opts, MaterialParams const& mats, HostValue* data) const
+void PhysicsParams::build_tables(inp::EmPhysicsOptions const& opts,
+                                 MaterialParams const& mats,
+                                 HostValue* data) const
 {
     CELER_EXPECT(*data);
 

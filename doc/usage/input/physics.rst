@@ -29,6 +29,7 @@ e.g. using :cpp:struct:GeantPhysicsOptions.
 
 .. celerstruct:: inp::EmPhysicsOptions
 .. celerstruct:: inp::EnergyLossOptions
+.. celerstruct:: inp::EnergyLossParticleOptions
 .. celerstruct:: inp::MscOptions
 .. celerstruct:: inp::MscParticleOptions
 .. celerstruct:: inp::CoulombScatteringOptions

@@ -393,19 +393,26 @@
     "_typename" : "celeritas::inp::EmPhysicsOptions",
     "eloss" : {
       "_typename" : "celeritas::inp::EnergyLossOptions",
-      "fluctuations" : true,
-      "linear_loss_limit" : 0.01,
-      "tracking_cut" : {
-        "_typename" : "celeritas::inp::EnergyLossOptions::TrackingCut",
-        "light" : {
+      "light" : {
+        "_typename" : "celeritas::inp::EnergyLossParticleOptions",
+        "tracking_cut" : {
           "_typename" : "celeritas::Quantity<celeritas::units::Mev,double>",
           "value_" : 0.001
         },
-        "heavy" : {
+        "max_step_over_range" : 0.2,
+        "min_range" : 0.1
+      },
+      "heavy" : {
+        "_typename" : "celeritas::inp::EnergyLossParticleOptions",
+        "tracking_cut" : {
           "_typename" : "celeritas::Quantity<celeritas::units::Mev,double>",
           "value_" : 0.001
-        }
-      }
+        },
+        "max_step_over_range" : 0.2,
+        "min_range" : 0.01
+      },
+      "fluctuations" : true,
+      "linear_loss_limit" : 0.01
     },
     "msc" : {
       "_typename" : "celeritas::inp::MscOptions",
@@ -433,6 +440,7 @@
     },
     "enable_lpm" : true,
     "use_integral_xs" : true,
+    "min_eprime_over_e" : 0.8,
     "apply_cuts" : false,
     "relaxation" : 0,
     "interpolation" : {

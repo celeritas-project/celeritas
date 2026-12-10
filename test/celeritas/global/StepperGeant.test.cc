@@ -244,10 +244,10 @@ class TestEm3MscNoIntegral : public TestEm3Msc
         return this->make_primaries_with_energy(count, MevEnergy{10});
     }
 
-    PhysicsOptions build_physics_options() const override
+    inp::EmPhysicsOptions build_physics_options() const override
     {
         auto opts = ImportedDataTestBase::build_physics_options();
-        opts.disable_integral_xs = true;
+        opts.use_integral_xs = false;
         return opts;
     }
 };

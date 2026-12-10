@@ -888,9 +888,9 @@ inp::EmPhysicsOptions import_em_options()
         inp::EnergyLossOptions eloss;
         eloss.fluctuations = g4.LossFluctuation();
         eloss.linear_loss_limit = g4.LinearLossLimit();
-        eloss.tracking_cut.light
+        eloss.light.tracking_cut
             = Energy{g4.LowestElectronEnergy() * mev_scale};
-        eloss.tracking_cut.heavy = Energy{g4.LowestMuHadEnergy() * mev_scale};
+        eloss.heavy.tracking_cut = Energy{g4.LowestMuHadEnergy() * mev_scale};
         return eloss;
     }();
 
@@ -932,6 +932,7 @@ inp::EmPhysicsOptions import_em_options()
 
     result.enable_lpm = g4.LPM();
     result.use_integral_xs = g4.Integral();
+    result.min_eprime_over_e = g4.LambdaFactor();
     result.apply_cuts = g4.ApplyCuts();
     result.relaxation = [&g4] {
         if (!g4.Fluo())

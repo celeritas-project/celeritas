@@ -80,6 +80,8 @@ void ImportDataConverter::operator()(ImportElement* data)
 void ImportDataConverter::operator()(inp::EmPhysicsOptions* data)
 {
     CELER_EXPECT(data);
+    data->eloss.light.min_range *= len_;
+    data->eloss.heavy.min_range *= len_;
     data->msc.lambda_limit *= len_;
 }
 

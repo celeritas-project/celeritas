@@ -10,10 +10,10 @@
 #include "corecel/sys/ActionRegistry.hh"
 #include "celeritas/alongstep/AlongStepGeneralLinearAction.hh"
 #include "celeritas/geo/GeoMaterialParams.hh"
+#include "celeritas/inp/EmPhysicsOptions.hh"
 #include "celeritas/mat/MaterialParams.hh"
 #include "celeritas/phys/CutoffParams.hh"
 #include "celeritas/phys/ParticleParams.hh"
-#include "celeritas/phys/PhysicsOptions.hh"
 #include "celeritas/phys/PhysicsParams.hh"
 #include "celeritas/track/SimParams.hh"
 #include "celeritas/track/TrackInitParams.hh"
@@ -155,6 +155,7 @@ auto MockTestBase::build_physics() -> SPConstPhysics
     physics_inp.materials = this->material();
     physics_inp.particles = this->particle();
     physics_inp.options = this->build_physics_options();
+    physics_inp.fixed_step_limiter = this->fixed_step_limiter();
     physics_inp.action_registry = this->action_reg().get();
 
     // Add a few processes
@@ -273,7 +274,7 @@ auto MockTestBase::build_init() -> SPConstTrackInit
 }
 
 //---------------------------------------------------------------------------//
-auto MockTestBase::build_physics_options() const -> PhysicsOptions
+auto MockTestBase::build_physics_options() const -> inp::EmPhysicsOptions
 {
     return {};
 }

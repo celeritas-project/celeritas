@@ -210,7 +210,7 @@ struct HardwiredModels
  * User-configurable particle-dependent physics constants.
  *
  * These scalar quantities can have different values for electrons/positrons
- * and muons/hadrons. They are described in \c PhysicsParams .
+ * and muons/hadrons. They are described in \c inp::EmPhysicsOptions .
  */
 struct ParticleScalars
 {
