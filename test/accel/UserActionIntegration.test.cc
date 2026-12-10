@@ -128,7 +128,7 @@ auto LarSphereOpticalOffload::make_primary_input() const -> PrimaryInput
 {
     auto result = LarSphere::make_primary_input();
 
-    result.shape = inp::PointDistribution{{0.1, 0.1, 0}};
+    result.shape = inp::PointDistribution{{0.1, 0.1, 0}};  // [cm]
     result.primaries_per_event = 10;
     result.energy = inp::MonoenergeticDistribution{1};  // [MeV]
     return result;
@@ -199,7 +199,7 @@ class LarSphereGammaScintOffload : public DistOffloadMixin, public LarSphere
     {
         auto result = LarSphere::make_primary_input();
         result.pdg = {pdg::gamma()};
-        result.shape = inp::PointDistribution{{0.1, 0.1, 0}};
+        result.shape = inp::PointDistribution{{0.1, 0.1, 0}};  // [cm]
         result.primaries_per_event = 10;
         result.energy = inp::MonoenergeticDistribution{0.1};  // [MeV]
         return result;
@@ -345,7 +345,7 @@ class LarSphereOpticalTrackOffload : public LarSphere
 auto LarSphereOpticalTrackOffload::make_primary_input() const -> PrimaryInput
 {
     auto result = LarSphere::make_primary_input();
-    result.shape = inp::PointDistribution{{0.1, 0.1, 0}};
+    result.shape = inp::PointDistribution{{0.1, 0.1, 0}};  // [cm]
     result.primaries_per_event = 1;
     result.energy = inp::MonoenergeticDistribution{1};
     return result;

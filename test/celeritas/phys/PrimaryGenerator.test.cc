@@ -105,6 +105,7 @@ TEST_F(PrimaryGeneratorTest, options)
     opts.num_events = 1;
     opts.primaries_per_event = 10;
     opts.energy = {DS::delta, {1}};
+
     // Native units, converted to cm in the input and back: the box excludes
     // the origin so that a missing or extra unit conversion is detected
     opts.position = {DS::box, {1, 1, 1, 2, 2, 2}};

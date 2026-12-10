@@ -30,12 +30,16 @@ namespace detail
  * Construct with a pointer to the material properties table (may be null).
  * All accessors return false if the table is null.
  *
- * Geant4 stores properties as raw values in CLHEP units. Quantities and MFP
- * grids are converted to their own units (see \c ClhepUnitValue ). Other
- * accessors take the CLHEP value of the unit to store the result in: for
- * example, \c CLHEP::cm to load a length in centimeters, or \c unitless for a
- * dimensionless value. Property vectors are always functions of photon
- * energy, which is loaded in MeV.
+ * Geant4 stores properties as raw values in CLHEP units. Properties stored as
+ * quantities (e.g., isothermal compressibility or the WLS time constant) and
+ * MFP grids are converted to the units of their type (see \c ClhepUnitValue).
+ *
+ * Some properties (dimensionless values like refractive index, generic
+ * distributions like the Gaussian approximation of a scintillation spectrum)
+ * don't carry a unit in their type. For these, the \c double and \c inp::Grid
+ * overloads take the CLHEP value of the unit to store the result in: e.g., \c
+ * unitless for refractive index or \c CLHEP::cm for the Gaussian wavelength
+ * mean and standard deviation.
  */
 class GeantMaterialPropertyGetter
 {
