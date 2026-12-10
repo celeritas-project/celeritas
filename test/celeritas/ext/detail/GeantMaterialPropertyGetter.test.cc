@@ -83,7 +83,8 @@ TEST_F(GeantMaterialPropertyGetterTest, quantities)
 
     inp::Compressibility compressibility;
     EXPECT_TRUE(get(compressibility, "ISOTHERMAL_COMPRESSIBILITY"));
-    EXPECT_SOFT_EQ(7.658e-23, compressibility.value());
+    // Compare the ratio: the value is below the soft equal absolute threshold
+    EXPECT_SOFT_EQ(1, compressibility.value() / 7.658e-23);
 }
 
 //---------------------------------------------------------------------------//
