@@ -16,6 +16,10 @@ namespace celeritas
 namespace detail
 {
 //---------------------------------------------------------------------------//
+//! CLHEP unit value for dimensionless Geant4 values
+inline constexpr double unitless{1};
+
+//---------------------------------------------------------------------------//
 /*!
  * Value of a Celeritas unit in the CLHEP unit system.
  *

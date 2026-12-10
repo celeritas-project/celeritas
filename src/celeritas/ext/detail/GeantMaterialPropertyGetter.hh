@@ -24,10 +24,6 @@ namespace celeritas
 namespace detail
 {
 //---------------------------------------------------------------------------//
-//! Unit scale for dimensionless properties
-inline constexpr double unitless{1};
-
-//---------------------------------------------------------------------------//
 /*!
  * Retrieve and store optical material properties, if present.
  *
