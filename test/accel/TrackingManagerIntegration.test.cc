@@ -25,12 +25,10 @@
 #include <G4VModularPhysicsList.hh>
 
 #include "corecel/ScopedLogStorer.hh"
-#include "corecel/cont/Array.hh"
 #include "corecel/io/Logger.hh"
 #include "corecel/io/LoggerTypes.hh"
 #include "corecel/sys/ThreadId.hh"
 #include "geocel/GeantUtils.hh"
-#include "geocel/UnitUtils.hh"
 #include "celeritas/ext/GeantParticleView.hh"
 #include "celeritas/g4/StateDependent.hh"
 #include "celeritas/g4/Threading.hh"
@@ -667,8 +665,7 @@ class LarSphereOptical : public LarSphere
     {
         auto result = LarSphereIntegrationMixin::make_primary_input();
 
-        result.shape = inp::PointDistribution{
-            static_array_cast<double>(from_cm({0.1, 0.1, 0}))};
+        result.shape = inp::PointDistribution{{0.1, 0.1, 0}};
         result.primaries_per_event = 1;
         result.energy = inp::MonoenergeticDistribution{2};  // [MeV]
         return result;
@@ -961,8 +958,7 @@ auto OpticalSurfaces::make_primary_input() const -> PrimaryInput
 {
     PrimaryInput result;
     result.pdg = {pdg::positron()};
-    result.shape = inp::PointDistribution{
-        static_array_cast<double>(from_cm({30, 0, 0}))};
+    result.shape = inp::PointDistribution{{30, 0, 0}};
     result.angle = inp::MonodirectionalDistribution{{-1, 0, 0}};
     result.energy = inp::MonoenergeticDistribution{100};  // [MeV]
     result.primaries_per_event = 1;

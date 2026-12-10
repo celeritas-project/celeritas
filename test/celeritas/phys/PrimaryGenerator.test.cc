@@ -9,6 +9,7 @@
 #include "corecel/math/ArrayUtils.hh"
 #include "corecel/random/distribution/DeltaDistribution.hh"
 #include "corecel/random/distribution/IsotropicDistribution.hh"
+#include "geocel/UnitUtils.hh"
 #include "celeritas/inp/Events.hh"
 #include "celeritas/phys/ParticleParams.hh"
 #include "celeritas/phys/Primary.hh"
@@ -76,7 +77,7 @@ TEST_F(PrimaryGeneratorTest, basic)
         {
             EXPECT_EQ(MevEnergy{10}, p.energy);
             EXPECT_REAL_EQ(0.0, p.time);
-            EXPECT_VEC_SOFT_EQ(Real3({1, 2, 3}), p.position);
+            EXPECT_VEC_SOFT_EQ(from_cm({1, 2, 3}), p.position);
             EXPECT_TRUE(is_soft_unit_vector(p.direction));
             particle_id.push_back(p.particle_id.unchecked_get());
             event_id.push_back(p.event_id.unchecked_get());
