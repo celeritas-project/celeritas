@@ -145,7 +145,7 @@ MucfInteractorHostBase::MucfInteractorHostBase()
 
     // Number density based on the mucf-box.gdml data:
     // n = (rho * N_A) / M = (0.177496197091547 * N_A) / 2.515026
-    real_type num_density = {4.25e22};  // [1 / cm^3]
+    real_type num_density = native_value_from(units::InvCcDensity{4.25e22});
 
     // Setup dt target material
     mat_inp.materials = {

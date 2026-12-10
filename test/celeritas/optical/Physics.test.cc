@@ -227,6 +227,7 @@ TEST_F(OpticalPhysicsTest, TEST_IF_CELERITAS_DOUBLE(select_discrete))
     // Populate XS scratch space used for each model
     physics = PhysicsTrackView::Initializer{};
     real_type total_xs = 0;
+    // Cross sections [1/cm]
     static double const expected_model_xs[] = {0.11893216075412,
                                                0.038415414940508,
                                                0.018644945136445,
@@ -234,9 +235,10 @@ TEST_F(OpticalPhysicsTest, TEST_IF_CELERITAS_DOUBLE(select_discrete))
     std::vector<real_type> model_xs(num_models, 0);
     for (auto model : range(ModelId{num_models}))
     {
-        model_xs[model.get()]
+        real_type xs
             = physics.calc_xs(model, this->make_particle_view().energy());
-        total_xs += model_xs[model.get()];
+        model_xs[model.get()] = xs * units::centimeter;
+        total_xs += xs;
     }
     physics.macro_xs(total_xs);
 
@@ -265,6 +267,7 @@ TEST_F(OpticalPhysicsTest, calc_step_limits)
     ParticleTrackView particle = this->make_particle_view();
 
     static std::vector<real_type> energies{0.1, 1, 5, 10};
+    // Cross sections [1/cm]
     std::vector<std::vector<real_type>> expected_model_xs_per_energy{
         {
             12.006406151030452,
@@ -307,10 +310,11 @@ TEST_F(OpticalPhysicsTest, calc_step_limits)
         // Verify step limits
         EXPECT_EQ(physics.discrete_action(), limits.action);
         EXPECT_SOFT_EQ(physics.interaction_mfp(),
-                       limits.step * expected_total_xs);
+                       limits.step / units::centimeter * expected_total_xs);
 
         // Verify cross sections
-        EXPECT_SOFT_EQ(expected_total_xs, physics.macro_xs());
+        EXPECT_SOFT_EQ(expected_total_xs,
+                       physics.macro_xs() * units::centimeter);
     }
 }
 
