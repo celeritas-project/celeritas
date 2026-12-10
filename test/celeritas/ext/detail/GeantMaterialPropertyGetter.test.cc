@@ -10,6 +10,8 @@
 #include <G4MaterialPropertiesTable.hh>
 #include <G4SystemOfUnits.hh>
 
+#include "corecel/math/UnitUtils.hh"
+#include "celeritas/UnitTypes.hh"
 #include "celeritas/inp/Quantities.hh"
 
 #include "celeritas_test.hh"
@@ -55,27 +57,27 @@ class GeantMaterialPropertyGetterTest : public ::celeritas::test::Test
 //---------------------------------------------------------------------------//
 TEST_F(GeantMaterialPropertyGetterTest, scalars)
 {
-    mpt_->AddConstProperty("SCINTILLATIONYIELD", 100. / MeV);
     mpt_->AddConstProperty("WLSMEANNUMBERPHOTONS", 2.);
 
     auto get = this->getter();
 
-    double yield{0};
-    EXPECT_TRUE(get(yield, "SCINTILLATIONYIELD", 1 / CLHEP::MeV));
-    EXPECT_SOFT_EQ(100, yield);
-
     double num_photons{0};
-    EXPECT_TRUE(get(num_photons, "WLSMEANNUMBERPHOTONS", unitless));
+    EXPECT_TRUE(get(num_photons, "WLSMEANNUMBERPHOTONS"));
     EXPECT_SOFT_EQ(2, num_photons);
 }
 
 //---------------------------------------------------------------------------//
 TEST_F(GeantMaterialPropertyGetterTest, quantities)
 {
+    mpt_->AddConstProperty("SCINTILLATIONYIELD", 100. / MeV);
     mpt_->AddConstProperty("WLSTIMECONSTANT", 0.5 * ns);
     mpt_->AddConstProperty("ISOTHERMAL_COMPRESSIBILITY", 7.658e-23 * m3 / MeV);
 
     auto get = this->getter();
+
+    Quantity<UnitInverse<units::Mev>, double> yield;
+    EXPECT_TRUE(get(yield, "SCINTILLATIONYIELD"));
+    EXPECT_SOFT_EQ(100, yield.value());
 
     inp::Time time_constant;
     EXPECT_TRUE(get(time_constant, "WLSTIMECONSTANT"));
@@ -96,7 +98,7 @@ TEST_F(GeantMaterialPropertyGetterTest, grids)
     auto get = this->getter();
 
     inp::Grid rindex;
-    EXPECT_TRUE(get(rindex, "RINDEX", unitless));
+    EXPECT_TRUE(get(rindex, "RINDEX"));
     static double const expected_energy[] = {2e-6, 3e-6};
     EXPECT_VEC_SOFT_EQ(expected_energy, rindex.x);
     static double const expected_rindex[] = {1.3, 1.4};
@@ -118,7 +120,7 @@ TEST_F(GeantMaterialPropertyGetterTest, missing)
         EXPECT_TRUE(get);
 
         double value{-1};
-        EXPECT_FALSE(get(value, "SCINTILLATIONYIELD", 1 / CLHEP::MeV));
+        EXPECT_FALSE(get(value, "RESOLUTIONSCALE"));
         EXPECT_EQ(-1, value);
 
         inp::MfpGrid mfp;

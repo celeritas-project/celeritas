@@ -467,8 +467,8 @@ std::vector<ImportOpticalMaterial> import_optical_materials(
         CELER_ASSERT(!optical);
 
         // Save common properties
-        bool has_rindex = get_property(
-            optical.properties.refractive_index, "RINDEX", detail::unitless);
+        bool has_rindex
+            = get_property(optical.properties.refractive_index, "RINDEX");
         // Existence of RINDEX should correspond to GeoOpticalIdMap
         // construction
         CELER_ASSERT(has_rindex);

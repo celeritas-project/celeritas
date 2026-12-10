@@ -9,6 +9,7 @@
 #include <CLHEP/Units/SystemOfUnits.h>
 
 #include "corecel/math/Quantity.hh"
+#include "corecel/math/UnitUtils.hh"
 #include "celeritas/UnitTypes.hh"
 
 namespace celeritas
@@ -16,15 +17,11 @@ namespace celeritas
 namespace detail
 {
 //---------------------------------------------------------------------------//
-//! CLHEP unit value for dimensionless Geant4 values
-inline constexpr double unitless{1};
-
-//---------------------------------------------------------------------------//
 /*!
  * Value of a Celeritas unit in the CLHEP unit system.
  *
- * This is specialized only for the fixed units of \c inp quantities, so
- * converting to any other unit fails to compile.
+ * This is specialized only for the fixed units of \c inp quantities and their
+ * inverses, so converting to any other unit fails to compile.
  */
 template<class U>
 struct ClhepUnitValue
@@ -54,6 +51,12 @@ template<>
 struct ClhepUnitValue<units::MeterCubedPerMev>
 {
     static constexpr double value() { return CLHEP::m3 / CLHEP::MeV; }
+};
+
+template<class U>
+struct ClhepUnitValue<UnitInverse<U>>
+{
+    static constexpr double value() { return 1 / ClhepUnitValue<U>::value(); }
 };
 
 //---------------------------------------------------------------------------//

@@ -34,12 +34,11 @@ namespace detail
  * quantities (e.g., isothermal compressibility or the WLS time constant) and
  * MFP grids are converted to the units of their type (see \c ClhepUnitValue).
  *
- * Some properties (dimensionless values like refractive index, generic
- * distributions like the Gaussian approximation of a scintillation spectrum)
- * don't carry a unit in their type. For these, the \c double and \c inp::Grid
- * overloads take the CLHEP value of the unit to store the result in: e.g., \c
- * unitless for refractive index or \c CLHEP::cm for the Gaussian wavelength
- * mean and standard deviation.
+ * Plain \c double and \c inp::Grid values are dimensionless (e.g., refractive
+ * index). A dimensioned property must be loaded as a quantity or MFP grid,
+ * even if it is stored in a generic type: for example, the mean of a Gaussian
+ * scintillation wavelength spectrum is loaded as an \c inp::Length and its
+ * value is stored in an \c inp::NormalDistribution .
  */
 class GeantMaterialPropertyGetter
 {
@@ -55,18 +54,16 @@ class GeantMaterialPropertyGetter
     //! True if the properties table is non-null
     explicit operator bool() const { return mpt_ != nullptr; }
 
-    // Get scalar property in the given units
-    inline bool operator()(
-        double& dst, std::string const& name, double unit) const;
+    // Get dimensionless scalar property
+    inline bool operator()(double& dst, std::string const& name) const;
 
     // Get scalar property as a quantity in its own units
     template<class U>
     inline bool operator()(Quantity<U, double>& dst,
                            std::string const& name) const;
 
-    // Get energy-dependent property with values in the given units
-    inline bool operator()(
-        inp::Grid& dst, std::string const& name, double unit) const;
+    // Get dimensionless property vector as a grid versus photon energy
+    inline bool operator()(inp::Grid& dst, std::string const& name) const;
 
     // Get a mean free path grid in its own units
     inline bool operator()(inp::MfpGrid& dst, std::string const& name) const;
@@ -111,17 +108,16 @@ GeantMaterialPropertyGetter::GeantMaterialPropertyGetter(MPT const* mpt,
 
 //---------------------------------------------------------------------------//
 /*!
- * Get property for a scalar in the given units.
+ * Get a dimensionless scalar property.
  */
-bool GeantMaterialPropertyGetter::operator()(
-    double& dst, std::string const& name, double unit) const
+bool GeantMaterialPropertyGetter::operator()(double& dst,
+                                             std::string const& name) const
 {
-    CELER_EXPECT(unit > 0);
     if (!*this || !mpt_->ConstPropertyExists(name.c_str()))
     {
         return false;
     }
-    dst = mpt_->GetConstProperty(name.c_str()) / unit;
+    dst = mpt_->GetConstProperty(name.c_str());
     return true;
 }
 
@@ -133,8 +129,9 @@ template<class U>
 bool GeantMaterialPropertyGetter::operator()(Quantity<U, double>& dst,
                                              std::string const& name) const
 {
+    // Load the raw value in CLHEP units
     double clhep_value;
-    if (!(*this)(clhep_value, name, unitless))
+    if (!(*this)(clhep_value, name))
     {
         return false;
     }
@@ -144,14 +141,13 @@ bool GeantMaterialPropertyGetter::operator()(Quantity<U, double>& dst,
 
 //---------------------------------------------------------------------------//
 /*!
- * Get an energy-dependent property with values in the given units.
+ * Get a dimensionless property vector as a grid versus photon energy.
  *
  * The grid's x values are photon energies in MeV.
  */
-bool GeantMaterialPropertyGetter::operator()(
-    inp::Grid& dst, std::string const& name, double unit) const
+bool GeantMaterialPropertyGetter::operator()(inp::Grid& dst,
+                                             std::string const& name) const
 {
-    CELER_EXPECT(unit > 0);
     if (!*this)
     {
         return false;
@@ -168,7 +164,7 @@ bool GeantMaterialPropertyGetter::operator()(
     for (auto i : range(dst.x.size()))
     {
         dst.x[i] = g4vector->Energy(i) / CLHEP::MeV;
-        dst.y[i] = (*g4vector)[i] / unit;
+        dst.y[i] = (*g4vector)[i];
     }
     CELER_ENSURE(dst);
     return true;
@@ -181,8 +177,16 @@ bool GeantMaterialPropertyGetter::operator()(
 bool GeantMaterialPropertyGetter::operator()(inp::MfpGrid& dst,
                                              std::string const& name) const
 {
-    return (*this)(
-        dst.grid, name, ClhepUnitValue<inp::MfpGrid::YUnit>::value());
+    // Load the raw values in CLHEP units
+    if (!(*this)(dst.grid, name))
+    {
+        return false;
+    }
+    for (auto& y : dst.grid.y)
+    {
+        y /= ClhepUnitValue<inp::MfpGrid::YUnit>::value();
+    }
+    return true;
 }
 
 //---------------------------------------------------------------------------//

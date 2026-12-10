@@ -7,11 +7,14 @@
 #include "GeantScintillationLoader.hh"
 
 #include <vector>
-#include <CLHEP/Units/SystemOfUnits.h>
 
 #include "corecel/Assert.hh"
 #include "corecel/cont/Range.hh"
 #include "corecel/io/Logger.hh"
+#include "corecel/math/Quantity.hh"
+#include "corecel/math/UnitUtils.hh"
+#include "celeritas/UnitTypes.hh"
+#include "celeritas/inp/Quantities.hh"
 
 #include "GeantMaterialPropertyGetter.hh"
 #include "GeantOpticalMatHelper.hh"
@@ -59,19 +62,19 @@ void GeantScintillationLoader::load_one(GeantOpticalMatHelper const& helper)
     auto const& get_property = helper.property_getter();
 
     // Load material-wide properties
-    double total_yield{0};
-    if (!get_property(total_yield, "SCINTILLATIONYIELD", 1 / CLHEP::MeV))
+    Quantity<UnitInverse<inp::Energy::unit_type>, double> total_yield;
+    if (!get_property(total_yield, "SCINTILLATIONYIELD"))
     {
         // No scintillation in this material
         // TODO: check that no other properties are present
         return;
     }
-    CELER_VALIDATE(total_yield > 0,
-                   << "invalid scintillation yield " << total_yield
+    CELER_VALIDATE(total_yield.value() > 0,
+                   << "invalid scintillation yield " << total_yield.value()
                    << " [1/MeV]");
 
     inp::ScintillationMaterial scint_mat;
-    get_property(scint_mat.resolution_scale, "RESOLUTIONSCALE", unitless);
+    get_property(scint_mat.resolution_scale, "RESOLUTIONSCALE");
 
     // Loop over scintillation components (up to 3), saving their
     // yields to renormalize based on total yield. As in Geant4, a missing
@@ -127,7 +130,7 @@ void GeantScintillationLoader::load_one(GeantOpticalMatHelper const& helper)
     // Normalize component yields
     for (auto& s : scint_mat.components)
     {
-        s.yield *= total_yield / renorm_yield;
+        s.yield *= total_yield.value() / renorm_yield;
     }
     process_.materials.emplace(helper.opt_mat_id(), std::move(scint_mat));
 }
@@ -150,12 +153,20 @@ std::optional<inp::NormalDistribution> GeantScintillationLoader::load_gaussian(
         auto mean_name = newprefix + "LAMBDAMEAN" + suffix;
         auto sigma_name = newprefix + "LAMBDASIGMA" + suffix;
 
-        bool has_mean = get(gaussian.mean, mean_name, CLHEP::cm);
-        bool has_sigma = get(gaussian.stddev, sigma_name, CLHEP::cm);
+        // The distribution has no unit type: load wavelengths as lengths
+        inp::Length mean;
+        inp::Length sigma;
+        bool has_mean = get(mean, mean_name);
+        bool has_sigma = get(sigma, sigma_name);
 
         CELER_VALIDATE(has_mean == has_sigma,
                        << "incomplete Gaussian spectrum for " << newprefix
                        << suffix << ": both mean and sigma must be present");
+        if (has_mean)
+        {
+            gaussian.mean = mean.value();
+            gaussian.stddev = sigma.value();
+        }
         return has_mean;
     };
     // Load, preferring new variable name
@@ -212,14 +223,14 @@ GeantScintillationLoader::load_spectrum(GeantMaterialPropertyGetter const& get,
     s.yield = default_yield;
 
     // Component yields are dimensionless relative weights
-    bool const has_yield = get(s.yield, prop("YIELD"), unitless);
+    bool const has_yield = get(s.yield, prop("YIELD"));
     bool has_props = has_yield;
     has_props = get(s.rise_time, prop("RISETIME")) || has_props;
     has_props = get(s.fall_time, prop("TIMECONSTANT")) || has_props;
 
     // Load spectrum: explicit grid or Gaussian approximation
     inp::Grid grid;
-    bool has_grid = get(grid, prop("COMPONENT"), unitless);
+    bool has_grid = get(grid, prop("COMPONENT"));
 
     auto gaussian = load_gaussian(get, prefix, suffix);
     if (has_grid && gaussian)

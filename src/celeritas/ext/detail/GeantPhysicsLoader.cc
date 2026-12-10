@@ -319,7 +319,7 @@ size_type GeantPhysicsLoader::cerenkov(G4VProcess const& p)
 {
     CELER_VALIDATE(dynamic_cast<G4Cerenkov const*>(&p),
                    << "process " << TypeDemangler<G4VProcess>{}(p)
-                   << " is not actually scintillation");
+                   << " is not actually Cherenkov");
     // TODO: import and use step limits
 
     imported_.optical_physics.gen.cherenkov.emplace();
@@ -471,10 +471,9 @@ size_type GeantPhysicsLoader::op_mie_hg(G4VProcess const&)
             auto get_property = this->property_getter(opt_id);
             inp::MieMaterial model_mat;
             model_mat.mfp = std::move(mfp);
-            get_property(
-                model_mat.forward_ratio, "MIEHG_FORWARD_RATIO", unitless);
-            get_property(model_mat.forward_g, "MIEHG_FORWARD", unitless);
-            get_property(model_mat.backward_g, "MIEHG_BACKWARD", unitless);
+            get_property(model_mat.forward_ratio, "MIEHG_FORWARD_RATIO");
+            get_property(model_mat.forward_g, "MIEHG_FORWARD");
+            get_property(model_mat.backward_g, "MIEHG_BACKWARD");
             model.materials.emplace(opt_id, std::move(model_mat));
         }
     }
@@ -514,7 +513,7 @@ size_type GeantPhysicsLoader::op_rayleigh(G4VProcess const&)
 
         // Check for optional scale factor
         double scale_factor;
-        if (get_property(scale_factor, "RS_SCALE_FACTOR", unitless))
+        if (get_property(scale_factor, "RS_SCALE_FACTOR"))
         {
             analytic.scale_factor = scale_factor;
         }
@@ -558,10 +557,9 @@ size_type GeantPhysicsLoader::op_wls(G4VProcess const&)
             auto get_property = this->property_getter(opt_id);
             inp::WavelengthShiftMaterial model_mat;
             model_mat.mfp = std::move(mfp);
-            get_property(
-                model_mat.mean_num_photons, "WLSMEANNUMBERPHOTONS", unitless);
+            get_property(model_mat.mean_num_photons, "WLSMEANNUMBERPHOTONS");
             get_property(model_mat.time_constant, "WLSTIMECONSTANT");
-            get_property(model_mat.component, "WLSCOMPONENT", unitless);
+            get_property(model_mat.component, "WLSCOMPONENT");
             model.materials.emplace(opt_id, std::move(model_mat));
         }
     }
@@ -590,10 +588,9 @@ size_type GeantPhysicsLoader::op_wls2(G4VProcess const&)
             auto get_property = this->property_getter(opt_id);
             inp::WavelengthShiftMaterial model_mat;
             model_mat.mfp = std::move(mfp);
-            get_property(
-                model_mat.mean_num_photons, "WLSMEANNUMBERPHOTONS2", unitless);
+            get_property(model_mat.mean_num_photons, "WLSMEANNUMBERPHOTONS2");
             get_property(model_mat.time_constant, "WLSTIMECONSTANT2");
-            get_property(model_mat.component, "WLSCOMPONENT2", unitless);
+            get_property(model_mat.component, "WLSCOMPONENT2");
             model.materials.emplace(opt_id, std::move(model_mat));
         }
     }
