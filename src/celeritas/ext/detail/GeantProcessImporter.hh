@@ -103,9 +103,8 @@ class GeantProcessImporter
 inp::UniformGrid import_physics_log_vector(G4PhysicsVector const&,
                                            Array<ImportUnits, 2>);
 
-// Import a 2D physics vector
-inp::TwodGrid import_physics_2dvector(G4Physics2DVector const&,
-                                      Array<ImportUnits, 3>);
+// Import a 2D physics vector with dimensionless grids
+inp::TwodGrid import_physics_2dvector(G4Physics2DVector const&, double);
 
 //---------------------------------------------------------------------------//
 }  // namespace detail

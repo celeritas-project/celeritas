@@ -423,14 +423,14 @@ inp::UniformGrid import_physics_log_vector(G4PhysicsVector const& pv,
  * [y][x]. Because the Celeritas \c TwodGridCalculator and \c
  * TwodSubgridCalculator expect the y grid values to be on the inner dimension,
  * the table is inverted during import so that the x and y grids are swapped.
+ *
+ * The grid points must be dimensionless (e.g., the log of a ratio) and are
+ * copied unchanged; the values are divided by the given CLHEP unit.
  */
 inp::TwodGrid import_physics_2dvector(G4Physics2DVector const& pv,
-                                      Array<ImportUnits, 3> units)
+                                      double value_unit)
 {
-    // Convert units
-    double const x_scaling = native_value_from_clhep(units[0]);
-    double const y_scaling = native_value_from_clhep(units[1]);
-    double const v_scaling = native_value_from_clhep(units[2]);
+    CELER_EXPECT(value_unit > 0);
 
     Array<size_type, 2> dims{static_cast<size_type>(pv.GetLengthY()),
                              static_cast<size_type>(pv.GetLengthX())};
@@ -443,11 +443,11 @@ inp::TwodGrid import_physics_2dvector(G4Physics2DVector const& pv,
 
     for (auto i : range(dims[0]))
     {
-        grid.x[i] = pv.GetY(i) * y_scaling;
+        grid.x[i] = pv.GetY(i);
         for (auto j : range(dims[1]))
         {
-            grid.y[j] = pv.GetX(j) * x_scaling;
-            grid.value[index(i, j)] = pv.GetValue(j, i) * v_scaling;
+            grid.y[j] = pv.GetX(j);
+            grid.value[index(i, j)] = pv.GetValue(j, i) / value_unit;
         }
     }
     CELER_ENSURE(grid);

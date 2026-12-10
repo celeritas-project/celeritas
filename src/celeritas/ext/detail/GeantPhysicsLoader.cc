@@ -654,8 +654,6 @@ size_type GeantPhysicsLoader::decay(GeantParticleView const& particle,
 size_type GeantPhysicsLoader::mu_pair_production(GeantParticleView const&,
                                                  G4VProcess const& g4vp)
 {
-    using IU = ImportUnits;
-
     auto& g4proc = dynamic_cast<G4MuPairProduction const&>(g4vp);
     auto* model = dynamic_cast<G4MuPairProductionModel*>(g4proc.EmModel());
     CELER_ASSERT(model);
@@ -672,8 +670,8 @@ size_type GeantPhysicsLoader::mu_pair_production(GeantParticleView const&,
             if (G4Physics2DVector const* pv = el_data->GetElement2DData(z))
             {
                 table.atomic_number.push_back(AtomicNumber{z});
-                table.grids.push_back(detail::import_physics_2dvector(
-                    *pv, {IU::unitless, IU::mev, IU::mev_len_sq}));
+                table.grids.push_back(
+                    detail::import_physics_2dvector(*pv, CLHEP::cm2));
             }
         }
     }
@@ -687,8 +685,8 @@ size_type GeantPhysicsLoader::mu_pair_production(GeantParticleView const&,
         {
             G4Physics2DVector const* pv = el_data->GetElement2DData(i);
             CELER_ASSERT(pv);
-            table.grids.push_back(detail::import_physics_2dvector(
-                *pv, {IU::unitless, IU::mev, IU::mev_len_sq}));
+            table.grids.push_back(
+                detail::import_physics_2dvector(*pv, CLHEP::cm2));
         }
     }
 

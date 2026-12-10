@@ -1198,14 +1198,16 @@ TEST_F(FourSteelSlabsEmStandard, mu_pair_production_data)
     std::vector<double> table_y;
     std::vector<double> table_value;
 
+    // Values are in cm^2
+    constexpr auto barn_cm2 = barn / (centimeter * centimeter);
     for (auto const& pv : data.grids)
     {
         table_x.push_back(pv.x.front());
         table_y.push_back(pv.y.front());
-        table_value.push_back(pv.value.front() / barn);
+        table_value.push_back(pv.value.front() / barn_cm2);
         table_x.push_back(pv.x.back());
         table_y.push_back(pv.y.back());
-        table_value.push_back(pv.value.back() / barn);
+        table_value.push_back(pv.value.back() / barn_cm2);
     }
 
     real_type const tol = geant4_version < Version(11, 1, 0) ? 1e-12 : 0.03;
