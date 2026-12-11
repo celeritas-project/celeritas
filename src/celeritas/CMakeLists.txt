@@ -263,6 +263,7 @@ if(CELERITAS_USE_Geant4)
     ext/GeantStepView.cc
     ext/GeantTrackReconstruction.cc
     ext/HadronicInteractor.cc
+    ext/detail/DavisTableBuilder.cc
     ext/detail/EmStandardPhysics.cc
     ext/detail/GeantMicroXsCalculator.cc
     ext/detail/GeantModelImporter.cc

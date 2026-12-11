@@ -6,6 +6,9 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <map>
+#include <G4OpticalSurface.hh>
+
 #include "celeritas/inp/OpticalPhysics.hh"
 #include "celeritas/io/ImportOpticalMaterial.hh"
 
@@ -39,6 +42,9 @@ class GeantSurfacePhysicsLoader
     // material; operator() leaves it at the next unused ID even on failure.
     PhysSurfaceId current_surface_{0};
 
+    // Look-up table built for each Davis finish
+    std::map<G4OpticalSurfaceFinish, optical::LookupTableId> davis_tables_;
+
     //// HELPER FUNCTIONS ////
 
     // Insert a value for the current surface into a model map in place
@@ -54,6 +60,9 @@ class GeantSurfacePhysicsLoader
 
     // Insert Unified model surface
     void insert_unified(GeantSurfacePhysicsHelper const& helper);
+
+    // Insert Davis look-up-table model surface
+    void insert_davis(GeantSurfacePhysicsHelper const& helper);
 
     // Insert grid or analytic reflectivity into models_
     void insert_reflectivity(GeantSurfacePhysicsHelper const& helper);

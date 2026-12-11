@@ -9,13 +9,18 @@
 #include <algorithm>
 #include <map>
 #include <optional>
+#include <string>
 #include <variant>
+#include <vector>
 
+#include "corecel/cont/EnumArray.hh"
 #include "corecel/cont/Range.hh"
 #include "corecel/inp/Distributions.hh"
 #include "corecel/inp/Grid.hh"
+#include "corecel/math/Turn.hh"
 #include "celeritas/Quantities.hh"
 #include "celeritas/Types.hh"
+#include "celeritas/inp/Field.hh"
 #include "celeritas/io/ImportOpticalMaterial.hh"
 #include "celeritas/io/ImportOpticalModel.hh"
 #include "celeritas/optical/Types.hh"
@@ -488,6 +493,101 @@ struct DielectricInteraction
 
 //---------------------------------------------------------------------------//
 /*!
+ * Look-up table for a surface interaction.
+ *
+ * The incidence angle \f$ \theta \f$ (polar angle between the photon
+ * direction and the surface normal, not its cosine) is divided into \em N
+ * uniform bins by \c incident_polar_grid , which has \em N + 1 grid points
+ * (bin edges) from \f$ 0 \f$ to a quarter turn (\f$ \pi/2 \f$ ). Entry
+ * \f$ i \f$ of \c reflectivity, \c reflection , and \c transmission applies
+ * to incidence angles in \f$ [\theta_i, \theta_{i+1}) \f$ , except that the
+ * last bin also includes \f$ \theta = \pi/2 \f$ . An entry holds the
+ * probability of reflection \f$ R_i \f$ and equally likely samples of the
+ * outgoing direction after reflection and after transmission. A photon in bin
+ * \f$ i \f$ is reflected with probability \f$ R_i \f$ into a direction drawn
+ * uniformly from \c reflection[i] . Otherwise it is transmitted into a
+ * direction drawn uniformly from \c transmission[i] , or absorbed if the
+ * table has no transmission data or the surface efficiency at the photon
+ * energy is positive (see \c LookupTableInteraction ). The wavelength does not
+ * change and the tables do not depend on it.
+ *
+ * Directions are \c Direction values (azimuth as a turn, cosine of the polar
+ * angle), the quantities \c from_spherical takes (its azimuth in radians):
+ * azimuth is measured from the forward in-plane direction, and the polar angle
+ * from the surface normal pointing into the incident medium. Reflected
+ * directions have a positive cosine and transmitted directions a negative one.
+ * A bin without directions leaves the photon on its line (reversed on
+ * reflection, unchanged on transmission), which is how Geant4 treats incidence
+ * below one degree. Values are single precision, as in the Geant4 data files:
+ * a table holds millions of samples. Surfaces may share a table. Geant4 Davis
+ * surfaces are imported into this form. The kernel and references are in
+ * \rstref{Look-up-table model,optical_lookup_table_model} .
+ */
+struct SurfaceLookupTable
+{
+    //! Outgoing direction about the surface normal
+    struct Direction
+    {
+        Turn_t<float> azimuth;
+        float cos_polar{};
+    };
+    using DirectionBin = std::vector<Direction>;
+    using AngleGrid = AxisGrid<Turn_t<double>>;
+
+    //! Description of the table origin
+    std::string label;
+    //! Incidence polar angle bins
+    AngleGrid incident_polar_grid;
+    //! Reflectivity for each incidence angle bin
+    std::vector<float> reflectivity;
+    //! Angular distribution of reflected photons for each bin
+    std::vector<DirectionBin> reflection;
+    //! Angular distribution of transmitted photons (empty: no transmission)
+    std::vector<DirectionBin> transmission;
+
+    // Whether the data are assigned
+    explicit operator bool() const
+    {
+        return incident_polar_grid
+               && reflectivity.size() + 1 == incident_polar_grid.num
+               && reflection.size() == reflectivity.size()
+               && (transmission.empty()
+                   || transmission.size() == reflectivity.size());
+    }
+};
+
+//---------------------------------------------------------------------------//
+/*!
+ * Interaction of a surface using a look-up table.
+ *
+ * A photon that is not reflected is absorbed if the efficiency evaluated at
+ * the photon energy is greater than zero or the table has no transmission
+ * data; otherwise it is transmitted. An absorbed photon is "detected" with
+ * probability equal to that efficiency (never, if the grid is empty). A
+ * detected photon is passed on as a transmission through the surface
+ * unchanged, as in \c GridReflectivityModel (Geant4 instead kills it at the
+ * surface); an undetected photon is killed.
+ *
+ * The reflectivity and the efficiency are part of the interaction, not of a
+ * \c GridReflection : the reflectivity is a function of the incidence angle
+ * stored with the directions it selects between, and the efficiency applies
+ * only to photons that the table does not reflect. The surface's
+ * reflectivity step is therefore \c FresnelReflection , which passes every
+ * photon on to the interaction.
+ */
+struct LookupTableInteraction
+{
+    //! Table in \c InteractionModels::lookup_tables
+    optical::LookupTableId table;
+    //! Probability that an absorbed photon is detected (optional)
+    Grid efficiency;
+
+    // Whether the data are assigned
+    explicit operator bool() const { return static_cast<bool>(table); }
+};
+
+//---------------------------------------------------------------------------//
+/*!
  * Surface roughness description.
  */
 struct RoughnessModels
@@ -541,11 +641,17 @@ struct InteractionModels
     //! Strictly reflective interactions of a single type
     std::map<PhysSurfaceId, optical::ReflectionMode> only_reflection;
 
+    //! Look-up-table interactions
+    std::map<PhysSurfaceId, LookupTableInteraction> lookup_table;
+
+    //! Look-up tables, shared by surfaces
+    std::vector<SurfaceLookupTable> lookup_tables;
+
     // Whether any models are present
     explicit operator bool() const
     {
         return !dielectric.empty() || !trivial.empty()
-               || !only_reflection.empty();
+               || !only_reflection.empty() || !lookup_table.empty();
     }
 };
 

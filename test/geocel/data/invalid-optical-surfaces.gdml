@@ -72,6 +72,10 @@
       <property name="REALRINDEX" ref="Surface_Real"/>
       <property name="IMAGINARYRINDEX" ref="Surface_Imag"/>
     </opticalsurface>
+    <!-- Davis tables are imported only for the Davis type with the Davis model -->
+    <opticalsurface name="davis_wrong_model" model="glisur" finish="Polished_LUT" type="dielectric_LUTDAVIS" value="1"/>
+    <opticalsurface name="davis_wrong_type" model="DAVIS" finish="Polished_LUT" type="dielectric_dielectric" value="1"/>
+    <opticalsurface name="davis_wrong_finish" model="DAVIS" finish="polished" type="dielectric_LUTDAVIS" value="1"/>
   </solids>
 
   <structure>
@@ -104,6 +108,19 @@
       <materialref ref="Water"/>
     </volume>
     <volume name="complex_and_tra_box">
+      <solidref ref="small_box"/>
+      <materialref ref="Water"/>
+    </volume>
+
+    <volume name="davis_wrong_model_box">
+      <solidref ref="small_box"/>
+      <materialref ref="Water"/>
+    </volume>
+    <volume name="davis_wrong_type_box">
+      <solidref ref="small_box"/>
+      <materialref ref="Water"/>
+    </volume>
+    <volume name="davis_wrong_finish_box">
       <solidref ref="small_box"/>
       <materialref ref="Water"/>
     </volume>
@@ -143,6 +160,18 @@
         <volumeref ref="complex_and_tra_box"/>
         <position name="complex_and_tra_pos" unit="cm" x="10.5" y="0" z="0"/>
       </physvol>
+      <physvol name="davis_wrong_model_pv">
+        <volumeref ref="davis_wrong_model_box"/>
+        <position name="davis_wrong_model_pos" unit="cm" x="-13.5" y="0" z="0"/>
+      </physvol>
+      <physvol name="davis_wrong_type_pv">
+        <volumeref ref="davis_wrong_type_box"/>
+        <position name="davis_wrong_type_pos" unit="cm" x="13.5" y="0" z="0"/>
+      </physvol>
+      <physvol name="davis_wrong_finish_pv">
+        <volumeref ref="davis_wrong_finish_box"/>
+        <position name="davis_wrong_finish_pos" unit="cm" x="-13.5" y="3" z="0"/>
+      </physvol>
     </volume>
 
     <skinsurface name="eff_only_skin" surfaceproperty="eff_only">
@@ -168,6 +197,15 @@
     </skinsurface>
     <skinsurface name="complex_and_tra_skin" surfaceproperty="complex_and_tra">
       <volumeref ref="complex_and_tra_box"/>
+    </skinsurface>
+    <skinsurface name="davis_wrong_model_skin" surfaceproperty="davis_wrong_model">
+      <volumeref ref="davis_wrong_model_box"/>
+    </skinsurface>
+    <skinsurface name="davis_wrong_type_skin" surfaceproperty="davis_wrong_type">
+      <volumeref ref="davis_wrong_type_box"/>
+    </skinsurface>
+    <skinsurface name="davis_wrong_finish_skin" surfaceproperty="davis_wrong_finish">
+      <volumeref ref="davis_wrong_finish_box"/>
     </skinsurface>
   </structure>
 

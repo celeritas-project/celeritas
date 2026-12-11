@@ -182,3 +182,98 @@ material property table.
    +-------------------------+--------------------------------------+----------------------------+
    | ``groundbackpainted``   | UNIFIED dielectric-dielectric ground | Ground front-painted       |
    +-------------------------+--------------------------------------+----------------------------+
+
+.. _optical_lookup_table_model:
+
+Look-up-table model
+^^^^^^^^^^^^^^^^^^^
+
+The look-up-table model replaces an analytic surface description with tables
+of reflectivity and outgoing directions. Geant4 provides such tables through
+its Davis lookup table (LUT) model (named after the University of California,
+Davis, where it was developed; it is not an acronym), which uses tables
+computed from the measured three-dimensional topography of LYSO crystal
+surfaces :cite:`roncali-simulationlight-2013`, with a reflector attached to
+the crystal for some finishes :cite:`roncali-integratedmodel-2017`. Geant4
+ships the tables in its ``RealSurface`` data, and the finish selects the table
+:cite:`stockhoff-advancedoptical-2017`. Since Geant4 10.7 the
+``G4OpticalSurface`` constructor reads them only for a surface with model
+``DAVIS`` and type ``dielectric_LUTDAVIS`` (older versions read them for that
+type with any model). The import requires both: it rejects a surface of that
+type with another model, which may have no tables.
+
+A table is defined on a uniform grid of :math:`N` bins in the incidence angle
+(not its cosine), with bin edges
+:math:`\theta_i = i \pi / (2N)` for :math:`i = 0, \dots, N`, spanning zero to a
+quarter turn. In the input (``inp::AxisGrid`` in turns) the grid is given by
+its two bounds and its number of points :math:`N + 1`. The incidence angle
+:math:`\theta` between the photon direction :math:`\mathbf{\Omega}` and the
+surface normal selects the bin :math:`i` for which
+:math:`\theta_i \le \theta < \theta_{i+1}`, with the last bin also including
+:math:`\theta = \pi/2`. Each bin holds a reflectivity
+:math:`R_i` and two sets of outgoing directions,
+:math:`\{\mathbf{\Omega}^R_{i,k}\}` for reflection and
+:math:`\{\mathbf{\Omega}^T_{i,k}\}` for transmission, which are equally likely
+samples of the outgoing distribution. The directions are stored as (azimuth as
+a turn, cosine of the polar angle) pairs relative to the surface normal and the
+plane of incidence. Reflected directions have a positive cosine and transmitted
+directions a negative one. A bin without directions leaves the photon on its
+line: reversed on reflection and unchanged on transmission, as Geant4 does
+below one degree of incidence.
+For incidence in bin :math:`i` the surface kernel is
+
+.. math::
+
+   p_s(\mathbf{\Omega} \to \mathbf{\Omega}', \lambda \to \lambda')
+   = \delta(\lambda' - \lambda) \left[
+     R_i \, f^R_i(\mathbf{\Omega}')
+     + (1 - R_i) \, t \, f^T_i(\mathbf{\Omega}')
+   \right],
+   \qquad
+   f^X_i(\mathbf{\Omega}') = \frac{1}{N^X_i} \sum_{k=1}^{N^X_i}
+     \delta(\mathbf{\Omega}' - \mathbf{\Omega}^X_{i,k}) \,,
+
+with absorption probability :math:`(1 - R_i)(1 - t)`, so that the kernel is a
+sum of reflection, transmission, and absorption terms. A photon that is not
+reflected is absorbed (:math:`t = 0`) if the efficiency
+:math:`\varepsilon(\lambda)` at the photon's energy is greater than zero or the
+table has no transmitted directions; otherwise it is transmitted
+(:math:`t = 1`). An absorbed photon is detected with probability
+:math:`\varepsilon(\lambda)`. As in the grid reflectivity model, a detected
+photon is passed on as a transmission through the surface unchanged (Geant4
+kills it at the surface), and an undetected photon is killed.
+The tables do not depend on the wavelength, the kernel has no separate
+refraction term (the transmitted directions already include refraction by the
+rough surface), and the refractive indices of the adjacent materials are not
+used: the tables are valid for the material pair they were computed for.
+
+Geant4's Davis tables are converted to one-degree bins, with the number of
+bins, the number of pairs per block and the number of blocks taken from the
+data. As in Geant4's ``DielectricLUTDAVIS``, the bin for incidence angle
+:math:`\lfloor\theta\rfloor = i \ge 1` degrees draws its reflected
+directions from block :math:`i - 1` of the first half of the table and its
+transmitted directions from block :math:`i` of the second half. Bin zero has no
+directions. Padding pairs (0, 0) are dropped, as are transmitted pairs that
+do not point below the surface. Each (azimuth, polar angle) pair in radians is
+stored as the azimuth in turns and the cosine of the polar angle.
+
+Surfaces of this type are imported, but the interaction model is not yet
+available: building surface physics with a look-up-table surface raises a
+"not implemented" error. The LBNL look-up-table type (``dielectric_LUT`` with
+model ``LUT``) is not supported.
+
+.. table:: Mapping of Davis surfaces to Celeritas inputs (in the ``celeritas::inp`` namespace).
+
+   +----------------------------------------+-------------------------------------------------------------+
+   | Geant4                                 | Celeritas                                                   |
+   +========================================+=============================================================+
+   | ``dielectric_LUTDAVIS`` type           | :code:`LookupTableInteraction` (polished; the table holds   |
+   |                                        | the reflectivity)                                           |
+   +----------------------------------------+-------------------------------------------------------------+
+   | ``*_LUT`` finish                       | :code:`LookupTableInteraction::table`: one shared           |
+   |                                        | :code:`SurfaceLookupTable` per finish                       |
+   +----------------------------------------+-------------------------------------------------------------+
+   | ``EFFICIENCY`` property                | :code:`LookupTableInteraction::efficiency`                  |
+   +----------------------------------------+-------------------------------------------------------------+
+   | ``dielectric_LUT`` type, ``LUT`` model | Not supported                                               |
+   +----------------------------------------+-------------------------------------------------------------+

@@ -77,6 +77,8 @@ Geant4, but it allows for user-extensible surface physics models. See
 .. celerstruct:: inp::GaussianRoughness
 .. celerstruct:: inp::ReflectionForm
 .. celerstruct:: inp::DielectricInteraction
+.. celerstruct:: inp::LookupTableInteraction
+.. celerstruct:: inp::SurfaceLookupTable
 
 
 Processes
