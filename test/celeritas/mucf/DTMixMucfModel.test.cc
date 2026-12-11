@@ -85,9 +85,10 @@ TEST_F(DTMixMucfModelTest, data)
     // TT
     static double const expected_tt_1_over_2_cycle_time{1.4056833511329384e-06};
 
-    // Get a cycle time in seconds
+    // Get a cycle time in seconds, at the precision of the stored value
     auto cycle_time = [&cycles = data.cycle_times](Molecule m, int spin) {
-        return native_value_to<inp::Time>(cycles[MuCfMatId{0}][m][spin]).value();
+        return static_cast<real_type>(
+            native_value_to<inp::Time>(cycles[MuCfMatId{0}][m][spin]).value());
     };
 
     // DD cycle times

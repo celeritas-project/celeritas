@@ -244,11 +244,16 @@ void OpticalMockTestBase::build_import_data(ImportData& data) const
 auto OpticalMockTestBase::get_mfp_table(ImportModelClass imc) const -> VecGrid
 {
     VecGrid result;
+    // Round to the precision of the stored grids for exact comparison
     auto push_native = [&result](inp::MfpGrid const& mfp) {
         inp::Grid grid = mfp.grid;
+        for (double& x : grid.x)
+        {
+            x = static_cast<real_type>(x);
+        }
         for (double& y : grid.y)
         {
-            y = native_value_from(inp::Length{y});
+            y = static_cast<real_type>(native_value_from(inp::Length{y}));
         }
         result.push_back(std::move(grid));
     };
