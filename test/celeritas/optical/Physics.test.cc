@@ -106,12 +106,11 @@ class OpticalPhysicsTest : public OpticalMockTestBase
  */
 void OpticalPhysicsTest::build_import_data(ImportData& data) const
 {
-    using TimeSecond = celeritas::RealQuantity<celeritas::units::Second>;
-
-    // Create a mock MFP grid
+    // Create a mock MFP grid [MeV -> cm]
     auto get_mfp = [](ModelId mod_id, OptMatId mat_id) {
         size_type n = (mod_id.get() + 1) * 10 + mat_id.get();
-        inp::Grid grid;
+        inp::MfpGrid mfp;
+        auto& grid = mfp.grid;
         grid.x.reserve(n + 1);
         grid.y.reserve(n + 1);
         for (size_type i : range(n + 1))
@@ -119,7 +118,7 @@ void OpticalPhysicsTest::build_import_data(ImportData& data) const
             grid.x.push_back(15 * std::log(double(i) / n + 1));
             grid.y.push_back(ipow<2>(double(i)));
         }
-        return grid;
+        return mfp;
     };
 
     data.units = units::NativeTraits::label();
@@ -155,7 +154,7 @@ void OpticalPhysicsTest::build_import_data(ImportData& data) const
         {
             inp::WavelengthShiftMaterial model_mat;
             model_mat.mean_num_photons = 2;
-            model_mat.time_constant = native_value_from(TimeSecond(1e-9));
+            model_mat.time_constant = inp::Time{1e-9};
             model_mat.component.x = {1.65e-6, 2e-6, 2.4e-6, 2.8e-6, 3.26e-6};
             model_mat.component.y = {0.15, 0.25, 0.50, 0.40, 0.02};
             model_mat.mfp = get_mfp(ModelId{3}, mat_id);
@@ -228,6 +227,7 @@ TEST_F(OpticalPhysicsTest, TEST_IF_CELERITAS_DOUBLE(select_discrete))
     // Populate XS scratch space used for each model
     physics = PhysicsTrackView::Initializer{};
     real_type total_xs = 0;
+    // Cross sections [1/cm]
     static double const expected_model_xs[] = {0.11893216075412,
                                                0.038415414940508,
                                                0.018644945136445,
@@ -235,9 +235,10 @@ TEST_F(OpticalPhysicsTest, TEST_IF_CELERITAS_DOUBLE(select_discrete))
     std::vector<real_type> model_xs(num_models, 0);
     for (auto model : range(ModelId{num_models}))
     {
-        model_xs[model.get()]
+        real_type xs
             = physics.calc_xs(model, this->make_particle_view().energy());
-        total_xs += model_xs[model.get()];
+        model_xs[model.get()] = xs * units::centimeter;
+        total_xs += xs;
     }
     physics.macro_xs(total_xs);
 
@@ -266,6 +267,7 @@ TEST_F(OpticalPhysicsTest, calc_step_limits)
     ParticleTrackView particle = this->make_particle_view();
 
     static std::vector<real_type> energies{0.1, 1, 5, 10};
+    // Cross sections [1/cm]
     std::vector<std::vector<real_type>> expected_model_xs_per_energy{
         {
             12.006406151030452,
@@ -308,10 +310,11 @@ TEST_F(OpticalPhysicsTest, calc_step_limits)
         // Verify step limits
         EXPECT_EQ(physics.discrete_action(), limits.action);
         EXPECT_SOFT_EQ(physics.interaction_mfp(),
-                       limits.step * expected_total_xs);
+                       limits.step / units::centimeter * expected_total_xs);
 
         // Verify cross sections
-        EXPECT_SOFT_EQ(expected_total_xs, physics.macro_xs());
+        EXPECT_SOFT_EQ(expected_total_xs,
+                       physics.macro_xs() * units::centimeter);
     }
 }
 

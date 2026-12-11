@@ -60,7 +60,7 @@ void RayleighModel::build_mfps(OptMatId mat, MfpBuilder& build) const
     {
         CELER_ASSERT(iter->second);
         std::visit(
-            (Overload{[&](inp::Grid const& grid) { build(grid); },
+            (Overload{[&](inp::MfpGrid const& mfp) { build(mfp); },
                       [&](inp::OpticalRayleighAnalytic const& analytic) {
                           // MFPs can be calculated from user given propcerties
                           auto mat_view = materials_->get(mat);

@@ -172,6 +172,12 @@ using RZMapField = ::celeritas::RZMapFieldInput;
  * - "rzmap": \c RZMapField
  * - "cylmap": \c CylMapField
  * - "cartmap": \c CartMapField
+ *
+ * \todo Field inputs do not yet use the fixed units of other \c inp values
+ * (see \c inp::Length ): the map fields and driver options are in native
+ * units, and the uniform field strength has a runtime \c UnitSystem tag.
+ * Store lengths in [cm] and field strengths in a fixed unit (e.g., tesla), and
+ * convert them when building the field.
  */
 using Field
     = std::variant<NoField, UniformField, RZMapField, CylMapField, CartMapField>;

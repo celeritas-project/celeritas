@@ -77,6 +77,7 @@
 #include "GeantParticleView.hh"
 #include "GeantSetup.hh"
 
+#include "detail/ClhepUnits.hh"
 #include "detail/GeantMaterialPropertyGetter.hh"
 #include "detail/GeantPhysicsLoader.hh"
 #include "detail/GeantProcessImporter.hh"
@@ -301,8 +302,8 @@ std::vector<inp::Particle> import_particles(
             result.pdg = pdg;
             result.mass = particle_view.mass();
             result.charge = particle_view.charge();
-            result.decay_constant
-                = native_value_from(particle_view.decay_constant());
+            result.decay_constant = native_value_to<inp::InvTime>(
+                native_value_from(particle_view.decay_constant()));
             return result;
         }());
     }
@@ -467,9 +468,7 @@ std::vector<ImportOpticalMaterial> import_optical_materials(
 
         // Save common properties
         bool has_rindex
-            = get_property(optical.properties.refractive_index,
-                           "RINDEX",
-                           {ImportUnits::mev, ImportUnits::unitless});
+            = get_property(optical.properties.refractive_index, "RINDEX");
         // Existence of RINDEX should correspond to GeoOpticalIdMap
         // construction
         CELER_ASSERT(has_rindex);
@@ -857,8 +856,8 @@ inp::LoopingOptions import_looping(
         // Get the threshold values for killing looping tracks
         inp::LoopingThreshold threshold;
         threshold.max_trials = trans.GetThresholdTrials();
-        threshold.threshold_energy = inp::LoopingThreshold::Energy{
-            trans.GetThresholdImportantEnergy() * mev_scale};
+        threshold.threshold_energy = detail::from_clhep<inp::Energy>(
+            trans.GetThresholdImportantEnergy());
         CELER_ASSERT(threshold);
         result.thresholds.insert({pdg, threshold});
     }
@@ -883,14 +882,13 @@ inp::EmPhysicsOptions import_em_options()
     inp::EmPhysicsOptions result;
 
     result.eloss = [&g4] {
-        using Energy = inp::EnergyLossOptions::Energy;
-
         inp::EnergyLossOptions eloss;
         eloss.fluctuations = g4.LossFluctuation();
         eloss.linear_loss_limit = g4.LinearLossLimit();
         eloss.light.tracking_cut
-            = Energy{g4.LowestElectronEnergy() * mev_scale};
-        eloss.heavy.tracking_cut = Energy{g4.LowestMuHadEnergy() * mev_scale};
+            = detail::from_clhep<inp::Energy>(g4.LowestElectronEnergy());
+        eloss.heavy.tracking_cut
+            = detail::from_clhep<inp::Energy>(g4.LowestMuHadEnergy());
         return eloss;
     }();
 
@@ -914,8 +912,7 @@ inp::EmPhysicsOptions import_em_options()
         }();
 #if G4VERSION_NUMBER >= 1060
         msc.safety_factor = g4.MscSafetyFactor();
-        msc.lambda_limit = g4.MscLambdaLimit()
-                           * native_value_from_clhep(ImportUnits::len);
+        msc.lambda_limit = detail::from_clhep<inp::Length>(g4.MscLambdaLimit());
 #endif
         return msc;
     }();

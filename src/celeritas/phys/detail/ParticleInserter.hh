@@ -70,13 +70,14 @@ auto ParticleInserter::operator()(inp::Particle const& inp) -> Id
 {
     CELER_VALIDATE(inp.mass >= zero_quantity(),
                    << "invalid particle mass " << inp.mass.value());
-    CELER_VALIDATE(
-        inp.decay_constant >= 0 && std::isfinite(inp.decay_constant),
-        << "invalid particle decay constant " << inp.decay_constant);
+    CELER_VALIDATE(inp.decay_constant >= zero_quantity()
+                       && std::isfinite(inp.decay_constant.value()),
+                   << "invalid particle decay constant "
+                   << inp.decay_constant.value());
 
     auto result = mass_.push_back(inp.mass);
     charge_.push_back(inp.charge);
-    decay_constant_.push_back(inp.decay_constant);
+    decay_constant_.push_back(native_value_from(inp.decay_constant));
     matter_.push_back(inp.pdg.get() < 0 ? MatterType::antiparticle
                                         : MatterType::particle);
     return result;

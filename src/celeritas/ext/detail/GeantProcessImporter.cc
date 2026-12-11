@@ -417,44 +417,20 @@ inp::UniformGrid import_physics_log_vector(G4PhysicsVector const& pv,
 
 //---------------------------------------------------------------------------//
 /*!
- * Import a generic physics vector with the given x, y units.
- */
-inp::Grid import_physics_vector(G4PhysicsVector const& pv,
-                                Array<ImportUnits, 2> units)
-{
-    // Convert units
-    double const x_scaling = native_value_from_clhep(units[0]);
-    double const y_scaling = native_value_from_clhep(units[1]);
-
-    inp::Grid grid;
-    grid.x.resize(pv.GetVectorLength());
-    grid.y.resize(grid.x.size());
-
-    for (auto i : range(pv.GetVectorLength()))
-    {
-        grid.x[i] = pv.Energy(i) * x_scaling;
-        grid.y[i] = pv[i] * y_scaling;
-    }
-    CELER_ENSURE(grid);
-    return grid;
-}
-
-//---------------------------------------------------------------------------//
-/*!
  * Import a 2D physics vector.
  *
  * \note In Geant4 the values are stored as a vector of vectors indexed as
  * [y][x]. Because the Celeritas \c TwodGridCalculator and \c
  * TwodSubgridCalculator expect the y grid values to be on the inner dimension,
  * the table is inverted during import so that the x and y grids are swapped.
+ *
+ * The grid points must be dimensionless (e.g., the log of a ratio) and are
+ * copied unchanged; the values are divided by the given CLHEP unit.
  */
 inp::TwodGrid import_physics_2dvector(G4Physics2DVector const& pv,
-                                      Array<ImportUnits, 3> units)
+                                      double value_unit)
 {
-    // Convert units
-    double const x_scaling = native_value_from_clhep(units[0]);
-    double const y_scaling = native_value_from_clhep(units[1]);
-    double const v_scaling = native_value_from_clhep(units[2]);
+    CELER_EXPECT(value_unit > 0);
 
     Array<size_type, 2> dims{static_cast<size_type>(pv.GetLengthY()),
                              static_cast<size_type>(pv.GetLengthX())};
@@ -467,11 +443,11 @@ inp::TwodGrid import_physics_2dvector(G4Physics2DVector const& pv,
 
     for (auto i : range(dims[0]))
     {
-        grid.x[i] = pv.GetY(i) * y_scaling;
+        grid.x[i] = pv.GetY(i);
         for (auto j : range(dims[1]))
         {
-            grid.y[j] = pv.GetX(j) * x_scaling;
-            grid.value[index(i, j)] = pv.GetValue(j, i) * v_scaling;
+            grid.y[j] = pv.GetX(j);
+            grid.value[index(i, j)] = pv.GetValue(j, i) / value_unit;
         }
     }
     CELER_ENSURE(grid);

@@ -68,21 +68,16 @@ auto FieldPropagatorTestBase::build_particle() const -> SPConstParticle
     // Create particle defs
     using namespace constants;
     using namespace units;
-    ParticleParams::Input defs = {{"electron",
-                                   pdg::electron(),
-                                   MevMass{0.5109989461},
-                                   ElementaryCharge{-1},
-                                   stable_decay_constant},
-                                  {"positron",
-                                   pdg::positron(),
-                                   MevMass{0.5109989461},
-                                   ElementaryCharge{1},
-                                   stable_decay_constant},
-                                  {"gamma",
-                                   pdg::gamma(),
-                                   zero_quantity(),
-                                   zero_quantity(),
-                                   stable_decay_constant}};
+    ParticleParams::Input defs
+        = {{"electron",
+            pdg::electron(),
+            MevMass{0.5109989461},
+            ElementaryCharge{-1}},
+           {"positron",
+            pdg::positron(),
+            MevMass{0.5109989461},
+            ElementaryCharge{1}},
+           {"gamma", pdg::gamma(), zero_quantity(), zero_quantity()}};
     return std::make_shared<ParticleParams>(std::move(defs));
 }
 
