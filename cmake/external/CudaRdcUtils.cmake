@@ -137,6 +137,7 @@ relocatable device code and most importantly linking against those libraries.
 
 #]=======================================================================]
 
+# Provisional: version 15 adds HIP support and is not yet in the upstream CudaRdcUtils
 set(_CUDA_RDC_VERSION 15)
 if(CUDA_RDC_VERSION GREATER _CUDA_RDC_VERSION)
   # A newer version has already been loaded
@@ -1381,9 +1382,12 @@ endfunction()
 # Helper writing the device parts of an archive, installed next to this file; it carries the same CUDA_RDC_VERSION
 set(_CUDA_RDC_HIP_DEVICE_PART "${CMAKE_CURRENT_LIST_DIR}/CudaRdcHipDevicePart.py")
 
+# The device parts need the new offload driver. Clang uses it by default for HIP from LLVM 23 on; older compilers
+# (ROCm 7.2 and earlier) need --offload-new-driver, which newer ones accept silently: pass it to every compile and link.
+
 # Link options doing the device link at the link of the target they are added to
 function(cuda_rdc_hip_link_flags OUTVAR)
-  set(_flags -fgpu-rdc --hip-link)
+  set(_flags -fgpu-rdc --offload-new-driver --hip-link)
   foreach(_arch IN LISTS CMAKE_HIP_ARCHITECTURES)
     list(APPEND _flags --offload-arch=${_arch})
   endforeach()
@@ -1404,7 +1408,7 @@ function(cuda_rdc_hip_add_library target)
   if(_ADDLIB_PARSE_OBJECT)
     message(FATAL_ERROR "cuda_rdc_add_library does not support OBJECT library")
   endif()
-  set(_rdc "$<$<COMPILE_LANGUAGE:HIP>:-fgpu-rdc>")
+  set(_rdc "$<$<COMPILE_LANGUAGE:HIP>:-fgpu-rdc>" "$<$<COMPILE_LANGUAGE:HIP>:--offload-new-driver>")
   if(_ADDLIB_PARSE_MODULE)
     add_library(${target} ${ARGN})
     target_compile_options(${target} PRIVATE ${_rdc})
@@ -1512,7 +1516,7 @@ function(cuda_rdc_hip_device_part_archive OUTFILE OUTTARGET static)
   get_property(_known GLOBAL PROPERTY CUDA_RDC_HIP_DEVICE_PARTS)
   if(NOT _id IN_LIST _known)
     if(NOT Python3_EXECUTABLE)
-      find_package(Python3 COMPONENTS Interpreter REQUIRED)
+      find_package(Python3 3.6 COMPONENTS Interpreter REQUIRED)
     endif()
     file(STRINGS "${_CUDA_RDC_HIP_DEVICE_PART}" _version REGEX "^CUDA_RDC_VERSION = ")
     if(NOT _version STREQUAL "CUDA_RDC_VERSION = ${CUDA_RDC_VERSION}")

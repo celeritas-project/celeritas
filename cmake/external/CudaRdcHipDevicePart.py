@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Write the device part of a HIP relocatable object (clang new offload driver) as assembly.
 
-The output keeps only the offload sections of the input object: the embedded device code (.llvm.offloading), the
-registration entries (llvm_offload_entries) and their names (.llvm.rodata.offloading). The host symbols the entries
+The output keeps the embedded device code (.llvm.offloading), the registration entries (llvm_offload_entries or
+hip_offloading_entries) and their names (in .llvm.rodata.offloading or ordinary rodata). The host symbols the entries
 point to (kernel handles, host shadows of device variables) become undefined references, so an object assembled from
 the output carries the device code and its registration without any host code: linked into a shared library with
 `-fgpu-rdc --hip-link`, it registers the kernels of host code living in another shared library.
@@ -14,42 +14,47 @@ Usage:
       writes the device part of one object as assembly (no file if the object has no device code)
   CudaRdcHipDevicePart.py --archive <in.a> <out.a> <compiler> <ar>
       writes an archive of the device parts of the members of a static archive
+
+Requires Python 3.6 or later.
 """
 
-import os
-import shutil
+import argparse
 import struct
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
-# Version of the CudaRdcUtils bundle this helper belongs to: CudaRdcUtils.cmake requires its own _CUDA_RDC_VERSION
+# Version of the CudaRdcUtils bundle this helper belongs to: CudaRdcUtils.cmake requires its own _CUDA_RDC_VERSION.
+# Provisional until the HIP support is merged in the upstream CudaRdcUtils.
 CUDA_RDC_VERSION = 15
 
-NAMES, ENTRIES, OFFLOADING = (
-    ".llvm.rodata.offloading",
-    "llvm_offload_entries",
-    ".llvm.offloading",
-)
+NAMES = ".llvm.rodata.offloading"
+ENTRIES = "llvm_offload_entries"
+HIP_ENTRIES = "hip_offloading_entries"
+OFFLOADING = ".llvm.offloading"
 # Host architecture: the registration entries are read with the x86-64 relocations
 EM_X86_64 = 62
 R_X86_64_64 = 1
-# Registration entry layout (llvm::offloading::EntryTy, version 1): uint64 reserved; uint16 version; uint16 kind;
-# uint32 flags; address at +16; name at +24; size at +32 (0 for kernels); data; auxiliary address: 56 bytes.
-# Supported (version, kind) pairs; kind 4 is HIP. A compiler writing another layout must be added here explicitly.
-ENTRY_SIZE, ENTRY_VERSION, ENTRY_ADDRESS, ENTRY_SIZE_FIELD = 56, 8, 16, 32
-SUPPORTED_ENTRIES = {(1, 4)}
+# (Entry section, dedicated names section): (stride, address, name, size offsets, version/kind).
+# ROCm 6.4 uses __tgt_offload_entry, with the name in ordinary rodata. ROCm 7.0 uses EntryTy v1
+# with HIP kind 3. ROCm 7.2 and later use kind 4 in the shared entry section.
+ENTRY_LAYOUTS = {
+    (HIP_ENTRIES, None): (32, 0, 8, 16, None),
+    (HIP_ENTRIES, NAMES): (56, 16, 24, 32, (1, 3)),
+    (ENTRIES, NAMES): (56, 16, 24, 32, (1, 4)),
+}
 
 
 def unsupported(path, what):
     sys.exit(
-        f"{path}: {what}. CudaRdcHipDevicePart.py supports the clang new offload driver with registration entries "
-        f"version/kind {sorted(SUPPORTED_ENTRIES)}; this compiler needs an update of the script"
+        f"{path}: {what}. CudaRdcHipDevicePart.py supports the clang new offload driver with HIP registration "
+        "entries in hip_offloading_entries (legacy or version 1, kind 3) or llvm_offload_entries (version 1, kind 4)"
     )
 
 
 def main(path, out):
-    data = open(path, "rb").read()
+    data = Path(path).read_bytes()
     if data[:4] != b"\x7fELF" or data[4] != 2 or data[5] != 1:
         sys.exit(f"{path}: not a little-endian ELF64 object")
     (machine,) = struct.unpack_from("<H", data, 0x12)
@@ -72,6 +77,7 @@ def main(path, out):
             dict(
                 name=name,
                 type=stype,
+                flags=flags,
                 off=off,
                 size=size,
                 link=link,
@@ -96,19 +102,20 @@ def main(path, out):
         )
     if OFFLOADING not in index:
         return  # host-only object
-    other_entries = [
+    entry_sections = [
         label
         for label in index
-        if "offload" in label
-        and "entries" in label
-        and label != ENTRIES
-        and not label.startswith(".rela")
+        if "offload" in label and "entries" in label and not label.startswith(".rela")
+    ]
+    other_entries = [
+        label for label in entry_sections if label not in (ENTRIES, HIP_ENTRIES)
     ]
     if other_entries:
         unsupported(path, f"unknown registration entry sections {other_entries}")
-    has_entries = (
-        ENTRIES in index and NAMES in index
-    )  # absent when the object has no kernels or device variables
+    if len(entry_sections) > 1:
+        unsupported(path, f"multiple registration entry sections {entry_sections}")
+    # The section is absent when the object has no kernels or device variables.
+    entries = next(iter(entry_sections), None)
     symtab = next(s for s in sections if s["type"] == 2)
     strtab = sections[symtab["link"]]
     symbols = []
@@ -129,7 +136,7 @@ def main(path, out):
         (
             s
             for s in sections
-            if has_entries and s["type"] == 4 and s["info"] == index[ENTRIES]
+            if entries and s["type"] == 4 and s["info"] == index[entries]
         ),
         None,
     )
@@ -139,27 +146,18 @@ def main(path, out):
             off, info, addend = struct.unpack_from("<QQq", data, rela["off"] + 24 * i)
             if info & 0xFFFFFFFF != R_X86_64_64:
                 sys.exit(
-                    f"{path}: unexpected relocation type {info & 0xFFFFFFFF} in {ENTRIES}"
+                    f"{path}: unexpected relocation type {info & 0xFFFFFFFF} in {entries}"
                 )
             relocs[off] = (symbols[info >> 32], addend)
 
     dev_sec = sections[index[OFFLOADING]]
     tag = "dp_" + str(abs(hash(path)) % 10**12)
 
-    def target(sym, addend):
-        # Entry names are local strings of a mergeable section: point at a label on the referenced string itself,
-        # since the linker merges the strings and an offset past the start of a string would not follow it
-        if sym["shndx"] == index[NAMES]:
-            return f".L{tag}_name{(sym['value'] if sym['type'] != 3 else 0) + addend}"
-        return sym["name"] + (
-            f"+{addend}" if addend > 0 else (f"{addend}" if addend < 0 else "")
-        )
-
-    lines = ["# Device part of " + path, ""]
-    if has_entries:
-        lines += entry_lines(path, data, sections, index, symbols, relocs, tag, target)
-    devfile = out + ".offloading.bin"
-    open(devfile, "wb").write(data[dev_sec["off"] : dev_sec["off"] + dev_sec["size"]])
+    lines = [f"# Device part of {path}", ""]
+    if entries and (sections[index[entries]]["size"] or NAMES in index):
+        lines += entry_lines(path, data, sections, index, symbols, relocs, tag, entries)
+    devfile = Path(f"{out}.offloading.bin")
+    devfile.write_bytes(data[dev_sec["off"] : dev_sec["off"] + dev_sec["size"]])
     lines += [
         "",
         f'.section {OFFLOADING},"e",@llvm_offloading',
@@ -167,46 +165,56 @@ def main(path, out):
         f'.incbin "{devfile}"',
         "",
     ]
-    open(out, "w").write("\n".join(lines))
+    Path(out).write_text("\n".join(lines))
 
 
-def entry_lines(path, data, sections, index, symbols, relocs, tag, target):
-    names_sec, entries_sec = sections[index[NAMES]], sections[index[ENTRIES]]
-    lines = [f'.section {NAMES},"aMS",@progbits,1']
-    blob = data[names_sec["off"] : names_sec["off"] + names_sec["size"]]
-    start = 0
-    for end, byte in enumerate(blob):
-        if byte == 0:
-            lines += [
-                f".L{tag}_name{start}:",
-                '.asciz "' + blob[start:end].decode() + '"',
-            ]
-            start = end + 1
-    lines += [
+def entry_lines(path, data, sections, index, symbols, relocs, tag, entries):
+    names = NAMES if NAMES in index else None
+    layout = ENTRY_LAYOUTS.get((entries, names))
+    if layout is None:
+        unsupported(path, f"missing {NAMES} for {entries}")
+    stride, addr_field, name_field, size_field, version_kind = layout
+    entries_sec = sections[index[entries]]
+    lines = [
         "",
-        f'.section {ENTRIES},"aw",@progbits',
+        f'.section {entries},"aw",@progbits',
         f".p2align {max(entries_sec['align'], 1).bit_length() - 1}",
     ]
     weak = {
         s["value"]: s["name"]
         for s in symbols
-        if s["shndx"] == index[ENTRIES] and s["bind"] == 2
+        if s["shndx"] == index[entries] and s["bind"] == 2
     }
     blob = data[entries_sec["off"] : entries_sec["off"] + entries_sec["size"]]
-    if len(blob) % ENTRY_SIZE:
-        sys.exit(
-            f"{path}: {ENTRIES} size {len(blob)} is not a multiple of {ENTRY_SIZE}"
-        )
-    for start in range(0, len(blob), ENTRY_SIZE):
-        version, kind = struct.unpack_from("<HH", blob, start + ENTRY_VERSION)
-        if (version, kind) not in SUPPORTED_ENTRIES:
-            unsupported(path, f"registration entry version {version}, kind {kind}")
+    if len(blob) % stride:
+        unsupported(path, f"{entries} size {len(blob)} is not a multiple of {stride}")
+    # EntryTy can also carry a relocation for the auxiliary address at +48.
+    pointer_fields = (
+        (addr_field, name_field, 48) if version_kind else (addr_field, name_field)
+    )
+    if any(pos >= len(blob) or pos % stride not in pointer_fields for pos in relocs):
+        unsupported(path, f"unexpected relocation offsets in {entries}")
+    name_refs = {}
+    for start in range(0, len(blob), stride):
+        if version_kind:
+            reserved, version, kind = struct.unpack_from("<QHH", blob, start)
+            if reserved or (version, kind) != version_kind:
+                unsupported(
+                    path,
+                    f"{entries} entry has reserved {reserved}, version {version}, kind {kind}",
+                )
+        addr_pos, name_pos = start + addr_field, start + name_field
+        if addr_pos not in relocs or name_pos not in relocs:
+            unsupported(
+                path,
+                f"{entries} entry at offset {start} is missing address or name relocation",
+            )
         # A host symbol with internal linkage is invisible outside its host library: a kernel launched through it
         # cannot be registered from a separate final library; a variable's entry only serves host symbol access
-        sym, addend = relocs.get(start + ENTRY_ADDRESS, (None, 0))
-        if sym and sym["bind"] == 0:
+        sym, addend = relocs[addr_pos]
+        if sym["bind"] == 0:
             name = local_name(symbols, sym, addend)
-            (size,) = struct.unpack_from("<Q", blob, start + ENTRY_SIZE_FIELD)
+            (size,) = struct.unpack_from("<Q", blob, start + size_field)
             if size == 0:
                 sys.exit(
                     f"{path}: kernel {name} has internal linkage (static or in an anonymous namespace); "
@@ -218,17 +226,72 @@ def entry_lines(path, data, sections, index, symbols, relocs, tag, target):
                 file=sys.stderr,
             )
             continue
-        for pos in range(start, start + ENTRY_SIZE):
+        # Label the string itself so the relocation follows it when the linker merges strings.
+        sym, addend = relocs[name_pos]
+        shndx, offset = sym["shndx"], sym["value"] + addend
+        if (
+            sym["bind"] != 0
+            or not 0 < shndx < len(sections)
+            or (names and shndx != index[names])
+        ):
+            unsupported(
+                path, f"unexpected name relocation in {entries} at offset {name_pos}"
+            )
+        suffix = str(offset) if names else f"{shndx}_{offset}"
+        name_label = f".L{tag}_name{suffix}"
+        name_refs.setdefault(shndx, {})[offset] = name_label
+        for pos in range(start, start + stride):
             if pos in weak:
                 lines += [f".weak {weak[pos]}", f"{weak[pos]}:"]
         pos = start
-        while pos < start + ENTRY_SIZE:
+        while pos < start + stride:
             if pos in relocs:
-                lines.append(".quad " + target(*relocs[pos]))
+                sym, addend = relocs[pos]
+                target = sym["name"] + (f"{addend:+}" if addend else "")
+                lines.append(".quad " + (name_label if pos == name_pos else target))
                 pos += 8
             else:
                 lines.append(f".byte {blob[pos]}")
                 pos += 1
+    if names:
+        name_refs.setdefault(index[names], {})
+    return name_lines(path, data, sections, name_refs, tag) + lines
+
+
+def name_lines(path, data, sections, name_refs, tag):
+    lines = []
+    for shndx, labels in sorted(name_refs.items()):
+        sec = sections[shndx]
+        section = sec["label"]
+        # ELF PROGBITS with ALLOC, optionally with MERGE and STRINGS for byte strings.
+        if sec["type"] != 1 or (sec["flags"], sec["entsize"]) not in (
+            (0x2, 0),
+            (0x32, 1),
+        ):
+            unsupported(path, f"unexpected registration name section {section}")
+        blob = data[sec["off"] : sec["off"] + sec["size"]]
+        if section == NAMES:
+            # Keep the dedicated names section as emitted by clang, including unreferenced names.
+            offsets = [0] + [i + 1 for i, byte in enumerate(blob[:-1]) if byte == 0]
+            if set(labels).difference(offsets):
+                unsupported(
+                    path,
+                    f"registration name relocation does not point to a string in {section}",
+                )
+            labels = (
+                {offset: f".L{tag}_name{offset}" for offset in offsets} if blob else {}
+            )
+        attrs = '"aMS",@progbits,1' if sec["flags"] == 0x32 else '"a",@progbits'
+        lines.append(f".section {section},{attrs}")
+        for offset, label in sorted(labels.items()):
+            end = blob.find(b"\0", offset) if 0 <= offset < len(blob) else -1
+            if end < 0:
+                unsupported(
+                    path, f"invalid registration name at offset {offset} in {section}"
+                )
+            if sec["align"] > 1:
+                lines.append(f".p2align {sec['align'].bit_length() - 1}")
+            lines += [f"{label}:", '.asciz "' + blob[offset:end].decode() + '"']
     return lines
 
 
@@ -246,7 +309,7 @@ def local_name(symbols, sym, addend):
 
 def archive_members(path):
     """(name, bytes) of the members of a System V / GNU ar archive"""
-    data = open(path, "rb").read()
+    data = Path(path).read_bytes()
     if data[:8] != b"!<arch>\n":
         sys.exit(f"{path}: not an ar archive")
     pos, longnames, members = 8, b"", []
@@ -268,27 +331,44 @@ def archive_members(path):
 
 
 def archive(src, out, compiler, ar):
-    work = tempfile.mkdtemp(prefix="hipdev_")
-    try:
+    out = Path(out)
+    with tempfile.TemporaryDirectory(prefix="hipdev_") as work:
         objects = []
         for i, (name, body) in enumerate(archive_members(src)):
-            obj = os.path.join(work, f"{i}_{os.path.basename(name)}")
-            open(obj, "wb").write(body)
-            asm = obj + ".dev.s"
+            obj = Path(work) / f"{i}_{Path(name).name}"
+            obj.write_bytes(body)
+            asm = obj.with_name(obj.name + ".dev.s")
             main(obj, asm)
-            if os.path.exists(asm):
-                subprocess.run([compiler, "-c", asm, "-o", obj + ".dev.o"], check=True)
-                objects.append(obj + ".dev.o")
-        if os.path.exists(out):
-            os.remove(out)
+            if asm.exists():
+                dev = obj.with_name(obj.name + ".dev.o")
+                subprocess.run([compiler, "-c", str(asm), "-o", str(dev)], check=True)
+                objects.append(str(dev))
+        if out.exists():
+            out.unlink()
         # An empty archive is valid: the library had no device code
-        subprocess.run([ar, "qcs", out] + objects, check=True)
-    finally:
-        shutil.rmtree(work)
+        subprocess.run([ar, "qcs", str(out)] + objects, check=True)
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--archive",
+        nargs=4,
+        metavar=("IN", "OUT", "COMPILER", "AR"),
+        help="write an archive of the device parts of the members of static archive IN",
+    )
+    parser.add_argument("object", nargs="?", help="relocatable object to read")
+    parser.add_argument("output", nargs="?", help="assembly file to write")
+    args = parser.parse_args()
+    positionals = [p for p in (args.object, args.output) if p is not None]
+    if len(positionals) != (0 if args.archive else 2):
+        parser.error("give either --archive IN OUT COMPILER AR or OBJECT OUTPUT")
+    return args
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "--archive":
-        archive(*sys.argv[2:6])
+    args = parse_args()
+    if args.archive:
+        archive(*args.archive)
     else:
-        main(*sys.argv[1:3])
+        main(args.object, args.output)
