@@ -32,6 +32,7 @@ endif()
 # LIBRARY
 #-----------------------------------------------------------------------------#
 set(SOURCES
+  AncestorExitTester.cc
   LazyGeantGeoManager.cc
   GeantImportVolumeResult.cc
   GenericGeoResults.cc
