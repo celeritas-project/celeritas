@@ -45,14 +45,6 @@ void assign_counters(GenCountersObserver<MemSpace::device>,
                      GeneratorCounters<> const&,
                      StreamId);
 
-// Clear the accumulated increments
-void clear_accum(GenCountersObserver<MemSpace::host>, StreamId);
-void clear_accum(GenCountersObserver<MemSpace::device>, StreamId);
-
-// Clear the number of generated photons
-void clear_generated(GenCountersObserver<MemSpace::host>, StreamId);
-void clear_generated(GenCountersObserver<MemSpace::device>, StreamId);
-
 // Count the buffered distributions as queued
 void accumulate_buffer(GenCountersObserver<MemSpace::host>, StreamId);
 void accumulate_buffer(GenCountersObserver<MemSpace::device>, StreamId);
