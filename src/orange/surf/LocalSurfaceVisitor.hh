@@ -13,6 +13,7 @@
 #include "SurfaceTypeTraits.hh"
 
 #include "detail/AllSurfaces.hh"
+#include "detail/AnyPlaneAligned.hh"
 
 namespace celeritas
 {
@@ -51,6 +52,11 @@ class LocalSurfaceVisitor
     template<class F>
     inline CELER_FUNCTION decltype(auto) operator()(F&& typed_visitor,
                                                     LocalSurfaceId t);
+
+    // Apply the function, with one shared path for px/py/pz planes on device
+    template<class F>
+    inline CELER_FUNCTION decltype(auto) visit_aligned_fast(F&& typed_visitor,
+                                                            LocalSurfaceId t);
 
   private:
     //// TYPES ////
@@ -114,6 +120,43 @@ CELER_FUNCTION decltype(auto) LocalSurfaceVisitor::operator()(
             return func(this->make_surface<S>(id));
         },
         params_.surface_types[surfaces_.types[id]]);
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Apply the function, sharing one path for all axis-aligned planes on device.
+ *
+ * On device, px, py and pz surfaces are all passed as
+ * \c detail::AnyPlaneAligned so that threads on planes of different axes do
+ * not diverge. On host each surface keeps its own type, which is faster there.
+ * The functor must accept \c detail::AnyPlaneAligned as well as every
+ * surface type and must treat it exactly like \c PlaneAligned<T> .
+ */
+template<class F>
+CELER_FUNCTION decltype(auto) LocalSurfaceVisitor::visit_aligned_fast(
+    F&& func, LocalSurfaceId id)
+{
+    CELER_EXPECT(id < surfaces_.size());
+
+    static_assert(static_cast<int>(SurfaceType::px) == 0
+                  && static_cast<int>(SurfaceType::py) == 1
+                  && static_cast<int>(SurfaceType::pz) == 2);
+    SurfaceType const st = params_.surface_types[surfaces_.types[id]];
+#    if CELER_DEVICE_COMPILE
+    if (static_cast<unsigned int>(st) <= 2u)
+    {
+        // Same storage as PlaneAligned<T>: one real, the plane position
+        auto offset = params_.real_ids[surfaces_.data_offsets[id]];
+        return func(detail::AnyPlaneAligned{static_cast<unsigned int>(st),
+                                            params_.reals[offset]});
+    }
+#    endif
+    return visit_surface_type(
+        [this, &func, id](auto s_traits) {
+            using S = typename decltype(s_traits)::type;
+            return func(this->make_surface<S>(id));
+        },
+        st);
 }
 #endif
 
