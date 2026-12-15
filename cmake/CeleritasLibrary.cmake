@@ -49,6 +49,15 @@ if(NOT DEFINED CELERITAS_USE_VecGeom)
   )
 endif()
 
+if(CELERITAS_USE_VecGeom AND CELERITAS_USE_HIP
+    AND NOT CMAKE_HIP_LINK_LIBRARIES_PROCESSING)
+  # The HIP device link extracts device objects from every mention of a static
+  # library, so a library repeated on the link line causes duplicate symbols.
+  # CMake 3.29+ removes repeated libraries when using LLD, but (as of 3.31) it
+  # loses this setting for HIP when reconfiguring an existing build.
+  set(CMAKE_HIP_LINK_LIBRARIES_PROCESSING ORDER=REVERSE DEDUPLICATION=ALL)
+endif()
+
 if(NOT (CELERITAS_USE_VecGeom
     AND (CELERITAS_USE_CUDA OR CELERITAS_USE_HIP)))
   # Forward all arguments directly to CMake builtins

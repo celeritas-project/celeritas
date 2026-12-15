@@ -312,7 +312,8 @@ function(celeritas_add_test SOURCE_FILE)
     )
 
     # Note: for static linking the library order is relevant.
-    celeritas_target_link_libraries(${_TARGET}
+    # The PRIVATE keyword is required by the HIP device link in CudaRdcUtils.
+    celeritas_target_link_libraries(${_TARGET} PRIVATE
       ${CELERITASTEST_LINK_LIBRARIES}
       ${PARSE_LINK_LIBRARIES}
       testcel_harness

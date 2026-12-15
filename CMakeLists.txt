@@ -675,6 +675,12 @@ if(CELERITAS_USE_VecGeom)
       "${VecGeom_CUDA_FOUND}"
     )
   elseif(CELERITAS_USE_HIP)
+    if(CMAKE_VERSION VERSION_LESS 3.29)
+      # Library deduplication (CMP0156) is needed: see CeleritasLibrary.cmake
+      message(SEND_ERROR "HIP with VecGeom requires CMake 3.29 or higher "
+        "(found ${CMAKE_VERSION})"
+      )
+    endif()
     if(NOT VecGeom_HIP_FOUND)
       celeritas_error_incompatible_option(
         "VecGeom installation at \"${VecGeom_DIR}\" is not HIP-enabled: this requires VecGeom 2.3 or higher built with VECGEOM_DEVICE_BACKEND=HIP"
