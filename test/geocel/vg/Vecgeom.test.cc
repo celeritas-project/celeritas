@@ -35,14 +35,6 @@ namespace test
 {
 //---------------------------------------------------------------------------//
 
-// Since VecGeom is currently CUDA-only, we cannot use the TEST_IF_CELER_DEVICE
-// macro (which also allows HIP).
-#if CELERITAS_USE_CUDA
-#    define TEST_IF_CELERITAS_CUDA(name) name
-#else
-#    define TEST_IF_CELERITAS_CUDA(name) DISABLED_##name
-#endif
-
 namespace
 {
 constexpr auto vecgeom_version
@@ -316,7 +308,7 @@ TEST_F(FourLevelsTest, trace)
     this->impl().test_trace();
 }
 
-TEST_F(FourLevelsTest, TEST_IF_CELERITAS_CUDA(device))
+TEST_F(FourLevelsTest, TEST_IF_CELER_DEVICE(device))
 {
     using StateStore = StateDataStore<VecgeomStateData, MemSpace::device>;
 
@@ -452,7 +444,7 @@ TEST_F(SimpleCmsTest, detailed_track)
     this->impl().test_detailed_tracking();
 }
 
-TEST_F(SimpleCmsTest, TEST_IF_CELERITAS_CUDA(device))
+TEST_F(SimpleCmsTest, TEST_IF_CELER_DEVICE(device))
 {
     using StateStore = StateDataStore<VecgeomStateData, MemSpace::device>;
 

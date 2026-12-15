@@ -209,14 +209,6 @@ celeritas_define_options(CELERITAS_RESEED
 # CELERITAS_CORE_GEO
 # Runtime geometry selection
 #~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-if(CELERITAS_USE_VecGeom AND NOT CELERITAS_USE_HIP)
-  set(_allow_vecgeom TRUE)
-else()
-  set(_allow_vecgeom FALSE)
-  if(CELERITAS_CORE_GEO STREQUAL "VecGeom")
-    message(SEND_ERROR "VecGeom core geometry is incompatible with HIP")
-  endif()
-endif()
 if(CELERITAS_USE_Geant4 AND NOT (CELERITAS_USE_HIP OR CELERITAS_USE_CUDA OR CELERITAS_OPENMP))
   set(_allow_g4 TRUE)
 else()
@@ -225,7 +217,7 @@ else()
   endif()
   set(_allow_g4 FALSE)
 endif()
-celeritas_setup_option(CELERITAS_CORE_GEO VecGeom _allow_vecgeom)
+celeritas_setup_option(CELERITAS_CORE_GEO VecGeom CELERITAS_USE_VecGeom)
 celeritas_setup_option(CELERITAS_CORE_GEO ORANGE)
 celeritas_setup_option(CELERITAS_CORE_GEO Geant4 _allow_g4)
 celeritas_define_options(CELERITAS_CORE_GEO "Celeritas runtime geometry")
@@ -682,6 +674,48 @@ if(CELERITAS_USE_VecGeom)
       CELERITAS_USE_CUDA
       "${VecGeom_CUDA_FOUND}"
     )
+  elseif(CELERITAS_USE_HIP)
+    if(NOT VecGeom_HIP_FOUND)
+      celeritas_error_incompatible_option(
+        "VecGeom installation at \"${VecGeom_DIR}\" is not HIP-enabled: this requires VecGeom 2.3 or higher built with VECGEOM_DEVICE_BACKEND=HIP"
+        CELERITAS_USE_VecGeom
+        OFF
+      )
+    elseif(VecGeom_shared_FOUND)
+      celeritas_error_incompatible_option(
+        "VecGeom installation at \"${VecGeom_DIR}\" uses shared libraries: Celeritas requires a static VecGeom for HIP"
+        CELERITAS_USE_VecGeom
+        OFF
+      )
+    elseif(NOT (VecGeom_HIP_ARCHITECTURES STREQUAL CMAKE_HIP_ARCHITECTURES))
+      message(WARNING "HIP architecture types between "
+        "VecGeom (${VecGeom_HIP_ARCHITECTURES}) and "
+        "Celeritas (${CMAKE_HIP_ARCHITECTURES}) should probably match: "
+        "link or runtime errors may result"
+      )
+    endif()
+    if(BUILD_SHARED_LIBS)
+      # The HIP device link of a shared library cannot register kernels with
+      # internal linkage (Celeritas) or hidden visibility (rocPRIM)
+      celeritas_error_incompatible_option(
+        "HIP with VecGeom requires static libraries"
+        BUILD_SHARED_LIBS
+        OFF
+      )
+    endif()
+    if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+      # The C++ compiler driver performs the device link
+      message(SEND_ERROR "HIP with VecGeom requires the ROCm clang++ as "
+        "CMAKE_CXX_COMPILER (found ${CMAKE_CXX_COMPILER_ID}: "
+        "${CMAKE_CXX_COMPILER})"
+      )
+    endif()
+  elseif(VecGeom_HIP_FOUND)
+    celeritas_error_incompatible_option(
+      "VecGeom installation at \"${VecGeom_DIR}\" is HIP-enabled: Celeritas must also use HIP"
+      CELERITAS_USE_HIP
+      ON
+    )
   endif()
   if(CELERITAS_REAL_TYPE STREQUAL "float" AND NOT VecGeom_single_precision_FOUND)
     celeritas_error_incompatible_option(
@@ -818,11 +852,13 @@ if(CELERITAS_BUILTIN)
 endif()
 
 #----------------------------------------------------------------------------#
-# RDC SUPPORT FOR VECGEOM+CUDA
+# RDC SUPPORT FOR VECGEOM+CUDA/HIP
 #----------------------------------------------------------------------------#
 
 # Load our local copy in case a dependency hasn't loaded a newer one
-# and install it alongside CeleritasConfig (see further below)
+# and install it alongside CeleritasConfig (see further below).
+# NOTE: HIP support requires version 15 or higher, which a HIP-enabled VecGeom
+# provides and has already loaded.
 set(_LOCAL_RDCUTILS_FILENAME "${PROJECT_SOURCE_DIR}/cmake/external/CudaRdcUtils.cmake")
 include("${_LOCAL_RDCUTILS_FILENAME}")
 

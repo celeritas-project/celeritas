@@ -290,7 +290,7 @@ CMake variables
   Select the geometry package used by the Celeritas stepping loop. Valid
   options include VecGeom, Geant4, and ORANGE. There are limits on
   compatibility: Geant4 is not compatible with GPU-enabled or OpenMP builds,
-  and VecGeom is not compatible with HIP.
+  and VecGeom with HIP has :ref:`additional requirements <vecgeom_hip>`.
 
 ``CELERITAS_CORE_RNG``
   Select the pseudorandom number generator. Current options are
@@ -335,6 +335,23 @@ can be changed with standard `CMake variables`_ such as ``BUILD_SHARED_LIBS`` to
 enable shared libraries, ``CMAKE_POSITION_INDEPENDENT_CODE``, etc.
 
 .. _CMake variables: https://cmake.org/cmake/help/latest/manual/cmake-variables.7.html
+
+.. _vecgeom_hip:
+
+VecGeom on GPUs
+^^^^^^^^^^^^^^^
+
+When Celeritas is built with both VecGeom and a GPU backend, VecGeom must be
+built for the same backend and GPU architecture. VecGeom 2.3 and higher select
+the backend with the ``VECGEOM_DEVICE_BACKEND`` CMake option (``CUDA`` or
+``HIP``).
+
+Using VecGeom with HIP additionally requires:
+
+- VecGeom 2.3 or higher,
+- static libraries for both VecGeom and Celeritas (``BUILD_SHARED_LIBS=OFF``),
+  and
+- the ROCm ``clang++`` as the C++ compiler (``CMAKE_CXX_COMPILER``).
 
 .. _cmake_presets:
 

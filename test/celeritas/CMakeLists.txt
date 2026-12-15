@@ -270,7 +270,8 @@ endif()
 #-----------------------------------------------------------------------------#
 # Field
 
-if(CELERITAS_CORE_GEO STREQUAL "VecGeom" AND CELERITAS_USE_CUDA)
+if(CELERITAS_CORE_GEO STREQUAL "VecGeom"
+   AND (CELERITAS_USE_CUDA OR CELERITAS_USE_HIP))
   # VecGeom cannot rebuild the geometry
   set(_fieldprop_filter
     FILTER

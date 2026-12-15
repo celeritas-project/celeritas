@@ -40,7 +40,7 @@ has a default value but can be overridden with any boolean value.
  G4ORG_OPTIONS             orange    JSON filename for G4-to-ORANGE conversion
  G4VG_COMPARE_VOLUMES      geocel    Check G4VG volume capacity when converting
  HEPMC3_VERBOSE            celeritas HepMC3 debug level integer
- VECGEOM_VERBOSE           celeritas VecGeom CUDA verbosity integer
+ VECGEOM_VERBOSE           celeritas VecGeom device verbosity integer
  CELER_DISABLE             accel     Flag: disable Celeritas offloading entirely
  CELER_LOG_ALL_LOCAL       accel     Flag: log more messages from all threads
  CELER_KILL_OFFLOAD        accel     Flag: kill offloaded tracks [#ko]_

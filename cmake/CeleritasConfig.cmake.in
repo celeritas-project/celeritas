@@ -175,6 +175,12 @@ if(CELERITAS_USE_VecGeom)
       "and Celeritas (CELERITAS_USE_CUDA=${CELERITAS_USE_CUDA})"
     )
   endif()
+  if(CELERITAS_USE_HIP AND NOT VecGeom_HIP_FOUND)
+    message(SEND_ERROR "HIP mismatch between the VecGeom installation "
+      "at ${VecGeom_DIR} (VecGeom_HIP_FOUND=${VecGeom_HIP_FOUND}) "
+      "and Celeritas (CELERITAS_USE_HIP=${CELERITAS_USE_HIP})"
+    )
+  endif()
 endif()
 
 cmake_policy(POP)
@@ -187,7 +193,7 @@ if(NOT TARGET celeritas)
   # Load Celeritas-distributed RDC utils after potential older version
   # in dependencies
   # TODO: in the future, rely on its inclusion via upstream VecGeom, and only
-  # include here if VecGeom+CUDA are enabled.
+  # include here if VecGeom and CUDA/HIP are enabled.
   include("${CELERITAS_CMAKE_DIR}/CudaRdcUtils.cmake" OPTIONAL)
 
   # Load Celeritas library wrappers

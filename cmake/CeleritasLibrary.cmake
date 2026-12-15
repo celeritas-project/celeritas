@@ -6,8 +6,8 @@
 CeleritasLibrary
 ----------------
 
-These functions dispatch to the CudaRdcUtils if necessary (i.e., if CUDA and
-VecGeom are enabled) and directly to CMake if not. It should be loaded
+These functions dispatch to the CudaRdcUtils if necessary (i.e., if VecGeom and
+either CUDA or HIP are enabled) and directly to CMake if not. It should be loaded
 automatically by Celeritas in the main CMakeLists.txt, and for downstream
 projects automatically by the CeleritasConfig.cmake file.
 
@@ -49,7 +49,8 @@ if(NOT DEFINED CELERITAS_USE_VecGeom)
   )
 endif()
 
-if(NOT (CELERITAS_USE_VecGeom AND CELERITAS_USE_CUDA))
+if(NOT (CELERITAS_USE_VecGeom
+    AND (CELERITAS_USE_CUDA OR CELERITAS_USE_HIP)))
   # Forward all arguments directly to CMake builtins
   macro(celeritas_add_library)
     add_library(${ARGV})

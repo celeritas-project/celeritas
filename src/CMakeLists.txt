@@ -155,8 +155,8 @@ endmacro()
 celer_add_ext_library(MPI MPI::MPI_CXX)
 celer_add_ext_library(OpenMP OpenMP::OpenMP_CXX)
 celer_add_ext_library(VecGeom VecGeom::vecgeom)
-if(CELERITAS_USE_CUDA)
-  # VecGeom headers propagate CUDA includes into host compiler code
+if(CELERITAS_USE_CUDA OR CELERITAS_USE_HIP)
+  # VecGeom headers propagate CUDA/HIP includes into host compiler code
   # see https://gitlab.cern.ch/VecGeom/VecGeom/-/merge_requests/1289
   target_link_libraries(ExtVecGeom INTERFACE Celeritas::ExtDeviceApi)
 endif()
