@@ -17,6 +17,7 @@
 #include "corecel/Config.hh"
 
 #include "corecel/Assert.hh"
+#include "corecel/Macros.hh"
 #include "corecel/cont/Span.hh"
 #include "corecel/sys/ThreadId.hh"
 #include "geocel/vg/VecgeomTypes.hh"
@@ -46,8 +47,8 @@ using CudaBVH_t = vgdevice::BVH;
  * Pointers to device data, obtained from a kernel launch or from runtime.
  *
  * The \c kernel data is copied from inside a kernel to global heap memory, and
- * thence to this result. The \c symbol data is copied via \c
- * cudaMemcpyFromSymbol .
+ * thence to this result. The \c symbol data is copied via the CUDA/HIP
+ * \c MemcpyFromSymbol runtime function.
  */
 template<class T>
 struct CudaPointers
@@ -75,7 +76,7 @@ void init_navstate_device(Span<VgNavState> nav, StreamId);
 //---------------------------------------------------------------------------//
 // INLINE DEFINITIONS
 //---------------------------------------------------------------------------//
-#ifndef VECGEOM_ENABLE_CUDA
+#if !CELER_USE_DEVICE
 inline CudaPointers<CudaBVH_t const> bvh_pointers_device()
 {
     CELER_ASSERT_UNREACHABLE();
@@ -93,10 +94,10 @@ inline void check_other_device_pointers()
 
 #endif
 
-#if !defined(VECGEOM_ENABLE_CUDA) || CELER_VGNAV != CELER_VGNAV_TUPLE
+#if !CELER_USE_DEVICE || CELER_VGNAV != CELER_VGNAV_TUPLE
 inline void init_navstate_device(Span<VgNavState>, StreamId)
 {
-    // Null-op: not navtuple or CUDA not enabled
+    // Null-op: not navtuple or device not enabled
 }
 #endif
 

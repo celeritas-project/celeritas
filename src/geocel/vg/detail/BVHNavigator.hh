@@ -23,7 +23,7 @@
 #include "corecel/math/Algorithms.hh"
 #include "geocel/vg/VecgeomTypes.hh"
 
-#ifdef VECGEOM_ENABLE_CUDA
+#if CELER_USE_DEVICE
 #    include <VecGeom/backend/cuda/Interface.h>
 #endif
 
