@@ -185,8 +185,8 @@ material property table.
 
 .. _optical_davis_properties:
 
-DAVIS/LUTDAVIS
-^^^^^^^^^^^^^^
+``DAVIS``/``LUTDAVIS``
+^^^^^^^^^^^^^^^^^^^^^^^
 
 Geant4 provides tables of reflectivity and outgoing directions through its
 Davis look-up table (LUT) model (named after the University of California,
