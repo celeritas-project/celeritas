@@ -539,8 +539,8 @@ struct DielectricInteraction
  * the outgoing direction. The table does not choose between reflection and
  * transmission: a photon already marked as reflected or transmitted takes a
  * direction drawn uniformly from \c reflection[i] or \c transmission[i] . A
- * table without transmission data absorbs transmitted photons. The wavelength does not change and the
- * tables do not depend on it.
+ * table without transmission data absorbs transmitted photons. The wavelength
+ * does not change and the tables do not depend on it.
  *
  * Directions are \c Direction values (azimuth as a turn, cosine of the polar
  * angle), the quantities \c from_spherical takes (its azimuth in radians):
