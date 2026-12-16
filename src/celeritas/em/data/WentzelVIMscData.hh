@@ -26,8 +26,6 @@ struct WentzelVIMscParameters
     using Energy = units::MevEnergy;
 
     real_type single_scattering_factor{1.25};
-    Energy low_energy_limit{0};
-    Energy high_energy_limit{0};
 
     //! The minimum value of the true path length limit
     static constexpr real_type min_step{real_type{1} * units::nanometer};
@@ -46,6 +44,8 @@ struct WentzelVIMscData
     using Items = Collection<T, W, M>;
     template<class T>
     using ParticleItems = Collection<T, W, M, ParticleId>;
+    template<class T>
+    using MscParticleItems = Collection<T, W, M, MscParticleId>;
 
     //// DATA ////
 
@@ -59,6 +59,8 @@ struct WentzelVIMscData
     ParticleId::size_type num_particles;
     //! Map from particle ID to index in cross sections
     ParticleItems<MscParticleId> pid_to_xs;
+    //! Energy range of the model for each particle
+    MscParticleItems<MscEnergyLimits> energy_limits;
     //! Scaled xs data
     Items<UniformGridRecord> xs;  //!< [mat][particle]
 
@@ -71,7 +73,8 @@ struct WentzelVIMscData
     explicit CELER_FUNCTION operator bool() const
     {
         return ids && electron_mass > zero_quantity() && num_particles >= 2
-               && !pid_to_xs.empty() && !xs.empty() && !reals.empty();
+               && !pid_to_xs.empty() && energy_limits.size() == num_particles
+               && !xs.empty() && !reals.empty();
     }
 
     //! Assign from another set of data
@@ -84,6 +87,7 @@ struct WentzelVIMscData
         params = other.params;
         num_particles = other.num_particles;
         pid_to_xs = other.pid_to_xs;
+        energy_limits = other.energy_limits;
         xs = other.xs;
         reals = other.reals;
         return *this;

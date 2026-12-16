@@ -141,6 +141,9 @@ class SurfacePhysicsParams final
     void build_surfaces(std::vector<std::vector<OptMatId>> const&,
                         HostVal<SurfacePhysicsParamsData>&) const;
 
+    // Check that interactions can follow a refracting reflectivity
+    void validate_refract(inp::OpticalSurfacePhysics const&) const;
+
     // Build sub-step models
     SurfaceStepModels build_models(inp::OpticalSurfacePhysics const&,
                                    HostVal<SurfacePhysicsParamsData>&) const;

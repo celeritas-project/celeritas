@@ -334,16 +334,16 @@ class SurfacePhysicsIntegrationLookupTableTest
 
         input.materials.push_back({});
         input.roughness.polished.emplace(phys_surface, inp::NoRoughness{});
-        input.reflectivity.fresnel.emplace(phys_surface,
-                                           inp::FresnelReflection{});
+
+        inp::DavisGridReflection davis;
+        davis.incident_polar_grid.min = Turn_t<double>{0};
+        davis.incident_polar_grid.max = Turn_t<double>{0.25};
+        davis.incident_polar_grid.num = 91;
+        davis.reflectivity.assign(90, reflectivity_);
+        input.reflectivity.davis_grid.emplace(phys_surface, davis);
 
         inp::LookupTableInteraction lut;
         lut.table = LookupTableId{0};
-        if (efficiency_ > 0 || has_efficiency_grid_)
-        {
-            lut.efficiency.x = {1e-9, 1e-3};
-            lut.efficiency.y = {efficiency_, efficiency_};
-        }
         input.interaction.lookup_table.emplace(phys_surface, lut);
 
         inp::SurfaceLookupTable table;
@@ -351,7 +351,6 @@ class SurfacePhysicsIntegrationLookupTableTest
         table.incident_polar_grid.min = Turn_t<double>{0};
         table.incident_polar_grid.max = Turn_t<double>{0.25};
         table.incident_polar_grid.num = 91;
-        table.reflectivity.assign(90, reflectivity_);
         table.reflection.assign(
             90, {{Turn_t<float>{0.f}, static_cast<float>(std::cos(0.3))}});
         if (with_transmission_)
@@ -364,9 +363,6 @@ class SurfacePhysicsIntegrationLookupTableTest
 
   protected:
     double reflectivity_{0};
-    double efficiency_{0};
-    //! Add an efficiency grid even if its value is zero
-    bool has_efficiency_grid_{false};
     bool with_transmission_{true};
 };
 
@@ -472,7 +468,7 @@ TEST_F(SurfacePhysicsIntegrationTransmitTest, transmit)
 }
 
 //---------------------------------------------------------------------------//
-// Look-up tables
+// Look-up tables with the Davis grid reflectivity
 TEST_F(SurfacePhysicsIntegrationLookupTableTest, reflect)
 {
     reflectivity_ = 1;
@@ -501,29 +497,12 @@ TEST_F(SurfacePhysicsIntegrationLookupTableTest, transmit)
     this->reference_run(angles, expected);
 }
 
-TEST_F(SurfacePhysicsIntegrationLookupTableTest, detect_all)
+// The reflectivity step splits photons into reflected and transmitted: with
+// R = 0.5 the counts are binomial with 100 trials, mean 50, standard deviation
+// 5; the tolerance is four standard deviations
+TEST_F(SurfacePhysicsIntegrationLookupTableTest, split)
 {
-    reflectivity_ = 0;
-    efficiency_ = 1;
-
-    std::vector<RealTurn> angles{RealTurn{0}, 30 * degree, 60 * degree};
-
-    // Every detected photon is passed on as a transmission without change
-    SurfaceTestResults expected;
-    expected.num_reflected = {0, 0, 0};
-    expected.num_refracted = {100, 100, 100};
-    expected.num_absorbed = {0, 0, 0};
-
-    this->reference_run(angles, expected);
-}
-
-// Without transmission data, a photon is detected (passed on) with
-// probability equal to the efficiency and otherwise killed
-TEST_F(SurfacePhysicsIntegrationLookupTableTest, detect)
-{
-    reflectivity_ = 0;
-    efficiency_ = 0.5;
-    with_transmission_ = false;
+    reflectivity_ = 0.5;
 
     std::vector<RealTurn> angles{RealTurn{0}, 30 * degree, 60 * degree};
 
@@ -531,35 +510,10 @@ TEST_F(SurfacePhysicsIntegrationLookupTableTest, detect)
     ASSERT_EQ(3, result.num_refracted.size());
     for (auto i : range(angles.size()))
     {
-        EXPECT_EQ(0, result.num_reflected[i]);
-        EXPECT_EQ(100, result.num_refracted[i] + result.num_absorbed[i]);
-        EXPECT_GT(result.num_refracted[i], 0);
-        EXPECT_GT(result.num_absorbed[i], 0);
+        EXPECT_EQ(0, result.num_absorbed[i]);
+        EXPECT_EQ(100, result.num_reflected[i] + result.num_refracted[i]);
+        EXPECT_NEAR(50, result.num_reflected[i], 20) << i;
     }
-    if (reference_configuration)
-    {
-        EXPECT_VEC_EQ((std::vector<size_type>{41, 43, 58}),
-                      result.num_refracted);
-        EXPECT_VEC_EQ((std::vector<size_type>{59, 57, 42}),
-                      result.num_absorbed);
-    }
-}
-
-// An efficiency grid that is zero at the photon energy does not absorb
-TEST_F(SurfacePhysicsIntegrationLookupTableTest, zero_efficiency)
-{
-    reflectivity_ = 0;
-    efficiency_ = 0;
-    has_efficiency_grid_ = true;
-
-    std::vector<RealTurn> angles{RealTurn{0}, 30 * degree, 60 * degree};
-
-    SurfaceTestResults expected;
-    expected.num_reflected = {0, 0, 0};
-    expected.num_refracted = {100, 100, 100};
-    expected.num_absorbed = {0, 0, 0};
-
-    this->reference_run(angles, expected);
 }
 
 TEST_F(SurfacePhysicsIntegrationLookupTableTest, absorb)

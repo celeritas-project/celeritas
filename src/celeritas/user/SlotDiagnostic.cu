@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #include "SlotDiagnostic.hh"
 
+#include "corecel/data/DeviceVector.hh"
 #include "celeritas/global/ActionLauncher.device.hh"
 #include "celeritas/global/CoreParams.hh"
 #include "celeritas/global/CoreState.hh"

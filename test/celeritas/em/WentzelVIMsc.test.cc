@@ -4,12 +4,15 @@
 //---------------------------------------------------------------------------//
 //! \file celeritas/em/WentzelVIMsc.test.cc
 //---------------------------------------------------------------------------//
+#include <cmath>
+
 #include "corecel/Constants.hh"
 #include "celeritas/Quantities.hh"
 #include "celeritas/Units.hh"
 #include "celeritas/em/params/WentzelOKVIParams.hh"
 #include "celeritas/em/params/WentzelVIMscParams.hh"
 #include "celeritas/em/xs/WentzelMacroXsCalculator.hh"
+#include "celeritas/io/ImportData.hh"
 #include "celeritas/mat/MaterialParams.hh"
 #include "celeritas/mat/MaterialTrackView.hh"
 #include "celeritas/mat/MaterialView.hh"
@@ -73,8 +76,12 @@ class WentzelVIMscTest : public MscTestBase
 TEST_F(WentzelVIMscTest, params)
 {
     auto const& data = msc_params_->host_ref();
-    EXPECT_SOFT_EQ(1e2, value_as<MevEnergy>(data.params.low_energy_limit));
-    EXPECT_SOFT_EQ(1e8, value_as<MevEnergy>(data.params.high_energy_limit));
+    ASSERT_EQ(2, data.energy_limits.size());
+    for (auto const& limits : data.energy_limits[AllItems<MscEnergyLimits>{}])
+    {
+        EXPECT_SOFT_EQ(1e2, value_as<MevEnergy>(limits[Bound::lo]));
+        EXPECT_SOFT_EQ(1e8, value_as<MevEnergy>(limits[Bound::hi]));
+    }
     EXPECT_EQ(1.25, data.params.single_scattering_factor);
     EXPECT_EQ(4, data.xs.size());
 
@@ -172,6 +179,34 @@ TEST_F(WentzelVIMscTest, TEST_IF_CELERITAS_DOUBLE(total_xs))
     };
     EXPECT_VEC_SOFT_EQ(expected_costheta_limit, costheta_limit);
     EXPECT_VEC_SOFT_EQ(expected_xs, xs);
+}
+
+TEST_F(WentzelVIMscTest, particle_energy_limits)
+{
+    // Raise the positron lower energy limit to 1 GeV
+    auto models = this->imported_data().msc_models;
+    for (auto& m : models)
+    {
+        if (m.particle_pdg == pdg::positron().get())
+        {
+            for (auto& grid : m.xs_table.grids)
+            {
+                grid.x[Bound::lo] = std::log(1e3);
+            }
+        }
+    }
+    WentzelVIMscParams params(*this->particle(), models);
+    auto const& data = params.host_ref();
+
+    std::vector<real_type> limits;
+    for (auto const& lim : data.energy_limits[AllItems<MscEnergyLimits>{}])
+    {
+        limits.push_back(value_as<MevEnergy>(lim[Bound::lo]));
+        limits.push_back(value_as<MevEnergy>(lim[Bound::hi]));
+    }
+    // Positron then electron
+    static real_type const expected_limits[] = {1e3, 1e8, 1e2, 1e8};
+    EXPECT_VEC_SOFT_EQ(expected_limits, limits);
 }
 
 //---------------------------------------------------------------------------//

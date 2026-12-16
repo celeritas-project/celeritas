@@ -13,7 +13,6 @@
 #include "corecel/data/CollectionBuilder.hh"
 #include "corecel/math/SoftEqual.hh"
 #include "celeritas/Constants.hh"
-#include "celeritas/grid/NonuniformGridBuilder.hh"
 #include "celeritas/optical/CoreParams.hh"
 #include "celeritas/optical/CoreState.hh"
 #include "celeritas/optical/action/ActionLauncher.hh"
@@ -39,9 +38,9 @@ UniformGridData validate_grid(inp::SurfaceLookupTable const& table)
                    << "look-up table '" << table.label
                    << "' needs at least one incidence angle bin with "
                       "increasing bounds");
-    CELER_VALIDATE(grid.num == table.reflectivity.size() + 1,
+    CELER_VALIDATE(grid.num == table.reflection.size() + 1,
                    << "look-up table '" << table.label << "' has "
-                   << table.reflectivity.size() << " reflectivities but "
+                   << table.reflection.size() << " reflection bins but "
                    << grid.num - 1 << " incidence angle bins");
 
     // The first bound must be exactly zero because the grid search requires
@@ -60,21 +59,11 @@ UniformGridData validate_grid(inp::SurfaceLookupTable const& table)
  */
 void validate_table(inp::SurfaceLookupTable const& table)
 {
-    CELER_VALIDATE(table.reflection.size() == table.reflectivity.size(),
-                   << "look-up table '" << table.label << "' has "
-                   << table.reflection.size() << " reflection bins for "
-                   << table.reflectivity.size() << " reflectivities");
     CELER_VALIDATE(table.transmission.empty()
-                       || table.transmission.size()
-                              == table.reflectivity.size(),
+                       || table.transmission.size() == table.reflection.size(),
                    << "look-up table '" << table.label << "' has "
                    << table.transmission.size() << " transmission bins for "
-                   << table.reflectivity.size() << " reflectivities");
-    CELER_VALIDATE(std::all_of(table.reflectivity.begin(),
-                               table.reflectivity.end(),
-                               [](double r) { return 0 <= r && r <= 1; }),
-                   << "look-up table '" << table.label
-                   << "' has a reflectivity outside the unit interval");
+                   << table.reflection.size() << " reflection bins");
 }
 
 //---------------------------------------------------------------------------//
@@ -178,9 +167,6 @@ LookupTableRecord insert_table(inp::SurfaceLookupTable const& table,
 
     LookupTableRecord record;
     record.incident_polar = validate_grid(table);
-    auto build_reals = CollectionBuilder{&data.reals};
-    record.reflectivity = build_reals.insert_back(table.reflectivity.begin(),
-                                                  table.reflectivity.end());
     record.reflection = insert_blocks(
         table.label, "reflection", false, table.reflection, data);
     if (!table.transmission.empty())
@@ -189,25 +175,6 @@ LookupTableRecord insert_table(inp::SurfaceLookupTable const& table,
             table.label, "transmission", true, table.transmission, data);
     }
     return record;
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Insert the detection efficiency grid, if any, of a surface.
- */
-NonuniformGridRecord insert_efficiency(
-    inp::Grid const& grid, HostVal<LookupTableInteractionData>& data)
-{
-    if (!grid)
-    {
-        return {};
-    }
-    CELER_VALIDATE(std::all_of(grid.y.begin(),
-                               grid.y.end(),
-                               [](double y) { return 0 <= y && y <= 1; }),
-                   << "efficiency grid values must be within the unit "
-                      "interval [0, 1]");
-    return NonuniformGridBuilder{&data.reals}(grid);
 }
 
 //---------------------------------------------------------------------------//
@@ -246,10 +213,7 @@ LookupTableInteractionModel::LookupTableInteractionModel(
                 insert_table(tables[input.table.get()], data));
         }
 
-        LookupTableSurfaceRecord record;
-        record.table = table_id;
-        record.efficiency = insert_efficiency(input.efficiency, data);
-        build_surfaces.push_back(record);
+        build_surfaces.push_back(table_id);
     }
 
     CELER_ENSURE(data);

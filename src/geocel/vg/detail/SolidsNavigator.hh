@@ -12,6 +12,7 @@
 
 #include "corecel/Macros.hh"
 #include "corecel/Types.hh"
+#include "corecel/math/Algorithms.hh"
 #include "geocel/vg/VecgeomTypes.hh"
 
 namespace celeritas
@@ -64,8 +65,8 @@ class SolidsNavigator
     {
         // VecGeom treats sub-tolerance step limits as boundary crossings.
         // Query beyond its boundary push, then apply the physics limit here.
-        auto query_limit = vecCore::math::Max(
-            step_limit, 2 * vecgeom::BVHNavigator::kBoundaryPush);
+        auto query_limit
+            = max(step_limit, 2 * vecgeom::BVHNavigator::kBoundaryPush);
         auto step = vecgeom::BVHNavigator::ComputeStepAndNextVolume(
             glpos, gldir, query_limit, in_state, out_state);
         if (step > step_limit)
@@ -87,7 +88,7 @@ class SolidsNavigator
     {
         real_type result
             = vecgeom::BVHNavigator::ComputeSafety(glpos, curr, safety);
-        result = vecCore::math::Min(result, safety);
+        result = min(result, safety);
 
         return result;
     }

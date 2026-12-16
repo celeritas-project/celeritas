@@ -262,6 +262,7 @@ class FourSteelSlabsEmStandard : public GeantImporterTest
     {
         GeantPhysicsOptions opts;
         opts.relaxation = RelaxationSelection::all;
+        opts.angle_limit_factor = 0.5;
         opts.muon = [] {
             GeantMuonPhysicsOptions m;
             m.ionization = true;
@@ -277,7 +278,7 @@ class FourSteelSlabsEmStandard : public GeantImporterTest
             nlohmann::json out = opts;
             out.erase("_version");
             EXPECT_JSON_EQ(
-                R"json({"_format":"geant-physics","_units":"cgs","angle_limit_factor":1.0,"annihilation":true,"apply_cuts":false,"brems":"all","compton_scattering":true,"coulomb_scattering":false,"default_cutoff":0.1,"electro_nuclear":false,"eloss_fluctuation":true,"em_bins_per_decade":7,"form_factor":"exponential","gamma_conversion":true,"gamma_general":false,"gamma_nuclear":false,"integral_approach":true,"ionization":true,"linear_loss_limit":0.01,"lowest_electron_energy":[0.001,"MeV"],"lowest_muhad_energy":[0.001,"MeV"],"lpm":true,"max_energy":[100000000.0,"MeV"],"min_energy":[0.0001,"MeV"],"msc":"urban","msc_displaced":true,"msc_lambda_limit":0.1,"msc_muhad_displaced":false,"msc_muhad_range_factor":0.2,"msc_muhad_step_algorithm":"minimal","msc_range_factor":0.04,"msc_safety_factor":0.6,"msc_step_algorithm":"safety","msc_theta_limit":3.141592653589793,"mucf_physics":false,"muon":{"bremsstrahlung":true,"coulomb":false,"decay":false,"ionization":true,"msc":"none","pair_production":true},"optical":null,"photoelectric":true,"rayleigh_scattering":true,"relaxation":"all","seltzer_berger_limit":[1000.0,"MeV"],"verbose":true})json",
+                R"json({"_format":"geant-physics","_units":"cgs","angle_limit_factor":0.5,"annihilation":true,"apply_cuts":false,"brems":"all","compton_scattering":true,"coulomb_scattering":false,"default_cutoff":0.1,"electro_nuclear":false,"eloss_fluctuation":true,"em_bins_per_decade":7,"form_factor":"exponential","gamma_conversion":true,"gamma_general":false,"gamma_nuclear":false,"integral_approach":true,"ionization":true,"linear_loss_limit":0.01,"lowest_electron_energy":[0.001,"MeV"],"lowest_muhad_energy":[0.001,"MeV"],"lpm":true,"max_energy":[100000000.0,"MeV"],"min_energy":[0.0001,"MeV"],"msc":"urban","msc_displaced":true,"msc_lambda_limit":0.1,"msc_muhad_displaced":false,"msc_muhad_range_factor":0.2,"msc_muhad_step_algorithm":"minimal","msc_range_factor":0.04,"msc_safety_factor":0.6,"msc_step_algorithm":"safety","msc_theta_limit":3.141592653589793,"mucf_physics":false,"muon":{"bremsstrahlung":true,"coulomb":false,"decay":false,"ionization":true,"msc":"none","pair_production":true},"optical":null,"photoelectric":true,"rayleigh_scattering":true,"relaxation":"all","seltzer_berger_limit":[1000.0,"MeV"],"verbose":true})json",
                 std::string(out.dump()));
         }
         return opts;
@@ -1092,22 +1093,23 @@ TEST_F(FourSteelSlabsEmStandard, em_parameters)
 {
     auto&& import_data = this->imported_data();
 
-    auto const& em_params = import_data.em_params;
-    EXPECT_EQ(true, em_params.energy_loss_fluct);
-    EXPECT_EQ(true, em_params.lpm);
-    EXPECT_EQ(true, em_params.integral_approach);
-    EXPECT_DOUBLE_EQ(0.01, em_params.linear_loss_limit);
-    EXPECT_DOUBLE_EQ(0.001, em_params.lowest_electron_energy);
-    EXPECT_EQ(true, em_params.auger);
-    EXPECT_EQ(MscStepLimitAlgorithm::safety, em_params.msc_step_algorithm);
-    EXPECT_DOUBLE_EQ(0.04, em_params.msc_range_factor);
-    EXPECT_DOUBLE_EQ(0.6, em_params.msc_safety_factor);
-    EXPECT_REAL_EQ(0.1, to_cm(em_params.msc_lambda_limit));
+    auto const& em = import_data.em_options;
+    EXPECT_EQ(true, em.eloss.fluctuations);
+    EXPECT_EQ(true, em.enable_lpm);
+    EXPECT_EQ(true, em.use_integral_xs);
+    EXPECT_DOUBLE_EQ(0.8, em.min_eprime_over_e);
+    EXPECT_DOUBLE_EQ(0.01, em.eloss.linear_loss_limit);
+    EXPECT_DOUBLE_EQ(0.001, em.eloss.light.tracking_cut.value());
+    EXPECT_EQ(RelaxationSelection::all, em.relaxation);
+    EXPECT_EQ(MscStepLimitAlgorithm::safety, em.msc.light.step_limit_algorithm);
+    EXPECT_DOUBLE_EQ(0.04, em.msc.light.range_factor);
+    EXPECT_DOUBLE_EQ(0.6, em.msc.safety_factor);
+    EXPECT_REAL_EQ(0.1, to_cm(em.msc.lambda_limit));
     EXPECT_DOUBLE_EQ(static_cast<double>(constants::pi),
-                     em_params.msc_theta_limit);
-    EXPECT_EQ(false, em_params.apply_cuts);
-    EXPECT_EQ(1, em_params.screening_factor);
-    EXPECT_EQ(1, em_params.angle_limit_factor);
+                     em.coulomb_scattering.polar_angle_limit);
+    EXPECT_EQ(false, em.apply_cuts);
+    EXPECT_EQ(1, em.coulomb_scattering.screening_factor);
+    EXPECT_DOUBLE_EQ(0.5, em.coulomb_scattering.angle_limit_factor);
 }
 
 //---------------------------------------------------------------------------//
@@ -1115,12 +1117,12 @@ TEST_F(FourSteelSlabsEmStandard, trans_parameters)
 {
     auto&& import_data = this->imported_data();
 
-    EXPECT_EQ(1000, import_data.trans_params.max_substeps);
-    EXPECT_EQ(5, import_data.trans_params.looping.size());
-    for (auto const& kv : import_data.trans_params.looping)
+    EXPECT_EQ(1000, import_data.looping.max_field_substeps);
+    EXPECT_EQ(5, import_data.looping.thresholds.size());
+    for (auto const& kv : import_data.looping.thresholds)
     {
-        EXPECT_EQ(10, kv.second.threshold_trials);
-        EXPECT_EQ(250, kv.second.important_energy);
+        EXPECT_EQ(10, kv.second.max_trials);
+        EXPECT_EQ(250, kv.second.threshold_energy.value());
     }
 }
 
