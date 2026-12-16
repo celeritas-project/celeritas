@@ -65,7 +65,7 @@ target_include_directories(run-offload PRIVATE
 )
 
 # Use special linking macros to support CUDA+VecGeom when used
-celeritas_target_link_libraries(run-offload
+celeritas_target_link_libraries(run-offload PRIVATE
   ${Geant4_LIBRARIES}
   Celeritas::celeritas # for user action
   Celeritas::G4

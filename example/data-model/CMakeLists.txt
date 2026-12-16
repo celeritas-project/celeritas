@@ -10,6 +10,6 @@ find_package(Celeritas 0.8 REQUIRED)
 
 add_executable(data-model data-model.cc)
 # Use special linking macros to support CUDA+VecGeom when used
-celeritas_target_link_libraries(data-model
+celeritas_target_link_libraries(data-model PRIVATE
   Celeritas::celeritas
 )
