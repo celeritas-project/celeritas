@@ -60,7 +60,7 @@ class DavisGridReflectivityModel : public SurfaceModel
 };
 
 //---------------------------------------------------------------------------//
-// Validate inputs and build the data of the model (also used by tests)
+// Validate inputs and build the data of the model (exported because tests read the built data; the model has no public accessor)
 HostVal<DavisGridReflectivityData> build_davis_grid_reflectivity_data(
     std::map<PhysSurfaceId, inp::DavisGridReflection> const&);
 

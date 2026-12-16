@@ -44,6 +44,29 @@ PhysSurfaceId::size_type num_phys_surfaces(
     return num;
 }
 
+//---------------------------------------------------------------------------//
+/*!
+ * Check that interactions can follow a reflectivity that refracts.
+ *
+ * Interaction models that do not yet use the reflectivity action cannot
+ * transmit a refracted photon, so only the trivial interaction that transmits
+ * (which ignores the action) can be combined with the Davis grid reflectivity.
+ */
+void validate_refract(inp::OpticalSurfacePhysics const& input)
+{
+    for (auto const& [surface, refl] : input.reflectivity.davis_grid)
+    {
+        auto iter = input.interaction.trivial.find(surface);
+        CELER_VALIDATE(iter != input.interaction.trivial.end()
+                           && iter->second == TrivialInteractionMode::transmit,
+                       << "physics surface " << surface.get()
+                       << " uses a Davis grid reflectivity, which is only "
+                          "supported with a trivial interaction that "
+                          "transmits");
+    }
+}
+
+//---------------------------------------------------------------------------//
 }  // namespace
 
 //---------------------------------------------------------------------------//
@@ -132,26 +155,6 @@ void SurfacePhysicsParams::build_surfaces(
 
 //---------------------------------------------------------------------------//
 /*!
- * Check that interactions can follow a reflectivity that refracts.
- *
- * Interaction models that do not yet use the reflectivity action cannot
- * transmit a refracted photon, so only the trivial models (which ignore the
- * action) can be combined with the Davis grid reflectivity.
- */
-void SurfacePhysicsParams::validate_refract(
-    inp::OpticalSurfacePhysics const& input) const
-{
-    for (auto const& [surface, refl] : input.reflectivity.davis_grid)
-    {
-        CELER_VALIDATE(input.interaction.trivial.count(surface) > 0,
-                       << "physics surface " << surface.get()
-                       << " uses a Davis grid reflectivity, which is only "
-                          "supported with a trivial interaction");
-    }
-}
-
-//---------------------------------------------------------------------------//
-/*!
  * Build sub-step surface physics models.
  */
 auto SurfacePhysicsParams::build_models(
@@ -160,7 +163,7 @@ auto SurfacePhysicsParams::build_models(
 {
     SurfaceStepModels step_models;
 
-    this->validate_refract(input);
+    validate_refract(input);
 
     for (auto step : range(SurfacePhysicsOrder::size_))
     {

@@ -141,7 +141,7 @@ TEST_F(DavisGridReflectivityCalculatorTest, edges)
 TEST_F(DavisGridReflectivityCalculatorTest, below_last_edge)
 {
     Calculator calc{ref_, SubModelId{0}};
-    EXPECT_REAL_EQ(0.90, calc(std::nextafter(pi / 2, 0.0)));
+    EXPECT_REAL_EQ(0.90, calc(std::nextafter(static_cast<real_type>(pi / 2), real_type{0})));
 
     // Grid with 3 bins
     inp::DavisGridReflection input;
@@ -150,9 +150,21 @@ TEST_F(DavisGridReflectivityCalculatorTest, below_last_edge)
     this->build(input);
     Calculator calc3{ref_, SubModelId{0}};
     UniformGrid grid{ref_.surfaces[SubModelId{0}].incident_polar};
-    EXPECT_REAL_EQ(0.7, calc3(std::nextafter(grid.back(), 0.0)));
-    EXPECT_REAL_EQ(0.5, calc3(std::nextafter(grid[2], 0.0)));
+    EXPECT_REAL_EQ(0.7, calc3(std::nextafter(grid.back(), real_type{0})));
+    EXPECT_REAL_EQ(0.5, calc3(std::nextafter(grid[2], real_type{0})));
     EXPECT_REAL_EQ(0.7, calc3(grid[2]));
+}
+
+//---------------------------------------------------------------------------//
+// A grid ending within rounding of a quarter turn is clamped to pi/2
+TEST(DavisGridReflectivityModelTest, clamp_quarter_turn)
+{
+    auto input = make_input();
+    input.incident_polar_grid.max = Turn_t<double>{0.25 * (1 + 1e-12)};
+    auto data = build_davis_grid_reflectivity_data({{PhysSurfaceId{0}, input}});
+    HostCRef<DavisGridReflectivityData> const ref = make_const_ref(data);
+    UniformGrid grid{ref.surfaces[SubModelId{0}].incident_polar};
+    EXPECT_REAL_EQ(pi / 2, grid.back());
 }
 
 //---------------------------------------------------------------------------//
