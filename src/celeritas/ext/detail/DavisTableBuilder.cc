@@ -118,6 +118,29 @@ void validate_transmission(std::vector<DirectionBin> const& trans,
 }
 
 //---------------------------------------------------------------------------//
+/*!
+ * Check the input sizes and return the number of blocks per section.
+ */
+size_type validate_sizes(
+    size_type lut_size, size_type num_bins, size_type pairs_per_block)
+{
+    CELER_VALIDATE(num_bins > 0, << "empty Davis reflectivity table");
+    CELER_VALIDATE(pairs_per_block > 0, << "invalid Davis block size");
+    size_type const block_size = 2 * pairs_per_block;
+    CELER_VALIDATE(lut_size > 0 && lut_size % (2 * block_size) == 0,
+                   << "invalid size " << lut_size
+                   << " of Davis angular distribution table: expected a "
+                      "multiple of "
+                   << 2 * block_size);
+    size_type const num_section_blocks = lut_size / (2 * block_size);
+    CELER_VALIDATE(num_section_blocks >= num_bins,
+                   << "Davis angular distribution table has "
+                   << num_section_blocks << " blocks per section but "
+                   << num_bins << " reflectivities");
+    return num_section_blocks;
+}
+
+//---------------------------------------------------------------------------//
 }  // namespace
 
 //---------------------------------------------------------------------------//
@@ -129,19 +152,9 @@ auto DavisTableBuilder::operator()(Span<float const> lut,
                                    size_type pairs_per_block) const -> Result
 {
     size_type const num_bins = refl.size();
-    CELER_VALIDATE(num_bins > 0, << "empty Davis reflectivity table");
-    CELER_VALIDATE(pairs_per_block > 0, << "invalid Davis block size");
     size_type const block_size = 2 * pairs_per_block;
-    CELER_VALIDATE(lut.size() > 0 && lut.size() % (2 * block_size) == 0,
-                   << "invalid size " << lut.size()
-                   << " of Davis angular distribution table: expected a "
-                      "multiple of "
-                   << 2 * block_size);
-    size_type const num_section_blocks = lut.size() / (2 * block_size);
-    CELER_VALIDATE(num_section_blocks >= num_bins,
-                   << "Davis angular distribution table has "
-                   << num_section_blocks << " blocks per section but "
-                   << num_bins << " reflectivities");
+    size_type const num_section_blocks
+        = validate_sizes(lut.size(), num_bins, pairs_per_block);
     auto get_block = [&](size_type block) {
         return lut.subspan(block * block_size, block_size);
     };

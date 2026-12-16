@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <set>
 #include <vector>
 
@@ -816,10 +817,9 @@ class SurfacePhysicsDavisGridTest : public OpticalMockTestBase
         refl.reflectivity = {0.2, 0.7};
         input.reflectivity.davis_grid.emplace(surf, refl);
 
-        if (use_trivial)
+        if (trivial)
         {
-            input.interaction.trivial.emplace(
-                surf, TrivialInteractionMode::backscatter);
+            input.interaction.trivial.emplace(surf, *trivial);
         }
         else
         {
@@ -831,12 +831,40 @@ class SurfacePhysicsDavisGridTest : public OpticalMockTestBase
             this->optical_action_reg().get(), input);
     }
 
-    bool use_trivial{true};
+    //! Trivial interaction mode, or dielectric interaction if unset
+    std::optional<TrivialInteractionMode> trivial;
 };
+
+TEST_F(SurfacePhysicsDavisGridTest, transmit_interaction)
+{
+    trivial = TrivialInteractionMode::transmit;
+    EXPECT_TRUE(this->optical_surface_physics());
+}
+
+TEST_F(SurfacePhysicsDavisGridTest, absorb_interaction)
+{
+    trivial = TrivialInteractionMode::absorb;
+    EXPECT_TRUE(this->optical_surface_physics());
+}
+
+TEST_F(SurfacePhysicsDavisGridTest, backscatter_interaction)
+{
+    trivial = TrivialInteractionMode::backscatter;
+    try
+    {
+        this->optical_surface_physics();
+        ADD_FAILURE() << "no error for a Davis grid with backscatter";
+    }
+    catch (RuntimeError const& e)
+    {
+        EXPECT_NE(std::string::npos,
+                  std::string{e.what()}.find("trivial interaction that"))
+            << e.what();
+    }
+}
 
 TEST_F(SurfacePhysicsDavisGridTest, dielectric_interaction)
 {
-    use_trivial = false;
     try
     {
         this->optical_surface_physics();
@@ -845,7 +873,7 @@ TEST_F(SurfacePhysicsDavisGridTest, dielectric_interaction)
     catch (RuntimeError const& e)
     {
         EXPECT_NE(std::string::npos,
-                  std::string{e.what()}.find("only supported with a trivial"))
+                  std::string{e.what()}.find("trivial interaction that"))
             << e.what();
     }
 }

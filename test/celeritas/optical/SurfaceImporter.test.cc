@@ -389,9 +389,7 @@ TEST_F(InvalidSurfaceImporterTest, errors)
         {"complex_only", "unsupported optical 'REALRINDEX'"},
         {"complex_and_refl", "unsupported optical 'REALRINDEX'"},
         {"complex_and_tra", "unsupported optical 'REALRINDEX'"},
-        {"davis_wrong_model", "only for the Davis model"},
         {"davis_wrong_type", "expected dielectric_LUTDAVIS"},
-        {"davis_wrong_finish", "invalid surface finish"},
     };
 
     auto const& messages = scoped_log.messages();
@@ -419,7 +417,9 @@ TEST_F(InvalidSurfaceImporterTest, errors)
  * Import Davis surfaces, which needs the Geant4 RealSurface data files.
  *
  * The test is skipped (before the geometry is loaded) unless the environment
- * variable \c G4REALSURFACEDATA points to a directory with the data.
+ * variable \c G4REALSURFACEDATA points to a directory with the data. The
+ * exact table values are those of RealSurface 2.2; they are checked only if
+ * the data directory is named \c RealSurface2.2 (Geant4 installs it so).
  */
 class DavisSurfaceImporterTest : public SurfaceImporterTest
 {
@@ -435,6 +435,18 @@ class DavisSurfaceImporterTest : public SurfaceImporterTest
             GTEST_SKIP() << "Geant4 RealSurface data is not available "
                             "(G4REALSURFACEDATA)";
         }
+    }
+
+    //! Whether the data are RealSurface 2.2, which the exact values assume
+    static bool is_data_2_2()
+    {
+        std::filesystem::path dir = celeritas::getenv("G4REALSURFACEDATA");
+        dir = dir.lexically_normal();
+        if (!dir.has_filename())
+        {
+            dir = dir.parent_path();
+        }
+        return dir.filename() == "RealSurface2.2";
     }
 };
 
@@ -462,6 +474,13 @@ TEST_F(DavisSurfaceImporterTest, import)
         EXPECT_EQ(0, lut.table.get());
     }
 
+    bool const exact = this->is_data_2_2();
+    if (!exact)
+    {
+        std::cout << "Skipping exact table values: G4REALSURFACEDATA is not "
+                     "named RealSurface2.2\n";
+    }
+
     // Each surface has a copy of the reflectivity of the finish
     for (auto const& [surf, refl] : surfaces.reflectivity.davis_grid)
     {
@@ -469,12 +488,16 @@ TEST_F(DavisSurfaceImporterTest, import)
         EXPECT_EQ(91, refl.incident_polar_grid.num);
         EXPECT_SOFT_EQ(0.25, refl.incident_polar_grid.max.value());
         ASSERT_EQ(90, refl.reflectivity.size());
-        // Geant4 stores the file values (0.087875, ...) as single precision
-        EXPECT_EQ(double{0.087875f}, refl.reflectivity[0]);
-        EXPECT_EQ(double{0.082768f}, refl.reflectivity[1]);
-        EXPECT_EQ(double{0.083924f}, refl.reflectivity[2]);
-        // Total reflection past the critical angle
-        EXPECT_EQ(1.0, refl.reflectivity[41]);
+        if (exact)
+        {
+            // Geant4 stores the file values (0.087875, ...) as single
+            // precision
+            EXPECT_EQ(double{0.087875f}, refl.reflectivity[0]);
+            EXPECT_EQ(double{0.082768f}, refl.reflectivity[1]);
+            EXPECT_EQ(double{0.083924f}, refl.reflectivity[2]);
+            // Total reflection past the critical angle
+            EXPECT_EQ(1.0, refl.reflectivity[41]);
+        }
     }
 
     auto const& polished = interaction.lookup_tables.front();
@@ -490,13 +513,19 @@ TEST_F(DavisSurfaceImporterTest, import)
     // block i (transmission), with padding removed
     EXPECT_TRUE(polished.reflection[0].empty());
     EXPECT_TRUE(polished.transmission[0].empty());
-    EXPECT_EQ(16872, polished.reflection[1].size());
-    EXPECT_EQ(16872, polished.reflection[2].size());
-    EXPECT_EQ(20000, polished.reflection[41].size());
+    if (exact)
+    {
+        EXPECT_EQ(16872, polished.reflection[1].size());
+        EXPECT_EQ(16872, polished.reflection[2].size());
+        EXPECT_EQ(20000, polished.reflection[41].size());
+    }
     EXPECT_FALSE(polished.transmission[1].empty());
     EXPECT_FALSE(polished.transmission[20].empty());
     // Past the critical angle the file has no transmitted directions
-    EXPECT_TRUE(polished.transmission[41].empty());
+    if (exact)
+    {
+        EXPECT_TRUE(polished.transmission[41].empty());
+    }
     for (auto const& dir : polished.reflection[41])
     {
         EXPECT_GT(dir.cos_polar, 0);
@@ -553,21 +582,37 @@ class InvalidDavisSurfaceImporterTest : public DavisSurfaceImporterTest
     }
 };
 
-TEST_F(InvalidDavisSurfaceImporterTest, properties)
+TEST_F(InvalidDavisSurfaceImporterTest, errors)
 {
     ScopedLogStorer scoped_log{&celeritas::self_logger(), LogLevel::critical};
     EXPECT_THROW(this->imported_data(), RuntimeError);
 
-    // All rejected properties are reported in one message
+    // Surface name and the errors it should give; surface order may depend on
+    // the Geant4 version. All rejected properties are reported in one message
+    static std::pair<char const*, std::vector<char const*>> const expected[]
+        = {{"davis_with_properties",
+            {"'REFLECTIVITY'", "'TRANSMITTANCE'", "'EFFICIENCY'"}},
+           {"davis_wrong_model", {"only for the Davis model"}},
+           {"davis_wrong_finish", {"invalid surface finish"}}};
+
     auto const& messages = scoped_log.messages();
-    ASSERT_EQ(1, messages.size()) << scoped_log;
-    for (char const* text : {"'REFLECTIVITY'",
-                             "'TRANSMITTANCE'",
-                             "'EFFICIENCY'",
-                             "davis_with_properties"})
+    EXPECT_EQ(std::size(expected), messages.size()) << scoped_log;
+    for (auto const& [name, errors] : expected)
     {
-        EXPECT_NE(std::string::npos, messages.front().find(text))
-            << messages.front();
+        auto iter = std::find_if(
+            messages.begin(), messages.end(), [n = name](auto const& msg) {
+                return msg.find(n) != std::string::npos;
+            });
+        if (iter == messages.end())
+        {
+            ADD_FAILURE() << "missing error for " << name << ":\n"
+                          << scoped_log;
+            continue;
+        }
+        for (char const* text : errors)
+        {
+            EXPECT_NE(std::string::npos, iter->find(text)) << *iter;
+        }
     }
 }
 
