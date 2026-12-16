@@ -171,6 +171,7 @@ class SurfacePhysicsTest : public OpticalMockTestBase
                 {PSI{6}, FresnelReflection{}},
                 {PSI{7}, FresnelReflection{}},
             },
+            {},
         };
 
         input.interaction = InteractionModels{
