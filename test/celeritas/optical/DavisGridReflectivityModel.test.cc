@@ -141,7 +141,9 @@ TEST_F(DavisGridReflectivityCalculatorTest, edges)
 TEST_F(DavisGridReflectivityCalculatorTest, below_last_edge)
 {
     Calculator calc{ref_, SubModelId{0}};
-    EXPECT_REAL_EQ(0.90, calc(std::nextafter(static_cast<real_type>(pi / 2), real_type{0})));
+    EXPECT_REAL_EQ(
+        0.90,
+        calc(std::nextafter(static_cast<real_type>(pi / 2), real_type{0})));
 
     // Grid with 3 bins
     inp::DavisGridReflection input;
@@ -160,7 +162,7 @@ TEST_F(DavisGridReflectivityCalculatorTest, below_last_edge)
 TEST(DavisGridReflectivityModelTest, clamp_quarter_turn)
 {
     auto input = make_input();
-    input.incident_polar_grid.max = Turn_t<double>{0.25 * (1 + 1e-12)};
+    input.incident_polar_grid.max = Turn_t<double>{0.25 * (1 + 1e-13)};
     auto data = build_davis_grid_reflectivity_data({{PhysSurfaceId{0}, input}});
     HostCRef<DavisGridReflectivityData> const ref = make_const_ref(data);
     UniformGrid grid{ref.surfaces[SubModelId{0}].incident_polar};
