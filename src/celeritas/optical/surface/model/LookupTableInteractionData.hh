@@ -34,7 +34,9 @@ using LookupTableDirection = Array<float, 2>;
  * \c transmission entries are ranges (one per bin) of directions in the
  * \c LookupTableInteractionData::blocks collection. A range may be empty
  * (the photon stays on its line). An empty \c transmission range means the
- * table has no transmission data.
+ * table has no transmission data. The directions of a block are equally likely
+ * unless \c LookupTableInteractionData::block_cdfs has a cumulative
+ * distribution for the block.
  */
 struct LookupTableRecord
 {
@@ -90,6 +92,11 @@ struct LookupTableInteractionData
     Items<LookupTableDirection> directions;
     Items<real_type> reals;
 
+    //! Cumulative probability of each direction of a block, parallel to
+    //! \c blocks (empty if every block is uniform); an empty range for a
+    //! block means that its directions are equally likely
+    Items<ItemRange<real_type>> block_cdfs;
+
     //// METHODS ////
 
     //! Whether data are assigned and valid
@@ -111,6 +118,7 @@ struct LookupTableInteractionData
         blocks = other.blocks;
         directions = other.directions;
         reals = other.reals;
+        block_cdfs = other.block_cdfs;
         CELER_ENSURE(*this);
         return *this;
     }

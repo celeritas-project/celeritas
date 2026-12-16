@@ -53,8 +53,11 @@ namespace optical
  *     through the surface without change (as in \c GridReflectivityModel);
  *     an undetected photon is killed. If neither condition holds, the photon
  *     is transmitted.
- *  4. One direction is chosen uniformly from the reflection or transmission
- *     entry. An entry without directions leaves the photon on its line: the
+ *  4. One direction is chosen from the reflection or transmission entry: with
+ *     equal probability, or, if the entry has direction weights \f$ w_k \f$,
+ *     with probability \f$ w_k / \sum_j w_j \f$ by binary search of the
+ *     cumulative distribution for the uniform number \f$ \xi \f$. An entry
+ *     without directions leaves the photon on its line: the
  *     direction is reversed on reflection, and direction and polarization are
  *     unchanged on transmission.
  *  5. With \f$ \mathbf{s} = \mathbf{n} \times \mathbf{d} \f$ normalized (any
@@ -96,6 +99,9 @@ namespace optical
  *  - Placeholder blocks and (0, 0) padding are removed on import, so no
  *    rejection loop is needed.
  *
+ * The LBNL tables (see \c LbnlTableBuilder ) use the weights of step 4 and
+ * their differences from Geant4 are listed there.
+ *
  * The result is used by \c SurfaceInteractionApplier to update the track.
  */
 class LookupTableInteractor
@@ -136,12 +142,17 @@ class LookupTableInteractor
     Real3 const& pol_;
     Real3 const& normal_;
 
+    using BlockId = ItemId<ItemRange<LookupTableDirection>>;
+
     // Sample the new direction and polarization from a block of directions
     template<class Engine>
     inline CELER_FUNCTION SurfaceInteraction sample_direction(
-        ItemRange<LookupTableDirection> const& block,
-        SurfaceInteraction::Action empty_action,
-        Engine&) const;
+        BlockId block, SurfaceInteraction::Action empty_action, Engine&) const;
+
+    // Choose the index of a direction in a block
+    template<class Engine>
+    inline CELER_FUNCTION size_type sample_index(
+        BlockId block, size_type size, Engine&) const;
 
     // Calculate the new direction from azimuth turn and polar cosine
     inline CELER_FUNCTION Real3 calc_direction(real_type azimuth,
@@ -233,7 +244,7 @@ CELER_FUNCTION SurfaceInteraction LookupTableInteractor::operator()(
     real_type reflectivity = data_.reals[table_.reflectivity][bin];
     if (generate_canonical(rng) <= reflectivity)
     {
-        return this->sample_direction(data_.blocks[table_.reflection][bin],
+        return this->sample_direction(table_.reflection[bin],
                                       SurfaceInteraction::Action::reflected,
                                       rng);
     }
@@ -248,9 +259,8 @@ CELER_FUNCTION SurfaceInteraction LookupTableInteractor::operator()(
         return SurfaceInteraction::from_absorption();
     }
 
-    return this->sample_direction(data_.blocks[table_.transmission][bin],
-                                  SurfaceInteraction::Action::refracted,
-                                  rng);
+    return this->sample_direction(
+        table_.transmission[bin], SurfaceInteraction::Action::refracted, rng);
 }
 
 //---------------------------------------------------------------------------//
@@ -262,10 +272,9 @@ CELER_FUNCTION SurfaceInteraction LookupTableInteractor::operator()(
  */
 template<class Engine>
 CELER_FUNCTION SurfaceInteraction LookupTableInteractor::sample_direction(
-    ItemRange<LookupTableDirection> const& block,
-    SurfaceInteraction::Action empty_action,
-    Engine& rng) const
+    BlockId block_id, SurfaceInteraction::Action empty_action, Engine& rng) const
 {
+    ItemRange<LookupTableDirection> const block = data_.blocks[block_id];
     SurfaceInteraction result;
     if (block.empty())
     {
@@ -277,11 +286,7 @@ CELER_FUNCTION SurfaceInteraction LookupTableInteractor::sample_direction(
         return result;
     }
 
-    // Choose a direction uniformly
-    size_type const num_dirs = block.size();
-    size_type index = min<size_type>(
-        static_cast<size_type>(generate_canonical(rng) * num_dirs),
-        num_dirs - 1);
+    size_type const index = this->sample_index(block_id, block.size(), rng);
     LookupTableDirection const& sampled = data_.directions[block][index];
     real_type const azimuth = sampled[0];
     real_type const cos_polar = sampled[1];
@@ -295,6 +300,35 @@ CELER_FUNCTION SurfaceInteraction LookupTableInteractor::sample_direction(
     result.polarization = is_reflected ? this->reflect_polarization(new_dir)
                                        : this->rotate_polarization(new_dir);
     return result;
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Choose the index of a direction from a block of the given size.
+ *
+ * The index is uniform unless the block has a cumulative distribution: then it
+ * is the first entry that is greater than the uniform sample, so that entry
+ * \em k has probability \f$ \mathrm{cdf}_k - \mathrm{cdf}_{k-1} \f$ .
+ */
+template<class Engine>
+CELER_FUNCTION size_type LookupTableInteractor::sample_index(
+    BlockId block, size_type size, Engine& rng) const
+{
+    real_type const xi = generate_canonical(rng);
+    if (!data_.block_cdfs.empty())
+    {
+        auto const cdf_range
+            = data_.block_cdfs[ItemId<ItemRange<real_type>>{block.get()}];
+        auto const cdf = data_.reals[cdf_range];
+        if (!cdf.empty())
+        {
+            CELER_ASSERT(cdf.size() == size);
+            auto const iter = upper_bound(cdf.begin(), cdf.end(), xi);
+            return min<size_type>(static_cast<size_type>(iter - cdf.begin()),
+                                  size - 1);
+        }
+    }
+    return min<size_type>(static_cast<size_type>(xi * size), size - 1);
 }
 
 //---------------------------------------------------------------------------//

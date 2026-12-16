@@ -31,11 +31,12 @@ namespace optical
  *
  * The constructor validates the user-provided tables: each referenced table
  * must have a uniform incidence-angle grid of at least one bin
- * from 0 to \f$ \pi/2 \f$ (the first bound exactly zero), reflectivities in
- * [0, 1], and as many reflection bins (and transmission bins, if any) as
+ * covering 0 to \f$ \pi/2 \f$ (the first bound not above zero), reflectivities
+ * in [0, 1], and as many reflection bins (and transmission bins, if any) as
  * reflectivities. A bin may have no directions. All directions must be finite,
  * with a polar cosine in (0, 1] for reflection and in [-1, 0) for
- * transmission.
+ * transmission, and a positive finite weight. A bin whose weights are not all
+ * equal gets a cumulative distribution for sampling.
  */
 class LookupTableInteractionModel : public SurfaceModel
 {
@@ -60,6 +61,12 @@ class LookupTableInteractionModel : public SurfaceModel
 
     // Execute the model with device data
     void step(CoreParams const&, CoreStateDevice&) const final;
+
+    //! Access the host data
+    HostCRef<LookupTableInteractionData> const& host_ref() const
+    {
+        return data_.host_ref();
+    }
 
   private:
     VecSurfaceLayer surfaces_;

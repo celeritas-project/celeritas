@@ -498,18 +498,22 @@ struct DielectricInteraction
  * The incidence angle \f$ \theta \f$ (polar angle between the photon
  * direction and the surface normal, not its cosine) is divided into \em N
  * uniform bins by \c incident_polar_grid , which has \em N + 1 grid points
- * (bin edges) from \f$ 0 \f$ to a quarter turn (\f$ \pi/2 \f$ ). Entry
- * \f$ i \f$ of \c reflectivity, \c reflection , and \c transmission applies
- * to incidence angles in \f$ [\theta_i, \theta_{i+1}) \f$ , except that the
- * last bin also includes \f$ \theta = \pi/2 \f$ . An entry holds the
- * probability of reflection \f$ R_i \f$ and equally likely samples of the
+ * (bin edges) covering \f$ 0 \f$ to a quarter turn (\f$ \pi/2 \f$ ): the
+ * first edge is not above zero and the last is not below a quarter turn
+ * (the LBNL tables use edges at \f$ \pm 0.5 \f$ degrees about whole
+ * degrees). Entry \f$ i \f$ of \c reflectivity, \c reflection , and
+ * \c transmission applies to incidence angles in \f$ [\theta_i, \theta_{i+1})
+ * \f$ , except that the last bin also includes \f$ \theta = \pi/2 \f$ . An
+ * entry holds the probability of reflection \f$ R_i \f$ and samples of the
  * outgoing direction after reflection and after transmission. A photon in bin
  * \f$ i \f$ is reflected with probability \f$ R_i \f$ into a direction drawn
- * uniformly from \c reflection[i] . Otherwise it is transmitted into a
- * direction drawn uniformly from \c transmission[i] , or absorbed if the
- * table has no transmission data or the surface efficiency at the photon
- * energy is positive (see \c LookupTableInteraction ). The wavelength does not
- * change and the tables do not depend on it.
+ * from \c reflection[i] with probability proportional to
+ * \c Direction::weight (equal weights give a uniform draw, as for the Davis
+ * tables). Otherwise it is transmitted into a direction drawn in the same way
+ * from \c transmission[i] , or absorbed if the table has no transmission data
+ * or the surface efficiency at the photon energy is positive (see
+ * \c LookupTableInteraction ). The wavelength does not change and the tables
+ * do not depend on it.
  *
  * Directions are \c Direction values (azimuth as a turn, cosine of the polar
  * angle), the quantities \c from_spherical takes (its azimuth in radians):
@@ -520,7 +524,8 @@ struct DielectricInteraction
  * reflection, unchanged on transmission), which is how Geant4 treats incidence
  * below one degree. Values are single precision, as in the Geant4 data files:
  * a table holds millions of samples. Surfaces may share a table. Geant4 Davis
- * surfaces are imported into this form. The kernel and references are in
+ * surfaces and LBNL surfaces (with weighted directions) are imported into this
+ * form. The kernel and references are in
  * \rstref{Look-up-table model,optical_lookup_table_model} .
  */
 struct SurfaceLookupTable
@@ -530,6 +535,8 @@ struct SurfaceLookupTable
     {
         Turn_t<float> azimuth;
         float cos_polar{};
+        //! Probability relative to the other directions of the bin (> 0)
+        float weight{1};
     };
     using DirectionBin = std::vector<Direction>;
     using AngleGrid = AxisGrid<Turn_t<double>>;

@@ -168,9 +168,13 @@ TEST_F(LookupTableInteractionModelTest, invalid_grid)
                        [](auto& t) { set_grid(t, 0.1, 0.25, 3); });
     expect_table_error("from 0 to pi/2",
                        [](auto& t) { set_grid(t, 0, 0.2, 3); });
-    // The first bound must be exactly zero, not just close to it
+    // The first bound must not be above zero, even by a little
     expect_table_error("from 0 to pi/2",
                        [](auto& t) { set_grid(t, 1e-12, 0.25, 3); });
+    // Bins may extend beyond the range, as for the LBNL tables
+    auto table = make_table();
+    set_grid(table, -0.25 / 90, 0.25 + 0.25 / 90, 3);
+    EXPECT_EQ("", build_error({table}));
 }
 
 //---------------------------------------------------------------------------//
@@ -206,6 +210,62 @@ TEST_F(LookupTableInteractionModelTest, invalid_directions)
     expect_table_error("transmission polar cosine -1.5 in bin 1", [](auto& t) {
         t.transmission[1][0].cos_polar = -1.5f;
     });
+
+    // Weights must be positive and finite
+    expect_table_error("reflection direction weight 0 in bin 1",
+                       [](auto& t) { t.reflection[1][1].weight = 0.f; });
+    expect_table_error("reflection direction weight -1 in bin 0",
+                       [](auto& t) { t.reflection[0][0].weight = -1.f; });
+    expect_table_error("transmission direction weight nan in bin 0",
+                       [](auto& t) { t.transmission[0][0].weight = nan; });
+    expect_table_error("reflection direction weight inf in bin 0", [](auto& t) {
+        t.reflection[0][0].weight = std::numeric_limits<float>::infinity();
+    });
+}
+
+//---------------------------------------------------------------------------//
+// Cumulative distributions are stored only for bins with unequal weights
+TEST_F(LookupTableInteractionModelTest, weights)
+{
+    auto build_model = [](inp::SurfaceLookupTable const& table) {
+        return LookupTableInteractionModel(
+            SurfaceModelId{0}, make_layers(), {table});
+    };
+
+    // Equal weights, including different values that are equal
+    {
+        auto model = build_model(make_table());
+        EXPECT_TRUE(model.host_ref().block_cdfs.empty());
+    }
+    {
+        auto table = make_table();
+        table.reflection[1][0].weight = 3.f;
+        table.reflection[1][1].weight = 3.f;
+        auto model = build_model(table);
+        EXPECT_TRUE(model.host_ref().block_cdfs.empty());
+    }
+
+    // One bin with weights 1 and 3: cumulative distribution 1/4, 1
+    auto table = make_table();
+    table.reflection[1][1].weight = 3.f;
+    auto model = build_model(table);
+    auto const& ref = model.host_ref();
+    ASSERT_EQ(ref.blocks.size(), ref.block_cdfs.size());
+    size_type num_weighted = 0;
+    for (size_type i = 0; i < ref.block_cdfs.size(); ++i)
+    {
+        auto const cdf_range = ref.block_cdfs[ItemId<ItemRange<real_type>>{i}];
+        if (cdf_range.empty())
+        {
+            continue;
+        }
+        ++num_weighted;
+        auto const cdf = ref.reals[cdf_range];
+        ASSERT_EQ(2, cdf.size());
+        EXPECT_DOUBLE_EQ(0.25, cdf[0]);
+        EXPECT_EQ(1.0, cdf[1]);
+    }
+    EXPECT_EQ(1, num_weighted);
 }
 
 //---------------------------------------------------------------------------//
