@@ -77,25 +77,12 @@ Look-up tables
 --------------
 
 A look-up table replaces an analytic description of the outgoing direction
-with tabulated samples: the interaction chooses one stored sample of the bin
-at random, so the table is the distribution. The samples of Geant4's Davis
-tables come from light tracked on the measured topography of a crystal surface
-:cite:`roncali-simulationlight-2013`. The table is defined on a uniform grid of :math:`N`
-bins in the incidence angle (not its cosine), with bin edges
-:math:`\theta_i = i \pi / (2N)` for :math:`i = 0, \dots, N`, spanning zero to a
-quarter turn. In the input (``inp::AxisGrid`` in turns) the grid is given by
-its two bounds and its number of points :math:`N + 1`. The incidence angle
-:math:`\theta` between the photon direction and the surface normal selects the
-bin :math:`i` for which :math:`\theta_i \le \theta < \theta_{i+1}`, with the last
-bin also including :math:`\theta = \pi/2`. Each bin holds two sets of
-outgoing directions, one for reflection and one for transmission, which are
-equally likely samples of the outgoing distribution. The directions are stored
-as (azimuth as a turn, cosine of the polar angle) pairs relative to the
-surface normal and the plane of incidence, in single precision because a table
-holds millions of samples. Reflected directions have a positive cosine and
-transmitted directions a negative one. A bin without directions leaves the
-photon on its line: reversed on reflection and unchanged on transmission, as
-Geant4 does below one degree of incidence.
+with tabulated samples: the interaction chooses one stored sample of the
+incidence-angle bin at random, so the table is the distribution. The samples of
+Geant4's Davis tables come from light tracked on the measured topography of a
+crystal surface :cite:`roncali-simulationlight-2013`. The grid, the sign
+conventions and the stored precision are documented with the input,
+:cpp:struct:`celeritas::inp::SurfaceLookupTable`.
 
 Whether a photon is reflected or transmitted is decided by the reflectivity
 step, for example the Davis grid reflectivity above; the table only gives the
