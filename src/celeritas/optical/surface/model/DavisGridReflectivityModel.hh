@@ -48,12 +48,6 @@ class DavisGridReflectivityModel : public SurfaceModel
     //! Get the list of physical surfaces this model applies to
     VecSurfaceLayer const& get_surfaces() const final { return surfaces_; }
 
-    //! Get the model data on host
-    HostCRef<DavisGridReflectivityData> const& host_ref() const
-    {
-        return data_.host_ref();
-    }
-
     // Execute the model with host data
     void step(CoreParams const&, CoreStateHost&) const final;
 
@@ -64,6 +58,11 @@ class DavisGridReflectivityModel : public SurfaceModel
     VecSurfaceLayer surfaces_;
     ParamsDataStore<DavisGridReflectivityData> data_;
 };
+
+//---------------------------------------------------------------------------//
+// Validate inputs and build the data of the model (also used by tests)
+HostVal<DavisGridReflectivityData> build_davis_grid_reflectivity_data(
+    std::map<PhysSurfaceId, inp::DavisGridReflection> const&);
 
 //---------------------------------------------------------------------------//
 }  // namespace optical

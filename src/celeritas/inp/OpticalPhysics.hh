@@ -20,6 +20,7 @@
 #include "corecel/math/Turn.hh"
 #include "celeritas/Quantities.hh"
 #include "celeritas/Types.hh"
+#include "celeritas/inp/Field.hh"
 #include "celeritas/io/ImportOpticalMaterial.hh"
 #include "celeritas/io/ImportOpticalModel.hh"
 #include "celeritas/optical/Types.hh"
@@ -354,8 +355,10 @@ struct GridReflection
  * is transmitted by the interaction model of the surface: no photon is
  * absorbed by the reflectivity.
  *
- * This is the reflectivity of Geant4's Davis model, which reads one value per
- * degree of the truncated incidence angle without interpolation.
+ * This is the reflectivity of Geant4's Davis model
+ * \cite{roncali-simulationlight-2013, roncali-integratedmodel-2017} , which
+ * reads one value per degree of the truncated incidence angle without
+ * interpolation.
  */
 struct DavisGridReflection
 {
@@ -552,7 +555,7 @@ struct DielectricInteraction
  * below one degree. Values are single precision, as in the Geant4 data files:
  * a table holds millions of samples. Surfaces may share a table. Geant4 Davis
  * surfaces are imported into this form. The kernel and references are in
- * \rstref{Look-up-table model,optical_lookup_table_model} .
+ * \rstref{Look-up tables,optical_lookup_table_model} .
  */
 struct SurfaceLookupTable
 {

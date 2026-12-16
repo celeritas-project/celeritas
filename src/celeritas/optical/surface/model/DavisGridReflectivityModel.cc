@@ -75,6 +75,17 @@ DavisGridReflectivityModel::DavisGridReflectivityModel(
                    std::back_inserter(surfaces_),
                    [](auto const& layer) { return layer.first; });
 
+    data_ = ParamsDataStore<DavisGridReflectivityData>{
+        build_davis_grid_reflectivity_data(layer_map)};
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Validate inputs and build the data of the model.
+ */
+HostVal<DavisGridReflectivityData> build_davis_grid_reflectivity_data(
+    std::map<PhysSurfaceId, inp::DavisGridReflection> const& layer_map)
+{
     // Surfaces that share a finish store their values once
     HostVal<DavisGridReflectivityData> data;
     auto build_surfaces = CollectionBuilder{&data.surfaces};
@@ -92,7 +103,7 @@ DavisGridReflectivityModel::DavisGridReflectivityModel(
     CELER_ENSURE(data);
     CELER_ENSURE(data.surfaces.size() == layer_map.size());
 
-    data_ = ParamsDataStore<DavisGridReflectivityData>{std::move(data)};
+    return data;
 }
 
 //---------------------------------------------------------------------------//
