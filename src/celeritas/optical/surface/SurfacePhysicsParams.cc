@@ -50,9 +50,11 @@ PhysSurfaceId::size_type num_phys_surfaces(
  *
  * Interaction models that do not yet use the reflectivity action cannot
  * transmit a refracted photon, so only the trivial interactions that
- * transmit or absorb (which ignore the action) can be combined with the Davis
- * grid reflectivity. Backscatter would reflect a refracted photon. Absorption
- * is allowed because it keeps the reflectivity action visible to tests.
+ * transmit or absorb can be combined with the Davis grid reflectivity. The
+ * transmit mode ignores the reflectivity action and passes a refracted photon
+ * through. The absorb mode ignores the reflectivity action and absorbs a
+ * refracted photon. Backscatter is rejected because it would reflect a
+ * refracted photon.
  */
 void validate_refract(inp::OpticalSurfacePhysics const& input)
 {
