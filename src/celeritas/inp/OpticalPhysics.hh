@@ -20,7 +20,6 @@
 #include "corecel/math/Turn.hh"
 #include "celeritas/Quantities.hh"
 #include "celeritas/Types.hh"
-// Field.hh is included for AxisGrid, as in develop
 #include "celeritas/inp/Field.hh"
 #include "celeritas/io/ImportOpticalMaterial.hh"
 #include "celeritas/io/ImportOpticalModel.hh"
@@ -563,7 +562,11 @@ struct SurfaceLookupTable
     //! Outgoing direction about the surface normal
     struct Direction
     {
+        //! Azimuth in turns, from the forward in-plane direction
         Turn_t<float> azimuth;
+        //! Cosine of the polar angle from the surface normal into the
+        //! incident medium, in [-1, 1] (positive reflected, negative
+        //! transmitted)
         float cos_polar{};
     };
     using DirectionBin = std::vector<Direction>;
