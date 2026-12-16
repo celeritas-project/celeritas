@@ -90,14 +90,15 @@ if(CELERITAS_USE_CUDA)
     endif()
   endif()
 elseif(CELERITAS_USE_HIP)
-  if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-    enable_language(HIP)
-  endif()
+  # Set cache variable if needed *before* enabling HIP, which sets a default
   _celer_set_cache_default(
     CMAKE_HIP_ARCHITECTURES
     "${CELERITAS_CMAKE_HIP_ARCHITECTURES}"
     STRING "HIP architectures"
   )
+  if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    enable_language(HIP)
+  endif()
   find_dependency(hip REQUIRED QUIET)
   if(CELERITAS_USE_roctracer)
     find_dependency(roctracer REQUIRED QUIET)
