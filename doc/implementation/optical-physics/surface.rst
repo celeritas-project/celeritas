@@ -65,8 +65,9 @@ roughness and interaction models without the need to specify dummy values.
 .. doxygenclass:: celeritas::optical::FresnelReflectivityModel
 
 The Davis grid reflectivity is a probability of reflection that is constant in
-each bin of the incidence angle. A photon that is not reflected continues to
-the interaction model, which transmits it.
+each bin of the incidence angle, as in Geant4's Davis model
+:cite:`roncali-simulationlight-2013,roncali-integratedmodel-2017`. A photon
+that is not reflected continues to the interaction model, which transmits it.
 
 .. doxygenclass:: celeritas::optical::DavisGridReflectivityModel
 
@@ -76,7 +77,10 @@ Look-up tables
 --------------
 
 A look-up table replaces an analytic description of the outgoing direction
-with tabulated samples. The table is defined on a uniform grid of :math:`N`
+with tabulated samples: the interaction chooses one stored sample of the bin
+at random, so the table is the distribution. The samples of Geant4's Davis
+tables come from light tracked on the measured topography of a crystal surface
+:cite:`roncali-simulationlight-2013`. The table is defined on a uniform grid of :math:`N`
 bins in the incidence angle (not its cosine), with bin edges
 :math:`\theta_i = i \pi / (2N)` for :math:`i = 0, \dots, N`, spanning zero to a
 quarter turn. In the input (``inp::AxisGrid`` in turns) the grid is given by

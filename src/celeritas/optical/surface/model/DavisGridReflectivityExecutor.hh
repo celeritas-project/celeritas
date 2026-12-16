@@ -41,8 +41,8 @@ class DavisGridReflectivityCalculator
 
   public:
     // Construct from data and surface
-    inline CELER_FUNCTION DavisGridReflectivityCalculator(DataRef const&,
-                                                          SubModelId);
+    explicit inline CELER_FUNCTION DavisGridReflectivityCalculator(
+        DataRef const&, SubModelId);
 
     // Calculate the reflection probability at an incidence angle [rad]
     inline CELER_FUNCTION real_type operator()(real_type theta) const;
@@ -95,8 +95,10 @@ CELER_FUNCTION real_type DavisGridReflectivityCalculator::operator()(
 {
     CELER_EXPECT(theta >= 0);
     UniformGrid const grid{record_.incident_polar};
-    size_type const bin = theta < grid.back() ? grid.find(theta)
-                                              : grid.size() - 2;
+    // Find is valid only below the start of the last bin: its result can
+    // round up to the last grid point when theta is just below it
+    size_type const last_bin = grid.size() - 2;
+    size_type const bin = theta < grid[last_bin] ? grid.find(theta) : last_bin;
     real_type const result = data_.reals[record_.reflectivity][bin];
 
     // Values are probabilities and should be in [0,1]

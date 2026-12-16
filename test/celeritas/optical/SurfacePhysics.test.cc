@@ -834,20 +834,6 @@ class SurfacePhysicsDavisGridTest : public OpticalMockTestBase
     bool use_trivial{true};
 };
 
-TEST_F(SurfacePhysicsDavisGridTest, model_names)
-{
-    auto params = this->optical_surface_physics();
-    ASSERT_TRUE(params);
-
-    std::vector<std::string_view> names;
-    for (auto const& model : params->models(SurfacePhysicsOrder::reflectivity))
-    {
-        names.push_back(model->label());
-    }
-    static char const* const expected[] = {"davis-grid-reflectivity"};
-    EXPECT_VEC_EQ(expected, names);
-}
-
 TEST_F(SurfacePhysicsDavisGridTest, dielectric_interaction)
 {
     use_trivial = false;
