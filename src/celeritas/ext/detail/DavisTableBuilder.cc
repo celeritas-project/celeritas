@@ -148,10 +148,9 @@ void validate_transmission(std::vector<DirectionBin> const& trans,
 /*!
  * Build the per-degree Davis tables from raw RealSurface data.
  */
-auto DavisTableBuilder::operator()(
-    Span<float const> lut,
-    Span<float const> refl,
-    size_type pairs_per_block) const -> Result
+auto DavisTableBuilder::operator()(Span<float const> lut,
+                                   Span<float const> refl,
+                                   size_type pairs_per_block) const -> Result
 {
     size_type const num_bins = refl.size();
     CELER_VALIDATE(num_bins > 0, << "empty Davis reflectivity table");
@@ -195,8 +194,8 @@ auto DavisTableBuilder::operator()(
             continue;
         }
         table.reflection[i] = reflection_block(get_block(i - 1), i - 1);
-        trans[i] = extract_transmission_block(
-            get_block(num_section_blocks + i));
+        trans[i]
+            = extract_transmission_block(get_block(num_section_blocks + i));
     }
 
     bool const any_trans

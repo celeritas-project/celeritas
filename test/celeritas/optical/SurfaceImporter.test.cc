@@ -555,11 +555,10 @@ TEST_F(InvalidDavisSurfaceImporterTest, properties)
     // All rejected properties are reported in one message
     auto const& messages = scoped_log.messages();
     ASSERT_EQ(1, messages.size()) << scoped_log;
-    for (char const* text :
-         {"'REFLECTIVITY'",
-          "'TRANSMITTANCE'",
-          "'EFFICIENCY'",
-          "davis_with_properties"})
+    for (char const* text : {"'REFLECTIVITY'",
+                             "'TRANSMITTANCE'",
+                             "'EFFICIENCY'",
+                             "davis_with_properties"})
     {
         EXPECT_NE(std::string::npos, messages.front().find(text))
             << messages.front();

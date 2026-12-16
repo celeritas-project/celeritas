@@ -103,8 +103,8 @@ TEST_F(DavisTableBuilderTest, angle_bins)
     EXPECT_TRUE(table);
     EXPECT_TRUE(result.reflectivity);
     EXPECT_TRUE(table.label.empty());
-    for (auto const& grid : {table.incident_polar_grid,
-                             result.reflectivity.incident_polar_grid})
+    for (auto const& grid :
+         {table.incident_polar_grid, result.reflectivity.incident_polar_grid})
     {
         EXPECT_EQ(num_bins + 1, grid.num);
         EXPECT_EQ(0.0, grid.min.value());
@@ -126,8 +126,7 @@ TEST_F(DavisTableBuilderTest, sizes_from_data)
     }
     std::vector<float> small_refl{0.25f, 0.75f};
     auto const table
-        = DavisTableBuilder{}(make_span(small_lut), make_span(small_refl), 2)
-              .table;
+        = DavisTableBuilder{}(make_span(small_lut), make_span(small_refl), 2).table;
     EXPECT_EQ(3, table.incident_polar_grid.num);
     ASSERT_EQ(2, table.reflection.size());
     ASSERT_EQ(2, table.transmission.size());
