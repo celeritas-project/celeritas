@@ -209,8 +209,8 @@ inp::DavisGridReflection make_davis_grid_reflection()
 /*!
  * Count the reflectivity action of photons at each incidence angle.
  *
- * Used with a trivial transmitting interaction, which keeps a photon alive
- * without resetting the action that the reflectivity step chose.
+ * Used with a trivial absorbing interaction, which kills a photon without
+ * resetting the action that the reflectivity step chose.
  */
 struct CollectActions
 {
@@ -222,7 +222,7 @@ struct CollectActions
     //! Score track
     void operator()(CoreTrackView const& track)
     {
-        if (track.sim().status() == TrackStatus::alive)
+        if (track.sim().status() == TrackStatus::killed)
         {
             auto action = track.surface_physics().reflectivity_action();
             if (action == ReflectivityAction::interact
@@ -238,10 +238,10 @@ struct CollectActions
 
 //---------------------------------------------------------------------------//
 /*!
- * Davis grid reflectivity model with a transmitting interaction.
+ * Davis grid reflectivity model with an absorbing interaction.
  *
  * Both reflected and refracted photons reach the interaction step, which
- * transmits them without resetting the action that the reflectivity step chose.
+ * absorbs them without resetting the action that the reflectivity step chose.
  */
 class SurfacePhysicsIntegrationDavisActionTest
     : public SurfacePhysicsIntegrationTestBase
@@ -256,7 +256,7 @@ class SurfacePhysicsIntegrationDavisActionTest
         input.reflectivity.davis_grid.emplace(phys_surface,
                                               make_davis_grid_reflection());
         input.interaction.trivial.emplace(phys_surface,
-                                          TrivialInteractionMode::transmit);
+                                          TrivialInteractionMode::absorb);
     }
 
     SPConstOpticalSim build_optical_sim() override

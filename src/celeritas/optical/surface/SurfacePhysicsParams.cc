@@ -49,8 +49,10 @@ PhysSurfaceId::size_type num_phys_surfaces(
  * Check that interactions can follow a reflectivity that refracts.
  *
  * Interaction models that do not yet use the reflectivity action cannot
- * transmit a refracted photon, so only the trivial interaction that transmits
- * (which ignores the action) can be combined with the Davis grid reflectivity.
+ * transmit a refracted photon, so only the trivial interactions that
+ * transmit or absorb (which ignore the action) can be combined with the Davis
+ * grid reflectivity. Backscatter would reflect a refracted photon. Absorption
+ * is allowed because it keeps the reflectivity action visible to tests.
  */
 void validate_refract(inp::OpticalSurfacePhysics const& input)
 {
@@ -58,11 +60,11 @@ void validate_refract(inp::OpticalSurfacePhysics const& input)
     {
         auto iter = input.interaction.trivial.find(surface);
         CELER_VALIDATE(iter != input.interaction.trivial.end()
-                           && iter->second == TrivialInteractionMode::transmit,
+                           && iter->second != TrivialInteractionMode::backscatter,
                        << "physics surface " << surface.get()
                        << " uses a Davis grid reflectivity, which is only "
                           "supported with a trivial interaction that "
-                          "transmits");
+                          "transmits or absorbs");
     }
 }
 

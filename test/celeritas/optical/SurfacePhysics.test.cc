@@ -839,6 +839,12 @@ TEST_F(SurfacePhysicsDavisGridTest, transmit_interaction)
     EXPECT_TRUE(this->optical_surface_physics());
 }
 
+TEST_F(SurfacePhysicsDavisGridTest, absorb_interaction)
+{
+    trivial = TrivialInteractionMode::absorb;
+    EXPECT_TRUE(this->optical_surface_physics());
+}
+
 TEST_F(SurfacePhysicsDavisGridTest, backscatter_interaction)
 {
     trivial = TrivialInteractionMode::backscatter;
