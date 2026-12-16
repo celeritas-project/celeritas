@@ -53,15 +53,18 @@ namespace detail
  *  - A direction with \f$ \theta = -90 \f$ or \f$ \phi = -90 \f$ degrees
  *    (theta or phi index zero) is tangent to the surface, \f$ \cos\epsilon
  *    = 0 \f$ . Geant4 repeats the whole sampling, including the choice
- *    between reflection and absorption or transmission, if the rounded
+ *    between reflection and absorption or transmission, only if the rounded
  *    result does not point away from the surface (\f$ \cos\epsilon \le 0 \f$
- *    ), which for random orientations is the case for 37% of such draws; the
- *    other draws leave the surface along its tangent (\f$ \cos\epsilon
- *    \approx 10^{-17} \f$ ). The builder omits these cells, so for
- *    reflectivity \f$ R < 1 \f$ the reflection probability is \f$ R \f$
- *    instead of Geant4's value between \f$ R \f$ and
- *    \f$ R (1 - q) / (1 - R q) \f$ , with \f$ q \f$ the weight fraction of the
- *    omitted cells in the sampled cells (up to 0.70 at grazing incidence).
+ *    ). The rounded result of nearly all such draws has a positive
+ *    \f$ \cos\epsilon \approx 10^{-17} \f$ (since \f$ \cos(-\pi/2) \f$ is
+ *    positive in double precision), so Geant4 keeps them and they leave along
+ *    the tangent: the tangent share of reflected photons is 0.2438 at
+ *    \f$ q = 0.2444 \f$ (polishedlumirrorair, 85.1 degrees). The builder
+ *    omits these cells, so for reflectivity \f$ R < 1 \f$ the reflection
+ *    probability is \f$ R \f$ . Geant4's value differs only by the repeated
+ *    draws, and would be \f$ R (1 - q) / (1 - R q) \f$ if all were repeated,
+ *    with \f$ q \f$ the weight fraction of the omitted cells in the sampled
+ *    cells (up to 0.70 at grazing incidence).
  *  - At exactly normal incidence, the azimuth is measured from an arbitrary
  *    in-plane direction (Geant4 uses \c G4ThreeVector::orthogonal ).
  *  - Incidence angles exactly half way between two degrees go to the upper

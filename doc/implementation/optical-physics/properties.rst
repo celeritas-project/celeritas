@@ -290,12 +290,15 @@ direction of a reflected photon. Differences from Geant4 11.4.3: Geant4 draws
 the last polar and azimuthal index never (Geant4 bug report 2817), and the
 import omits these cells too. A direction with :math:`\theta = -90` or
 :math:`\phi = -90` degrees is tangent to the surface. Geant4 repeats the whole
-sampling (including the choice between reflection and absorption) for the 37%
-of these draws whose rounded direction does not point away from the surface,
-and the rest leave along the tangent. The import omits these cells, so the
-probability of reflection for :math:`R < 1` is :math:`R`, where Geant4's lies
-between :math:`R` and :math:`R (1 - q) / (1 - R q)` for the fraction :math:`q`
-of the table weight that is omitted (up to 0.70 at grazing incidence). At
+sampling (including the choice between reflection and absorption) only if its
+rounded direction does not point away from the surface. Nearly all of these
+directions have a tiny positive component along the normal
+(:math:`\cos(-\pi/2)` is positive in double precision), so Geant4 keeps them
+and they leave along the tangent. The import omits these cells, so the
+probability of reflection for :math:`R < 1` is :math:`R`; it differs from
+Geant4's only by the fraction of tangent draws that Geant4 repeats, which is
+at most :math:`R (1 - q) / (1 - R q)` for the fraction :math:`q` of the table
+weight that is omitted (up to 0.70 at grazing incidence). At
 normal incidence the azimuth is measured from an arbitrary in-plane direction,
 and an incidence angle exactly half way between two whole degrees goes to the
 upper bin (Geant4 rounds it to an even degree).
