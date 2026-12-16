@@ -4,6 +4,8 @@
 //---------------------------------------------------------------------------//
 //! \file celeritas/optical/DavisGridReflectivityExecutor.test.cc
 //---------------------------------------------------------------------------//
+#include "celeritas/optical/surface/model/DavisGridReflectivityExecutor.hh"
+
 #include <vector>
 
 #include "corecel/Constants.hh"
@@ -11,7 +13,6 @@
 #include "corecel/data/DedupeCollectionBuilder.hh"
 #include "corecel/data/Ref.hh"
 #include "corecel/grid/UniformGrid.hh"
-#include "celeritas/optical/surface/model/DavisGridReflectivityExecutor.hh"
 
 #include "celeritas_test.hh"
 

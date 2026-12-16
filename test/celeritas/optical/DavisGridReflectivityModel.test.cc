@@ -4,13 +4,14 @@
 //---------------------------------------------------------------------------//
 //! \file celeritas/optical/DavisGridReflectivityModel.test.cc
 //---------------------------------------------------------------------------//
+#include "celeritas/optical/surface/model/DavisGridReflectivityModel.hh"
+
 #include <string>
 #include <vector>
 
 #include "corecel/Constants.hh"
 #include "corecel/math/Turn.hh"
 #include "celeritas/optical/surface/model/DavisGridReflectivityExecutor.hh"
-#include "celeritas/optical/surface/model/DavisGridReflectivityModel.hh"
 
 #include "celeritas_test.hh"
 
