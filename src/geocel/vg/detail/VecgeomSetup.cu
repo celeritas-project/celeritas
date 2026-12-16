@@ -34,7 +34,7 @@ namespace
 //! Copy the BVH pointer address to global memory
 struct BvhGetter
 {
-    using pointer_type = CudaBVH_t const*;
+    using pointer_type = DeviceBVH_t const*;
     static constexpr char const label[] = "bvh";
 
     pointer_type* dest{nullptr};
@@ -135,9 +135,9 @@ struct InplaceNew
 /*!
  * Get pointers to the device BVH after setup, for consistency checking.
  */
-CudaPointers<CudaBVH_t const> bvh_pointers_device()
+DevicePointers<DeviceBVH_t const> bvh_pointers_device()
 {
-    CudaPointers<CudaBVH_t const> result;
+    DevicePointers<DeviceBVH_t const> result;
 
     // Copy from kernel using 1-thread launch
     result.kernel = get_device_pointer<BvhGetter>();
@@ -163,9 +163,9 @@ CudaPointers<CudaBVH_t const> bvh_pointers_device()
 /*!
  * Get pointers to the device BVH after setup, for consistency checking.
  */
-CudaPointers<VgNavIndex const> navindex_pointers_device()
+DevicePointers<VgNavIndex const> navindex_pointers_device()
 {
-    CudaPointers<VgNavIndex const> result;
+    DevicePointers<VgNavIndex const> result;
 
     // Copy from kernel using 1-thread launch
     result.kernel = get_device_pointer<NavIndexGetter>();

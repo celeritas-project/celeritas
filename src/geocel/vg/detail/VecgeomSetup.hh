@@ -35,11 +35,11 @@ namespace vgdevice = ::vecgeom::cuda;
 #endif
 
 #if defined(VECGEOM_NAVIGATION_INDEXED_BVH)
-using CudaBVH_t = vgdevice::IndexedBVH<vgbvh_real_type>;
+using DeviceBVH_t = vgdevice::IndexedBVH<vgbvh_real_type>;
 #elif CELERITAS_VECGEOM_VERSION >= 0x020000
-using CudaBVH_t = vgdevice::BVH<vgbvh_real_type>;
+using DeviceBVH_t = vgdevice::BVH<vgbvh_real_type>;
 #else
-using CudaBVH_t = vgdevice::BVH;
+using DeviceBVH_t = vgdevice::BVH;
 #endif
 
 //---------------------------------------------------------------------------//
@@ -51,7 +51,7 @@ using CudaBVH_t = vgdevice::BVH;
  * \c MemcpyFromSymbol runtime function.
  */
 template<class T>
-struct CudaPointers
+struct DevicePointers
 {
     T* kernel{nullptr};
     T* symbol{nullptr};
@@ -59,11 +59,11 @@ struct CudaPointers
 
 //---------------------------------------------------------------------------//
 // Get pointers to the device BVH after setup, for consistency checking
-CudaPointers<detail::CudaBVH_t const> bvh_pointers_device();
+DevicePointers<detail::DeviceBVH_t const> bvh_pointers_device();
 
 //---------------------------------------------------------------------------//
 // Get pointers to the global nav index after setup, for consistency checking
-CudaPointers<VgNavIndex const> navindex_pointers_device();
+DevicePointers<VgNavIndex const> navindex_pointers_device();
 
 //---------------------------------------------------------------------------//
 // Check consistency of BVH pointers for device data in vecgeom 2.x
@@ -77,12 +77,12 @@ void init_navstate_device(Span<VgNavState> nav, StreamId);
 // INLINE DEFINITIONS
 //---------------------------------------------------------------------------//
 #if !CELER_USE_DEVICE
-inline CudaPointers<CudaBVH_t const> bvh_pointers_device()
+inline DevicePointers<DeviceBVH_t const> bvh_pointers_device()
 {
     CELER_ASSERT_UNREACHABLE();
 }
 
-inline CudaPointers<VgNavIndex const> navindex_pointers_device()
+inline DevicePointers<VgNavIndex const> navindex_pointers_device()
 {
     CELER_ASSERT_UNREACHABLE();
 }

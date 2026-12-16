@@ -279,7 +279,7 @@ void check_bvh_device_pointers()
 {
     auto ptrs = detail::bvh_pointers_device();
 
-    detail::CudaBVH_t const* bvh_symbol_ptr{nullptr};
+    detail::DeviceBVH_t const* bvh_symbol_ptr{nullptr};
 #ifdef VECGEOM_BVHMANAGER_DEVICE
     bvh_symbol_ptr = BVHManager::GetDeviceBVH();
 #endif
