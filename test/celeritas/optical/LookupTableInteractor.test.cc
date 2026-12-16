@@ -382,6 +382,33 @@ TEST_F(LookupTableInteractorTest, polarization)
 }
 
 //---------------------------------------------------------------------------//
+// Round-off in the incident polarization is not passed on
+TEST_F(LookupTableInteractorTest, polarization_round_off)
+{
+    // Reflection to 0.3 rad and transmission to 2.5 rad from the normal
+    this->build(0.5, Block{{0.7f, 0.3f}}, Block{{0.3f, 2.5f}});
+    for (double degrees : {20.0, 60.0, 89.0})
+    {
+        // Incident polarization off by 1e-4 rad from transverse
+        Real3 const dir = this->incident(degrees);
+        Real3 pol = make_unit_vector(
+            make_orthogonal(Real3{real_type{0.3}, 1, real_type{0.2}}, dir));
+        pol = make_unit_vector(pol + real_type{1e-4} * dir);
+        ASSERT_NEAR(1e-4, dot_product(dir, pol), 1e-6);
+
+        for (double xi : {0.1, 0.9})
+        {
+            auto result = this->sample({xi, 0.5}, dir, pol, 0);
+            EXPECT_TRUE(result.is_valid()) << degrees << ' ' << xi;
+            EXPECT_SOFT_NEAR(real_type{0},
+                             dot_product(result.direction, result.polarization),
+                             real_type(1e-6))
+                << degrees << ' ' << xi;
+        }
+    }
+}
+
+//---------------------------------------------------------------------------//
 // Reflection mirrors the polarization, transmission rotates it
 TEST_F(LookupTableInteractorTest, polarization_values)
 {

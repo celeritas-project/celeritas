@@ -76,7 +76,11 @@ namespace optical
  *     \mathbf{d}'}{1 + \mathbf{d} \cdot \mathbf{d}'}
  *     (\mathbf{d} + \mathbf{d}') \f$. This is the identity for an
  *     undeflected photon and leaves the component perpendicular to the plane
- *     of \f$ \mathbf{d} \f$ and \f$ \mathbf{d}' \f$ unchanged.
+ *     of \f$ \mathbf{d} \f$ and \f$ \mathbf{d}' \f$ unchanged. Both
+ *     results are then made orthogonal to \f$ \mathbf{d}' \f$ and
+ *     normalized, so that round-off in the incident polarization and in
+ *     \f$ \mathbf{f} \f$ (inaccurate at grazing reflection, where
+ *     \f$ \mathbf{d}' \approx \mathbf{d} \f$) does not accumulate.
  *  7. The result is a reflection if \f$ \cos\epsilon > 0 \f$ (the photon
  *     stays in the incident volume) and a refraction otherwise.
  *
@@ -360,7 +364,7 @@ CELER_FUNCTION Real3 LookupTableInteractor::reflect_polarization(
     {
         result[i] = -pol_[i] + 2 * e_dot_f * f[i];
     }
-    return make_unit_vector(result);
+    return make_unit_vector(make_orthogonal(result, new_dir));
 }
 
 //---------------------------------------------------------------------------//
@@ -386,7 +390,7 @@ CELER_FUNCTION Real3 LookupTableInteractor::rotate_polarization(
     {
         result[i] = pol_[i] - coeff * (dir_[i] + new_dir[i]);
     }
-    return make_unit_vector(result);
+    return make_unit_vector(make_orthogonal(result, new_dir));
 }
 
 //---------------------------------------------------------------------------//
