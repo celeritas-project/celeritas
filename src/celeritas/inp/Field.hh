@@ -10,6 +10,7 @@
 #include <variant>
 #include <vector>
 
+#include "corecel/inp/Grid.hh"
 #include "corecel/math/Turn.hh"
 #include "geocel/Types.hh"
 #include "celeritas/UnitTypes.hh"
@@ -97,24 +98,6 @@ struct CylMapField
                    == static_cast<size_type>(CylAxis::size_) * grid_r.size()
                           * grid_phi.size() * grid_z.size());
     }
-};
-
-//---------------------------------------------------------------------------//
-/*!
- * Grid specification for a single axis.
- *
- * This specifies the minimum and maximum coordinate values and the number of
- * grid points.
- */
-template<class T>
-struct AxisGrid
-{
-    T min{};
-    T max{};
-    size_type num{};
-
-    //! Check if parameters are valid
-    explicit operator bool() const { return max > min && num > 1; }
 };
 
 //---------------------------------------------------------------------------//

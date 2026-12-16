@@ -11,7 +11,6 @@
 #include "corecel/Constants.hh"
 #include "corecel/data/CollectionBuilder.hh"
 #include "corecel/data/DedupeCollectionBuilder.hh"
-#include "corecel/io/Logger.hh"
 #include "corecel/math/SoftEqual.hh"
 #include "celeritas/optical/CoreParams.hh"
 #include "celeritas/optical/CoreState.hh"
