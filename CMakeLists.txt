@@ -974,6 +974,11 @@ foreach(_key
   VDT_INCLUDE_DIR VDT_LIBRARY
   XercesC_LIBRARY XercesC_INCLUDE_DIR
 )
+  string(REGEX REPLACE "_DIR$" "" _dep "${_key}")
+  if(CELERITAS_BUILTIN_${_dep})
+    # Ignore external package found by an earlier configure: see below
+    continue()
+  endif()
   set(_val "${${_key}}")
   if(_val)
     set(_cache_val "$CACHE{${_key}}")
@@ -986,6 +991,30 @@ foreach(_key
       "_celer_set_local_default(${_key} \"${_val}\")"
     )
   endif()
+  endif()
+endforeach()
+
+# Add hints for built-in dependencies installed alongside Celeritas. The paths
+# are relative to the config file so that the installation can be moved.
+file(RELATIVE_PATH _install_root
+  "${CMAKE_INSTALL_FULL_LIBDIR}/cmake/${PROJECT_NAME}"
+  "${CMAKE_INSTALL_PREFIX}"
+)
+foreach(_dep covfie G4VG nlohmann_json)
+  if(CELERITAS_USE_${_dep} AND CELERITAS_BUILTIN_${_dep})
+    set(_roots "\${CELERITAS_CMAKE_DIR}/${_install_root}")
+    if(NOT _dep STREQUAL "covfie")
+      # Support using Celeritas build dir as an install dir (the config file in
+      # covfie's build directory is unusable)
+      file(RELATIVE_PATH _build_root
+        "${CELERITAS_CMAKE_CONFIG_DIRECTORY}"
+        "${${_dep}_BINARY_DIR}"
+      )
+      string(APPEND _roots "\;\${CELERITAS_CMAKE_DIR}/${_build_root}")
+    endif()
+    list(APPEND CELERITAS_EXPORT_VARIABLES
+      "_celer_set_local_default(${_dep}_ROOT \"${_roots}\")"
+    )
   endif()
 endforeach()
 list(JOIN CELERITAS_EXPORT_VARIABLES "\n" CELERITAS_EXPORT_VARIABLES)
