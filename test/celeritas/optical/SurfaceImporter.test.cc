@@ -439,8 +439,7 @@ class DavisSurfaceImporterTest : public SurfaceImporterTest
     //! Whether the data are RealSurface 2.2, which the exact values assume
     static bool is_data_2_2()
     {
-        std::filesystem::path dir
-            = celeritas::getenv("G4REALSURFACEDATA");
+        std::filesystem::path dir = celeritas::getenv("G4REALSURFACEDATA");
         dir = dir.lexically_normal();
         if (!dir.has_filename())
         {

@@ -121,9 +121,8 @@ void validate_transmission(std::vector<DirectionBin> const& trans,
 /*!
  * Check the input sizes and return the number of blocks per section.
  */
-size_type validate_sizes(size_type lut_size,
-                         size_type num_bins,
-                         size_type pairs_per_block)
+size_type validate_sizes(
+    size_type lut_size, size_type num_bins, size_type pairs_per_block)
 {
     CELER_VALIDATE(num_bins > 0, << "empty Davis reflectivity table");
     CELER_VALIDATE(pairs_per_block > 0, << "invalid Davis block size");
