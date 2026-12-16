@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
 //! \file celeritas/optical/surface/model/DavisGridReflectivityModel.hh
+//! \sa celeritas/optical/DavisGridReflectivity.test.cc
 //---------------------------------------------------------------------------//
 #pragma once
 
@@ -47,6 +48,12 @@ class DavisGridReflectivityModel : public SurfaceModel
 
     //! Get the list of physical surfaces this model applies to
     VecSurfaceLayer const& get_surfaces() const final { return surfaces_; }
+
+    //! Get the model data on host
+    HostCRef<DavisGridReflectivityData> const& host_ref() const
+    {
+        return data_.host_ref();
+    }
 
     // Execute the model with host data
     void step(CoreParams const&, CoreStateHost&) const final;

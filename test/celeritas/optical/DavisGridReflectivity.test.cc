@@ -52,8 +52,7 @@ inp::DavisGridReflection make_input()
 }
 
 //---------------------------------------------------------------------------//
-// Build data for two surfaces: the first with one-degree bins, the second
-// with the same values
+// Build data for one surface with one-degree bins
 class DavisGridReflectivityCalculatorTest : public ::celeritas::test::Test
 {
   protected:
@@ -61,25 +60,17 @@ class DavisGridReflectivityCalculatorTest : public ::celeritas::test::Test
 
     void SetUp() override
     {
-        auto build_surfaces = CollectionBuilder{&data_.surfaces};
-        auto build_reals = DedupeCollectionBuilder{&data_.reals};
-        for ([[maybe_unused]] auto i : range(2))
-        {
-            DavisGridReflectivityRecord record;
-            record.incident_polar
-                = UniformGridData::from_bounds({0, pi / 2}, 91);
-            auto values = make_reflectivity();
-            record.reflectivity
-                = build_reals.insert_back(values.begin(), values.end());
-            build_surfaces.push_back(record);
-            ranges_.push_back(record.reflectivity);
-        }
+        DavisGridReflectivityRecord record;
+        record.incident_polar = UniformGridData::from_bounds({0, pi / 2}, 91);
+        auto values = make_reflectivity();
+        record.reflectivity = DedupeCollectionBuilder{&data_.reals}.insert_back(
+            values.begin(), values.end());
+        CollectionBuilder{&data_.surfaces}.push_back(record);
         ref_ = make_const_ref(data_);
     }
 
     HostVal<DavisGridReflectivityData> data_;
     HostCRef<DavisGridReflectivityData> ref_;
-    std::vector<ItemRange<real_type>> ranges_;
 };
 
 //---------------------------------------------------------------------------//
@@ -103,27 +94,14 @@ TEST_F(DavisGridReflectivityCalculatorTest, edges)
 {
     Calculator calc{ref_, SubModelId{0}};
 
-    // An edge belongs to the bin above it
+    // An edge belongs to the bin above it (checked at edges that are not
+    // rounded down in single precision)
     UniformGrid grid{ref_.surfaces[SubModelId{0}].incident_polar};
     EXPECT_REAL_EQ(0.01, calc(grid[0]));
     EXPECT_REAL_EQ(0.02, calc(grid[1]));
     EXPECT_REAL_EQ(0.46, calc(grid[45]));
     EXPECT_REAL_EQ(0.90, calc(grid[89]));
     EXPECT_REAL_EQ(0.90, calc(grid[90]));
-}
-
-//---------------------------------------------------------------------------//
-TEST_F(DavisGridReflectivityCalculatorTest, dedupe)
-{
-    // Surfaces with equal values share one range
-    ASSERT_EQ(2, ranges_.size());
-    EXPECT_EQ(ranges_[0].begin(), ranges_[1].begin());
-    EXPECT_EQ(ranges_[0].end(), ranges_[1].end());
-    EXPECT_EQ(num_bins, data_.reals.size());
-
-    Calculator calc0{ref_, SubModelId{0}};
-    Calculator calc1{ref_, SubModelId{1}};
-    EXPECT_REAL_EQ(calc0(20.2 * deg), calc1(20.2 * deg));
 }
 
 //---------------------------------------------------------------------------//
@@ -157,11 +135,64 @@ TEST(DavisGridReflectivityModelTest, construct)
     ASSERT_EQ(2, model.get_surfaces().size());
     EXPECT_EQ(PhysSurfaceId{1}, model.get_surfaces()[0]);
     EXPECT_EQ(PhysSurfaceId{4}, model.get_surfaces()[1]);
+}
 
-    // A grid ending before a quarter turn is allowed
+//---------------------------------------------------------------------------//
+// The model converts the input turns to radians and looks values up by bin
+TEST(DavisGridReflectivityModelTest, lookup)
+{
+    DavisGridReflectivityModel model{SurfaceModelId{0},
+                                     {{PhysSurfaceId{0}, make_input()}}};
+    DavisGridReflectivityCalculator calc{model.host_ref(), SubModelId{0}};
+    EXPECT_REAL_EQ(0.01, calc(0.5 * deg));
+    EXPECT_REAL_EQ(0.46, calc(45.5 * deg));
+    EXPECT_REAL_EQ(0.90, calc(89.5 * deg));
+    EXPECT_REAL_EQ(0.90, calc(pi));
+}
+
+//---------------------------------------------------------------------------//
+// A grid ending before a quarter turn is allowed: 90 bins of 0.8 degrees
+TEST(DavisGridReflectivityModelTest, short_grid)
+{
     auto input = make_input();
     input.incident_polar_grid.max = Turn_t<double>{0.2};
-    DavisGridReflectivityModel{SurfaceModelId{0}, {{PhysSurfaceId{0}, input}}};
+    DavisGridReflectivityModel model{SurfaceModelId{0},
+                                     {{PhysSurfaceId{0}, input}}};
+    DavisGridReflectivityCalculator calc{model.host_ref(), SubModelId{0}};
+    EXPECT_REAL_EQ(0.01, calc(0.4 * deg));
+    EXPECT_REAL_EQ(0.02, calc(1.2 * deg));
+    EXPECT_REAL_EQ(0.90, calc(71.6 * deg));
+    // At and above the last edge (72 degrees): last bin
+    EXPECT_REAL_EQ(0.90, calc(80 * deg));
+}
+
+//---------------------------------------------------------------------------//
+// Surfaces with equal values share storage; a surface with other values adds
+TEST(DavisGridReflectivityModelTest, dedupe)
+{
+    auto other = make_input();
+    other.reflectivity[0] = 0.5;
+    DavisGridReflectivityModel model{SurfaceModelId{0},
+                                     {{PhysSurfaceId{0}, make_input()},
+                                      {PhysSurfaceId{1}, other},
+                                      {PhysSurfaceId{2}, make_input()}}};
+    auto const& data = model.host_ref();
+    ASSERT_EQ(3, data.surfaces.size());
+    auto const& r0 = data.surfaces[SubModelId{0}].reflectivity;
+    auto const& r1 = data.surfaces[SubModelId{1}].reflectivity;
+    auto const& r2 = data.surfaces[SubModelId{2}].reflectivity;
+    EXPECT_EQ(r0.begin(), r2.begin());
+    EXPECT_EQ(r0.end(), r2.end());
+    EXPECT_NE(r0.begin(), r1.begin());
+    EXPECT_EQ(2 * num_bins, data.reals.size());
+
+    DavisGridReflectivityCalculator calc0{data, SubModelId{0}};
+    DavisGridReflectivityCalculator calc1{data, SubModelId{1}};
+    DavisGridReflectivityCalculator calc2{data, SubModelId{2}};
+    EXPECT_REAL_EQ(0.01, calc0(0.5 * deg));
+    EXPECT_REAL_EQ(0.5, calc1(0.5 * deg));
+    EXPECT_REAL_EQ(0.01, calc2(0.5 * deg));
+    EXPECT_REAL_EQ(calc0(20.2 * deg), calc1(20.2 * deg));
 }
 
 //---------------------------------------------------------------------------//

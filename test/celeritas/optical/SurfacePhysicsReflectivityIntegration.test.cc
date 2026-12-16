@@ -4,6 +4,8 @@
 //---------------------------------------------------------------------------//
 //! \file celeritas/optical/SurfacePhysicsReflectivityIntegration.test.cc
 //---------------------------------------------------------------------------//
+#include <array>
+#include <iterator>
 #include <vector>
 
 #include "corecel/math/Turn.hh"
@@ -229,6 +231,67 @@ class SurfacePhysicsIntegrationDavisGridTest
 };
 
 //---------------------------------------------------------------------------//
+/*!
+ * Count the reflectivity action of photons at each incidence angle.
+ *
+ * Used with a trivial absorbing interaction, which kills a photon without
+ * resetting the action that the reflectivity step chose.
+ */
+struct CollectActions
+{
+    //! Counts of {interact, refract} for each incidence angle
+    std::vector<std::array<size_type, 2>> counts;
+    size_type angle{0};
+    size_type num_failed{0};
+
+    //! Score track
+    void operator()(CoreTrackView const& track)
+    {
+        if (track.sim().status() == TrackStatus::killed)
+        {
+            auto action = track.surface_physics().reflectivity_action();
+            if (action == ReflectivityAction::interact
+                || action == ReflectivityAction::refract)
+            {
+                counts.at(angle)[action == ReflectivityAction::refract]++;
+                return;
+            }
+        }
+        num_failed++;
+    }
+};
+
+//---------------------------------------------------------------------------//
+/*!
+ * Davis grid reflectivity model with an absorbing interaction.
+ *
+ * Same grid as \c SurfacePhysicsIntegrationDavisGridTest.
+ */
+class SurfacePhysicsIntegrationDavisActionTest
+    : public SurfacePhysicsIntegrationTestBase
+{
+  public:
+    void setup_surface_models(inp::OpticalSurfacePhysics& input) const final
+    {
+        PhysSurfaceId phys_surface{0};
+
+        input.materials.push_back({});
+        input.roughness.polished.emplace(phys_surface, inp::NoRoughness{});
+        input.reflectivity.davis_grid.emplace(phys_surface, [] {
+            inp::DavisGridReflection refl;
+            refl.incident_polar_grid
+                = {Turn_t<double>{0}, Turn_t<double>{0.25}, 4};
+            refl.reflectivity = {0.0, 0.5, 1.0};
+            return refl;
+        }());
+        input.interaction.trivial.emplace(phys_surface,
+                                          TrivialInteractionMode::absorb);
+    }
+
+    CollectActions collect_;
+};
+
+//---------------------------------------------------------------------------//
 // TESTS
 //---------------------------------------------------------------------------//
 // Only Fresnel
@@ -267,8 +330,9 @@ TEST_F(SurfacePhysicsIntegrationEfficiencyTest, efficiency)
 }
 
 //---------------------------------------------------------------------------//
-// Davis grid: reflected and refracted photons both reach the interaction
-// (the reflect/refract split is tested by DavisGridReflectivity.test.cc)
+// Davis grid: reflected and refracted photons both reach the interaction, and
+// the trivial back-scattering interaction treats them alike, so this test
+// cannot see the split (see davis_grid_actions)
 TEST_F(SurfacePhysicsIntegrationDavisGridTest, davis_grid)
 {
     ReflectivityResults expected;
@@ -280,6 +344,45 @@ TEST_F(SurfacePhysicsIntegrationDavisGridTest, davis_grid)
     this->run(
         {RealTurn(10.0 / 360), RealTurn(45.0 / 360), RealTurn(80.0 / 360)},
         expected);
+}
+
+//---------------------------------------------------------------------------//
+// Photons at incidence angles 20, 45 and 70 degrees fall in bins with
+// reflectivity 0, 0.5 and 1. A wrong incidence angle (such as the angle from
+// the surface instead of the normal, or a flipped normal) swaps the outer
+// bins, and a wrong split changes the middle one.
+TEST_F(SurfacePhysicsIntegrationDavisActionTest, davis_grid_actions)
+{
+    constexpr size_type num_repeats = 40;
+    constexpr size_type num_photons = 100 * num_repeats;
+    double const angles[] = {20, 45, 70};  // degrees
+
+    this->create_collector<CollectActions>(collect_);
+    this->initialize_run();
+    collect_.counts.resize(std::size(angles));
+    for (auto i : range(std::size(angles)))
+    {
+        collect_.angle = i;
+        for ([[maybe_unused]] auto j : range(num_repeats))
+        {
+            this->run_step(RealTurn(angles[i] / 360));
+        }
+    }
+
+    if (reference_configuration)
+    {
+        EXPECT_EQ(0, collect_.num_failed);
+        // Reflectivity 0: all refract
+        EXPECT_EQ(0, collect_.counts[0][0]);
+        EXPECT_EQ(num_photons, collect_.counts[0][1]);
+        // Reflectivity 0.5: binomial with n = 4000 has standard deviation
+        // sqrt(n / 4) = 31.6; allow 4.5 sigma (142 photons)
+        EXPECT_EQ(num_photons, collect_.counts[1][0] + collect_.counts[1][1]);
+        EXPECT_NEAR(num_photons / 2, collect_.counts[1][0], 142);
+        // Reflectivity 1: all interact
+        EXPECT_EQ(num_photons, collect_.counts[2][0]);
+        EXPECT_EQ(0, collect_.counts[2][1]);
+    }
 }
 
 //---------------------------------------------------------------------------//
