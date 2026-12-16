@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #include "celeritas/optical/surface/model/DavisGridReflectivityExecutor.hh"
 
+#include <cmath>
 #include <vector>
 
 #include "corecel/Constants.hh"
@@ -90,6 +91,29 @@ TEST_F(DavisGridReflectivityCalculatorTest, edges)
     EXPECT_REAL_EQ(0.46, calc(grid[45]));
     EXPECT_REAL_EQ(0.90, calc(grid[89]));
     EXPECT_REAL_EQ(0.90, calc(grid[90]));
+}
+
+//---------------------------------------------------------------------------//
+// The largest angle below the last grid point is in the last bin
+TEST_F(DavisGridReflectivityCalculatorTest, below_last_edge)
+{
+    Calculator calc{ref_, SubModelId{0}};
+    EXPECT_REAL_EQ(0.90, calc(std::nextafter(pi / 2, 0.0)));
+
+    // Grid with 3 bins
+    HostVal<DavisGridReflectivityData> data;
+    DavisGridReflectivityRecord record;
+    record.incident_polar = UniformGridData::from_bounds({0, pi / 2}, 4);
+    std::vector<double> const values{0.2, 0.5, 0.7};
+    record.reflectivity = DedupeCollectionBuilder{&data.reals}.insert_back(
+        values.begin(), values.end());
+    CollectionBuilder{&data.surfaces}.push_back(record);
+    HostCRef<DavisGridReflectivityData> ref = make_const_ref(data);
+    Calculator calc3{ref, SubModelId{0}};
+    UniformGrid grid{ref.surfaces[SubModelId{0}].incident_polar};
+    EXPECT_REAL_EQ(0.7, calc3(std::nextafter(grid.back(), 0.0)));
+    EXPECT_REAL_EQ(0.5, calc3(std::nextafter(grid[2], 0.0)));
+    EXPECT_REAL_EQ(0.7, calc3(grid[2]));
 }
 
 //---------------------------------------------------------------------------//
