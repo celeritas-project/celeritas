@@ -213,8 +213,10 @@ surface normal selects the bin :math:`i` for which
 :math:`\theta = \pi/2`. Each bin holds a reflectivity
 :math:`R_i` and two sets of outgoing directions,
 :math:`\{\mathbf{\Omega}^R_{i,k}\}` for reflection and
-:math:`\{\mathbf{\Omega}^T_{i,k}\}` for transmission, which are equally likely
-samples of the outgoing distribution. The directions are stored as (azimuth as
+:math:`\{\mathbf{\Omega}^T_{i,k}\}` for transmission, which are samples of
+the outgoing distribution. Each direction has a relative weight
+:math:`w_{i,k}` (the input ``Direction::weight``), and the tables with equal
+weights (such as Davis) draw uniformly. The directions are stored as (azimuth as
 a turn, cosine of the polar angle) pairs relative to the surface normal and the
 plane of incidence. Reflected directions have a positive cosine and transmitted
 directions a negative one. A bin without directions leaves the photon on its
@@ -230,7 +232,8 @@ For incidence in bin :math:`i` the surface kernel is
      + (1 - R_i) \, t \, f^T_i(\mathbf{\Omega}')
    \right],
    \qquad
-   f^X_i(\mathbf{\Omega}') = \frac{1}{N^X_i} \sum_{k=1}^{N^X_i}
+   f^X_i(\mathbf{\Omega}') = \sum_{k=1}^{N^X_i}
+     \frac{w^X_{i,k}}{\sum_j w^X_{i,j}}
      \delta(\mathbf{\Omega}' - \mathbf{\Omega}^X_{i,k}) \,,
 
 with absorption probability :math:`(1 - R_i)(1 - t)`, so that the kernel is a
@@ -257,10 +260,47 @@ directions. Padding pairs (0, 0) are dropped, as are transmitted pairs that
 do not point below the surface. Each (azimuth, polar angle) pair in radians is
 stored as the azimuth in turns and the cosine of the polar angle.
 
-The LBNL look-up-table type (``dielectric_LUT`` with model ``LUT``) is not
-supported.
+The LBNL tables (type ``dielectric_LUT`` with model ``LUT``) are imported into
+the same input. Geant4 provides one table for each of the 21 finishes from
+``polishedlumirrorair`` to ``groundvm2000glue`` except ``polishedair``,
+``etchedair`` and ``groundair`` (which have no file), as a value for each
+whole degree of incidence :math:`a = 0, \dots, 90`, polar index :math:`t` and
+azimuthal index :math:`p`, with angles
+:math:`\theta = -90 + 4 t` and :math:`\phi = -90 + 5 p` degrees. The import
+creates 91 bins centered on whole degrees (edges at half degrees below zero and
+above a quarter turn, so that the bin is the incidence angle rounded to a whole
+degree, as in Geant4), each with reflectivity one and the table value as
+weight of each direction. Geant4 starts from the reversed photon direction,
+rotates it in the plane of incidence by (incidence angle :math:`- \theta`),
+then by :math:`-\phi` about the axis perpendicular to it and to the plane
+normal; in the frame of the interaction (azimuth :math:`\alpha` from the
+forward in-plane direction, polar angle :math:`\epsilon` from the normal) the
+result is
 
-.. table:: Mapping of Davis surfaces to Celeritas inputs (in the ``celeritas::inp`` namespace).
+.. math::
+
+   \cos\epsilon = \cos\phi \cos\theta, \quad
+   \sin\epsilon \cos\alpha = -\cos\phi \sin\theta, \quad
+   \sin\epsilon \sin\alpha = \sin\phi \,.
+
+The surface's ``REFLECTIVITY`` and ``TRANSMITTANCE`` properties (default one
+and zero) and ``EFFICIENCY`` decide between reflection, transmission and
+absorption, as in the grid reflectivity model, before the table gives the
+direction of a reflected photon. Differences from Geant4 11.4.3: Geant4 draws
+the last polar and azimuthal index never (Geant4 bug report 2817), and the
+import omits these cells too. A direction with :math:`\theta = -90` or
+:math:`\phi = -90` degrees is tangent to the surface. Geant4 repeats the whole
+sampling (including the choice between reflection and absorption) for the 37%
+of these draws whose rounded direction does not point away from the surface,
+and the rest leave along the tangent. The import omits these cells, so the
+probability of reflection for :math:`R < 1` is :math:`R`, where Geant4's lies
+between :math:`R` and :math:`R (1 - q) / (1 - R q)` for the fraction :math:`q`
+of the table weight that is omitted (up to 0.70 at grazing incidence). At
+normal incidence the azimuth is measured from an arbitrary in-plane direction,
+and an incidence angle exactly half way between two whole degrees goes to the
+upper bin (Geant4 rounds it to an even degree).
+
+.. table:: Mapping of Davis and LBNL surfaces to Celeritas inputs (in the ``celeritas::inp`` namespace).
 
    +----------------------------------------+-------------------------------------------------------------+
    | Geant4                                 | Celeritas                                                   |
@@ -273,5 +313,7 @@ supported.
    +----------------------------------------+-------------------------------------------------------------+
    | ``EFFICIENCY`` property                | :code:`LookupTableInteraction::efficiency`                  |
    +----------------------------------------+-------------------------------------------------------------+
-   | ``dielectric_LUT`` type, ``LUT`` model | Not supported                                               |
+   | ``dielectric_LUT`` type,               | :code:`LookupTableInteraction` (polished) with              |
+   | ``LUT`` model                          | :code:`GridReflection` from ``REFLECTIVITY``,               |
+   |                                        | ``TRANSMITTANCE``, ``EFFICIENCY``                           |
    +----------------------------------------+-------------------------------------------------------------+

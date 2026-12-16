@@ -541,6 +541,87 @@ TEST_F(DavisDetectorSurfaceImporterTest, import)
 }
 
 //---------------------------------------------------------------------------//
+/*!
+ * Import an LBNL surface, which needs the Geant4 RealSurface data files.
+ *
+ * The expected counts, sums and first cell are from reading \c GroundTeflon.z
+ * directly: cells with theta indices 1 to 43, phi indices 1 to 35, and a
+ * nonzero value, for incidence angles 0, 45, and 90 degrees.
+ */
+class LbnlSurfaceImporterTest : public DavisSurfaceImporterTest
+{
+  public:
+    std::string_view gdml_basename() const override { return "optical-lbnl"; }
+};
+
+TEST_F(LbnlSurfaceImporterTest, import)
+{
+    auto const& surfaces = this->imported_data().optical_physics.surfaces;
+    auto const& interaction = surfaces.interaction;
+    ASSERT_EQ(1, interaction.lookup_table.size());
+
+    // The reflectivity step is the grid reflectivity of the surface (and the
+    // default surface); the table has no efficiency
+    EXPECT_EQ(1, surfaces.reflectivity.grid.size());
+    EXPECT_EQ(2, surfaces.roughness.polished.size());
+    auto const& lut = interaction.lookup_table.begin()->second;
+    EXPECT_TRUE(lut);
+    EXPECT_EQ(0, lut.table.get());
+    EXPECT_FALSE(lut.efficiency);
+    auto const& grid = surfaces.reflectivity.grid.begin()->second;
+    EXPECT_VEC_SOFT_EQ((std::vector<double>{0.9, 0.9}), grid.reflectivity.y);
+    EXPECT_VEC_SOFT_EQ((std::vector<double>{0.05, 0.05}), grid.transmittance.y);
+    EXPECT_VEC_SOFT_EQ((std::vector<double>{0.5, 0.5}), grid.efficiency.y);
+
+    ASSERT_EQ(1, interaction.lookup_tables.size());
+    auto const& table = interaction.lookup_tables.front();
+    ASSERT_TRUE(table);
+    EXPECT_EQ("groundteflonair", table.label);
+    EXPECT_EQ(92, table.incident_polar_grid.num);
+    EXPECT_SOFT_EQ(-0.5 / 360, table.incident_polar_grid.min.value());
+    EXPECT_SOFT_EQ(90.5 / 360, table.incident_polar_grid.max.value());
+    ASSERT_EQ(91, table.reflectivity.size());
+    ASSERT_EQ(91, table.reflection.size());
+    EXPECT_TRUE(table.transmission.empty());
+    for (auto r : table.reflectivity)
+    {
+        EXPECT_EQ(1.0f, r);
+    }
+
+    // Cells with nonzero value in the used part of rows 0, 45, 90
+    EXPECT_EQ(551, table.reflection[0].size());
+    EXPECT_EQ(547, table.reflection[45].size());
+    EXPECT_EQ(9, table.reflection[90].size());
+    for (auto [bin, sum] : {std::pair<size_type, double>{0, 191.7232},
+                            {45, 210.1591},
+                            {90, 1.7841}})
+    {
+        double total = 0;
+        for (auto const& dir : table.reflection[bin])
+        {
+            EXPECT_GT(dir.cos_polar, 0);
+            EXPECT_GT(dir.weight, 0);
+            EXPECT_LE(dir.weight, 1);
+            total += dir.weight;
+        }
+        EXPECT_SOFT_NEAR(sum, total, 1e-5) << bin;
+    }
+
+    // First cell of row 0: theta index 21, phi index 6, value 0.2062
+    auto const& first = table.reflection[0].front();
+    EXPECT_EQ(0.2062f, first.weight);
+    EXPECT_SOFT_NEAR(0.497261, double{first.cos_polar}, 1e-5);
+    EXPECT_SOFT_NEAR(-0.240407, double{first.azimuth.value()}, 1e-5);
+
+    // The Geant4 tables pass the validation of the interaction model, and
+    // weighted bins have a cumulative distribution
+    optical::LookupTableInteractionModel model(SurfaceModelId{0},
+                                               interaction.lookup_table,
+                                               interaction.lookup_tables);
+    EXPECT_FALSE(model.host_ref().block_cdfs.empty());
+}
+
+//---------------------------------------------------------------------------//
 // A Davis surface with a REFLECTIVITY property (which the model would ignore)
 // is a user error
 class InvalidDavisSurfaceImporterTest : public DavisSurfaceImporterTest
