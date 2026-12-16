@@ -170,18 +170,14 @@ endif()
 if(CELERITAS_USE_VecGeom)
   find_dependency(VecGeom @VecGeom_VERSION@ REQUIRED)
 
-  if(CELERITAS_USE_CUDA AND NOT VecGeom_CUDA_FOUND)
-    message(SEND_ERROR "CUDA mismatch between the VecGeom installation "
-      "at ${VECGEOM_INSTALL_DIR} (VecGeom_CUDA_FOUND=${VecGeom_CUDA_FOUND}) "
-      "and Celeritas (CELERITAS_USE_CUDA=${CELERITAS_USE_CUDA})"
-    )
-  endif()
-  if(CELERITAS_USE_HIP AND NOT VecGeom_HIP_FOUND)
-    message(SEND_ERROR "HIP mismatch between the VecGeom installation "
-      "at ${VecGeom_DIR} (VecGeom_HIP_FOUND=${VecGeom_HIP_FOUND}) "
-      "and Celeritas (CELERITAS_USE_HIP=${CELERITAS_USE_HIP})"
-    )
-  endif()
+  foreach(_lang CUDA HIP)
+    if(CELERITAS_USE_${_lang} AND NOT VecGeom_${_lang}_FOUND)
+      message(SEND_ERROR "${_lang} mismatch between the VecGeom installation "
+        "at ${VecGeom_DIR} (VecGeom_${_lang}_FOUND=${VecGeom_${_lang}_FOUND}) "
+        "and Celeritas (CELERITAS_USE_${_lang}=${CELERITAS_USE_${_lang}})"
+      )
+    endif()
+  endforeach()
 endif()
 
 cmake_policy(POP)

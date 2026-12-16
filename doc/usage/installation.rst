@@ -349,11 +349,11 @@ the backend with the ``VECGEOM_DEVICE_BACKEND`` CMake option (``CUDA`` or
 Using VecGeom with HIP additionally requires:
 
 - VecGeom 2.3 or higher,
-- CMake 3.29 or higher (downstream projects must also allow its policies, e.g.
-  ``cmake_minimum_required(VERSION 3.18...3.31)``),
-- static libraries for both VecGeom and Celeritas (``BUILD_SHARED_LIBS=OFF``),
-  and
-- the ROCm ``clang++`` as the C++ compiler (``CMAKE_CXX_COMPILER``).
+- CMake 3.31 or higher,
+- static Celeritas libraries (``BUILD_SHARED_LIBS=OFF``), although VecGeom can
+  be static or shared, and
+- the ROCm ``clang++`` as the C++ compiler (``CMAKE_CXX_COMPILER``), which is a
+  current limitation of VecGeom's HIP support.
 
 .. _cmake_presets:
 

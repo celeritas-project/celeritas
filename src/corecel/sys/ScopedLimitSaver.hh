@@ -20,8 +20,9 @@ namespace celeritas
  *
  * This is useful for calling poorly behaved external libraries that change
  * CUDA limits unexpectedly. It is a null-op with HIP: it's only needed at
- * present for VecGeom, whose HIP-capable versions (2.3 and higher) do not
- * change the limits.
+ * present for VecGeom 1.2, which does not support HIP.
+ *
+ * \todo Delete when VecGeom 1.2 support is removed.
  */
 class ScopedLimitSaver
 {
