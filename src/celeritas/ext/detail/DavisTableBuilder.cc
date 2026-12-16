@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <utility>
 #include <vector>
 
@@ -29,12 +31,25 @@ using DirectionBin = inp::SurfaceLookupTable::DirectionBin;
 constexpr float max_trans_cos = -1e-6f;
 
 //---------------------------------------------------------------------------//
-//! Section of a Davis table
-enum class Section
+/*!
+ * Convert a float to the double with the same shortest decimal representation.
+ *
+ * Input values are doubles, so the single precision values in the Geant4 data
+ * become the decimal numbers they were written as (0.1f gives 0.1).
+ */
+double to_nearest_decimal(float value)
 {
-    reflection,
-    transmission
-};
+    char buffer[32];
+    for (int digits = 1; digits <= 9; ++digits)
+    {
+        std::snprintf(buffer, sizeof(buffer), "%.*g", digits, double{value});
+        if (std::strtof(buffer, nullptr) == value)
+        {
+            break;
+        }
+    }
+    return std::strtod(buffer, nullptr);
+}
 
 //---------------------------------------------------------------------------//
 /*!
@@ -43,20 +58,16 @@ enum class Section
 Direction to_direction(float azimuth, float polar)
 {
     Direction result;
-    result.azimuth = Turn_t<float>{
-        static_cast<float>(double{azimuth} / (2 * constants::pi))};
+    result.azimuth = native_value_to<Turn_t<float>>(azimuth);
     result.cos_polar = std::cos(polar);
     return result;
 }
 
 //---------------------------------------------------------------------------//
 /*!
- * Extract the valid directions from a block, dropping (0, 0) padding.
- *
- * For transmission blocks, also drop any pair that does not point below the
- * surface: such pairs are placeholders (e.g. polar angle pi/2).
+ * Extract the directions from a block, dropping (0, 0) padding.
  */
-DirectionBin extract_block(Span<float const> block, Section section)
+DirectionBin extract_block(Span<float const> block)
 {
     CELER_EXPECT(block.size() % 2 == 0);
     DirectionBin result;
@@ -69,13 +80,27 @@ DirectionBin extract_block(Span<float const> block, Section section)
         {
             continue;
         }
-        if (section == Section::transmission
-            && !(std::cos(polar) < max_trans_cos))
-        {
-            continue;
-        }
         result.push_back(to_direction(azimuth, polar));
     }
+    return result;
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Extract the directions of a transmission block.
+ *
+ * Pairs that do not point below the surface are placeholders (e.g. polar
+ * angle pi/2) and are dropped.
+ */
+DirectionBin extract_transmission_block(Span<float const> block)
+{
+    auto result = extract_block(block);
+    result.erase(std::remove_if(result.begin(),
+                                result.end(),
+                                [](Direction const& dir) {
+                                    return !(dir.cos_polar < max_trans_cos);
+                                }),
+                 result.end());
     return result;
 }
 
@@ -85,7 +110,7 @@ DirectionBin extract_block(Span<float const> block, Section section)
  */
 DirectionBin reflection_block(Span<float const> block_data, size_type block)
 {
-    auto bin = extract_block(block_data, Section::reflection);
+    auto bin = extract_block(block_data);
     CELER_VALIDATE(!bin.empty(),
                    << "Davis reflection block " << block << " is empty");
     for (auto const& dir : bin)
@@ -100,9 +125,12 @@ DirectionBin reflection_block(Span<float const> block_data, size_type block)
 //---------------------------------------------------------------------------//
 /*!
  * Require a transmitted direction in every bin that can transmit.
+ *
+ * Bin zero is skipped because it never has directions (Geant4 reads none below
+ * one degree), so a reflectivity below one there is allowed.
  */
 void validate_transmission(std::vector<DirectionBin> const& trans,
-                           std::vector<float> const& reflectivity)
+                           std::vector<double> const& reflectivity)
 {
     for (size_type i = 1; i < trans.size(); ++i)
     {
@@ -120,10 +148,10 @@ void validate_transmission(std::vector<DirectionBin> const& trans,
 /*!
  * Build the per-degree Davis tables from raw RealSurface data.
  */
-inp::SurfaceLookupTable DavisTableBuilder::operator()(
+auto DavisTableBuilder::operator()(
     Span<float const> lut,
     Span<float const> refl,
-    size_type pairs_per_block) const
+    size_type pairs_per_block) const -> Result
 {
     size_type const num_bins = refl.size();
     CELER_VALIDATE(num_bins > 0, << "empty Davis reflectivity table");
@@ -143,12 +171,15 @@ inp::SurfaceLookupTable DavisTableBuilder::operator()(
         return lut.subspan(block * block_size, block_size);
     };
 
-    inp::SurfaceLookupTable result;
-    // Uniform bins from zero to a quarter turn
+    Result result;
+    // Uniform bins from zero to a quarter turn, for both input structs
     using Turn = Turn_t<double>;
-    result.incident_polar_grid = {Turn{0}, Turn{0.25}, num_bins + 1};
-    result.reflectivity.reserve(num_bins);
-    result.reflection.resize(num_bins);
+    result.reflectivity.incident_polar_grid
+        = {Turn{0}, Turn{0.25}, num_bins + 1};
+    result.reflectivity.reflectivity.reserve(num_bins);
+    auto& table = result.table;
+    table.incident_polar_grid = result.reflectivity.incident_polar_grid;
+    table.reflection.resize(num_bins);
     std::vector<DirectionBin> trans(num_bins);
 
     for (size_type i = 0; i < num_bins; ++i)
@@ -156,15 +187,16 @@ inp::SurfaceLookupTable DavisTableBuilder::operator()(
         CELER_VALIDATE(refl[i] >= 0 && refl[i] <= 1,
                        << "Davis reflectivity " << refl[i] << " at index " << i
                        << " is outside [0, 1]");
-        result.reflectivity.push_back(refl[i]);
+        result.reflectivity.reflectivity.push_back(to_nearest_decimal(refl[i]));
         if (i == 0)
         {
-            // Geant4 does not read the table below one degree
+            // Bin zero keeps its reflectivity (Geant4 reads it) but has no
+            // directions: Geant4 uses none below one degree
             continue;
         }
-        result.reflection[i] = reflection_block(get_block(i - 1), i - 1);
-        trans[i] = extract_block(get_block(num_section_blocks + i),
-                                 Section::transmission);
+        table.reflection[i] = reflection_block(get_block(i - 1), i - 1);
+        trans[i] = extract_transmission_block(
+            get_block(num_section_blocks + i));
     }
 
     bool const any_trans
@@ -173,11 +205,11 @@ inp::SurfaceLookupTable DavisTableBuilder::operator()(
           });
     if (any_trans)
     {
-        validate_transmission(trans, result.reflectivity);
-        result.transmission = std::move(trans);
+        validate_transmission(trans, result.reflectivity.reflectivity);
+        table.transmission = std::move(trans);
     }
 
-    CELER_ENSURE(result);
+    CELER_ENSURE(result.reflectivity && result.table);
     return result;
 }
 

@@ -224,7 +224,7 @@ TEST(SurfacePhysicsParamsTest, lookup_table_not_implemented)
     OpticalSurfacePhysics input;
     input.materials = {as_id_vec<OptMatId>()};
     input.interaction.lookup_table.insert(
-        {PhysSurfaceId{0}, LookupTableInteraction{LookupTableId{0}, {}}});
+        {PhysSurfaceId{0}, LookupTableInteraction{LookupTableId{0}}});
 
     ActionRegistry registry;
     try

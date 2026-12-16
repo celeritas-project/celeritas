@@ -11,6 +11,7 @@
 
 #include "corecel/Constants.hh"
 #include "corecel/math/Algorithms.hh"
+#include "corecel/math/Turn.hh"
 
 #include "celeritas_test.hh"
 
@@ -33,7 +34,7 @@ namespace test
 class DavisTableBuilderTest : public ::celeritas::test::Test
 {
   protected:
-    static constexpr size_type pairs = 3;
+    static constexpr size_type num_pairs = 3;
     static constexpr size_type num_bins = 4;
     static constexpr size_type num_blocks = 5;
 
@@ -41,7 +42,7 @@ class DavisTableBuilderTest : public ::celeritas::test::Test
 
     void reset_data()
     {
-        lut.assign(2 * num_blocks * pairs * 2, 0.f);
+        lut.assign(2 * num_blocks * num_pairs * 2, 0.f);
         refl.assign(num_bins, 0.5f);
         for (size_type b = 0; b < num_blocks; ++b)
         {
@@ -60,18 +61,18 @@ class DavisTableBuilderTest : public ::celeritas::test::Test
 
     static float turn(float az)
     {
-        return static_cast<float>(double{az} / (2 * constants::pi));
+        return native_value_to<Turn_t<float>>(az).value();
     }
 
     void set_pair(size_type block, size_type pair, float az, float polar)
     {
-        lut[(block * pairs + pair) * 2] = az;
-        lut[(block * pairs + pair) * 2 + 1] = polar;
+        lut[(block * num_pairs + pair) * 2] = az;
+        lut[(block * num_pairs + pair) * 2 + 1] = polar;
     }
 
     void clear_block(size_type block)
     {
-        for (size_type p = 0; p < pairs; ++p)
+        for (size_type p = 0; p < num_pairs; ++p)
         {
             this->set_pair(block, p, 0.f, 0.f);
         }
@@ -79,15 +80,15 @@ class DavisTableBuilderTest : public ::celeritas::test::Test
 
     void placeholder_block(size_type block)
     {
-        for (size_type p = 0; p < pairs; ++p)
+        for (size_type p = 0; p < num_pairs; ++p)
         {
             this->set_pair(block, p, 0.f, placeholder());
         }
     }
 
-    inp::SurfaceLookupTable build() const
+    DavisTableBuilder::Result build() const
     {
-        return DavisTableBuilder{}(make_span(lut), make_span(refl), pairs);
+        return DavisTableBuilder{}(make_span(lut), make_span(refl), num_pairs);
     }
 
     std::vector<float> lut;
@@ -97,14 +98,19 @@ class DavisTableBuilderTest : public ::celeritas::test::Test
 //---------------------------------------------------------------------------//
 TEST_F(DavisTableBuilderTest, angle_bins)
 {
-    auto table = this->build();
+    auto const result = this->build();
+    auto const& table = result.table;
     EXPECT_TRUE(table);
+    EXPECT_TRUE(result.reflectivity);
     EXPECT_TRUE(table.label.empty());
-    auto const& grid = table.incident_polar_grid;
-    EXPECT_EQ(num_bins + 1, grid.num);
-    EXPECT_EQ(0.0, grid.min.value());
-    EXPECT_EQ(0.25, grid.max.value());
-    EXPECT_EQ(num_bins, table.reflectivity.size());
+    for (auto const& grid : {table.incident_polar_grid,
+                             result.reflectivity.incident_polar_grid})
+    {
+        EXPECT_EQ(num_bins + 1, grid.num);
+        EXPECT_EQ(0.0, grid.min.value());
+        EXPECT_EQ(0.25, grid.max.value());
+    }
+    EXPECT_EQ(num_bins, result.reflectivity.reflectivity.size());
     EXPECT_EQ(num_bins, table.reflection.size());
     EXPECT_EQ(num_bins, table.transmission.size());
 }
@@ -119,8 +125,9 @@ TEST_F(DavisTableBuilderTest, sizes_from_data)
         small_lut[b * 4 + 1] = (b < 3) ? 0.5f : 2.5f;
     }
     std::vector<float> small_refl{0.25f, 0.75f};
-    auto table
-        = DavisTableBuilder{}(make_span(small_lut), make_span(small_refl), 2);
+    auto const table
+        = DavisTableBuilder{}(make_span(small_lut), make_span(small_refl), 2)
+              .table;
     EXPECT_EQ(3, table.incident_polar_grid.num);
     ASSERT_EQ(2, table.reflection.size());
     ASSERT_EQ(2, table.transmission.size());
@@ -128,12 +135,12 @@ TEST_F(DavisTableBuilderTest, sizes_from_data)
     EXPECT_FLOAT_EQ(turn(0.1f), table.reflection[1][0].azimuth.value());
     ASSERT_EQ(1, table.transmission[1].size());
     EXPECT_FLOAT_EQ(turn(0.5f), table.transmission[1][0].azimuth.value());
-    EXPECT_EQ(num_bins, this->build().reflection.size());
+    EXPECT_EQ(num_bins, this->build().table.reflection.size());
 }
 
 TEST_F(DavisTableBuilderTest, pairing)
 {
-    auto const table = this->build();
+    auto const table = this->build().table;
 
     // Bin zero holds no directions
     EXPECT_TRUE(table.reflection[0].empty());
@@ -162,12 +169,16 @@ TEST_F(DavisTableBuilderTest, pairing)
 
 TEST_F(DavisTableBuilderTest, reflectivity)
 {
+    refl[0] = 1e-30f;
     refl[3] = 0.25f;
     refl[1] = 0.087875f;
-    auto table = this->build();
-    EXPECT_EQ(0.5f, table.reflectivity[0]);
-    EXPECT_EQ(0.087875f, table.reflectivity[1]);
-    EXPECT_EQ(0.25f, table.reflectivity[3]);
+    auto const reflectivity = this->build().reflectivity.reflectivity;
+    // Values are the decimal numbers that the floats were written as
+    ASSERT_EQ(num_bins, reflectivity.size());
+    EXPECT_EQ(1e-30, reflectivity[0]);
+    EXPECT_EQ(0.087875, reflectivity[1]);
+    EXPECT_EQ(0.5, reflectivity[2]);
+    EXPECT_EQ(0.25, reflectivity[3]);
 }
 
 TEST_F(DavisTableBuilderTest, placeholder_transmission)
@@ -175,7 +186,7 @@ TEST_F(DavisTableBuilderTest, placeholder_transmission)
     // Reflectivity of one needs no transmitted direction
     this->placeholder_block(num_blocks + 2);
     refl[2] = 1.f;
-    auto table = this->build();
+    auto table = this->build().table;
     EXPECT_TRUE(table.transmission[2].empty());
     EXPECT_EQ(1, table.transmission[1].size());
     EXPECT_EQ(1, table.transmission[3].size());
@@ -183,7 +194,7 @@ TEST_F(DavisTableBuilderTest, placeholder_transmission)
     // Zero-only padding is also dropped
     this->clear_block(num_blocks + 3);
     refl[3] = 1.f;
-    table = this->build();
+    table = this->build().table;
     EXPECT_TRUE(table.transmission[3].empty());
 }
 
@@ -193,7 +204,7 @@ TEST_F(DavisTableBuilderTest, no_transmission)
     {
         this->clear_block(b);
     }
-    auto table = this->build();
+    auto table = this->build().table;
     EXPECT_TRUE(table);
     EXPECT_TRUE(table.transmission.empty());
     EXPECT_EQ(num_bins, table.reflection.size());
@@ -203,7 +214,7 @@ TEST_F(DavisTableBuilderTest, no_transmission)
     {
         this->placeholder_block(b);
     }
-    table = this->build();
+    table = this->build().table;
     EXPECT_TRUE(table.transmission.empty());
 }
 
@@ -238,16 +249,16 @@ TEST_F(DavisTableBuilderTest, invalid_input)
     // Wrong sizes
     auto const build = DavisTableBuilder{};
     std::vector<float> short_lut(lut.begin(), lut.end() - 2);
-    EXPECT_THROW(build(make_span(short_lut), make_span(refl), pairs),
+    EXPECT_THROW(build(make_span(short_lut), make_span(refl), num_pairs),
                  RuntimeError);
-    EXPECT_THROW(build(make_span(lut), make_span(refl), pairs + 1),
+    EXPECT_THROW(build(make_span(lut), make_span(refl), num_pairs + 1),
                  RuntimeError);
     EXPECT_THROW(build(make_span(lut), make_span(refl), 0), RuntimeError);
-    EXPECT_THROW(build(make_span(lut), {}, pairs), RuntimeError);
-    EXPECT_THROW(build({}, make_span(refl), pairs), RuntimeError);
+    EXPECT_THROW(build(make_span(lut), {}, num_pairs), RuntimeError);
+    EXPECT_THROW(build({}, make_span(refl), num_pairs), RuntimeError);
     // More bins than blocks
     std::vector<float> long_refl(num_blocks + 1, 0.5f);
-    EXPECT_THROW(build(make_span(lut), make_span(long_refl), pairs),
+    EXPECT_THROW(build(make_span(lut), make_span(long_refl), num_pairs),
                  RuntimeError);
 }
 
