@@ -60,7 +60,8 @@ void validate_refract(inp::OpticalSurfacePhysics const& input)
     {
         auto iter = input.interaction.trivial.find(surface);
         CELER_VALIDATE(iter != input.interaction.trivial.end()
-                           && iter->second != TrivialInteractionMode::backscatter,
+                           && iter->second
+                                  != TrivialInteractionMode::backscatter,
                        << "physics surface " << surface.get()
                        << " uses a Davis grid reflectivity, which is only "
                           "supported with a trivial interaction that "
