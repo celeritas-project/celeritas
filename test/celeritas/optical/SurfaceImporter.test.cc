@@ -471,9 +471,10 @@ TEST_F(DavisSurfaceImporterTest, import)
         EXPECT_EQ(91, refl.incident_polar_grid.num);
         EXPECT_SOFT_EQ(0.25, refl.incident_polar_grid.max.value());
         ASSERT_EQ(90, refl.reflectivity.size());
-        EXPECT_SOFT_EQ(0.087875, refl.reflectivity[0]);
-        EXPECT_SOFT_EQ(0.082768, refl.reflectivity[1]);
-        EXPECT_SOFT_EQ(0.083924, refl.reflectivity[2]);
+        // Geant4 stores the file values (0.087875, ...) as single precision
+        EXPECT_EQ(double{0.087875f}, refl.reflectivity[0]);
+        EXPECT_EQ(double{0.082768f}, refl.reflectivity[1]);
+        EXPECT_EQ(double{0.083924f}, refl.reflectivity[2]);
         // Total reflection past the critical angle
         EXPECT_EQ(1.0, refl.reflectivity[41]);
     }
@@ -651,27 +652,18 @@ class InvalidDavisTableImporterTest : public DavisSurfaceImporterTest
 
 TEST_F(InvalidDavisTableImporterTest, shared_table)
 {
-    ScopedLogStorer scoped_log{&celeritas::self_logger(), LogLevel::error};
+    ScopedLogStorer scoped_log{&celeritas::self_logger(), LogLevel::critical};
     EXPECT_THROW(this->imported_data(), RuntimeError);
 
-    // One failed surface is logged, and one critical message holds one error
-    size_type num_failed = 0;
-    size_type num_critical = 0;
-    for (std::size_t i = 0; i < scoped_log.messages().size(); ++i)
-    {
-        auto const& msg = scoped_log.messages()[i];
-        num_failed += msg.find("Failed to load surface") != std::string::npos;
-        if (scoped_log.levels()[i] == "critical")
-        {
-            ++num_critical;
-            auto pos = msg.find("is outside [0, 1]");
-            ASSERT_NE(std::string::npos, pos) << msg;
-            EXPECT_EQ(std::string::npos, msg.find("is outside [0, 1]", pos + 1))
-                << msg;
-        }
-    }
-    EXPECT_EQ(1, num_failed) << scoped_log;
-    EXPECT_EQ(1, num_critical) << scoped_log;
+    // One critical message holds the error once, although two surfaces use
+    // the table
+    auto const& messages = scoped_log.messages();
+    ASSERT_EQ(1, messages.size()) << scoped_log;
+    auto const& msg = messages.front();
+    std::string const text = "Davis reflectivity 1.5 at index 5 is outside";
+    auto const pos = msg.find(text);
+    ASSERT_NE(std::string::npos, pos) << msg;
+    EXPECT_EQ(std::string::npos, msg.find(text, pos + text.size())) << msg;
 }
 
 //---------------------------------------------------------------------------//
