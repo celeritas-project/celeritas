@@ -6,7 +6,7 @@
 cmake_minimum_required(VERSION 3.18...4.4)
 
 # Fallback version in case of shallow clone: update when tagging "-dev"
-set(Celeritas_VERSION 0.7)
+set(Celeritas_VERSION 0.8)
 # Load actual version from git metadata
 include("${CMAKE_CURRENT_LIST_DIR}/cmake/CgvFindVersion.cmake")
 cgv_find_version(Celeritas)
@@ -83,7 +83,7 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU"
   set(_compiler_robust_constexpr FALSE)
 endif()
 cmake_dependent_option(CELERITAS_TRIM_SOURCE_FILE
-  "Shorten source filenames in log and error messages at compile time" "OFF"
+  "Shorten source filenames in log and error messages at compile time" ON
   "NOT CELERITAS_DEBUG;_compiler_robust_constexpr" OFF
 )
 
@@ -410,13 +410,12 @@ endif()
 # Model explicit package dependencies
 foreach(_pkg LArSoft DD4hep)
   if(CELERITAS_USE_${_pkg})
-    foreach(_dep ROOT Geant4)
-      if(NOT CELERITAS_USE_${_dep})
-        celeritas_error_incompatible_option(
-          "${_pkg} requires ${_dep}" CELERITAS_USE_${_dep} ON
-        )
-      endif()
-    endforeach()
+    set(_dep Geant4)
+    if(NOT CELERITAS_USE_${_dep})
+      celeritas_error_incompatible_option(
+        "${_pkg} requires ${_dep}" CELERITAS_USE_${_dep} ON
+      )
+    endif()
   endif()
 endforeach()
 
@@ -714,8 +713,13 @@ if(CELERITAS_USE_VecGeom)
     set(VecGeom_LIBRARIES VecGeom::vecgeom)
   endif()
   if(CELERITAS_USE_Geant4)
-    # Enforce minimum version
-    celeritas_find_or_builtin_package(G4VG 1.0.3)
+    # Enforce minimum version: VecGeom 2.3 volume types need G4VG 1.1.0
+    if(VecGeom_VERSION VERSION_GREATER_EQUAL 2.3)
+      set(_g4vg_min 1.1.0)
+    else()
+      set(_g4vg_min 1.0.3)
+    endif()
+    celeritas_find_or_builtin_package(G4VG ${_g4vg_min})
   endif()
 endif()
 
@@ -883,6 +887,8 @@ set(_cmake_files
   # TODO: in the future, don't include or distribute RdcUtils.
   # For now, include in case downstream projects do `include(CudaRdcUtils)`.
   "${_LOCAL_RDCUTILS_FILENAME}"
+  # Device-part extraction called by the HIP branch of RdcUtils
+  "${PROJECT_SOURCE_DIR}/cmake/external/CudaRdcHipDevicePart.py"
 )
 # Add packages with custom Celeritas-provided FindX scripts
 foreach(_dep CLI11 covfie Geant4 G4VG HepMC3 LArSoft Perfetto ROOT Thrust VecGeom rocthrust roctracer)

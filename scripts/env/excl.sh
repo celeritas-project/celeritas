@@ -28,13 +28,12 @@ _apptainer_fnal() {
 
   # BEGIN_DOC_APPTAINER
   APPTAINER_DIR=/usr
-  IMAGE_DIR=/cvmfs/singularity.opensciencegrid.org/fermilab
-  IMAGE=${1:-fnal-dev-el9:devel}
+  IMAGE=${1:-/cvmfs/singularity.opensciencegrid.org/fermilab/fnal-dev-el9:devel}
   exec $APPTAINER_DIR/bin/apptainer \
     shell --shell=/bin/bash \
     -B /cvmfs,$SCRATCHDIR,${HOME},${CELER_APPTAINER_FWD}, \
     --nv --ipc --pid  \
-    ${IMAGE_DIR}/${IMAGE}
+    ${IMAGE}
   # END_DOC_APPTAINER
 }
 alias apptainer-fnal=_apptainer_fnal

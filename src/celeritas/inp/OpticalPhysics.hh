@@ -342,6 +342,41 @@ struct GridReflection
 
 //---------------------------------------------------------------------------//
 /*!
+ * Model reflectivity as a user-prescribed function of incidence angle.
+ *
+ * The incidence angle \f$ \theta \f$ (polar angle between the photon
+ * direction and the surface normal, not its cosine) is divided into \em N
+ * uniform bins by \c incident_polar_grid , which has \em N + 1 grid points
+ * (bin edges) from \f$ 0 \f$ to at most a quarter turn (\f$ \pi/2 \f$ ).
+ * Entry \f$ i \f$ of \c reflectivity is the probability of reflection
+ * \f$ R_i \f$ for incidence angles in \f$ [\theta_i, \theta_{i+1}) \f$ ,
+ * constant in the bin, and the last bin also includes larger angles. The
+ * reflectivity does not depend on wavelength. A photon that is not reflected
+ * is transmitted by the interaction model of the surface: no photon is
+ * absorbed by the reflectivity.
+ *
+ * This is the reflectivity of Geant4's Davis model, which reads one value per
+ * degree of the truncated incidence angle without interpolation.
+ */
+struct DavisGridReflection
+{
+    using AngleGrid = AxisGrid<Turn_t<double>>;
+
+    //! Incidence polar angle bin edges
+    AngleGrid incident_polar_grid;
+    //! Reflection probability for each incidence angle bin
+    std::vector<double> reflectivity;
+
+    // Whether the data are assigned
+    explicit operator bool() const
+    {
+        return incident_polar_grid
+               && reflectivity.size() + 1 == incident_polar_grid.num;
+    }
+};
+
+//---------------------------------------------------------------------------//
+/*!
  * Model reflectivity analytically using the Fresnel equations.
  */
 struct FresnelReflection
@@ -616,11 +651,13 @@ struct ReflectivityModels
     std::map<PhysSurfaceId, GridReflection> grid;
     //! Surfaces using the analytic Fresnel equations
     std::map<PhysSurfaceId, FresnelReflection> fresnel;
+    //! Surfaces using an incidence-angle grid (Davis)
+    std::map<PhysSurfaceId, DavisGridReflection> davis_grid;
 
     // Whether any models are present
     explicit operator bool() const
     {
-        return !grid.empty() || !fresnel.empty();
+        return !grid.empty() || !davis_grid.empty() || !fresnel.empty();
     }
 };
 

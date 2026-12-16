@@ -39,12 +39,12 @@ jobs:
         id: download
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1, 11 Mar 2026
         with:
-          # See:
-          # - pull_request: jobs.metadata.steps.upload
-          # - run-ctest: runs.steps.upload
+          # Artifact names must match:
+          # - `pull_request.yml`: `event-file` (always)
+          # - `run-ctest/action.yml` via `build-regression.yml`: `test-results-$RUN_NAME` (build succeeded)
           # Syntax: https://www.gnu.org/software/bash/manual/html_node/Pattern-Matching.html
           pattern: "+(event-file|test-results-*)"
-          merge-multiple: false
+          merge-multiple: false # does NOT merge if only one artifact is found!!
           github-token: ${{secrets.GITHUB_TOKEN}}
           run-id: ${{inputs.workflow_run_id || github.event.workflow_run.id}}
           path: ${{runner.temp}}/artifacts
@@ -75,11 +75,11 @@ jobs:
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1, 11 Mar 2026
         with:
           # NOTE: artifact names MUST match:
-          # 1. `pull_request.yml` event
-          # 2. `run-ctest/action.yml` test name
-          # 3. `build-regression.yml` artifact dir
+          # - `pull_request.yml`: `event-file` (always)
+          # - `run-ctest/action.yml` via `build-regression.yml`: `test-results-regression-$RUN_NAME` (build succeeded)
+          # - `build-regression.yml`: `regression-output-$RUN_NAME` (regression failure)
           pattern: "+(event-file|*regression-*)"
-          merge-multiple: false
+          merge-multiple: false # does NOT merge if only one artifact is found!!
           github-token: ${{secrets.GITHUB_TOKEN}}
           run-id: ${{inputs.workflow_run_id || github.event.workflow_run.id}}
           path: ${{runner.temp}}/artifacts # temp dir avoids overwrite from git checkout

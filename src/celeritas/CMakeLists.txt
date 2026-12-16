@@ -177,6 +177,7 @@ list(APPEND SOURCES
   track/TrackInitParams.cc
   user/ActionTimes.cc
   user/DetectorSteps.cc
+  user/OnloadSteps.cc
   user/ParticleTallyData.cc
   user/RootStepWriterIO.json.cc
   user/SimpleCalo.cc
@@ -273,6 +274,7 @@ if(CELERITAS_USE_Geant4)
     ext/detail/GeantSurfacePhysicsLoader.cc
     ext/detail/HitProcessor.cc
     ext/detail/LevelTouchableUpdater.cc
+    ext/detail/OnloadProcessor.cc
     ext/detail/NaviTouchableUpdater.cc
     ext/detail/NullGeantProcess.cc
     ext/detail/SensDetInserter.cc
@@ -445,6 +447,7 @@ celeritas_polysource(optical/surface/BoundaryAction)
 celeritas_polysource(optical/surface/model/DielectricInteractionModel)
 celeritas_polysource(optical/surface/model/FresnelReflectivityModel)
 celeritas_polysource(optical/surface/model/GaussianRoughnessModel)
+celeritas_polysource(optical/surface/model/DavisGridReflectivityModel)
 celeritas_polysource(optical/surface/model/GridReflectivityModel)
 celeritas_polysource(optical/surface/model/OnlyReflectionModel)
 celeritas_polysource(optical/surface/model/PolishedRoughnessModel)
@@ -463,6 +466,7 @@ celeritas_polysource(track/InitializeTracksAction)
 celeritas_polysource(track/StatusChecker)
 celeritas_polysource(user/ActionDiagnostic)
 celeritas_polysource(user/DetectorSteps)
+celeritas_polysource(user/OnloadSteps)
 celeritas_polysource(user/SlotDiagnostic)
 celeritas_polysource(user/StepDiagnostic)
 celeritas_polysource(user/detail/SimpleCaloImpl)

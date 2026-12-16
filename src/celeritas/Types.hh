@@ -207,6 +207,17 @@ enum class NuclearFormFactorType
     gaussian,
     size_
 };
+
+//---------------------------------------------------------------------------//
+//! Atomic relaxation options
+enum class RelaxationSelection
+{
+    none,  //!< No atomic relaxation
+    radiative,  //!< Fluorescence only
+    all,  //!< Fluorescence and Auger emission
+    size_
+};
+
 //---------------------------------------------------------------------------//
 //! Cylindrical coordinate indices
 enum class CylAxis
@@ -263,6 +274,9 @@ char const* to_cstring(MscStepLimitAlgorithm value);
 
 // Get a string corresponding to the nuclear form factor model
 char const* to_cstring(NuclearFormFactorType value);
+
+// Get a string corresponding to the atomic relaxation option
+char const* to_cstring(RelaxationSelection value);
 
 //---------------------------------------------------------------------------//
 }  // namespace celeritas

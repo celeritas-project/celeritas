@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include "celeritas/inp/EmPhysicsOptions.hh"
 #include "celeritas/io/ImportOpticalModel.hh"
 
 #include "GlobalTestBase.hh"
@@ -14,7 +15,6 @@ namespace celeritas
 {
 //---------------------------------------------------------------------------//
 struct ImportData;
-struct PhysicsOptions;
 
 namespace test
 {
@@ -35,7 +35,7 @@ class ImportedDataTestBase : virtual public GlobalTestBase
 
   protected:
     // Set up options for physics
-    virtual PhysicsOptions build_physics_options() const;
+    virtual inp::EmPhysicsOptions build_physics_options() const;
 
     // Implemented overrides that load from import data
     SPConstMaterial build_material() override;

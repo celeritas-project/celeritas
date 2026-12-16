@@ -4,6 +4,8 @@
 //---------------------------------------------------------------------------//
 //! \file celeritas/optical/SurfacePhysicsReflectivityIntegration.test.cc
 //---------------------------------------------------------------------------//
+#include <vector>
+
 #include "corecel/math/Turn.hh"
 
 #include "SurfacePhysicsIntegrationTestBase.hh"
@@ -75,15 +77,23 @@ class SurfacePhysicsReflectivityIntegrationTest
     : public SurfacePhysicsIntegrationTestBase
 {
   public:
+    //! Run photons along x = 0
     void run(size_type loops, ReflectivityResults const& expected)
+    {
+        this->run(std::vector<RealTurn>(loops, RealTurn(0.0)), expected);
+    }
+
+    //! Run a set of photons at each incidence angle
+    void run(std::vector<RealTurn> const& angles,
+             ReflectivityResults const& expected)
     {
         this->create_collector<CollectResults>(collect_);
 
         this->initialize_run();
 
-        for ([[maybe_unused]] auto i : range(loops))
+        for (auto angle : angles)
         {
-            this->run_step(RealTurn(0.0));  // along x = 0
+            this->run_step(angle);
         }
 
         if (reference_configuration)
@@ -187,6 +197,38 @@ class SurfacePhysicsIntegrationEfficiencyTest
 };
 
 //---------------------------------------------------------------------------//
+/*!
+ * Davis grid reflectivity model.
+ *
+ * Three incidence angle bins (30 degrees each) have reflectivity 0, 0.5 and 1.
+ * With the trivial back-scattering interaction, both reflected and refracted
+ * photons reach the interaction step and none is absorbed or bypasses it.
+ */
+class SurfacePhysicsIntegrationDavisGridTest
+    : public SurfacePhysicsReflectivityIntegrationTest
+{
+  public:
+    void setup_surface_models(inp::OpticalSurfacePhysics& input) const final
+    {
+        PhysSurfaceId phys_surface{0};
+
+        // center-top surface
+
+        input.materials.push_back({});
+        input.roughness.polished.emplace(phys_surface, inp::NoRoughness{});
+        input.reflectivity.davis_grid.emplace(phys_surface, [] {
+            inp::DavisGridReflection refl;
+            refl.incident_polar_grid
+                = {Turn_t<double>{0}, Turn_t<double>{0.25}, 4};
+            refl.reflectivity = {0.0, 0.5, 1.0};
+            return refl;
+        }());
+        input.interaction.trivial.emplace(phys_surface,
+                                          TrivialInteractionMode::backscatter);
+    }
+};
+
+//---------------------------------------------------------------------------//
 // TESTS
 //---------------------------------------------------------------------------//
 // Only Fresnel
@@ -222,6 +264,22 @@ TEST_F(SurfacePhysicsIntegrationEfficiencyTest, efficiency)
     expected.num_interacted = 1954;
 
     this->run(100, expected);
+}
+
+//---------------------------------------------------------------------------//
+// Davis grid: reflected and refracted photons both reach the interaction
+// (the reflect/refract split is tested by DavisGridReflectivity.test.cc)
+TEST_F(SurfacePhysicsIntegrationDavisGridTest, davis_grid)
+{
+    ReflectivityResults expected;
+    expected.num_absorbed = 0;
+    expected.num_transmitted = 0;
+    expected.num_interacted = 300;
+
+    // Incidence angles of 10, 45, and 80 degrees: bins 0, 1, and 2
+    this->run(
+        {RealTurn(10.0 / 360), RealTurn(45.0 / 360), RealTurn(80.0 / 360)},
+        expected);
 }
 
 //---------------------------------------------------------------------------//
