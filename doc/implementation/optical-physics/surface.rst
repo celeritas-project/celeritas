@@ -76,7 +76,10 @@ Look-up tables
 --------------
 
 A look-up table replaces an analytic description of the outgoing direction
-with tabulated samples. The table is defined on a uniform grid of :math:`N`
+with tabulated samples: the interaction chooses one stored sample of the bin
+at random, so the table is the distribution. The samples of Geant4's Davis
+tables come from light tracked on the measured topography of a crystal surface
+:cite:`roncali-simulationlight-2013`. The table is defined on a uniform grid of :math:`N`
 bins in the incidence angle (not its cosine), with bin edges
 :math:`\theta_i = i \pi / (2N)` for :math:`i = 0, \dots, N`, spanning zero to a
 quarter turn. In the input (``inp::AxisGrid`` in turns) the grid is given by

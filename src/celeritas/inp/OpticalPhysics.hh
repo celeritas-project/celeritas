@@ -552,7 +552,7 @@ struct DielectricInteraction
  * below one degree. Values are single precision, as in the Geant4 data files:
  * a table holds millions of samples. Surfaces may share a table. Geant4 Davis
  * surfaces are imported into this form. The kernel and references are in
- * \rstref{Look-up-table model,optical_lookup_table_model} .
+ * \rstref{Look-up tables,optical_lookup_table_model} .
  */
 struct SurfaceLookupTable
 {
