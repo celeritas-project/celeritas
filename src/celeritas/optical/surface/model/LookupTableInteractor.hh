@@ -87,8 +87,10 @@ namespace optical
  *  - The reflected polarization is mirrored rather than left unchanged, and
  *    the transmitted polarization is rotated with the direction (Geant4
  *    mirrors the polarization for transmission as well).
- *  - A detector finish with zero efficiency absorbs the photon (Geant4 loops
- *    forever).
+ *  - A refracted photon on a table without transmission data (a detector
+ *    finish) is absorbed and not detected, because efficiency is not modelled
+ *    (Geant4 detects it with the efficiency, and loops forever if the
+ *    efficiency is zero).
  *  - Placeholder blocks and (0, 0) padding are removed on import, so no
  *    rejection loop is needed.
  *
