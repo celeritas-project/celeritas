@@ -571,13 +571,12 @@ class WeightedLookupTableInteractorTest : public LookupTableInteractorTest
         auto const& ref = model_->host_ref();
         Real3 const pol
             = make_unit_vector(make_orthogonal(Real3{0.3, 1, 0.2}, dir));
-        return LookupTableInteractor{
-            ref,
-            ref.tables[LookupTableId{0}],
-            ReflectivityAction::interact,
-            dir,
-            pol,
-            Real3{0, 0, 1}}(rng);
+        return LookupTableInteractor{ref,
+                                     ref.tables[LookupTableId{0}],
+                                     ReflectivityAction::interact,
+                                     dir,
+                                     pol,
+                                     Real3{0, 0, 1}}(rng);
     }
 
     std::unique_ptr<LookupTableInteractionModel> model_;
