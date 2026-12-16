@@ -20,7 +20,6 @@
 #include "corecel/math/Turn.hh"
 #include "celeritas/Quantities.hh"
 #include "celeritas/Types.hh"
-#include "celeritas/inp/Field.hh"
 #include "celeritas/io/ImportOpticalMaterial.hh"
 #include "celeritas/io/ImportOpticalModel.hh"
 #include "celeritas/optical/Types.hh"
@@ -597,10 +596,9 @@ struct SurfaceLookupTable
 /*!
  * Interaction of a surface using a look-up table.
  *
- * A photon that the reflectivity step reflects takes a direction from the
- * table's reflection distribution, and a photon that it refracts takes one
- * from the transmission distribution. The surface's reflectivity step is a
- * \c DavisGridReflection .
+ * A reflected photon takes a direction from the table's reflection
+ * distribution, and a refracted photon takes one from the transmission
+ * distribution.
  */
 struct LookupTableInteraction
 {
