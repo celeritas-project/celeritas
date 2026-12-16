@@ -6,12 +6,15 @@
 //---------------------------------------------------------------------------//
 
 #include <algorithm>
+#include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <map>
 #include <string>
 #include <utility>
 #include <vector>
+#include <unistd.h>
 
 #include "corecel/ScopedLogStorer.hh"
 #include "corecel/cont/Range.hh"
@@ -469,9 +472,10 @@ TEST_F(DavisSurfaceImporterTest, import)
         EXPECT_EQ(91, refl.incident_polar_grid.num);
         EXPECT_SOFT_EQ(0.25, refl.incident_polar_grid.max.value());
         ASSERT_EQ(90, refl.reflectivity.size());
-        EXPECT_SOFT_EQ(0.087875, refl.reflectivity[0]);
-        EXPECT_SOFT_EQ(0.082768, refl.reflectivity[1]);
-        EXPECT_SOFT_EQ(0.083924, refl.reflectivity[2]);
+        // Geant4 stores the file values (0.087875, ...) as single precision
+        EXPECT_EQ(double{0.087875f}, refl.reflectivity[0]);
+        EXPECT_EQ(double{0.082768f}, refl.reflectivity[1]);
+        EXPECT_EQ(double{0.083924f}, refl.reflectivity[2]);
         // Total reflection past the critical angle
         EXPECT_EQ(1.0, refl.reflectivity[41]);
     }
@@ -568,6 +572,103 @@ TEST_F(InvalidDavisSurfaceImporterTest, properties)
         EXPECT_NE(std::string::npos, messages.front().find(text))
             << messages.front();
     }
+}
+
+//---------------------------------------------------------------------------//
+namespace
+{
+//! Wrap bytes in a zlib stream with one stored (uncompressed) block
+std::string zlib_stored(std::string const& data)
+{
+    CELER_EXPECT(data.size() < 65536);
+    std::uint32_t a = 1, b = 0;
+    for (unsigned char c : data)
+    {
+        a = (a + c) % 65521;
+        b = (b + a) % 65521;
+    }
+    auto const len = static_cast<std::uint16_t>(data.size());
+    std::string result{"\x78\x01\x01", 3};
+    for (auto v : {len, static_cast<std::uint16_t>(~len)})
+    {
+        result.push_back(static_cast<char>(v & 0xff));
+        result.push_back(static_cast<char>(v >> 8));
+    }
+    result += data;
+    for (auto shift : {24, 16, 8, 0})
+    {
+        result.push_back(static_cast<char>(((b << 16 | a) >> shift) & 0xff));
+    }
+    return result;
+}
+}  // namespace
+
+//---------------------------------------------------------------------------//
+// Two surfaces share one Davis finish whose reflectivity file has a value
+// above one: the table is built once, so the error is reported once.
+class InvalidDavisTableImporterTest : public DavisSurfaceImporterTest
+{
+  public:
+    std::string_view gdml_basename() const override
+    {
+        return "invalid-optical-davis-table";
+    }
+
+    void SetUp() override
+    {
+        DavisSurfaceImporterTest::SetUp();
+        if (IsSkipped())
+        {
+            return;
+        }
+
+        // Use the real table but a reflectivity file with 90 values, one of
+        // which is invalid
+        orig_dir_ = celeritas::getenv("G4REALSURFACEDATA");
+        tmp_dir_ = std::filesystem::temp_directory_path()
+                   / ("celeritas_davis_" + std::to_string(::getpid()));
+        std::filesystem::create_directories(tmp_dir_);
+        std::filesystem::create_symlink(
+            std::filesystem::path{orig_dir_} / "Polished_LUT.z",
+            tmp_dir_ / "Polished_LUT.z");
+        std::string text;
+        for (int i = 0; i < 90; ++i)
+        {
+            text += (i == 5 ? "1.500000  \r\n" : "0.500000  \r\n");
+        }
+        std::ofstream{tmp_dir_ / "Polished_LUTR.z", std::ios::binary}
+            << zlib_stored(text);
+        ::setenv("G4REALSURFACEDATA", tmp_dir_.c_str(), 1);
+    }
+
+    void TearDown() override
+    {
+        if (!tmp_dir_.empty())
+        {
+            ::setenv("G4REALSURFACEDATA", orig_dir_.c_str(), 1);
+            std::filesystem::remove_all(tmp_dir_);
+        }
+    }
+
+  private:
+    std::string orig_dir_;
+    std::filesystem::path tmp_dir_;
+};
+
+TEST_F(InvalidDavisTableImporterTest, shared_table)
+{
+    ScopedLogStorer scoped_log{&celeritas::self_logger(), LogLevel::critical};
+    EXPECT_THROW(this->imported_data(), RuntimeError);
+
+    // One critical message holds the error once, although two surfaces use
+    // the table
+    auto const& messages = scoped_log.messages();
+    ASSERT_EQ(1, messages.size()) << scoped_log;
+    auto const& msg = messages.front();
+    std::string const text = "Davis reflectivity 1.5 at index 5 is outside";
+    auto const pos = msg.find(text);
+    ASSERT_NE(std::string::npos, pos) << msg;
+    EXPECT_EQ(std::string::npos, msg.find(text, pos + text.size())) << msg;
 }
 
 //---------------------------------------------------------------------------//

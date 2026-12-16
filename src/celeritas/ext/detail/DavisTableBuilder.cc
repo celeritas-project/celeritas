@@ -8,13 +8,10 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
-#include <cstdlib>
 #include <utility>
 #include <vector>
 
 #include "corecel/Assert.hh"
-#include "corecel/Constants.hh"
 #include "corecel/math/Turn.hh"
 
 namespace celeritas
@@ -29,27 +26,6 @@ using DirectionBin = inp::SurfaceLookupTable::DirectionBin;
 //---------------------------------------------------------------------------//
 //! Transmitted directions must point into the far medium by more than this
 constexpr float max_trans_cos = -1e-6f;
-
-//---------------------------------------------------------------------------//
-/*!
- * Convert a float to the double with the same shortest decimal representation.
- *
- * Input values are doubles, so the single precision values in the Geant4 data
- * become the decimal numbers they were written as (0.1f gives 0.1).
- */
-double to_nearest_decimal(float value)
-{
-    char buffer[32];
-    for (int digits = 1; digits <= 9; ++digits)
-    {
-        std::snprintf(buffer, sizeof(buffer), "%.*g", digits, double{value});
-        if (std::strtof(buffer, nullptr) == value)
-        {
-            break;
-        }
-    }
-    return std::strtod(buffer, nullptr);
-}
 
 //---------------------------------------------------------------------------//
 /*!
@@ -186,7 +162,7 @@ auto DavisTableBuilder::operator()(Span<float const> lut,
         CELER_VALIDATE(refl[i] >= 0 && refl[i] <= 1,
                        << "Davis reflectivity " << refl[i] << " at index " << i
                        << " is outside [0, 1]");
-        result.reflectivity.reflectivity.push_back(to_nearest_decimal(refl[i]));
+        result.reflectivity.reflectivity.push_back(double{refl[i]});
         if (i == 0)
         {
             // Bin zero keeps its reflectivity (Geant4 reads it) but has no
