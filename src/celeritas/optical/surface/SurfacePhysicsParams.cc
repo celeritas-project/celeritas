@@ -11,6 +11,7 @@
 #include "celeritas/inp/OpticalPhysics.hh"
 #include "celeritas/phys/SurfacePhysicsMapBuilder.hh"
 
+#include "model/DavisGridReflectivityModel.hh"
 #include "model/DielectricInteractionModel.hh"
 #include "model/FresnelReflectivityModel.hh"
 #include "model/GaussianRoughnessModel.hh"
@@ -132,6 +133,28 @@ void SurfacePhysicsParams::build_surfaces(
 
 //---------------------------------------------------------------------------//
 /*!
+ * Check that interactions can follow a reflectivity that refracts.
+ *
+ * Interaction models that do not use the reflectivity action cannot transmit
+ * a refracted photon, so only the trivial and look-up-table models can be
+ * combined with the Davis grid reflectivity.
+ */
+void SurfacePhysicsParams::validate_refract(
+    inp::OpticalSurfacePhysics const& input) const
+{
+    for (auto const& [surface, refl] : input.reflectivity.davis_grid)
+    {
+        CELER_VALIDATE(input.interaction.trivial.count(surface) > 0
+                           || input.interaction.lookup_table.count(surface) > 0,
+                       << "physics surface " << surface.get()
+                       << " uses a Davis grid reflectivity, which is only "
+                          "supported with a trivial or look-up-table "
+                          "interaction");
+    }
+}
+
+//---------------------------------------------------------------------------//
+/*!
  * Build sub-step surface physics models.
  */
 auto SurfacePhysicsParams::build_models(
@@ -139,6 +162,8 @@ auto SurfacePhysicsParams::build_models(
     HostVal<SurfacePhysicsParamsData>& data) const -> SurfaceStepModels
 {
     SurfaceStepModels step_models;
+
+    this->validate_refract(input);
 
     for (auto step : range(SurfacePhysicsOrder::size_))
     {
@@ -156,6 +181,8 @@ auto SurfacePhysicsParams::build_models(
             case SurfacePhysicsOrder::reflectivity:
                 build_model.build<GridReflectivityModel>(
                     input.reflectivity.grid);
+                build_model.build<DavisGridReflectivityModel>(
+                    input.reflectivity.davis_grid);
                 build_model.build<FresnelReflectivityModel>(
                     input.reflectivity.fresnel);
                 break;

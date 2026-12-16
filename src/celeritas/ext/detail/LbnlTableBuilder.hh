@@ -41,7 +41,7 @@ namespace detail
  * \f$ \alpha \f$ from \f$ \mathbf{t} \f$ toward \f$ \mathbf{s} \f$ , which
  * does not depend on the incidence angle. The result has one bin for each
  * whole degree of incidence (edges at half degrees, so a bin holds the angles
- * that round to its degree as in Geant4), reflectivity one, no transmission,
+ * that round to its degree as in Geant4), no transmission,
  * and each direction weighted by its value. Cells with value zero are
  * omitted.
  *

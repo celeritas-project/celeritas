@@ -103,7 +103,6 @@ inp::SurfaceLookupTable LbnlTableBuilder::operator()(
     using Turn = Turn_t<double>;
     result.incident_polar_grid = {
         Turn{-0.5 / 360}, Turn{(num_incident - 0.5) / 360}, num_incident + 1};
-    result.reflectivity.assign(num_incident, 1.f);
     result.reflection.reserve(num_incident);
     for (size_type i = 0; i < num_incident; ++i)
     {

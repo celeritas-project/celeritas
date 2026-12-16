@@ -342,6 +342,41 @@ struct GridReflection
 
 //---------------------------------------------------------------------------//
 /*!
+ * Model reflectivity as a user-prescribed function of incidence angle.
+ *
+ * The incidence angle \f$ \theta \f$ (polar angle between the photon
+ * direction and the surface normal, not its cosine) is divided into \em N
+ * uniform bins by \c incident_polar_grid , which has \em N + 1 grid points
+ * (bin edges) from \f$ 0 \f$ to at most a quarter turn (\f$ \pi/2 \f$ ).
+ * Entry \f$ i \f$ of \c reflectivity is the probability of reflection
+ * \f$ R_i \f$ for incidence angles in \f$ [\theta_i, \theta_{i+1}) \f$ ,
+ * constant in the bin, and the last bin also includes larger angles. The
+ * reflectivity does not depend on wavelength. A photon that is not reflected
+ * is transmitted by the interaction model of the surface: no photon is
+ * absorbed by the reflectivity.
+ *
+ * This is the reflectivity of Geant4's Davis model, which reads one value per
+ * degree of the truncated incidence angle without interpolation.
+ */
+struct DavisGridReflection
+{
+    using AngleGrid = AxisGrid<Turn_t<double>>;
+
+    //! Incidence polar angle bin edges
+    AngleGrid incident_polar_grid;
+    //! Reflection probability for each incidence angle bin
+    std::vector<double> reflectivity;
+
+    // Whether the data are assigned
+    explicit operator bool() const
+    {
+        return incident_polar_grid
+               && reflectivity.size() + 1 == incident_polar_grid.num;
+    }
+};
+
+//---------------------------------------------------------------------------//
+/*!
  * Model reflectivity analytically using the Fresnel equations.
  */
 struct FresnelReflection
@@ -493,7 +528,7 @@ struct DielectricInteraction
 
 //---------------------------------------------------------------------------//
 /*!
- * Look-up table for a surface interaction.
+ * Look-up table of outgoing directions for a surface interaction.
  *
  * The incidence angle \f$ \theta \f$ (polar angle between the photon
  * direction and the surface normal, not its cosine) is divided into \em N
@@ -501,19 +536,17 @@ struct DielectricInteraction
  * (bin edges) covering \f$ 0 \f$ to a quarter turn (\f$ \pi/2 \f$ ): the
  * first edge is not above zero and the last is not below a quarter turn
  * (the LBNL tables use edges at \f$ \pm 0.5 \f$ degrees about whole
- * degrees). Entry \f$ i \f$ of \c reflectivity, \c reflection , and
- * \c transmission applies to incidence angles in \f$ [\theta_i, \theta_{i+1})
- * \f$ , except that the last bin also includes \f$ \theta = \pi/2 \f$ . An
- * entry holds the probability of reflection \f$ R_i \f$ and samples of the
- * outgoing direction after reflection and after transmission. A photon in bin
- * \f$ i \f$ is reflected with probability \f$ R_i \f$ into a direction drawn
- * from \c reflection[i] with probability proportional to
- * \c Direction::weight (equal weights give a uniform draw, as for the Davis
- * tables). Otherwise it is transmitted into a direction drawn in the same way
- * from \c transmission[i] , or absorbed if the table has no transmission data
- * or the surface efficiency at the photon energy is positive (see
- * \c LookupTableInteraction ). The wavelength does not change and the tables
- * do not depend on it.
+ * degrees). Entry \f$ i \f$ of \c reflection and \c transmission applies to
+ * incidence angles in \f$ [\theta_i, \theta_{i+1}) \f$ , except that the last
+ * bin also includes \f$ \theta = \pi/2 \f$ . An entry holds samples of the
+ * outgoing direction after reflection and after transmission. Whether a
+ * photon is reflected or transmitted is decided by the reflectivity step of
+ * the surface (see \c DavisGridReflection and \c GridReflection ), and the
+ * photon then takes a direction drawn from \c reflection[i] or
+ * \c transmission[i] with probability proportional to \c Direction::weight
+ * (equal weights give a uniform draw, as for the Davis tables). A table
+ * without transmission data absorbs refracted photons. The wavelength does
+ * not change and the tables do not depend on it.
  *
  * Directions are \c Direction values (azimuth as a turn, cosine of the polar
  * angle), the quantities \c from_spherical takes (its azimuth in radians):
@@ -545,8 +578,6 @@ struct SurfaceLookupTable
     std::string label;
     //! Incidence polar angle bins
     AngleGrid incident_polar_grid;
-    //! Reflectivity for each incidence angle bin
-    std::vector<float> reflectivity;
     //! Angular distribution of reflected photons for each bin
     std::vector<DirectionBin> reflection;
     //! Angular distribution of transmitted photons (empty: no transmission)
@@ -556,10 +587,9 @@ struct SurfaceLookupTable
     explicit operator bool() const
     {
         return incident_polar_grid
-               && reflectivity.size() + 1 == incident_polar_grid.num
-               && reflection.size() == reflectivity.size()
+               && reflection.size() + 1 == incident_polar_grid.num
                && (transmission.empty()
-                   || transmission.size() == reflectivity.size());
+                   || transmission.size() == reflection.size());
     }
 };
 
@@ -567,27 +597,15 @@ struct SurfaceLookupTable
 /*!
  * Interaction of a surface using a look-up table.
  *
- * A photon that is not reflected is absorbed if the efficiency evaluated at
- * the photon energy is greater than zero or the table has no transmission
- * data; otherwise it is transmitted. An absorbed photon is "detected" with
- * probability equal to that efficiency (never, if the grid is empty). A
- * detected photon is passed on as a transmission through the surface
- * unchanged, as in \c GridReflectivityModel (Geant4 instead kills it at the
- * surface); an undetected photon is killed.
- *
- * The reflectivity and the efficiency are part of the interaction, not of a
- * \c GridReflection : the reflectivity is a function of the incidence angle
- * stored with the directions it selects between, and the efficiency applies
- * only to photons that the table does not reflect. The surface's
- * reflectivity step is therefore \c FresnelReflection , which passes every
- * photon on to the interaction.
+ * A photon that the reflectivity step reflects takes a direction from the
+ * table's reflection distribution, and a photon that it refracts takes one
+ * from the transmission distribution. The surface's reflectivity step is a
+ * \c DavisGridReflection .
  */
 struct LookupTableInteraction
 {
     //! Table in \c InteractionModels::lookup_tables
     optical::LookupTableId table;
-    //! Probability that an absorbed photon is detected (optional)
-    Grid efficiency;
 
     // Whether the data are assigned
     explicit operator bool() const { return static_cast<bool>(table); }
@@ -623,11 +641,13 @@ struct ReflectivityModels
     std::map<PhysSurfaceId, GridReflection> grid;
     //! Surfaces using the analytic Fresnel equations
     std::map<PhysSurfaceId, FresnelReflection> fresnel;
+    //! Surfaces using an incidence-angle grid (Davis)
+    std::map<PhysSurfaceId, DavisGridReflection> davis_grid;
 
     // Whether any models are present
     explicit operator bool() const
     {
-        return !grid.empty() || !fresnel.empty();
+        return !grid.empty() || !davis_grid.empty() || !fresnel.empty();
     }
 };
 

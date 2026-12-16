@@ -10,7 +10,6 @@
 #include "corecel/Types.hh"
 #include "corecel/cont/Array.hh"
 #include "corecel/data/Collection.hh"
-#include "corecel/grid/NonuniformGridData.hh"
 #include "corecel/grid/UniformGridData.hh"
 #include "celeritas/Types.hh"
 #include "celeritas/optical/Types.hh"
@@ -29,8 +28,7 @@ using LookupTableDirection = Array<float, 2>;
  * Look-up table of a surface interaction.
  *
  * The \c incident_polar grid has \em N bins (\em N + 1 grid points) uniform
- * in the incidence polar angle (radians), and the \c reflectivity range has
- * one entry per bin. The \c reflection and
+ * in the incidence polar angle (radians). The \c reflection and
  * \c transmission entries are ranges (one per bin) of directions in the
  * \c LookupTableInteractionData::blocks collection. A range may be empty
  * (the photon stays on its line). An empty \c transmission range means the
@@ -41,28 +39,16 @@ using LookupTableDirection = Array<float, 2>;
 struct LookupTableRecord
 {
     UniformGridData incident_polar;
-    ItemRange<real_type> reflectivity;
     ItemRange<ItemRange<LookupTableDirection>> reflection;
     ItemRange<ItemRange<LookupTableDirection>> transmission;
 
     //! Whether the record is assigned
     explicit CELER_FUNCTION operator bool() const
     {
-        return incident_polar && reflectivity.size() == incident_polar.size - 1
-               && reflection.size() == reflectivity.size()
+        return incident_polar && reflection.size() == incident_polar.size - 1
                && (transmission.empty()
-                   || transmission.size() == reflectivity.size());
+                   || transmission.size() == reflection.size());
     }
-};
-
-//---------------------------------------------------------------------------//
-/*!
- * Per-surface data: the table and the optional detection efficiency.
- */
-struct LookupTableSurfaceRecord
-{
-    LookupTableId table;
-    NonuniformGridRecord efficiency;  //!< Unassigned if no detection
 };
 
 //---------------------------------------------------------------------------//
@@ -84,18 +70,20 @@ struct LookupTableInteractionData
 
     //// DATA ////
 
-    SurfaceItems<LookupTableSurfaceRecord> surfaces;
+    //! Table used by each surface
+    SurfaceItems<LookupTableId> surfaces;
     TableItems<LookupTableRecord> tables;
 
     //! Ranges of directions for each bin of each table
     Items<ItemRange<LookupTableDirection>> blocks;
     Items<LookupTableDirection> directions;
-    Items<real_type> reals;
 
     //! Cumulative probability of each direction of a block, parallel to
     //! \c blocks (empty if every block is uniform); an empty range for a
     //! block means that its directions are equally likely
     Items<ItemRange<real_type>> block_cdfs;
+    //! Cumulative probabilities referenced by \c block_cdfs
+    Items<real_type> reals;
 
     //// METHODS ////
 
@@ -103,8 +91,7 @@ struct LookupTableInteractionData
     explicit CELER_FUNCTION operator bool() const
     {
         // Directions may be empty if every bin is empty
-        return !surfaces.empty() && !tables.empty() && !blocks.empty()
-               && !reals.empty();
+        return !surfaces.empty() && !tables.empty() && !blocks.empty();
     }
 
     //! Assign from another set of data
@@ -117,8 +104,8 @@ struct LookupTableInteractionData
         tables = other.tables;
         blocks = other.blocks;
         directions = other.directions;
-        reals = other.reals;
         block_cdfs = other.block_cdfs;
+        reals = other.reals;
         CELER_ENSURE(*this);
         return *this;
     }

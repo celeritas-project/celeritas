@@ -180,7 +180,7 @@ bool is_probability(inp::Grid const& grid)
 /*!
  * Read the Davis look-up table of an optical surface from Geant4.
  */
-inp::SurfaceLookupTable load_davis_table(G4OpticalSurface const& surf)
+DavisTableBuilder::Result load_davis_table(G4OpticalSurface const& surf)
 {
     // Geant4's accessors give the table sizes
     auto* g4surf = const_cast<G4OpticalSurface*>(&surf);
@@ -508,11 +508,12 @@ void GeantSurfacePhysicsLoader::insert_unified(
 /*!
  * Insert Davis look-up-table model surface.
  *
- * The surface is polished with analytic (Fresnel) reflectivity as far as the
- * roughness and reflectivity steps are concerned, so that every sub-step
- * covers the surface; the Davis interaction itself samples reflection,
- * absorption, and transmission from the tables of the surface's finish. The
- * tables are read from Geant4 (RealSurface data) once per finish.
+ * The surface is polished. Its reflectivity is a \c DavisGridReflection ,
+ * constant in wavelength and piecewise constant in incidence angle, which
+ * chooses between reflection and transmission; the interaction then samples
+ * the outgoing direction from the table of the surface's finish. The table
+ * and the reflectivity are read from Geant4 (RealSurface data) once per
+ * finish, and each surface gets its own copy of the reflectivity.
  */
 void GeantSurfacePhysicsLoader::insert_davis(
     GeantSurfacePhysicsHelper const& helper)
@@ -524,13 +525,10 @@ void GeantSurfacePhysicsLoader::insert_davis(
                    << "' (surface id=" << helper.surface_id().unchecked_get()
                    << "): expected dielectric_LUTDAVIS");
 
-    inp::LookupTableInteraction interaction;
-    helper.get_property(interaction.efficiency, "EFFICIENCY");
-
     // Report all unsupported properties at once
     inp::Grid temp;
     std::vector<std::string> unsupported;
-    for (std::string name : {"REFLECTIVITY", "TRANSMITTANCE"})
+    for (std::string name : {"REFLECTIVITY", "TRANSMITTANCE", "EFFICIENCY"})
     {
         if (helper.get_property(temp, name))
         {
@@ -543,7 +541,8 @@ void GeantSurfacePhysicsLoader::insert_davis(
                    << " on Davis surface '" << surf.GetName()
                    << "' (surface id=" << helper.surface_id().unchecked_get()
                    << "): the Davis model takes reflectivity and "
-                      "transmission from its look-up table");
+                      "transmission from its look-up table and does not "
+                      "model efficiency");
 
     // Geant4 reads a table only for the Davis finishes
     auto const finish = surf.GetFinish();
@@ -553,10 +552,27 @@ void GeantSurfacePhysicsLoader::insert_davis(
                    << "' (surface id=" << helper.surface_id().unchecked_get()
                    << ")");
 
-    interaction.table = this->find_table(surf, &load_davis_table);
+    // Build the table for this finish if it is new. If the build fails, the
+    // empty entry stays: setup stops after loading, and surfaces that share
+    // the bad table report the error once.
+    auto [iter, inserted] = davis_finishes_.emplace(finish, DavisFinish{});
+    auto& tables = models_.interaction.lookup_tables;
+    if (inserted)
+    {
+        iter->second.table = optical::LookupTableId(tables.size());
+        tables.emplace_back();
+        auto built = load_davis_table(surf);
+        built.table.label = to_cstring(finish);
+        tables.back() = std::move(built.table);
+        iter->second.reflectivity = std::move(built.reflectivity);
+    }
+
+    inp::LookupTableInteraction interaction;
+    interaction.table = iter->second.table;
 
     this->emplace(models_.roughness.polished, inp::NoRoughness{});
-    this->emplace(models_.reflectivity.fresnel, inp::FresnelReflection{});
+    this->emplace(models_.reflectivity.davis_grid,
+                  inp::DavisGridReflection(iter->second.reflectivity));
     this->emplace(models_.interaction.lookup_table, std::move(interaction));
 }
 
@@ -568,9 +584,10 @@ void GeantSurfacePhysicsLoader::insert_davis(
  * properties (and the efficiency of absorbed photons) decide between
  * reflection, transmission, and absorption, using the grid reflectivity
  * (Geant4's defaults of reflectivity one and transmittance zero apply if
- * none is given). The look-up table only gives the direction of each
- * reflected photon, so its reflectivity is one in every bin. The tables are
- * read from Geant4 (RealSurface data) once per finish.
+ * none is given). A transmitted photon crosses the surface unchanged, as in
+ * Geant4, so the look-up table only gives the direction of each reflected
+ * photon. The tables are read from Geant4 (RealSurface data) once per
+ * finish.
  */
 void GeantSurfacePhysicsLoader::insert_lbnl(
     GeantSurfacePhysicsHelper const& helper)

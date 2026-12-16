@@ -10,7 +10,7 @@
 #include "corecel/data/AsyncSnapshot.hh"
 #include "corecel/data/AuxInterface.hh"
 #include "corecel/data/AuxStateVec.hh"
-#include "corecel/data/DeviceVector.hh"
+#include "corecel/data/DeviceValue.hh"
 #include "corecel/data/ObserverPtr.hh"
 #include "corecel/data/StateDataStore.hh"
 #include "corecel/random/params/RngParamsFwd.hh"
@@ -212,7 +212,7 @@ class CoreState final : public CoreStateBase
     StateDataStore<CoreStateData, M> states_;
 
     // Copy of state ref in device memory, if M == MemSpace::device
-    DeviceVector<Ref> device_ref_vec_;
+    DeviceValue<Ref> device_ref_value_;
 
     // Native pointer to ref or
     Ptr ptr_;

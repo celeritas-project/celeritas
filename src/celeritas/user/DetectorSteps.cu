@@ -6,9 +6,12 @@
 //---------------------------------------------------------------------------//
 #include "DetectorSteps.hh"
 
+#include <utility>
+
 #include "corecel/Macros.hh"
 #include "corecel/Types.hh"
 #include "corecel/data/AsyncSnapshot.hh"
+#include "corecel/data/DeviceValue.hh"
 #include "corecel/data/ObserverPtr.hh"
 #include "corecel/sys/KernelLauncher.device.hh"
 #include "corecel/sys/KernelParamCalculator.device.hh"
@@ -64,28 +67,31 @@ void compact_steps_async(StepStateDeviceRef const& state,
 
     ScopedProfiling profile_this{"compact-steps"};
 
-    // Store the thread IDs of active tracks that are selected
+    // Store the thread IDs of active tracks that are selected, and their
+    // number on device; the count is freed in stream order after loading
+    DeviceValue<size_type> d_num_selected{state.stream_id};
     if (state.data.detector_id.empty())
     {
-        detail::select_valid_ids(state, state.data.track_id);
+        detail::select_valid_ids(
+            state, state.data.track_id, make_observer(d_num_selected));
     }
     else
     {
-        detail::select_valid_ids(state, state.data.detector_id);
+        detail::select_valid_ids(
+            state, state.data.detector_id, make_observer(d_num_selected));
     }
 
     // Gather the step data on device, using the count stored on device
-    ObserverPtr<size_type const> d_num_selected = state.num_selected.data();
     {
-        auto execute_thread
-            = detail::StepScratchCopyExecutor{state, d_num_selected};
+        auto execute_thread = detail::StepScratchCopyExecutor{
+            state, make_observer(std::as_const(d_num_selected))};
         static KernelLauncher<decltype(execute_thread)> const launch_kernel(
             "gather-step-scratch");
         launch_kernel(state.size(), state.stream_id, execute_thread);
     }
 
     // Copy the count to the host
-    num_selected.load_async(d_num_selected, state.stream_id);
+    num_selected.load_async(d_num_selected);
 }
 
 //---------------------------------------------------------------------------//

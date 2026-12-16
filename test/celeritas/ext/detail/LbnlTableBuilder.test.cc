@@ -151,10 +151,6 @@ TEST_F(LbnlTableBuilderTest, grid)
     EXPECT_EQ(92, table.incident_polar_grid.num);
     EXPECT_SOFT_EQ(-0.5 / 360, table.incident_polar_grid.min.value());
     EXPECT_SOFT_EQ(90.5 / 360, table.incident_polar_grid.max.value());
-    ASSERT_EQ(91, table.reflectivity.size());
-    EXPECT_EQ(1.f,
-              *std::min_element(table.reflectivity.begin(),
-                                table.reflectivity.end()));
     EXPECT_EQ(91, table.reflection.size());
     EXPECT_TRUE(table.transmission.empty());
 }

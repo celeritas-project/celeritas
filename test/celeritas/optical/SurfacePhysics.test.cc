@@ -169,6 +169,7 @@ class SurfacePhysicsTest : public OpticalMockTestBase
                 {PSI{6}, FresnelReflection{}},
                 {PSI{7}, FresnelReflection{}},
             },
+            {},
         };
 
         input.interaction = InteractionModels{
@@ -791,6 +792,75 @@ TEST_F(SurfacePhysicsTest, traversal_direction)
         };
 
         EXPECT_VEC_EQ(expected_directions, directions);
+    }
+}
+
+//---------------------------------------------------------------------------//
+// Surface with a Davis grid reflectivity
+class SurfacePhysicsDavisGridTest : public OpticalMockTestBase
+{
+  protected:
+    void SetUp() override {}
+
+    SPConstOpticalSurfacePhysics build_optical_surface_physics() override
+    {
+        using namespace celeritas::inp;
+        PhysSurfaceId const surf{0};
+
+        OpticalSurfacePhysics input;
+        input.materials = {as_id_vec<OptMatId>()};
+        input.roughness.polished.emplace(surf, NoRoughness{});
+
+        DavisGridReflection refl;
+        refl.incident_polar_grid = {Turn_t<double>{0}, Turn_t<double>{0.25}, 3};
+        refl.reflectivity = {0.2, 0.7};
+        input.reflectivity.davis_grid.emplace(surf, refl);
+
+        if (use_trivial)
+        {
+            input.interaction.trivial.emplace(
+                surf, TrivialInteractionMode::backscatter);
+        }
+        else
+        {
+            input.interaction.dielectric.emplace(
+                surf,
+                DielectricInteraction{ReflectionForm::from_spike(), false});
+        }
+        return std::make_shared<SurfacePhysicsParams const>(
+            this->optical_action_reg().get(), input);
+    }
+
+    bool use_trivial{true};
+};
+
+TEST_F(SurfacePhysicsDavisGridTest, model_names)
+{
+    auto params = this->optical_surface_physics();
+    ASSERT_TRUE(params);
+
+    std::vector<std::string_view> names;
+    for (auto const& model : params->models(SurfacePhysicsOrder::reflectivity))
+    {
+        names.push_back(model->label());
+    }
+    static char const* const expected[] = {"davis-grid-reflectivity"};
+    EXPECT_VEC_EQ(expected, names);
+}
+
+TEST_F(SurfacePhysicsDavisGridTest, dielectric_interaction)
+{
+    use_trivial = false;
+    try
+    {
+        this->optical_surface_physics();
+        ADD_FAILURE() << "no error for a Davis grid with a dielectric";
+    }
+    catch (RuntimeError const& e)
+    {
+        EXPECT_NE(std::string::npos,
+                  std::string{e.what()}.find("only supported with a trivial"))
+            << e.what();
     }
 }
 

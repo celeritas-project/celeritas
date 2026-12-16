@@ -50,7 +50,6 @@ class LookupTableInteractionModelTest : public ::celeritas::test::Test
         inp::SurfaceLookupTable table;
         table.label = "test_table";
         set_grid(table, 0, 0.25, 3);
-        table.reflectivity = {0.25, 0.75};
         table.reflection = {DirectionBin{{Turn_t<float>{0.f}, 0.5f}},
                             DirectionBin{{Turn_t<float>{0.f}, 0.6f},
                                          {Turn_t<float>{0.25f}, 0.7f}}};
@@ -116,8 +115,6 @@ TEST_F(LookupTableInteractionModelTest, shared_tables)
     auto layers = make_layers(0);
     inp::LookupTableInteraction other;
     other.table = LookupTableId{2};
-    other.efficiency.x = {1e-9, 1e-3};
-    other.efficiency.y = {0.5, 0.5};
     layers.emplace(PhysSurfaceId{5}, other);
 
     LookupTableInteractionModel model(SurfaceModelId{0}, layers, tables);
@@ -155,7 +152,6 @@ TEST_F(LookupTableInteractionModelTest, invalid_table_id)
 TEST_F(LookupTableInteractionModelTest, invalid_grid)
 {
     expect_table_error("at least one incidence angle bin", [](auto& t) {
-        t.reflectivity.clear();
         t.reflection.clear();
         t.transmission.clear();
         set_grid(t, 0, 0.25, 1);
@@ -269,27 +265,13 @@ TEST_F(LookupTableInteractionModelTest, weights)
 }
 
 //---------------------------------------------------------------------------//
-// Reflection, transmission, and reflectivity data
+// Reflection and transmission data
 TEST_F(LookupTableInteractionModelTest, invalid_data)
 {
     expect_table_error("reflection bins",
                        [](auto& t) { t.reflection.pop_back(); });
     expect_table_error("transmission bins",
                        [](auto& t) { t.transmission.pop_back(); });
-    expect_table_error("unit interval",
-                       [](auto& t) { t.reflectivity[1] = 1.5; });
-    expect_table_error("unit interval",
-                       [](auto& t) { t.reflectivity[0] = -0.1; });
-}
-
-//---------------------------------------------------------------------------//
-// Efficiency must be a probability
-TEST_F(LookupTableInteractionModelTest, invalid_efficiency)
-{
-    auto layers = make_layers();
-    layers.begin()->second.efficiency.x = {1e-9, 1e-3};
-    layers.begin()->second.efficiency.y = {0.5, 1.5};
-    expect_message(build_error({make_table()}, layers), "unit interval");
 }
 
 //---------------------------------------------------------------------------//

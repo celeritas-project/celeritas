@@ -23,20 +23,20 @@ namespace optical
 /*!
  * Look-up-table interaction model for optical surface physics.
  *
- * Each surface refers to a table of reflectivities and outgoing directions by
- * incidence angle. Surfaces may share a table, and only the tables used by a
- * surface are copied to the model data. The photon is reflected,
- * transmitted, absorbed, or detected by sampling the table (see \c
+ * Each surface refers to a table of outgoing directions by incidence angle.
+ * Surfaces may share a table, and only the tables used by a surface are
+ * copied to the model data. The reflectivity step chooses reflection or
+ * transmission, and the model samples the direction from the table (see \c
  * LookupTableInteractor).
  *
  * The constructor validates the user-provided tables: each referenced table
  * must have a uniform incidence-angle grid of at least one bin
- * covering 0 to \f$ \pi/2 \f$ (the first bound not above zero), reflectivities
- * in [0, 1], and as many reflection bins (and transmission bins, if any) as
- * reflectivities. A bin may have no directions. All directions must be finite,
- * with a polar cosine in (0, 1] for reflection and in [-1, 0) for
- * transmission, and a positive finite weight. A bin whose weights are not all
- * equal gets a cumulative distribution for sampling.
+ * covering 0 to \f$ \pi/2 \f$ (the first bound not above zero), and as many
+ * transmission bins (if any) as reflection bins. A bin may have no
+ * directions. All directions must be finite, with a polar cosine in (0, 1] for
+ * reflection and in [-1, 0) for transmission, and a positive finite weight. A
+ * bin whose weights are not all equal gets a cumulative distribution for
+ * sampling.
  */
 class LookupTableInteractionModel : public SurfaceModel
 {

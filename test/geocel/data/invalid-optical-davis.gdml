@@ -7,6 +7,7 @@
     <matrix name="ABS" coldim="2" values="1e-06 1e8 1e-05 1e8"/>
     <matrix name="Surface_Ref" coldim="2" values="1e-06 0.3 2e-05 0.3"/>
     <matrix name="Surface_Tra" coldim="2" values="1e-06 0.3 2e-05 0.3"/>
+    <matrix name="Surface_Eff" coldim="2" values="1e-06 0.5 2e-05 0.5"/>
   </define>
 
   <materials>
@@ -34,10 +35,11 @@
     <box lunit="cm" name="small_box" x="1" y="1" z="1"/>
     <box lunit="cm" name="world_box" x="30" y="30" z="30"/>
 
-    <!-- REFLECTIVITY and TRANSMITTANCE are invalid for the Davis model -->
+    <!-- REFLECTIVITY, TRANSMITTANCE and EFFICIENCY are invalid for the Davis model -->
     <opticalsurface name="davis_with_properties" model="DAVIS" finish="Detector_LUT" type="dielectric_LUTDAVIS" value="1">
       <property name="REFLECTIVITY" ref="Surface_Ref"/>
       <property name="TRANSMITTANCE" ref="Surface_Tra"/>
+      <property name="EFFICIENCY" ref="Surface_Eff"/>
     </opticalsurface>
   </solids>
 

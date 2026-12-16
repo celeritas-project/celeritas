@@ -430,9 +430,7 @@ class DavisSurfaceImporterTest : public SurfaceImporterTest
     {
         SurfaceImporterTest::SetUp();
         std::string const dir = celeritas::getenv("G4REALSURFACEDATA");
-        if (dir.empty()
-            || !std::filesystem::exists(
-                std::filesystem::path(dir) / "Polished_LUT.z"))
+        if (!std::filesystem::is_directory(dir))
         {
             GTEST_SKIP() << "Geant4 RealSurface data is not available "
                             "(G4REALSURFACEDATA)";
@@ -447,11 +445,13 @@ TEST_F(DavisSurfaceImporterTest, import)
     auto const& interaction = surfaces.interaction;
     ASSERT_EQ(2, interaction.lookup_table.size());
 
-    // Each Davis surface is also covered by the other surface sub-steps
+    // Each Davis surface is also covered by the other surface sub-steps, and
+    // only the default surface has analytic reflectivity
     EXPECT_EQ(interaction.lookup_table.size() + 1,
               surfaces.roughness.polished.size());
-    EXPECT_EQ(interaction.lookup_table.size() + 1,
-              surfaces.reflectivity.fresnel.size());
+    EXPECT_EQ(1, surfaces.reflectivity.fresnel.size());
+    EXPECT_EQ(interaction.lookup_table.size(),
+              surfaces.reflectivity.davis_grid.size());
     EXPECT_TRUE(interaction.dielectric.size() == 1);
 
     // Both surfaces share the one table of their finish
@@ -460,8 +460,20 @@ TEST_F(DavisSurfaceImporterTest, import)
     {
         EXPECT_TRUE(lut);
         EXPECT_EQ(0, lut.table.get());
-        ASSERT_TRUE(lut.efficiency);
-        EXPECT_VEC_SOFT_EQ((std::vector<double>{0.5, 0.5}), lut.efficiency.y);
+    }
+
+    // Each surface has a copy of the reflectivity of the finish
+    for (auto const& [surf, refl] : surfaces.reflectivity.davis_grid)
+    {
+        EXPECT_TRUE(refl);
+        EXPECT_EQ(91, refl.incident_polar_grid.num);
+        EXPECT_SOFT_EQ(0.25, refl.incident_polar_grid.max.value());
+        ASSERT_EQ(90, refl.reflectivity.size());
+        EXPECT_SOFT_EQ(0.087875, refl.reflectivity[0]);
+        EXPECT_SOFT_EQ(0.082768, refl.reflectivity[1]);
+        EXPECT_SOFT_EQ(0.083924, refl.reflectivity[2]);
+        // Total reflection past the critical angle
+        EXPECT_EQ(1.0, refl.reflectivity[41]);
     }
 
     auto const& polished = interaction.lookup_tables.front();
@@ -470,18 +482,8 @@ TEST_F(DavisSurfaceImporterTest, import)
     EXPECT_EQ(91, polished.incident_polar_grid.num);
     EXPECT_SOFT_EQ(0.0, polished.incident_polar_grid.min.value());
     EXPECT_SOFT_EQ(0.25, polished.incident_polar_grid.max.value());
-    ASSERT_EQ(90, polished.reflectivity.size());
     ASSERT_EQ(90, polished.reflection.size());
     ASSERT_EQ(90, polished.transmission.size());
-    for (auto r : polished.reflectivity)
-    {
-        EXPECT_GE(r, 0);
-        EXPECT_LE(r, 1);
-    }
-    EXPECT_FALSE(polished.transmission.empty());
-    EXPECT_EQ(0.087875f, polished.reflectivity[0]);
-    EXPECT_EQ(0.082768f, polished.reflectivity[1]);
-    EXPECT_EQ(0.083924f, polished.reflectivity[2]);
 
     // Bin zero has no directions; bin i reads block i - 1 (reflection) and
     // block i (transmission), with padding removed
@@ -494,7 +496,6 @@ TEST_F(DavisSurfaceImporterTest, import)
     EXPECT_FALSE(polished.transmission[20].empty());
     // Past the critical angle the file has no transmitted directions
     EXPECT_TRUE(polished.transmission[41].empty());
-    EXPECT_EQ(1.0f, polished.reflectivity[41]);
     for (auto const& dir : polished.reflection[41])
     {
         EXPECT_GT(dir.cos_polar, 0);
@@ -525,7 +526,6 @@ TEST_F(DavisDetectorSurfaceImporterTest, import)
     auto const& lut = interaction.lookup_table.begin()->second;
     EXPECT_TRUE(lut);
     EXPECT_EQ(0, lut.table.get());
-    EXPECT_FALSE(lut.efficiency);
 
     ASSERT_EQ(1, interaction.lookup_tables.size());
     auto const& detector = interaction.lookup_tables.front();
@@ -561,13 +561,12 @@ TEST_F(LbnlSurfaceImporterTest, import)
     ASSERT_EQ(1, interaction.lookup_table.size());
 
     // The reflectivity step is the grid reflectivity of the surface (and the
-    // default surface); the table has no efficiency
+    // default surface)
     EXPECT_EQ(1, surfaces.reflectivity.grid.size());
     EXPECT_EQ(2, surfaces.roughness.polished.size());
     auto const& lut = interaction.lookup_table.begin()->second;
     EXPECT_TRUE(lut);
     EXPECT_EQ(0, lut.table.get());
-    EXPECT_FALSE(lut.efficiency);
     auto const& grid = surfaces.reflectivity.grid.begin()->second;
     EXPECT_VEC_SOFT_EQ((std::vector<double>{0.9, 0.9}), grid.reflectivity.y);
     EXPECT_VEC_SOFT_EQ((std::vector<double>{0.05, 0.05}), grid.transmittance.y);
@@ -580,13 +579,8 @@ TEST_F(LbnlSurfaceImporterTest, import)
     EXPECT_EQ(92, table.incident_polar_grid.num);
     EXPECT_SOFT_EQ(-0.5 / 360, table.incident_polar_grid.min.value());
     EXPECT_SOFT_EQ(90.5 / 360, table.incident_polar_grid.max.value());
-    ASSERT_EQ(91, table.reflectivity.size());
     ASSERT_EQ(91, table.reflection.size());
     EXPECT_TRUE(table.transmission.empty());
-    for (auto r : table.reflectivity)
-    {
-        EXPECT_EQ(1.0f, r);
-    }
 
     // Cells with nonzero value in the used part of rows 0, 45, 90
     EXPECT_EQ(551, table.reflection[0].size());
@@ -622,8 +616,8 @@ TEST_F(LbnlSurfaceImporterTest, import)
 }
 
 //---------------------------------------------------------------------------//
-// A Davis surface with a REFLECTIVITY property (which the model would ignore)
-// is a user error
+// A Davis surface with a REFLECTIVITY, TRANSMITTANCE or EFFICIENCY property
+// (which the model would ignore) is a user error
 class InvalidDavisSurfaceImporterTest : public DavisSurfaceImporterTest
 {
   public:
@@ -638,11 +632,13 @@ TEST_F(InvalidDavisSurfaceImporterTest, properties)
     ScopedLogStorer scoped_log{&celeritas::self_logger(), LogLevel::critical};
     EXPECT_THROW(this->imported_data(), RuntimeError);
 
-    // Both rejected properties are reported in one message
+    // All rejected properties are reported in one message
     auto const& messages = scoped_log.messages();
     ASSERT_EQ(1, messages.size()) << scoped_log;
-    for (char const* text :
-         {"'REFLECTIVITY'", "'TRANSMITTANCE'", "davis_with_properties"})
+    for (char const* text : {"'REFLECTIVITY'",
+                             "'TRANSMITTANCE'",
+                             "'EFFICIENCY'",
+                             "davis_with_properties"})
     {
         EXPECT_NE(std::string::npos, messages.front().find(text))
             << messages.front();

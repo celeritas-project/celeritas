@@ -42,8 +42,18 @@ class GeantSurfacePhysicsLoader
     // material; operator() leaves it at the next unused ID even on failure.
     PhysSurfaceId current_surface_{0};
 
-    // Look-up table built for each Davis or LBNL finish
+    // Look-up table built for each LBNL finish
     std::map<G4OpticalSurfaceFinish, optical::LookupTableId> lut_tables_;
+
+    //! Table and reflectivity built for a Davis finish
+    struct DavisFinish
+    {
+        optical::LookupTableId table;
+        inp::DavisGridReflection reflectivity;
+    };
+
+    // Davis data built for each finish
+    std::map<G4OpticalSurfaceFinish, DavisFinish> davis_finishes_;
 
     //// HELPER FUNCTIONS ////
 

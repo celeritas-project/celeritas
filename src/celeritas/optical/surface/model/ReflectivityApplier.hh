@@ -18,6 +18,10 @@ namespace optical
  *
  * The functor \c F must take a \c CoreTrackView and return a \c
  * ReflectivityAction.
+ *
+ * A track is killed when absorbed and crosses the boundary when transmitted.
+ * A track with the \c interact or \c refract action is left for the
+ * interaction step, which reflects it or transmits it, respectively.
  */
 template<class F>
 struct ReflectivityApplier

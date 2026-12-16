@@ -183,15 +183,14 @@ material property table.
    | ``groundbackpainted``   | UNIFIED dielectric-dielectric ground | Ground front-painted       |
    +-------------------------+--------------------------------------+----------------------------+
 
-.. _optical_lookup_table_model:
+.. _optical_davis_properties:
 
-Look-up-table model
-^^^^^^^^^^^^^^^^^^^
+``DAVIS``/``LUTDAVIS``
+^^^^^^^^^^^^^^^^^^^^^^^
 
-The look-up-table model replaces an analytic surface description with tables
-of reflectivity and outgoing directions. Geant4 provides such tables through
-its Davis lookup table (LUT) model (named after the University of California,
-Davis, where it was developed; it is not an acronym), which uses tables
+Geant4 provides tables of reflectivity and outgoing directions through its
+Davis look-up table (LUT) model (named after the University of California,
+Davis, where it was developed), which uses tables
 computed from the measured three-dimensional topography of LYSO crystal
 surfaces :cite:`roncali-simulationlight-2013`, with a reflector attached to
 the crystal for some finishes :cite:`roncali-integratedmodel-2017`. Geant4
@@ -210,8 +209,7 @@ its two bounds and its number of points :math:`N + 1`. The incidence angle
 :math:`\theta` between the photon direction :math:`\mathbf{\Omega}` and the
 surface normal selects the bin :math:`i` for which
 :math:`\theta_i \le \theta < \theta_{i+1}`, with the last bin also including
-:math:`\theta = \pi/2`. Each bin holds a reflectivity
-:math:`R_i` and two sets of outgoing directions,
+:math:`\theta = \pi/2`. Each bin holds two sets of outgoing directions,
 :math:`\{\mathbf{\Omega}^R_{i,k}\}` for reflection and
 :math:`\{\mathbf{\Omega}^T_{i,k}\}` for transmission, which are samples of
 the outgoing distribution. Each direction has a relative weight
@@ -222,43 +220,51 @@ plane of incidence. Reflected directions have a positive cosine and transmitted
 directions a negative one. A bin without directions leaves the photon on its
 line: reversed on reflection and unchanged on transmission, as Geant4 does
 below one degree of incidence.
-For incidence in bin :math:`i` the surface kernel is
+The angular table has two sections (reflection and transmission) of equally
+many blocks. A block holds the outgoing directions, as (azimuth, polar angle)
+pairs, for one incidence angle of one degree, and the reflectivity table has
+one value per degree. As in Geant4's ``DielectricLUTDAVIS``, the bin for
+incidence angle :math:`\lfloor\theta\rfloor = i \ge 1` degrees draws its
+reflected directions from block :math:`i - 1` of the reflection section and its
+transmitted directions from block :math:`i` of the transmission section.
+Bin zero has no directions. Padding pairs (0, 0) are dropped, as are
+transmitted pairs that do not point below the surface. Each pair is stored as
+the azimuth in turns and the cosine of the polar angle. The number of bins, the
+number of pairs per block and the number of blocks are taken from the data.
+
+The reflectivity of the table is imported as a ``DavisGridReflection`` and the
+directions as a ``SurfaceLookupTable`` (see :ref:`optical_lookup_table_model`).
+Geant4 reads the reflectivity at the truncated incidence angle in degrees
+without interpolation, so the 90 values are constant in 90 bins with 91 edges.
+A Davis surface with a ``REFLECTIVITY``, ``TRANSMITTANCE`` or ``EFFICIENCY``
+property is rejected, because the model takes reflectivity and transmission
+from its table and does not model efficiency.
+
+The interaction model samples the outgoing direction from the table, after the
+reflectivity step has chosen between reflection and transmission. For
+incidence in bin :math:`i` the surface kernel is
 
 .. math::
 
    p_s(\mathbf{\Omega} \to \mathbf{\Omega}', \lambda \to \lambda')
    = \delta(\lambda' - \lambda) \left[
      R_i \, f^R_i(\mathbf{\Omega}')
-     + (1 - R_i) \, t \, f^T_i(\mathbf{\Omega}')
+     + (1 - R_i) \, f^T_i(\mathbf{\Omega}')
    \right],
    \qquad
    f^X_i(\mathbf{\Omega}') = \sum_{k=1}^{N^X_i}
      \frac{w^X_{i,k}}{\sum_j w^X_{i,j}}
      \delta(\mathbf{\Omega}' - \mathbf{\Omega}^X_{i,k}) \,,
 
-with absorption probability :math:`(1 - R_i)(1 - t)`, so that the kernel is a
-sum of reflection, transmission, and absorption terms. A photon that is not
-reflected is absorbed (:math:`t = 0`) if the efficiency
-:math:`\varepsilon(\lambda)` at the photon's energy is greater than zero or the
-table has no transmitted directions; otherwise it is transmitted
-(:math:`t = 1`). An absorbed photon is detected with probability
-:math:`\varepsilon(\lambda)`. As in the grid reflectivity model, a detected
-photon is passed on as a transmission through the surface unchanged (Geant4
-kills it at the surface), and an undetected photon is killed.
-The tables do not depend on the wavelength, the kernel has no separate
-refraction term (the transmitted directions already include refraction by the
-rough surface), and the refractive indices of the adjacent materials are not
-used: the tables are valid for the material pair they were computed for.
-
-Geant4's Davis tables are converted to one-degree bins, with the number of
-bins, the number of pairs per block and the number of blocks taken from the
-data. As in Geant4's ``DielectricLUTDAVIS``, the bin for incidence angle
-:math:`\lfloor\theta\rfloor = i \ge 1` degrees draws its reflected
-directions from block :math:`i - 1` of the first half of the table and its
-transmitted directions from block :math:`i` of the second half. Bin zero has no
-directions. Padding pairs (0, 0) are dropped, as are transmitted pairs that
-do not point below the surface. Each (azimuth, polar angle) pair in radians is
-stored as the azimuth in turns and the cosine of the polar angle.
+where :math:`R_i` is, for Davis surfaces, the reflectivity of the ``DavisGridReflection``. A photon
+for which the reflectivity step returns ``interact`` is reflected into a
+direction of the reflection table, and a photon for which it returns
+``refract`` is transmitted into a direction of the transmission table. A table
+with no transmitted directions absorbs a refracted photon. The tables do not
+depend on the wavelength, the kernel has no separate refraction term (the
+transmitted directions already include refraction by the rough surface), and
+the refractive indices of the adjacent materials are not used: the tables are
+valid for the material pair they were computed for.
 
 The LBNL tables (type ``dielectric_LUT`` with model ``LUT``) are imported into
 the same input. Geant4 provides one table for each of the 21 finishes from
@@ -269,8 +275,7 @@ azimuthal index :math:`p`, with angles
 :math:`\theta = -90 + 4 t` and :math:`\phi = -90 + 5 p` degrees. The import
 creates 91 bins centered on whole degrees (edges at half degrees below zero and
 above a quarter turn, so that the bin is the incidence angle rounded to a whole
-degree, as in Geant4), each with reflectivity one and the table value as
-weight of each direction. Geant4 starts from the reversed photon direction,
+degree, as in Geant4), each with the table value as weight of each direction. Geant4 starts from the reversed photon direction,
 rotates it in the plane of incidence by (incidence angle :math:`- \theta`),
 then by :math:`-\phi` about the axis perpendicular to it and to the plane
 normal; in the frame of the interaction (azimuth :math:`\alpha` from the
@@ -286,7 +291,8 @@ result is
 The surface's ``REFLECTIVITY`` and ``TRANSMITTANCE`` properties (default one
 and zero) and ``EFFICIENCY`` decide between reflection, transmission and
 absorption, as in the grid reflectivity model, before the table gives the
-direction of a reflected photon. Differences from Geant4 11.4.3: Geant4 draws
+direction of a reflected photon; a transmitted photon crosses the surface
+unchanged, as in Geant4. Differences from Geant4 11.4.3: Geant4 draws
 the last polar and azimuthal index never (Geant4 bug report 2817), and the
 import omits these cells too. A direction with :math:`\theta = -90` or
 :math:`\phi = -90` degrees is tangent to the surface. Geant4 repeats the whole
@@ -308,13 +314,12 @@ upper bin (Geant4 rounds it to an even degree).
    +----------------------------------------+-------------------------------------------------------------+
    | Geant4                                 | Celeritas                                                   |
    +========================================+=============================================================+
-   | ``dielectric_LUTDAVIS`` type           | :code:`LookupTableInteraction` (polished; the table holds   |
-   |                                        | the reflectivity)                                           |
+   | ``dielectric_LUTDAVIS`` type           | :code:`DavisGridReflection` (reflectivity) and              |
+   |                                        | :code:`LookupTableInteraction` (outgoing directions), on a  |
+   |                                        | polished surface                                            |
    +----------------------------------------+-------------------------------------------------------------+
    | ``*_LUT`` finish                       | :code:`LookupTableInteraction::table`: one shared           |
    |                                        | :code:`SurfaceLookupTable` per finish                       |
-   +----------------------------------------+-------------------------------------------------------------+
-   | ``EFFICIENCY`` property                | :code:`LookupTableInteraction::efficiency`                  |
    +----------------------------------------+-------------------------------------------------------------+
    | ``dielectric_LUT`` type,               | :code:`LookupTableInteraction` (polished) with              |
    | ``LUT`` model                          | :code:`GridReflection` from ``REFLECTIVITY``,               |

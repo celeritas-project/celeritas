@@ -7,7 +7,6 @@
 #pragma once
 
 #include <cmath>
-#include <VecGeom/base/Version.h>
 // NOTE: must include Global before most other vecgeom/veccore includes
 #include <VecGeom/base/Global.h>
 #include <VecGeom/volumes/LogicalVolume.h>
