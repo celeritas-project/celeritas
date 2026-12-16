@@ -1,0 +1,65 @@
+//------------------------------- -*- C++ -*- -------------------------------//
+// Copyright Celeritas contributors: see top-level COPYRIGHT file for details
+// SPDX-License-Identifier: (Apache-2.0 OR MIT)
+//---------------------------------------------------------------------------//
+//! \file celeritas/optical/surface/model/DavisGridReflectivityModel.hh
+//! \sa celeritas/optical/DavisGridReflectivity.test.cc
+//---------------------------------------------------------------------------//
+#pragma once
+
+#include "corecel/data/ParamsDataStore.hh"
+#include "celeritas/inp/OpticalPhysics.hh"
+#include "celeritas/optical/surface/SurfaceModel.hh"
+
+#include "DavisGridReflectivityData.hh"
+
+namespace celeritas
+{
+namespace optical
+{
+//---------------------------------------------------------------------------//
+/*!
+ * Reflectivity of a Davis surface as a function of incidence angle.
+ *
+ * The reflectivity is a probability \f$ R_i \f$ that is constant in each
+ * uniform incidence angle bin \f$ [\theta_i, \theta_{i+1}) \f$ and does not
+ * depend on the photon energy, as in Geant4's Davis model
+ * (\c G4OpBoundaryProcess::DielectricLUTDAVIS ). A photon is reflected with
+ * probability \f$ R_i \f$ ; the model then sets the reflectivity action to
+ * \c interact. Otherwise the action is \c refract. Unlike \c transmit, which
+ * crosses the surface unchanged, \c refract continues to the interaction
+ * model, which transmits the photon (for a Davis surface, into a direction
+ * sampled from a table). No photon is absorbed by this step.
+ *
+ * Surfaces with the same grid and reflectivity values share storage.
+ */
+class DavisGridReflectivityModel : public SurfaceModel
+{
+  public:
+    //!@{
+    //! \name Type aliases
+    using InputT = inp::DavisGridReflection;
+    //!@}
+
+  public:
+    // Construct the model from an ID and layer map
+    DavisGridReflectivityModel(SurfaceModelId,
+                               std::map<PhysSurfaceId, InputT> const&);
+
+    //! Get the list of physical surfaces this model applies to
+    VecSurfaceLayer const& get_surfaces() const final { return surfaces_; }
+
+    // Execute the model with host data
+    void step(CoreParams const&, CoreStateHost&) const final;
+
+    // Execute the model with device data
+    void step(CoreParams const&, CoreStateDevice&) const final;
+
+  private:
+    VecSurfaceLayer surfaces_;
+    ParamsDataStore<DavisGridReflectivityData> data_;
+};
+
+//---------------------------------------------------------------------------//
+}  // namespace optical
+}  // namespace celeritas
