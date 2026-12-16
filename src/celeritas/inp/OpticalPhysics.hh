@@ -536,11 +536,10 @@ struct DielectricInteraction
  * \f$ i \f$ of \c reflection and \c transmission applies to incidence
  * angles in \f$ [\theta_i, \theta_{i+1}) \f$ , except that the last bin also
  * includes \f$ \theta = \pi/2 \f$ . An entry holds equally likely samples of
- * the outgoing direction. Whether a photon is reflected or transmitted is
- * decided by the reflectivity step of the surface (see \c
- * DavisGridReflection ), and the photon then takes a direction drawn uniformly
- * from \c reflection[i] or \c transmission[i] . A table without transmission
- * data absorbs transmitted photons. The wavelength does not change and the
+ * the outgoing direction. The table does not choose between reflection and
+ * transmission: a photon already marked as reflected or transmitted takes a
+ * direction drawn uniformly from \c reflection[i] or \c transmission[i] . A
+ * table without transmission data absorbs transmitted photons. The wavelength does not change and the
  * tables do not depend on it.
  *
  * Directions are \c Direction values (azimuth as a turn, cosine of the polar
@@ -589,10 +588,9 @@ struct SurfaceLookupTable
 /*!
  * Interaction of a surface using a look-up table.
  *
- * A photon that the reflectivity step reflects takes a direction from the
- * table's reflection distribution, and a photon that it refracts takes one
- * from the transmission distribution. The surface's reflectivity step is a
- * \c DavisGridReflection .
+ * A reflected photon takes a direction from the table's reflection
+ * distribution, and a refracted photon takes one from the transmission
+ * distribution.
  */
 struct LookupTableInteraction
 {

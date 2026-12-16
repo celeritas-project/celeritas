@@ -209,6 +209,34 @@ DavisTableBuilder::Result load_davis_table(G4OpticalSurface const& surf)
 
 //---------------------------------------------------------------------------//
 /*!
+ * Reject Davis surface properties that the model would ignore.
+ *
+ * All unsupported properties are reported in one message.
+ */
+void validate_davis_properties(GeantSurfacePhysicsHelper const& helper)
+{
+    auto const& surf = helper.surface();
+    inp::Grid temp;
+    std::vector<std::string> unsupported;
+    for (std::string name : {"REFLECTIVITY", "TRANSMITTANCE", "EFFICIENCY"})
+    {
+        if (helper.get_property(temp, name))
+        {
+            unsupported.push_back("'" + name + "'");
+        }
+    }
+    CELER_VALIDATE(unsupported.empty(),
+                   << "unsupported "
+                   << join(unsupported.begin(), unsupported.end(), ", ")
+                   << " on Davis surface '" << surf.GetName()
+                   << "' (surface id=" << helper.surface_id().unchecked_get()
+                   << "): the Davis model takes reflectivity and "
+                      "transmission from its look-up table and does not "
+                      "model efficiency");
+}
+
+//---------------------------------------------------------------------------//
+/*!
  * Populate all \c ReflectionForm parameters for the Unified model.
  */
 inp::ReflectionForm load_unified_refl_form(
@@ -471,24 +499,7 @@ void GeantSurfacePhysicsLoader::insert_davis(
                    << "' (surface id=" << helper.surface_id().unchecked_get()
                    << "): expected dielectric_LUTDAVIS");
 
-    // Report all unsupported properties at once
-    inp::Grid temp;
-    std::vector<std::string> unsupported;
-    for (std::string name : {"REFLECTIVITY", "TRANSMITTANCE", "EFFICIENCY"})
-    {
-        if (helper.get_property(temp, name))
-        {
-            unsupported.push_back("'" + name + "'");
-        }
-    }
-    CELER_VALIDATE(unsupported.empty(),
-                   << "unsupported "
-                   << join(unsupported.begin(), unsupported.end(), ", ")
-                   << " on Davis surface '" << surf.GetName()
-                   << "' (surface id=" << helper.surface_id().unchecked_get()
-                   << "): the Davis model takes reflectivity and "
-                      "transmission from its look-up table and does not "
-                      "model efficiency");
+    validate_davis_properties(helper);
 
     // Geant4 reads a table only for the Davis finishes
     auto const finish = surf.GetFinish();

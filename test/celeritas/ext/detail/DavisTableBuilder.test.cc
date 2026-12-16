@@ -171,12 +171,14 @@ TEST_F(DavisTableBuilderTest, reflectivity)
     refl[0] = 1e-30f;
     refl[3] = 0.25f;
     refl[1] = 0.087875f;
+    refl[2] = 0.1f;
     auto const reflectivity = this->build().reflectivity.reflectivity;
-    // Values are the decimal numbers that the floats were written as
+    // Geant4 stores floats and returns them as doubles: the values are the
+    // float values (here from Python's struct round trip), not the decimals
     ASSERT_EQ(num_bins, reflectivity.size());
-    EXPECT_EQ(1e-30, reflectivity[0]);
-    EXPECT_EQ(0.087875, reflectivity[1]);
-    EXPECT_EQ(0.5, reflectivity[2]);
+    EXPECT_EQ(1.0000000031710769e-30, reflectivity[0]);
+    EXPECT_EQ(0.08787500113248825, reflectivity[1]);
+    EXPECT_EQ(0.10000000149011612, reflectivity[2]);
     EXPECT_EQ(0.25, reflectivity[3]);
 }
 
