@@ -3,7 +3,6 @@
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
 //! \file celeritas/optical/surface/model/DavisGridReflectivityModel.hh
-//! \sa celeritas/optical/DavisGridReflectivity.test.cc
 //---------------------------------------------------------------------------//
 #pragma once
 
