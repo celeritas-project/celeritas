@@ -72,6 +72,7 @@ WavelengthShiftModel::WavelengthShiftModel(
         WlsMaterialRecord record;
         record.mean_num_photons = iter->second.mean_num_photons;
         record.time_constant = iter->second.time_constant;
+        record.emit_one = iter->second.emit_one;
         wls_record.push_back(record);
 
         // Calculate the WLS cumulative probability of the emission spectrum
