@@ -120,7 +120,7 @@ if(CELERITAS_USE_Geant4)
   cmake_policy(VERSION 3.10...4.0)
 endif()
 
-if(CELERITAS_USE_G4VG AND NOT CELERITAS_BUILTIN_G4VG)
+if(CELERITAS_USE_G4VG)
   find_dependency(G4VG @G4VG_VERSION@ REQUIRED)
 endif()
 
