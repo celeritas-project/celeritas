@@ -1118,10 +1118,9 @@ TEST_F(TwoBoxesTest, TEST_IF_CELERITAS_DOUBLE(nonuniform_field))
 // zero-length boundary step is proportional to the position
 TEST_F(TwoBoxesTest, TEST_IF_CELERITAS_DOUBLE(far_from_origin))
 {
-    if (CELERITAS_CORE_GEO != CELERITAS_CORE_GEO_VECGEOM
-        || CELERITAS_VECGEOM_VERSION < 0x020000)
+    if (CELERITAS_CORE_GEO != CELERITAS_CORE_GEO_VECGEOM)
     {
-        GTEST_SKIP() << "Only VecGeom 2 can initialize a track on the world "
+        GTEST_SKIP() << "Only VecGeom can initialize a track on the world "
                         "boundary";
     }
 
@@ -1251,14 +1250,14 @@ TEST_F(SimpleCmsTest, TEST_IF_CELERITAS_DOUBLE(electron_stuck))
         = [&geo]() { return std::hypot(geo.pos()[0], geo.pos()[1]); };
     EXPECT_SOFT_EQ(30.000000000000011, calc_radius());
 
-    // NOTE: vecgeom 2.x puts this position slightly *outside* the beam
+    // NOTE: VecGeom puts this position slightly *outside* the beam
     // tube rather than *inside*
-    if (using_vg && CELERITAS_VECGEOM_VERSION >= 0x020000)
+    if (using_vg)
     {
-        // TODO: VecGeom 2.x diverges from other geometry: it puts the track in
+        // TODO: VecGeom diverges from other geometry: it puts the track in
         // the inner volume rather than outer
         EXPECT_EQ("vacuum_tube", this->volume_name(geo));
-        GTEST_SKIP() << "FIXME: VecGeom 2.x setup changed";
+        GTEST_SKIP() << "FIXME: VecGeom setup changed";
     }
     EXPECT_EQ("si_tracker", this->volume_name(geo));
     {

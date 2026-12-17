@@ -35,13 +35,6 @@ namespace test
 {
 //---------------------------------------------------------------------------//
 
-namespace
-{
-constexpr auto vecgeom_version
-    = celeritas::Version::from_hex_xxyyzz(CELERITAS_VECGEOM_VERSION);
-
-}  // namespace
-
 //---------------------------------------------------------------------------//
 // TRACK VIEW TESTS
 //---------------------------------------------------------------------------//
@@ -131,11 +124,6 @@ TEST_F(TwoBoxesVgdmlTest, TEST_IF_CELERITAS_DOUBLE(push_distance))
         auto geo = this->make_geo_track_view({1, 0, 0}, {1, 0, 0});
         EXPECT_SOFT_EQ(1e-13, to_cm(geo.track_view().push_distance()));
     }
-    if (vecgeom_version < Version{2})
-    {
-        GTEST_SKIP() << "VecGeom " << vecgeom_version
-                     << " cannot initialize a track on the world boundary";
-    }
     {
         // On the world boundary far from the origin, a zero-length boundary
         // step is lengthened in proportion to the position so that the track
@@ -212,13 +200,7 @@ TEST_F(CmseTest, imager)
     inp.rightward = {0.0, 0.0, 1.0};
     inp.vertical_pixels = 8;
 
-    std::string prefix = "vg";
-    if (vecgeom_version < Version{2})
-    {
-        prefix += "1";
-    }
-
-    write_image(ImageParams{inp}, prefix + "-cmse.jsonl");
+    write_image(ImageParams{inp}, "vg-cmse.jsonl");
 }
 
 //---------------------------------------------------------------------------//
@@ -527,19 +509,6 @@ TEST_F(SimpleCmsTest, trace)
 class SolidsTest
     : public GenericGeoParameterizedTest<GeantVecgeomTest, SolidsGeoTest>
 {
-  public:
-    GenericGeoTrackingTolerance tracking_tol() const override
-    {
-        auto result = VecgeomTestBase::tracking_tol();
-        if (vecgeom_version < Version{2})
-        {
-            // VecGeom 1.x boolean tracking disagrees ~1e-7 from Geant4
-            // TODO: remove in v0.8.0
-            result.distance = 1e-7;
-            result.safety = 1e-7;
-        }
-        return result;
-    }
 };
 
 TEST_F(SolidsTest, DISABLED_dump)
@@ -606,16 +575,10 @@ TEST_F(SolidsTest, imager)
     inp.rightward = {1.0, 0.0, 0.0};
     inp.vertical_pixels = 8;
 
-    std::string prefix = "vg";
-    if (vecgeom_version < Version{2})
-    {
-        prefix += "1";
-    }
-
-    write_image(ImageParams{inp}, prefix + "-solids-xy-hi.jsonl");
+    write_image(ImageParams{inp}, "vg-solids-xy-hi.jsonl");
 
     inp.lower_left[2] = inp.upper_right[2] = from_cm(-5);
-    write_image(ImageParams{inp}, prefix + "-solids-xy-lo.jsonl");
+    write_image(ImageParams{inp}, "vg-solids-xy-lo.jsonl");
 }
 
 //---------------------------------------------------------------------------//

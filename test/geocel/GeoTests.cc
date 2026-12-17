@@ -271,13 +271,6 @@ void AtlasHgtdGeoTest::test_trace() const
             0.5784236876658104, 0.8157365000698582, -9.290358099212079e-7};
         axpy(-1_r, dir, &pos);
 
-        if (test_->geometry_type() == "VecGeom"
-            && vecgeom_version() < Version{2, 0})
-        {
-            // TODO: remove in v0.8.0
-            GTEST_SKIP() << "VecGeom 1.x fails the tangent trace";
-        }
-
         // With single precision, the ~1e-6 offset above the SPlate's lower
         // face (z=344.45) is lost, so ORANGE initializes exactly on that face
         // heading downward (out of SPlate)
@@ -357,7 +350,7 @@ void AtlasHgtdGeoTest::test_volume_stack() const
         // volume extents
         expected_all_stacks[3] = expected_all_stacks.front();
     }
-    if (test_->geometry_type() == "VecGeom" && vecgeom_version() >= Version{2})
+    if (test_->geometry_type() == "VecGeom")
     {
         expected_all_stacks[3] = expected_all_stacks.front();
         expected_all_stacks[4] = expected_all_stacks.front();
@@ -974,7 +967,7 @@ void FourLevelsGeoTest::test_safety() const
         3.1,
     };
     auto tol = test_->tracking_tol();
-    if (test_->geometry_type() == "VecGeom" && vecgeom_version() >= Version{2})
+    if (test_->geometry_type() == "VecGeom")
     {
         // IndexedBVH resolves the diagonal distance to the envelope rather
         // than its conservative box safety. At {20.1, 20.1, 20.1}, the world
@@ -1511,9 +1504,8 @@ void PolyhedraGeoTest::test_trace() const
     // solids, give different safety distances
     auto const geo_type = test_->geometry_type();
     bool const vg2_polyhedra
-        = vecgeom_version() >= Version{2}
-          && (geo_type == "VecGeom"
-              || (CELERITAS_GEANT4_USOLIDS && geo_type == "Geant4"));
+        = geo_type == "VecGeom"
+          || (CELERITAS_GEANT4_USOLIDS && geo_type == "Geant4");
 
     {
         SCOPED_TRACE("tri");
@@ -1943,10 +1935,9 @@ void ReplicaGeoTest::test_trace() const
         }
 
         delete_orange_safety(*test_, ref, result);
-        if (test_->geometry_type() != "VecGeom"
-            || vecgeom_version() < Version{2, 0})
+        if (test_->geometry_type() != "VecGeom")
         {
-            // TODO: VecGemo 2.x returns wrong distance values
+            // TODO: VecGeom returns wrong distance values
             EXPECT_REF_NEAR(ref, result, tol);
         }
     }
@@ -1982,10 +1973,9 @@ void ReplicaGeoTest::test_volume_stack() const
             ref.volume_instances.pop_back();
             ref.volume_instances.pop_back();
         }
-        if (test_->geometry_type() != "VecGeom"
-            || vecgeom_version() < Version{2, 0})
+        if (test_->geometry_type() != "VecGeom")
         {
-            // TODO: VecGeom 2.x returns wrong volume instances
+            // TODO: VecGeom returns wrong volume instances
             EXPECT_REF_EQ(ref, result);
         }
     }
@@ -2183,7 +2173,7 @@ void SolidsGeoTest::test_trace() const
 
         if (test_->geometry_type() == "VecGeom")
         {
-            // v1.2.10: unknown differences outside hyperboloid
+            // Unknown differences outside hyperboloid
             ref.halfway_safeties[1] = 1.99361986757606;
             ref.halfway_safeties[3] = 1.99361986757606;
         }
@@ -2267,7 +2257,7 @@ void SolidsGeoTest::test_trace() const
 
         if (test_->geometry_type() == "VecGeom")
         {
-            // v1.2.11: unknown differences outside polycone and paraboloid
+            // Unknown differences outside polycone and paraboloid
             ref.halfway_safeties[2] = 36.9728429405546;
             ref.halfway_safeties[12] = 42.8397753718277;
             ref.halfway_safeties[13] = 18.8833925371992;
@@ -2395,18 +2385,7 @@ void SolidsGeoTest::test_trace() const
                 // lower genPocone1 section, underestimating its safety
                 ref.halfway_safeties[14] = 19.0382940808067;
             }
-
-            if (vecgeom_version() < Version{2, 0})
-            {
-                // VecGeom v1.2.11 (path,Scalar) using G4VG v1.0.4+builtin and
-                // Geant4 v11.3.1
-                ref.halfway_safeties[5] = 27.7657728660916;
-                ref.halfway_safeties[7] = 21.8864641598878;
-            }
-            else
-            {
-                ref.halfway_safeties[16] = 0.5;
-            }
+            ref.halfway_safeties[16] = 0.5;
         }
         delete_orange_safety(*test_, ref, result);
 
