@@ -37,13 +37,27 @@ class AuxStateVec;
  * Gather onloaded steps and hand them to a thread-local Geant4 processor.
  *
  * Tracks that selected a host-only process (e.g., gamma- or electro-nuclear)
- * are marked \c TrackStatus::onloaded . At the end of each step
- * (\c StepActionOrder::user_post) this action gathers their post-step state
- * into the stream's auxiliary data and passes it to the stream's
- * \c detail::OnloadProcessor , which processes host steps immediately and
- * enqueues the compaction of device steps (to be copied and processed by the
- * caller after the step completes). The processor is not called during
- * warm-up, which produces no step result.
+ * are marked \c TrackStatus::onloaded . At the end of each step this action
+ * gathers their post-step state into the stream's auxiliary data and passes
+ * it to the stream's \c detail::OnloadProcessor , which processes host steps
+ * immediately and enqueues the compaction of device steps (to be copied and
+ * processed by the caller after the step completes). The processor is not
+ * called during warm-up, which produces no step result.
+ *
+ * The action runs at \c StepActionOrder::user_onload , i.e. after every
+ * \c user_post action regardless of registration order. In particular,
+ * sensitive detector hits of the step (gathered by the \c StepCollector at
+ * \c user_post) are handed to their callbacks before the track is returned to
+ * Geant4, matching Geant4, where the post-step processes act before the
+ * sensitive detector is called within the same step.
+ *
+ * \note The Geant4 identity of a track (track and parent IDs, creator
+ * process, and user information of the offloaded primary) is recorded by
+ * \c GeantTrackReconstruction::acquire on the reconstruction owned by the
+ * local transporter. The reconstruction created by each onload processor is
+ * not filled with that data, so it can rebuild only the particle type and
+ * kinematics; it will be replaced by a view of the transporter's
+ * reconstruction when the processor is connected to the transporter.
  *
  * The action is also the auxiliary params: each stream's auxiliary state
  * owns both the onload step data and the processor. Because the processor
@@ -92,7 +106,10 @@ class GeantOnloadAction final : public CoreStepActionInterface,
     //! ID of the action
     ActionId action_id() const final { return sad_.action_id(); }
     //! Dependency ordering of the action
-    StepActionOrder order() const final { return StepActionOrder::user_post; }
+    StepActionOrder order() const final
+    {
+        return StepActionOrder::user_onload;
+    }
     // Gather and process host steps
     void step(CoreParams const&, CoreStateHost&) const final;
     // Gather device steps and enqueue their compaction

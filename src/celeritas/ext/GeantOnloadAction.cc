@@ -26,24 +26,32 @@ namespace
 {
 //---------------------------------------------------------------------------//
 /*!
- * Per-stream onload data that is independent of the memory space.
+ * Access the local processor independently of the memory space.
  */
 struct OnloadStateBase : public AuxStateInterface
 {
-    std::unique_ptr<detail::OnloadProcessor> processor;
+    virtual detail::OnloadProcessor& processor() = 0;
 };
 
 //---------------------------------------------------------------------------//
 /*!
  * Per-stream onload step data and local processor.
+ *
+ * The processor is declared after the step data so that it is destroyed
+ * first: its destructor waits on pending device copies that read the step
+ * data's scratch space.
  */
 template<MemSpace M>
 struct OnloadActionState final : public OnloadStateBase
 {
     StateDataStore<OnloadStateData, M> steps;
+    std::unique_ptr<detail::OnloadProcessor> local_processor;
 
-    //! Destroy the processor (waiting on pending copies) before the steps
-    ~OnloadActionState() final { processor.reset(); }
+    detail::OnloadProcessor& processor() final
+    {
+        CELER_ASSERT(local_processor);
+        return *local_processor;
+    }
 };
 
 //---------------------------------------------------------------------------//
@@ -66,7 +74,6 @@ void step_impl(GeantOnloadAction const& action,
                CoreState<M>& state)
 {
     auto& onload_state = get_state<M>(state.aux(), action.aux_id());
-    CELER_ASSERT(onload_state.processor);
     auto& steps = onload_state.steps.ref();
 
     detail::gather_onload_steps(action, params, state, steps);
@@ -74,7 +81,7 @@ void step_impl(GeantOnloadAction const& action,
     // Warmup produces no step result: don't retain data that won't be used
     if (!state.warming_up())
     {
-        (*onload_state.processor)(steps);
+        onload_state.processor()(steps);
     }
 }
 
@@ -179,7 +186,7 @@ auto GeantOnloadAction::create_state(
         auto result = std::make_unique<OnloadActionState<MemSpace::host>>();
         result->steps = StateDataStore<OnloadStateData, MemSpace::host>{
             this->host_ref(), sid, size};
-        result->processor = make_processor();
+        result->local_processor = make_processor();
         return result;
     }
     else if (m == MemSpace::device)
@@ -187,8 +194,8 @@ auto GeantOnloadAction::create_state(
         auto result = std::make_unique<OnloadActionState<MemSpace::device>>();
         result->steps = StateDataStore<OnloadStateData, MemSpace::device>{
             this->host_ref(), sid, size};
-        result->processor = make_processor();
-        result->processor->reserve(result->steps.ref());
+        result->local_processor = make_processor();
+        result->local_processor->reserve(result->steps.ref());
         return result;
     }
     CELER_ASSERT_UNREACHABLE();
@@ -204,8 +211,8 @@ auto GeantOnloadAction::create_state(
 auto GeantOnloadAction::processor(AuxStateVec& aux) const -> OnloadProcessor&
 {
     auto* state = dynamic_cast<OnloadStateBase*>(&aux.at(aux_id_));
-    CELER_ASSERT(state && state->processor);
-    return *state->processor;
+    CELER_ASSERT(state);
+    return state->processor();
 }
 
 //---------------------------------------------------------------------------//

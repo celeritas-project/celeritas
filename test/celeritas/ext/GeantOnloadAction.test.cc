@@ -26,6 +26,8 @@
 #include "celeritas/phys/PDGNumber.hh"
 #include "celeritas/phys/ParticleParams.hh"
 #include "celeritas/phys/Primary.hh"
+#include "celeritas/user/ExampleMctruth.hh"
+#include "celeritas/user/StepCollector.hh"
 
 #include "celeritas_test.hh"
 
@@ -171,6 +173,35 @@ TEST_F(GeantOnloadActionTest, make_and_insert)
 
     // Only the two registries share ownership: no self-reference
     EXPECT_EQ(3, action.use_count());
+}
+
+TEST_F(GeantOnloadActionTest, order_after_hits)
+{
+    // Register the onload action *before* the step collector so that the
+    // sequence cannot rely on registration order
+    auto action = GeantOnloadAction::make_and_insert(*this->core());
+    auto collector = StepCollector::make_and_insert(
+        *this->core(), {std::make_shared<ExampleMctruth>()});
+    ASSERT_TRUE(collector);
+
+    auto gather = this->action_reg()->find_action("step-gather-post");
+    ASSERT_TRUE(gather);
+    EXPECT_LT(action->action_id(), gather);
+
+    // Collect the labels of the sorted step actions after the post-step
+    ActionSequence seq{*this->action_reg(), ActionSequence::Options{}};
+    std::vector<std::string> labels;
+    for (auto const& sp : seq.actions().step())
+    {
+        if (sp->order() >= StepActionOrder::user_post
+            && sp->order() < StepActionOrder::end)
+        {
+            labels.emplace_back(sp->label());
+        }
+    }
+    static char const* const expected_labels[]
+        = {"step-gather-post", "onload-steps"};
+    EXPECT_VEC_EQ(expected_labels, labels);
 }
 
 TEST_F(GeantOnloadActionTest, local_processor)
