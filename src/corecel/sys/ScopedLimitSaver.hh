@@ -19,8 +19,10 @@ namespace celeritas
  * Save and restore CUDA limits inside the current scope.
  *
  * This is useful for calling poorly behaved external libraries that change
- * CUDA limits unexpectedly. We don't use this with HIP because it's only
- * needed at present for VecGeom.
+ * CUDA limits unexpectedly. It is a null-op with HIP: it's only needed at
+ * present for VecGeom 1.2, which does not support HIP.
+ *
+ * \todo Delete when VecGeom 1.2 support is removed.
  */
 class ScopedLimitSaver
 {
@@ -45,10 +47,6 @@ class ScopedLimitSaver
 inline ScopedLimitSaver::ScopedLimitSaver()
 {
     CELER_DISCARD(orig_limits_);
-    if constexpr (CELERITAS_USE_HIP)
-    {
-        CELER_NOT_IMPLEMENTED("HIP limit restoration");
-    }
 }
 
 // Destruction is a null-op since we only save with CUDA

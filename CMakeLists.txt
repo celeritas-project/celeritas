@@ -209,14 +209,6 @@ celeritas_define_options(CELERITAS_RESEED
 # CELERITAS_CORE_GEO
 # Runtime geometry selection
 #~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-if(CELERITAS_USE_VecGeom AND NOT CELERITAS_USE_HIP)
-  set(_allow_vecgeom TRUE)
-else()
-  set(_allow_vecgeom FALSE)
-  if(CELERITAS_CORE_GEO STREQUAL "VecGeom")
-    message(SEND_ERROR "VecGeom core geometry is incompatible with HIP")
-  endif()
-endif()
 if(CELERITAS_USE_Geant4 AND NOT (CELERITAS_USE_HIP OR CELERITAS_USE_CUDA OR CELERITAS_OPENMP))
   set(_allow_g4 TRUE)
 else()
@@ -225,7 +217,7 @@ else()
   endif()
   set(_allow_g4 FALSE)
 endif()
-celeritas_setup_option(CELERITAS_CORE_GEO VecGeom _allow_vecgeom)
+celeritas_setup_option(CELERITAS_CORE_GEO VecGeom CELERITAS_USE_VecGeom)
 celeritas_setup_option(CELERITAS_CORE_GEO ORANGE)
 celeritas_setup_option(CELERITAS_CORE_GEO Geant4 _allow_g4)
 celeritas_define_options(CELERITAS_CORE_GEO "Celeritas runtime geometry")
@@ -654,34 +646,54 @@ if(CELERITAS_USE_VecGeom)
     endif()
   endif()
 
-  if(CELERITAS_USE_CUDA)
-    if(NOT VecGeom_CUDA_FOUND)
+  # Celeritas and VecGeom must use the same GPU backend: only the RDC link
+  # wrappers resolve the device symbols of a GPU-enabled VecGeom
+  foreach(_lang CUDA HIP)
+    if(CELERITAS_USE_${_lang})
+      if(NOT VecGeom_${_lang}_FOUND)
+        celeritas_error_incompatible_option(
+          "VecGeom ${VecGeom_VERSION} installation at \"${VecGeom_DIR}\" is not ${_lang}-enabled"
+          CELERITAS_USE_${_lang}
+          OFF
+        )
+      elseif(VecGeom_NAV STREQUAL "path")
+        celeritas_error_incompatible_option(
+          "VecGeom installation at \"${VecGeom_DIR}\" was built with VecGeom_NAV=path: use index or tuple instead for ${_lang} compatibility"
+          CELERITAS_USE_VecGeom
+          OFF
+        )
+      elseif(NOT (VecGeom_${_lang}_ARCHITECTURES
+          STREQUAL CMAKE_${_lang}_ARCHITECTURES))
+        message(WARNING "${_lang} architecture types between "
+          "VecGeom (${VecGeom_${_lang}_ARCHITECTURES}) and "
+          "Celeritas (${CMAKE_${_lang}_ARCHITECTURES}) should probably match: "
+          "link or runtime errors may result"
+        )
+      endif()
+    elseif(VecGeom_${_lang}_FOUND)
       celeritas_error_incompatible_option(
-        "VecGeom installation at \"${VecGeom_DIR}\" is not CUDA-enabled"
-        CELERITAS_USE_CUDA
-        "${VecGeom_CUDA_FOUND}"
-      )
-    elseif(VecGeom_NAV STREQUAL "path")
-      celeritas_error_incompatible_option(
-        "VecGeom installation at \"${VecGeom_DIR}\" was built with VecGeom_NAV=path: use index or tuple instead for CUDA compatibility"
-        CELERITAS_USE_VecGeom
-        OFF
-      )
-    elseif(NOT (VecGeom_CUDA_ARCHITECTURES STREQUAL CMAKE_CUDA_ARCHITECTURES))
-      message(WARNING "CUDA architecture types between "
-        "VecGeom (${VecGeom_CUDA_ARCHITECTURES}) and "
-        "Celeritas (${CMAKE_CUDA_ARCHITECTURES}) should probably match: "
-        "runtime errors may result"
+        "VecGeom installation at \"${VecGeom_DIR}\" is ${_lang}-enabled: Celeritas must also use ${_lang}"
+        CELERITAS_USE_${_lang}
+        ON
       )
     endif()
-  elseif(VecGeom_CUDA_FOUND)
-    # Only the CUDA RDC link wrappers resolve the device symbols of a
-    # CUDA-enabled VecGeom
-    celeritas_error_incompatible_option(
-      "VecGeom installation at \"${VecGeom_DIR}\" is CUDA-enabled: Celeritas must also use CUDA"
-      CELERITAS_USE_CUDA
-      "${VecGeom_CUDA_FOUND}"
-    )
+  endforeach()
+  if(CELERITAS_USE_HIP)
+    if(CMAKE_VERSION VERSION_LESS 3.31)
+      # LINK_LIBRARIES_STRATEGY is needed: see CeleritasLibrary.cmake
+      message(SEND_ERROR "HIP with VecGeom requires CMake 3.31 or higher "
+        "(found ${CMAKE_VERSION})"
+      )
+    endif()
+    if(BUILD_SHARED_LIBS)
+      # The HIP device link of a shared library cannot register kernels with
+      # internal linkage (Celeritas) or hidden visibility (rocPRIM)
+      celeritas_error_incompatible_option(
+        "HIP with VecGeom requires static Celeritas libraries"
+        BUILD_SHARED_LIBS
+        OFF
+      )
+    endif()
   endif()
   if(CELERITAS_REAL_TYPE STREQUAL "float" AND NOT VecGeom_single_precision_FOUND)
     celeritas_error_incompatible_option(
@@ -818,7 +830,7 @@ if(CELERITAS_BUILTIN)
 endif()
 
 #----------------------------------------------------------------------------#
-# RDC SUPPORT FOR VECGEOM+CUDA
+# RDC SUPPORT FOR VECGEOM+CUDA/HIP
 #----------------------------------------------------------------------------#
 
 # Load our local copy in case a dependency hasn't loaded a newer one

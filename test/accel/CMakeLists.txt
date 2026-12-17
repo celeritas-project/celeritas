@@ -116,7 +116,7 @@ function(add_integration_tests basename suite test)
     set_target_properties("${_target}" PROPERTIES
       OUTPUT_NAME "${basename}"
     )
-    celeritas_target_link_libraries(${_target}
+    celeritas_target_link_libraries(${_target} PRIVATE
       ${CELERITASTEST_LINK_LIBRARIES}
       ${_g4_libs}
       testcel_harness

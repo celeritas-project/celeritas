@@ -270,7 +270,8 @@ endif()
 #-----------------------------------------------------------------------------#
 # Field
 
-if(CELERITAS_CORE_GEO STREQUAL "VecGeom" AND CELERITAS_USE_CUDA)
+if(CELERITAS_CORE_GEO STREQUAL "VecGeom"
+   AND (CELERITAS_USE_CUDA OR CELERITAS_USE_HIP))
   # VecGeom cannot rebuild the geometry
   set(_fieldprop_filter
     FILTER
@@ -430,7 +431,7 @@ function(add_g4_optical_test basename suite test backend)
       OUTPUT_NAME "${_output_name}"
     )
 
-    celeritas_target_link_libraries(${_target}
+    celeritas_target_link_libraries(${_target} PRIVATE
       ${CELERITASTEST_LINK_LIBRARIES}
       ${_g4_libs}
       testcel_harness

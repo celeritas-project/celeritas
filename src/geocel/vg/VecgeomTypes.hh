@@ -7,7 +7,6 @@
 #pragma once
 
 #include <type_traits>
-#include <VecGeom/base/Cuda.h>
 #include <VecGeom/base/Global.h>
 #include <VecGeom/navigation/NavStateFwd.h>
 #include <VecGeom/volumes/PlacedVolume.h>
@@ -19,7 +18,10 @@
 #include "corecel/Types.hh"
 
 #if CELERITAS_VECGEOM_VERSION >= 0x020300
+#    include <VecGeom/base/Device.h>
 #    include <VecGeom/volumes/VolumesFwd.h>
+#else
+#    include <VecGeom/base/Cuda.h>
 #endif
 
 #define CELER_VGNAV_TUPLE 1

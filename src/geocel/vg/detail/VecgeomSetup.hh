@@ -17,6 +17,7 @@
 #include "corecel/Config.hh"
 
 #include "corecel/Assert.hh"
+#include "corecel/Macros.hh"
 #include "corecel/cont/Span.hh"
 #include "corecel/sys/ThreadId.hh"
 #include "geocel/vg/VecgeomTypes.hh"
@@ -34,11 +35,11 @@ namespace vgdevice = ::vecgeom::cuda;
 #endif
 
 #if defined(VECGEOM_NAVIGATION_INDEXED_BVH)
-using CudaBVH_t = vgdevice::IndexedBVH<vgbvh_real_type>;
+using DeviceBVH_t = vgdevice::IndexedBVH<vgbvh_real_type>;
 #elif CELERITAS_VECGEOM_VERSION >= 0x020000
-using CudaBVH_t = vgdevice::BVH<vgbvh_real_type>;
+using DeviceBVH_t = vgdevice::BVH<vgbvh_real_type>;
 #else
-using CudaBVH_t = vgdevice::BVH;
+using DeviceBVH_t = vgdevice::BVH;
 #endif
 
 //---------------------------------------------------------------------------//
@@ -46,11 +47,11 @@ using CudaBVH_t = vgdevice::BVH;
  * Pointers to device data, obtained from a kernel launch or from runtime.
  *
  * The \c kernel data is copied from inside a kernel to global heap memory, and
- * thence to this result. The \c symbol data is copied via \c
- * cudaMemcpyFromSymbol .
+ * thence to this result. The \c symbol data is copied via the CUDA/HIP
+ * \c MemcpyFromSymbol runtime function.
  */
 template<class T>
-struct CudaPointers
+struct DevicePointers
 {
     T* kernel{nullptr};
     T* symbol{nullptr};
@@ -58,11 +59,11 @@ struct CudaPointers
 
 //---------------------------------------------------------------------------//
 // Get pointers to the device BVH after setup, for consistency checking
-CudaPointers<detail::CudaBVH_t const> bvh_pointers_device();
+DevicePointers<detail::DeviceBVH_t const> bvh_pointers_device();
 
 //---------------------------------------------------------------------------//
 // Get pointers to the global nav index after setup, for consistency checking
-CudaPointers<VgNavIndex const> navindex_pointers_device();
+DevicePointers<VgNavIndex const> navindex_pointers_device();
 
 //---------------------------------------------------------------------------//
 // Check consistency of BVH pointers for device data in vecgeom 2.x
@@ -75,13 +76,13 @@ void init_navstate_device(Span<VgNavState> nav, StreamId);
 //---------------------------------------------------------------------------//
 // INLINE DEFINITIONS
 //---------------------------------------------------------------------------//
-#ifndef VECGEOM_ENABLE_CUDA
-inline CudaPointers<CudaBVH_t const> bvh_pointers_device()
+#if !CELER_USE_DEVICE
+inline DevicePointers<DeviceBVH_t const> bvh_pointers_device()
 {
     CELER_ASSERT_UNREACHABLE();
 }
 
-inline CudaPointers<VgNavIndex const> navindex_pointers_device()
+inline DevicePointers<VgNavIndex const> navindex_pointers_device()
 {
     CELER_ASSERT_UNREACHABLE();
 }
@@ -93,10 +94,10 @@ inline void check_other_device_pointers()
 
 #endif
 
-#if !defined(VECGEOM_ENABLE_CUDA) || CELER_VGNAV != CELER_VGNAV_TUPLE
+#if !CELER_USE_DEVICE || CELER_VGNAV != CELER_VGNAV_TUPLE
 inline void init_navstate_device(Span<VgNavState>, StreamId)
 {
-    // Null-op: not navtuple or CUDA not enabled
+    // Null-op: not navtuple or device not enabled
 }
 #endif
 

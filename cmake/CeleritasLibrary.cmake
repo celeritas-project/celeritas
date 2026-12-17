@@ -6,8 +6,8 @@
 CeleritasLibrary
 ----------------
 
-These functions dispatch to the CudaRdcUtils if necessary (i.e., if CUDA and
-VecGeom are enabled) and directly to CMake if not. It should be loaded
+These functions dispatch to the CudaRdcUtils if necessary (i.e., if VecGeom and
+either CUDA or HIP are enabled) and directly to CMake if not. It should be loaded
 automatically by Celeritas in the main CMakeLists.txt, and for downstream
 projects automatically by the CeleritasConfig.cmake file.
 
@@ -49,7 +49,8 @@ if(NOT DEFINED CELERITAS_USE_VecGeom)
   )
 endif()
 
-if(NOT (CELERITAS_USE_VecGeom AND CELERITAS_USE_CUDA))
+if(NOT (CELERITAS_USE_VecGeom
+    AND (CELERITAS_USE_CUDA OR CELERITAS_USE_HIP)))
   # Forward all arguments directly to CMake builtins
   macro(celeritas_add_library)
     add_library(${ARGV})
@@ -86,6 +87,14 @@ else()
   endmacro()
   macro(celeritas_target_link_libraries)
     cuda_rdc_target_link_libraries(${ARGV})
+    if(CELERITAS_USE_HIP)
+      # The HIP device link extracts device objects from every mention of a
+      # static library, so repeating one causes duplicate symbols: let CMake
+      # (3.31 and higher) reorder the libraries so that each appears only once
+      set_target_properties(${ARGV0} PROPERTIES
+        LINK_LIBRARIES_STRATEGY REORDER_FREELY
+      )
+    endif()
   endmacro()
   macro(celeritas_target_include_directories)
     cuda_rdc_target_include_directories(${ARGV})

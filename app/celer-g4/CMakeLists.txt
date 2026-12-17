@@ -42,7 +42,7 @@ else()
 endif()
 
 celeritas_add_executable(celer-g4 ${SOURCES})
-celeritas_target_link_libraries(celer-g4
+celeritas_target_link_libraries(celer-g4 PRIVATE
   ${LIBRARIES}
 )
 
