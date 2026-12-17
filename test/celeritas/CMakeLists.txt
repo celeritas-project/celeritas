@@ -40,10 +40,6 @@ if(NOT CELERITAS_USE_ROOT)
   set(_needs_root DISABLE)
 endif()
 
-if(CELERITAS_CORE_GEO STREQUAL "VecGeom" AND VecGeom_VERSION VERSION_LESS 2)
-  set(_needs_surf_norm DISABLE)
-endif()
-
 if(CELERITAS_CORE_GEO STREQUAL "ORANGE")
   set(_core_geo_libs testcel_orange Celeritas::orange)
 elseif(CELERITAS_CORE_GEO STREQUAL "VecGeom")
@@ -454,12 +450,7 @@ function(add_g4_optical_test basename suite test backend)
   endif()
 
   set(_disabled "")
-  # FIXME for 1.0: ctest property is "DISABLED",
-  # but celeritas_add_test spelling is "DISABLE"
-  if(_needs_surf_norm STREQUAL "DISABLE")
-    # No support for surface normals: most will fail
-    set(_disabled "DISABLED")
-  elseif(CELERITAS_CORE_GEO STREQUAL "Geant4")
+  if(CELERITAS_CORE_GEO STREQUAL "Geant4")
     # FIXME: GeantSetup teardown destroys g4 geo
     set(_disabled "DISABLED")
   endif()
@@ -494,7 +485,7 @@ celeritas_add_test(optical/Cherenkov.test.cc)
 celeritas_add_test(optical/GroupVelocityCalculator.test.cc)
 celeritas_add_test(optical/Mie.test.cc)
 celeritas_add_test(optical/OpticalCollector.test.cc
-  GPU ${_needs_geant4} ${_needs_surf_norm})
+  GPU ${_needs_geant4})
 celeritas_add_test(optical/OpticalUtils.test.cc GPU)
 celeritas_add_test(optical/Rayleigh.test.cc)
 celeritas_add_test(optical/ResponseTally.test.cc)
@@ -511,11 +502,11 @@ celeritas_add_test(optical/Fresnel.test.cc)
 celeritas_add_test(optical/SurfacePhysicsUtils.test.cc)
 celeritas_add_test(optical/TrivialSurfaceInteractor.test.cc)
 celeritas_add_test(optical/SurfacePhysicsInteractionIntegration.test.cc
-  ${_needs_geant4} ${_needs_surf_norm})
+  ${_needs_geant4})
 celeritas_add_test(optical/SurfacePhysicsRoughnessIntegration.test.cc
-  ${_needs_geant4} ${_needs_surf_norm})
+  ${_needs_geant4})
 celeritas_add_test(optical/SurfacePhysicsReflectivityIntegration.test.cc
-  ${_needs_geant4} ${_needs_surf_norm})
+  ${_needs_geant4})
 celeritas_add_test(optical/SurfaceImporter.test.cc ${_needs_geant4}
   FILTER
     "SurfaceImporterTest.*"
