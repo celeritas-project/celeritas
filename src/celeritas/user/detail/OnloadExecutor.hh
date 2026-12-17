@@ -3,17 +3,24 @@
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
 //! \file celeritas/user/detail/OnloadExecutor.hh
+//! \sa test/celeritas/ext/GeantOnloadAction.test.cc
 //---------------------------------------------------------------------------//
 #pragma once
 
 #include "corecel/Assert.hh"
 #include "corecel/Macros.hh"
 #include "corecel/Types.hh"
+#include "celeritas/global/ActionInterface.hh"
 #include "celeritas/global/CoreTrackView.hh"
 #include "celeritas/user/OnloadData.hh"
 
 namespace celeritas
 {
+//---------------------------------------------------------------------------//
+class CoreParams;
+template<MemSpace M>
+class CoreState;
+
 namespace detail
 {
 //---------------------------------------------------------------------------//
@@ -27,14 +34,25 @@ namespace detail
  */
 struct OnloadExecutor
 {
-    NativeCRef<OnloadParamsData> const params;
     NativeRef<OnloadStateData> const state;
 
     inline CELER_FUNCTION void operator()(
         celeritas::CoreTrackView const& track);
-
-    inline CELER_FUNCTION void fill(celeritas::CoreTrackView const& track);
 };
+
+//---------------------------------------------------------------------------//
+
+// Gather onloaded steps on host
+void gather_onload_steps(CoreStepActionInterface const& action,
+                         CoreParams const& params,
+                         CoreState<MemSpace::host>& state,
+                         HostRef<OnloadStateData>& steps);
+
+// Gather onloaded steps on device
+void gather_onload_steps(CoreStepActionInterface const& action,
+                         CoreParams const& params,
+                         CoreState<MemSpace::device>& state,
+                         DeviceRef<OnloadStateData>& steps);
 
 //---------------------------------------------------------------------------//
 // INLINE DEFINITIONS
@@ -45,28 +63,19 @@ struct OnloadExecutor
 CELER_FUNCTION void OnloadExecutor::operator()(
     celeritas::CoreTrackView const& track)
 {
-    CELER_EXPECT(params && state);
+    CELER_EXPECT(state);
 
-    if (track.sim().status() != TrackStatus::onloaded)
+    auto const tsid = track.track_slot_id();
+    auto& data = this->state.data;
+    auto const sim = track.sim();
+
+    if (sim.status() != TrackStatus::onloaded)
     {
         // Always clear the track ID so the slot is not selected
-        this->state.data.track_id[track.track_slot_id()] = {};
+        data.track_id[tsid] = {};
         return;
     }
 
-    this->fill(track);
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Gather the post-step state of an onloaded track.
- */
-CELER_FUNCTION void OnloadExecutor::fill(celeritas::CoreTrackView const& track)
-{
-    auto const tsid = track.track_slot_id();
-    auto& data = this->state.data;
-
-    auto const sim = track.sim();
     data.track_id[tsid] = sim.track_id();
     data.time[tsid] = sim.time();
     data.weight[tsid] = sim.weight();
