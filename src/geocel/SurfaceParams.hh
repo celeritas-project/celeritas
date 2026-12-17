@@ -29,7 +29,7 @@ class VolumeParams;
  * a detailed description of surfaces in the detector geometry description.
  *
  * The specification of \em surfaces using \em volume relationships is required
- * by volume-based geometries such as Geant4 and VecGeom 1, so it is not
+ * by volume-based geometries such as Geant4, so it is not
  * currently possible to define different properties for the different \em
  * faces of a volume unless those faces are surrounded by distinct geometric
  * volumes. Since ORANGE and VecGeom 2 support true surface

@@ -26,14 +26,13 @@
 
 #define CELER_VGNAV_TUPLE 1
 #define CELER_VGNAV_INDEX 2
-#define CELER_VGNAV_PATH 3
 
 #if defined(VECGEOM_USE_NAVTUPLE)
 #    define CELER_VGNAV CELER_VGNAV_TUPLE
 #elif defined(VECGEOM_USE_NAVINDEX)
 #    define CELER_VGNAV CELER_VGNAV_INDEX
 #else
-#    define CELER_VGNAV CELER_VGNAV_PATH
+#    error "Unsupported VecGeom navigation state type"
 #endif
 
 #ifdef VECGEOM_SINGLE_PRECISION
@@ -44,11 +43,9 @@ static_assert(CELERITAS_REAL_TYPE == CELERITAS_REAL_TYPE_DOUBLE);
 
 namespace vecgeom
 {
-#if CELERITAS_VECGEOM_VERSION >= 0x020000
 template<vecgeom::uint MD>
 struct NavTuple;
 class NavStateTuple;
-#endif
 #if CELERITAS_VECGEOM_VERSION < 0x020300
 VECGEOM_HOST_FORWARD_DECLARE(class LogicalVolume;);
 VECGEOM_DEVICE_FORWARD_DECLARE(class LogicalVolume;);
@@ -65,11 +62,7 @@ namespace celeritas
 
 using VgPlacedVolumeInt = int;
 
-#if CELERITAS_VECGEOM_VERSION >= 0x020000
 using vg_real_type = vecgeom::Precision;
-#else
-using vg_real_type = ::Precision;
-#endif
 
 #if defined(VECGEOM_BVH_SINGLE) || defined(__DOXYGEN__)
 using vgbvh_real_type = float;
@@ -77,7 +70,6 @@ using vgbvh_real_type = float;
 using vgbvh_real_type = double;
 #endif
 
-#if CELERITAS_VECGEOM_VERSION >= 0x020000
 // Allow trivial copying of tuple between device/host
 template<vecgeom::uint MD>
 struct IsTriviallyCopyable<vecgeom::NavTuple<MD>> : std::true_type
@@ -89,7 +81,6 @@ template<>
 struct IsTriviallyCopyable<vecgeom::NavStateTuple> : std::true_type
 {
 };
-#endif
 
 //---------------------------------------------------------------------------//
 // LOW-LEVEL TYPES
@@ -144,19 +135,14 @@ using VgReal3 = VgVector3<vg_real_type, MemSpace::native>;
 // NAVIGATION TYPES
 //---------------------------------------------------------------------------//
 
-#if CELERITAS_VECGEOM_VERSION >= 0x020000
 using VgNavIndex = vecgeom::NavIndex_t;
-#else
-using VgNavIndex = ::NavIndex_t;
-#endif
 
 /*!
  * VecGeom navigation state.
  *
- * This is \c NavStateTuple or \c NavStateIndex (VecGeom 2) or \c
- * NavStateIndex or \c NavStatePath (VecGeom 1). The index and tuple states
- * are stored directly in Celeritas state collections and include the boundary
- * flag and last-exited state.
+ * This is \c NavStateTuple or \c NavStateIndex depending on the VecGeom build
+ * configuration. The state is stored directly in Celeritas state collections
+ * and includes the boundary flag and last-exited state.
  */
 using VgNavState = vecgeom::NavigationState;
 

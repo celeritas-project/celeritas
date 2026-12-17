@@ -7,12 +7,7 @@
 #pragma once
 
 #include <VecGeom/base/Config.h>
-
-#if defined(VECGEOM_NAVIGATION_INDEXED_BVH)
-#    include <VecGeom/base/IndexedBVH.h>
-#else
-#    include <VecGeom/base/BVH.h>
-#endif
+#include <VecGeom/base/IndexedBVH.h>
 
 #include "corecel/Config.hh"
 
@@ -34,13 +29,7 @@ namespace vgdevice = ::vecgeom;
 namespace vgdevice = ::vecgeom::cuda;
 #endif
 
-#if defined(VECGEOM_NAVIGATION_INDEXED_BVH)
 using DeviceBVH_t = vgdevice::IndexedBVH<vgbvh_real_type>;
-#elif CELERITAS_VECGEOM_VERSION >= 0x020000
-using DeviceBVH_t = vgdevice::BVH<vgbvh_real_type>;
-#else
-using DeviceBVH_t = vgdevice::BVH;
-#endif
 
 //---------------------------------------------------------------------------//
 /*!
@@ -66,7 +55,7 @@ DevicePointers<detail::DeviceBVH_t const> bvh_pointers_device();
 DevicePointers<VgNavIndex const> navindex_pointers_device();
 
 //---------------------------------------------------------------------------//
-// Check consistency of BVH pointers for device data in vecgeom 2.x
+// Check that the volume tables were copied to the device
 void check_other_device_pointers();
 
 //---------------------------------------------------------------------------//
