@@ -34,8 +34,6 @@ namespace celeritas
 namespace test
 {
 //---------------------------------------------------------------------------//
-
-//---------------------------------------------------------------------------//
 // TRACK VIEW TESTS
 //---------------------------------------------------------------------------//
 
@@ -506,10 +504,7 @@ TEST_F(SimpleCmsTest, trace)
 }
 
 //---------------------------------------------------------------------------//
-class SolidsTest
-    : public GenericGeoParameterizedTest<GeantVecgeomTest, SolidsGeoTest>
-{
-};
+using SolidsTest = GenericGeoParameterizedTest<GeantVecgeomTest, SolidsGeoTest>;
 
 TEST_F(SolidsTest, DISABLED_dump)
 {

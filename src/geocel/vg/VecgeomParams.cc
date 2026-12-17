@@ -274,9 +274,8 @@ void check_bvh_device_pointers()
         || (bvh_symbol_ptr && (ptrs.kernel != bvh_symbol_ptr)))
     {
         // It's very bad if the kernel-viewed BVH pointer is null or
-        // inconsistent with the VecGeom-provided BVH pointer (only
-        // available in very recent VecGeom). It's bad (but not really
-        // necessary?) if MemcpyFromSymbol fails when accessed from
+        // inconsistent with the VecGeom-provided BVH pointer. It's bad (but
+        // not really necessary?) if MemcpyFromSymbol fails when accessed from
         // Celeritas
         CELER_LOG(error)
             << "VecGeom device code may not be correctly linked or "
@@ -642,10 +641,10 @@ inp::Model VecgeomParams::make_model_input() const
 /*!
  * After loading solids, set up VecGeom tracking data and copy to GPU.
  *
- * After instantiating the device manager, which can change the stack limits,
- * we adjust the stack size based on a user variable due to VecGeom recursive
- * virtual function calls. This is necessary for deeply nested geometry such as
- * CMS, as well as certain cases with debug symbols and assertions.
+ * After instantiating the device manager, we adjust the stack size based on a
+ * user variable due to VecGeom recursive virtual function calls. This is
+ * necessary for deeply nested geometry such as CMS, as well as certain cases
+ * with debug symbols and assertions.
  *
  * See https://github.com/celeritas-project/celeritas/issues/614
  */

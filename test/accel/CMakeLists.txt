@@ -45,7 +45,6 @@ if(NOT (CELERITAS_CORE_GEO STREQUAL "Geant4"))
   list(APPEND _optical_args "mt")
 endif()
 
-
 # When CELERITASTEST_ACCEL_WRAPPER is enabled (see the
 # "ndebug-vecgeom-regression" preset in ci-ubuntu-github.json,
 # launched by .github/workflows/build-regression.yml), you can wrap the

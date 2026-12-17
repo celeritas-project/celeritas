@@ -80,9 +80,9 @@ jobs:
                && 'root' || 'hepmc3~rootio'
             }}
             ${{format('geant4@{0}', matrix.geant) || ''}}
-            ${{contains(matrix.geometry, 'vecgeom') && 'vecgeom@2.2.0'
-               || contains(matrix.geant, 'vecgeom') && 'vecgeom@2.2.0'
-               || ''
+            ${{(contains(matrix.geometry, 'vecgeom')
+                || contains(matrix.geant, 'vecgeom'))
+               && 'vecgeom@2.2.0' || ''
             }}
             ${{ contains(matrix.geometry, 'vecgeom') && 'g4vg' || '' }}
 
