@@ -644,11 +644,8 @@ void FourLevelsGeoTest::test_detailed_tracking() const
         geo.move_to_boundary();
         EXPECT_TRUE(geo.is_on_boundary());
         EXPECT_EQ("Shape2", test_->volume_name(geo));
-        if (geo.check_normal())
-        {
-            EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), geo.normal());
-            EXPECT_TRUE(geo.is_on_boundary()) << geo.normal();
-        }
+        EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), geo.normal());
+        EXPECT_TRUE(geo.is_on_boundary()) << geo.normal();
 
         // Now cross it
         ASSERT_NO_THROW(geo.cross_boundary());
@@ -684,10 +681,7 @@ void FourLevelsGeoTest::test_detailed_tracking() const
 
         geo.move_to_boundary();
         EXPECT_FALSE(geo.is_outside());
-        if (geo.check_normal())
-        {
-            EXPECT_VEC_SOFT_EQ((Real3{-1, 0, 0}), geo.normal());
-        }
+        EXPECT_VEC_SOFT_EQ((Real3{-1, 0, 0}), geo.normal());
         ASSERT_NO_THROW(geo.cross_boundary());
         EXPECT_TRUE(geo.is_outside());
     }
@@ -738,10 +732,7 @@ void FourLevelsGeoTest::test_reentrant() const
     // Move left to the boundary but scatter perpendicularly, tangent
     // upward to the sphere (which is convex at this point)
     geo.move_to_boundary();
-    if (geo.check_normal())
-    {
-        EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
-    }
+    EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
     EXPECT_TRUE(geo.is_on_boundary());
 
     // Enter the sphere
@@ -783,18 +774,12 @@ void FourLevelsGeoTest::test_reentrant() const
     EXPECT_LE(next.distance, from_cm(1e-5_r));
     geo.move_to_boundary();
     EXPECT_TRUE(geo.is_on_boundary());
-    if (geo.check_normal())
-    {
-        EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
-    }
+    EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
 
     geo.cross_boundary();
     EXPECT_EQ("Shape1", test_->volume_name(geo));
     EXPECT_TRUE(geo.is_on_boundary());
-    if (geo.check_normal())
-    {
-        EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
-    }
+    EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
     EXPECT_EQ("Shape1", test_->volume_name(geo));
 
     // No crossing if direction not changed
@@ -838,7 +823,7 @@ void FourLevelsGeoTest::test_reentrant_normal() const
         EXPECT_EQ(GeoStatus::error, geo.geo_status());
     }
 
-    if (test_->geometry_type() == "VecGeom" && geo.check_normal())
+    if (test_->geometry_type() == "VecGeom")
     {
         EXPECT_VEC_EQ((Real3{-1, 0, 0}), geo.normal());
         geo = test_->make_initializer({15.5, 10, 10}, {-1, 0, 0});
@@ -914,10 +899,7 @@ void FourLevelsGeoTest::test_pico_step() const
     EXPECT_EQ(volume, geo.volume_id());
     EXPECT_TRUE(geo.is_on_boundary());
     EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
-    if (geo.check_normal())
-    {
-        EXPECT_VEC_EQ((Real3{1, 0, 0}), geo.normal());
-    }
+    EXPECT_VEC_EQ((Real3{1, 0, 0}), geo.normal());
     geo.cross_boundary();
     EXPECT_VEC_EQ(pos, geo.pos());
     EXPECT_EQ("Envelope", test_->volume_name(geo));
@@ -2484,16 +2466,10 @@ void SimpleCmsGeoTest::test_detailed_tracking() const
     geo.move_to_boundary();
     EXPECT_TRUE(geo.is_on_boundary());
     EXPECT_FALSE(geo.is_outside());
-    if (geo.check_normal())
-    {
-        EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), geo.normal());
-    }
+    EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), geo.normal());
 
     geo.cross_boundary();
-    if (geo.check_normal())
-    {
-        EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), geo.normal());
-    }
+    EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), geo.normal());
     EXPECT_EQ("si_tracker", test_->volume_name(geo));
     EXPECT_VEC_SOFT_EQ(Real3({30, 0, 20}), to_cm(geo.pos()));
 }
@@ -2988,10 +2964,7 @@ void TwoBoxesGeoTest::test_detailed_tracking() const
     geo.move_to_boundary();
     EXPECT_TRUE(geo.is_on_boundary());
     EXPECT_FALSE(geo.is_outside());
-    if (geo.check_normal())
-    {
-        EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), geo.normal());
-    }
+    EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), geo.normal());
     geo.cross_boundary();
     EXPECT_TRUE(geo.is_on_boundary());
     EXPECT_EQ("world", test_->volume_name(geo));
@@ -3013,17 +2986,10 @@ void TwoBoxesGeoTest::test_detailed_tracking() const
     EXPECT_SOFT_NEAR(2 * dx, to_cm(next.distance), 1e-4_r);
     geo.move_to_boundary();
     EXPECT_TRUE(geo.is_on_boundary());
-    if (geo.check_normal())
-    {
-        EXPECT_VEC_SOFT_EQ((Real3{-1, 0, 0}), geo.normal());
-    }
+    EXPECT_VEC_SOFT_EQ((Real3{-1, 0, 0}), geo.normal());
 
     geo.cross_boundary();
-    if (!geo.check_normal())
-    {
-        // Skip check
-    }
-    else if (test_->geometry_type() == "ORANGE")
+    if (test_->geometry_type() == "ORANGE")
     {
         // Sign changes after crossing
         EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), geo.normal());
@@ -3067,35 +3033,23 @@ void TwoBoxesGeoTest::test_reentrant() const
     // Move to boundary (-; +,-)
     geo.move_to_boundary();
     EXPECT_TRUE(geo.is_on_boundary());
-    if (geo.check_normal())
-    {
-        EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
-    }
+    EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
     EXPECT_EQ("inner", test_->volume_name(geo));
 
     // Cross into the new volume, needed for optical physics (+; +,-)
     geo.cross_boundary();
     EXPECT_TRUE(geo.is_on_boundary());
-    if (geo.check_normal())
-    {
-        EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
-    }
+    EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
     EXPECT_EQ("world", test_->volume_name(geo));
 
     // Reflect normal to surface  (+; -,-)
     geo.set_dir(Real3{-dx, -dx, 0});
     EXPECT_TRUE(geo.is_on_boundary());
-    if (geo.check_normal())
-    {
-        EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
-    }
+    EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
     EXPECT_EQ("world", test_->volume_name(geo));
     ASSERT_NO_THROW(geo.cross_boundary());
     EXPECT_TRUE(geo.is_on_boundary());
-    if (geo.check_normal())
-    {
-        EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
-    }
+    EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
     EXPECT_EQ("inner", test_->volume_name(geo));
 
     // Find the next boundary and make sure that nearer distances aren't
@@ -3149,10 +3103,7 @@ void TwoBoxesGeoTest::test_reentrant_undo() const
     geo.cross_boundary();
     EXPECT_TRUE(geo.is_on_boundary());
     EXPECT_EQ("world", test_->volume_name(geo));
-    if (geo.check_normal())
-    {
-        EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
-    }
+    EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
 
     // Make sure we're not intersecting by accident
     next = geo.find_next_step(from_cm(10.0));
@@ -3243,10 +3194,7 @@ void TwoBoxesGeoTest::test_substep_retry() const
     geo.cross_boundary();
     EXPECT_TRUE(geo.is_on_boundary());
     EXPECT_EQ("world", test_->volume_name(geo));
-    if (geo.check_normal())
-    {
-        EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
-    }
+    EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
 
     // The chords of the next substeps curve back toward the surface: discard
     // their (nearly) zero-distance intersections
@@ -3349,25 +3297,12 @@ void TwoBoxesGeoTest::test_tangent() const
 
         // Move to boundary (-; +,-)
         geo.move_to_boundary();
-        if (geo.check_normal())
-        {
-            EXPECT_TRUE(geo.is_on_boundary());
-        }
         EXPECT_TRUE(geo.is_on_boundary());
         EXPECT_EQ("inner", test_->volume_name(geo));
 
         // Reflect normal to surface (-; -,-)
         geo.set_dir(Real3{-dx, -dx, 0});
         EXPECT_TRUE(geo.is_on_boundary());
-        if (geo.check_normal())
-        {
-            EXPECT_TRUE(geo.is_on_boundary());
-        }
-        else
-        {
-            // Reentrant/zero distance/bump for VecGeom 2
-            EXPECT_EQ("inner", test_->volume_name(geo));
-        }
     }
 
     // Crossing should *not* change volumes (-; -,-)
