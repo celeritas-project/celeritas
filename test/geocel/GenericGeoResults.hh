@@ -66,12 +66,6 @@ struct GenericGeoTrackingResult
     // Delete dot_normals that are all 1
     void clear_boring_normals();
 
-    // Replace dot-normals with a sentinel value
-    void disable_surface_normal();
-
-    // Whether surface normals are disabled
-    bool disabled_surface_normal() const;
-
     //! Add a failure sentinel at the end
     void fail() { this->fail_at(volumes.size()); }
 

@@ -485,9 +485,9 @@ void CheckedGeoTrackView::cross_boundary()
     CELER_VALIDATE(t_->is_on_boundary(),
                    << "cannot cross boundary without being on boundary");
 
-    // Capture pre-crossing normal if checking is enabled
+    // Capture pre-crossing normal
     std::optional<Real3> pre_norm;
-    if (check_normal_ && !t_->is_outside())
+    if (!t_->is_outside())
     {
         pre_norm = t_->normal();
     }

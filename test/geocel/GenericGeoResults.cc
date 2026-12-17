@@ -12,7 +12,6 @@
 #include "corecel/Types.hh"
 #include "corecel/cont/LabelIdMultiMap.hh"
 #include "corecel/cont/VariantUtils.hh"
-#include "corecel/io/Logger.hh"
 #include "corecel/io/Repr.hh"
 #include "corecel/math/ArrayOperators.hh"
 #include "corecel/math/ArrayUtils.hh"
@@ -76,19 +75,6 @@ bool compare_model_input_group(
 //---------------------------------------------------------------------------//
 // TRACKING RESULT
 //---------------------------------------------------------------------------//
-// Replace dot-normals with a sentinel value
-void GenericGeoTrackingResult::disable_surface_normal()
-{
-    this->dot_normal = {-2};
-}
-
-// Whether surface normals are disabled
-bool GenericGeoTrackingResult::disabled_surface_normal() const
-{
-    auto& dn = this->dot_normal;
-    return dn.size() == 1 && dn.front() == -2;
-}
-
 void GenericGeoTrackingResult::clear_boring_normals()
 {
     auto& dn = this->dot_normal;
@@ -131,20 +117,8 @@ bool is_ref_eq(AssertionHelper& helper,
         compare.is_eq, GenericGeoTrackingResult, volume_instances);
     CELER_INVOKE_TYPE_ATTR_TOL(
         compare.is_soft_eq, GenericGeoTrackingResult, distances, tol.distance);
-    if (val1.disabled_surface_normal() || val2.disabled_surface_normal())
-    {
-        static int warn_count{0};
-        world_logger()(CELER_CODE_PROVENANCE,
-                       warn_count++ == 0 ? LogLevel::warning : LogLevel::debug)
-            << "Skipping surface normal comparison";
-    }
-    else
-    {
-        CELER_INVOKE_TYPE_ATTR_TOL(compare.is_soft_eq,
-                                   GenericGeoTrackingResult,
-                                   dot_normal,
-                                   tol.normal);
-    }
+    CELER_INVOKE_TYPE_ATTR_TOL(
+        compare.is_soft_eq, GenericGeoTrackingResult, dot_normal, tol.normal);
     CELER_INVOKE_TYPE_ATTR_TOL(compare.is_soft_eq,
                                GenericGeoTrackingResult,
                                halfway_safeties,
