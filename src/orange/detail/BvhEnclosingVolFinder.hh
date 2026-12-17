@@ -7,6 +7,7 @@
 #pragma once
 
 #include "corecel/cont/IdStack.hh"
+#include "corecel/math/Algorithms.hh"
 #include "orange/OrangeTypes.hh"
 
 #include "BvhView.hh"
@@ -65,6 +66,10 @@ class BvhEnclosingVolFinder
     // Determine if a single bbox contains the point
     inline CELER_FUNCTION bool visit_bbox(LocalVolumeId const& id,
                                           Real3 const& pos) const;
+
+    // Whether the point is inside or on the box, without short-circuiting
+    static inline CELER_FUNCTION bool is_inside_edge(FastBBox const& bbox,
+                                                     Real3 const& pos);
 };
 
 //---------------------------------------------------------------------------//
@@ -113,7 +118,7 @@ CELER_FUNCTION LocalVolumeId BvhEnclosingVolFinder::operator()(
             stack.pop();
             for (auto s : {Side::right, Side::left})
             {
-                if (is_inside(node.bbox(s), pos))
+                if (is_inside_edge(node.bbox(s), pos))
                 {
                     stack.push(node.child(s));
                 }
@@ -170,6 +175,26 @@ CELER_FUNCTION bool BvhEnclosingVolFinder::visit_bbox(LocalVolumeId const& id,
                                                       Real3 const& point) const
 {
     return is_inside(view_.bbox(id), point);
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Whether the point is inside or on the box, without short-circuiting.
+ *
+ * This is equivalent to \c is_inside but evaluates all six comparisons, which
+ * avoids divergent early exits on GPU.
+ */
+CELER_FUNCTION bool BvhEnclosingVolFinder::is_inside_edge(FastBBox const& bbox,
+                                                          Real3 const& pos)
+{
+    auto const& lo = bbox.lower();
+    auto const& hi = bbox.upper();
+    return logical_all(lo[0] <= pos[0],
+                       pos[0] <= hi[0],
+                       lo[1] <= pos[1],
+                       pos[1] <= hi[1],
+                       lo[2] <= pos[2],
+                       pos[2] <= hi[2]);
 }
 
 //---------------------------------------------------------------------------//
