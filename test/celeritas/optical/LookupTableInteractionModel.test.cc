@@ -331,7 +331,7 @@ TEST_F(LookupTableInteractionModelTest, weights)
         auto const cdf = ref.reals[cdf_range];
         ASSERT_EQ(2, cdf.size());
         EXPECT_DOUBLE_EQ(0.25, cdf[0]);
-        EXPECT_EQ(1.0, cdf[1]);
+        EXPECT_EQ(real_type{1}, static_cast<real_type>(cdf[1]));
     }
 }
 
