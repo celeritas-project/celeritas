@@ -28,7 +28,7 @@ namespace test
 //---------------------------------------------------------------------------//
 constexpr size_type num_bins = 90;
 double const pi{constants::pi};
-double const deg = pi / 180;
+double const deg = native_value_from(Turn_t<double>{1.0 / 360});
 
 //---------------------------------------------------------------------------//
 // Reflectivity of bin i, as Geant4 would store it per degree: (i + 1) / 100
