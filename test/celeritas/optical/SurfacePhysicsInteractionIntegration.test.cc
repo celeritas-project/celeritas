@@ -554,6 +554,12 @@ TEST_F(SurfacePhysicsIntegrationLookupTableTest, split)
 
     auto result = this->run(angles);
     ASSERT_EQ(3, result.num_refracted.size());
+    if (!reference_configuration)
+    {
+        // Counts are meaningful only with relocation on the boundary, as in
+        // reference_run
+        return;
+    }
     for (auto i : range(angles.size()))
     {
         EXPECT_EQ(0, result.num_absorbed[i]);
