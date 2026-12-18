@@ -200,7 +200,6 @@ class SurfacePhysicsIntegrationEfficiencyTest
 inp::DavisGridReflection make_davis_grid_reflection()
 {
     inp::DavisGridReflection refl;
-    refl.incident_polar_grid = {Turn_t<double>{0}, Turn_t<double>{0.25}, 4};
     refl.reflectivity = {0.0, 0.5, 1.0};
     return refl;
 }

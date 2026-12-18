@@ -30,7 +30,7 @@ namespace optical
  * model, which transmits the photon (for a Davis surface, into a direction
  * sampled from a table). No photon is absorbed by this step.
  *
- * Surfaces with the same grid and reflectivity values share storage.
+ * Surfaces with the same reflectivity values share storage.
  */
 class DavisGridReflectivityModel : public SurfaceModel
 {

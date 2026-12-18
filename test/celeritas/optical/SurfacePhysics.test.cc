@@ -811,7 +811,6 @@ class SurfacePhysicsDavisGridTest : public OpticalMockTestBase
         input.roughness.polished.emplace(surf, NoRoughness{});
 
         DavisGridReflection refl;
-        refl.incident_polar_grid = {Turn_t<double>{0}, Turn_t<double>{0.25}, 3};
         refl.reflectivity = {0.2, 0.7};
         input.reflectivity.davis_grid.emplace(surf, refl);
 

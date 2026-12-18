@@ -343,12 +343,11 @@ struct GridReflection
  * Model reflectivity as a user-prescribed function of incidence angle.
  *
  * The incidence angle \f$ \theta \f$ (polar angle between the photon
- * direction and the surface normal, not its cosine) is divided into \em N
- * uniform bins by \c incident_polar_grid , which has \em N + 1 grid points
- * (bin edges) from \f$ 0 \f$ to at most a quarter turn (\f$ \pi/2 \f$ ).
- * Entry \f$ i \f$ of \c reflectivity is the probability of reflection
- * \f$ R_i \f$ for incidence angles in \f$ [\theta_i, \theta_{i+1}) \f$ ,
- * constant in the bin, and the last bin also includes larger angles. The
+ * direction and the surface normal) from \f$ 0 \f$ to a quarter turn
+ * (\f$ \pi/2 \f$ ) is divided into \em N uniform bins, where \em N is the
+ * size of \c reflectivity . Entry \f$ i \f$ of \c reflectivity is the
+ * probability of reflection \f$ R_i \f$ for incidence angles in
+ * \f$ [i\pi/(2N), (i + 1)\pi/(2N)) \f$ , constant in the bin. The
  * reflectivity does not depend on wavelength. A photon that is not reflected
  * is transmitted by the interaction model of the surface: no photon is
  * absorbed by the reflectivity.
@@ -360,19 +359,11 @@ struct GridReflection
  */
 struct DavisGridReflection
 {
-    using AngleGrid = AxisGrid<Turn_t<double>>;
-
-    //! Incidence polar angle bin edges
-    AngleGrid incident_polar_grid;
     //! Reflection probability for each incidence angle bin
     std::vector<double> reflectivity;
 
     // Whether the data are assigned
-    explicit operator bool() const
-    {
-        return incident_polar_grid
-               && reflectivity.size() + 1 == incident_polar_grid.num;
-    }
+    explicit operator bool() const { return !reflectivity.empty(); }
 };
 
 //---------------------------------------------------------------------------//

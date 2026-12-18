@@ -8,7 +8,6 @@
 #pragma once
 
 #include "corecel/data/Collection.hh"
-#include "corecel/grid/UniformGridData.hh"
 #include "celeritas/Types.hh"
 #include "celeritas/optical/Types.hh"
 
@@ -20,18 +19,17 @@ namespace optical
 /*!
  * Reflectivity of one surface as a function of incidence angle.
  *
- * The \c incident_polar grid has \em N + 1 points (bin edges) in radians, and
- * \c reflectivity has the \em N probabilities of reflection, one per bin.
+ * The \c reflectivity has the \em N probabilities of reflection, one per
+ * uniform bin of the incidence angle from zero to a quarter turn.
  */
 struct DavisGridReflectivityRecord
 {
-    UniformGridData incident_polar;
     ItemRange<real_type> reflectivity;
 
-    //! Whether the record is assigned and consistent
+    //! Whether the record is assigned
     explicit CELER_FUNCTION operator bool() const
     {
-        return incident_polar && reflectivity.size() + 1 == incident_polar.size;
+        return !reflectivity.empty();
     }
 };
 
@@ -53,7 +51,7 @@ struct DavisGridReflectivityData
 
     //// DATA ////
 
-    //! Per-surface incidence angle grid and reflectivity range
+    //! Per-surface reflectivity range
     SurfaceItems<DavisGridReflectivityRecord> surfaces;
 
     //! Backend storage
