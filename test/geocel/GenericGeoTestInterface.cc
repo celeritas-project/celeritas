@@ -24,6 +24,7 @@
 #include "geocel/VolumeParams.hh"  // IWYU pragma: keep
 #include "geocel/inp/Model.hh"
 
+#include "AncestorExitTester.hh"
 #include "GenericGeoResults.hh"
 #include "PersistentSP.hh"
 #include "TestMacros.hh"
@@ -300,6 +301,25 @@ auto GenericGeoTestInterface::track(
     Real3 const& pos_cm, Real3 const& dir, int max_steps) -> TrackingResult
 {
     return this->track(pos_cm, dir, this->tracking_tol(), max_steps);
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Check exiting and relocating inside every enclosing volume.
+ *
+ * The test is skipped if the geometry doesn't support it. The tolerance is in
+ * units of the test's length.
+ */
+void GenericGeoTestInterface::check_ancestor_exit(size_type num_tracks,
+                                                  real_type tol)
+{
+    if (!this->has_ancestor_exit())
+    {
+        GTEST_SKIP() << "Exiting an enclosing volume is not implemented for "
+                     << this->geometry_type();
+    }
+    AncestorExitTester check{this, {num_tracks, tol}};
+    check();
 }
 
 //---------------------------------------------------------------------------//
