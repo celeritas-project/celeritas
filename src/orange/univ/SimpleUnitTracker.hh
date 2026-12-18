@@ -258,21 +258,27 @@ CELER_FUNCTION auto SimpleUnitTracker::cross_boundary(
 
     auto neighbors = this->get_neighbors(state.surface.id());
 
-    // If this surface has 2 neighbors or fewer (excluding the current cell),
-    // use linear search to check neighbors. Otherwise, traverse the BVH tree.
-    if (neighbors.size() < 3)
-    {
-        for (LocalVolumeId id : neighbors)
-        {
-            if (is_inside(id))
-            {
-                return {id, on_surface};
-            }
-        }
-    }
-    else
+    // If this surface has 3 neighbors or more (excluding the current cell),
+    // traverse the BVH tree. Otherwise, use linear search to check neighbors.
+    if (neighbors.size() >= 3)
     {
         if (LocalVolumeId id = this->find_volume_where(state.pos, is_inside))
+        {
+            return {id, on_surface};
+        }
+        if (unit_record_.background)
+        {
+            // Leaving a daughter into the implicit background
+            return {unit_record_.background, state.surface};
+        }
+        // A point on the crossed surface can lie just outside the stored
+        // bounding box of the volume being entered, which the BVH then
+        // skips: fall back to the neighbor list, which always contains it
+    }
+
+    for (LocalVolumeId id : neighbors)
+    {
+        if (is_inside(id))
         {
             return {id, on_surface};
         }
