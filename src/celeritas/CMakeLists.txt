@@ -256,6 +256,7 @@ if(CELERITAS_USE_Geant4)
     ext/EmPhysicsList.cc
     ext/FtfpBertPhysicsList.cc
     ext/GeantImporter.cc
+    ext/GeantOnloadAction.cc
     ext/GeantSd.cc
     ext/GeantSdOutput.cc
     ext/GeantSetup.cc
@@ -467,6 +468,7 @@ celeritas_polysource(user/DetectorSteps)
 celeritas_polysource(user/OnloadSteps)
 celeritas_polysource(user/SlotDiagnostic)
 celeritas_polysource(user/StepDiagnostic)
+celeritas_polysource(user/detail/OnloadExecutor)
 celeritas_polysource(user/detail/SimpleCaloImpl)
 celeritas_polysource(user/detail/StepGatherAction)
 

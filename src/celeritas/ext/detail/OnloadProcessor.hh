@@ -45,6 +45,13 @@ namespace detail
  * processes it. Since the copy overwrites the transferred output,
  * \c copy_pending_steps processes any previously copied steps first, and does
  * nothing if no compacted steps are pending.
+ *
+ * \todo The track reconstruction created here is never passed to
+ * \c GeantTrackReconstruction::acquire , so it has no Geant4 identity (track
+ * IDs, creator process, user information) of the offloaded primaries: those
+ * are owned by the reconstruction of the local transporter. Before steps are
+ * processed, use a view of that shared per-thread data instead of this
+ * instance, keeping only the \c G4Step and tracks local to this processor.
  */
 class OnloadProcessor
 {

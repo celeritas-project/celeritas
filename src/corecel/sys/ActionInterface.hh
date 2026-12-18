@@ -40,6 +40,7 @@ enum class StepActionOrder
     sort_pre_post,  //! Sort track slots after selecting discrete interaction
     post,  //!< After step
     user_post,  //!< User actions after boundary crossing, collision
+    user_onload,  //!< Hand tracks to the host after all user post-step actions
     end,  //!< Processing secondaries, including replacing primaries
     size_
 };
