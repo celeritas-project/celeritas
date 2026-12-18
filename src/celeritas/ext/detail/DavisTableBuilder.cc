@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "corecel/Assert.hh"
+#include "corecel/io/Logger.hh"
 #include "corecel/math/Turn.hh"
 
 namespace celeritas
@@ -24,8 +25,25 @@ using Direction = inp::SurfaceLookupTable::Direction;
 using DirectionBin = inp::SurfaceLookupTable::DirectionBin;
 
 //---------------------------------------------------------------------------//
-//! Transmitted directions must point into the far medium by more than this
-constexpr float max_trans_cos = -1e-6f;
+/*!
+ * Transmitted directions must have a polar angle (in turns) above this to be
+ * kept.
+ *
+ * Placeholder pairs have polar angle pi/2 stored as a float, which is a
+ * quarter turn plus about 1e-8: the margin (about 1e-6 radians) excludes them.
+ */
+constexpr float min_trans_turn = 0.25f + 2e-7f;
+
+/*!
+ * A transmitted direction must have a polar angle (in turns) at most this.
+ *
+ * A half turn is a direction opposite to the normal; the margin allows for
+ * pi stored as a float.
+ */
+constexpr float max_trans_turn = 0.5f + 2e-7f;
+
+//! A quarter turn: the polar angle of a direction tangent to the surface
+constexpr float quarter_turn = 0.25f;
 
 //---------------------------------------------------------------------------//
 /*!
@@ -35,7 +53,7 @@ Direction to_direction(float azimuth, float polar)
 {
     Direction result;
     result.azimuth = native_value_to<Turn_t<float>>(azimuth);
-    result.cos_polar = std::cos(polar);
+    result.polar = native_value_to<Turn_t<float>>(polar);
     return result;
 }
 
@@ -65,16 +83,26 @@ DirectionBin extract_block(Span<float const> block)
 /*!
  * Extract the directions of a transmission block.
  *
- * Pairs that do not point below the surface are placeholders (e.g. polar
- * angle pi/2) and are dropped.
+ * A polar angle above half a turn is an error. Pairs that do not point
+ * below the surface are placeholders (e.g. polar
+ * angle pi/2, which is at the surface plane, so the photon cannot cross it)
+ * and are dropped.
  */
 DirectionBin extract_transmission_block(Span<float const> block)
 {
     auto result = extract_block(block);
+    for (auto const& dir : result)
+    {
+        CELER_VALIDATE(
+            dir.polar.value() >= 0 && dir.polar.value() <= max_trans_turn,
+            << "Davis transmission block has a polar angle "
+            << dir.polar.value() << " turns, outside [0, 0.5]");
+    }
     result.erase(std::remove_if(result.begin(),
                                 result.end(),
                                 [](Direction const& dir) {
-                                    return !(dir.cos_polar < max_trans_cos);
+                                    return !(dir.polar.value()
+                                             > min_trans_turn);
                                 }),
                  result.end());
     return result;
@@ -91,29 +119,49 @@ DirectionBin reflection_block(Span<float const> block_data, size_type block)
                    << "Davis reflection block " << block << " is empty");
     for (auto const& dir : bin)
     {
-        CELER_VALIDATE(dir.cos_polar > 0,
-                       << "Davis reflection block " << block
-                       << " has a direction below the surface");
+        CELER_VALIDATE(
+            dir.polar.value() >= 0 && dir.polar.value() < quarter_turn,
+            << "Davis reflection block " << block
+            << " has a direction below the surface");
     }
     return bin;
 }
 
 //---------------------------------------------------------------------------//
 /*!
- * Require a transmitted direction in every bin that can transmit.
+ * Fill the transmission of bins that can transmit but have no direction.
  *
- * Bin zero is skipped because it never has directions (Geant4 reads none below
- * one degree), so a reflectivity below one there is allowed.
+ * Some files have an empty transmission block next to a reflectivity just
+ * below one. Such a bin takes the directions of the nearest lower bin that
+ * has some. This is a known property of four RealSurface 2.2 files (one bin
+ * each; the largest transmission is 0.6 percent, a reflectivity of 0.994072
+ * in \c PolishedESR ), not a user error, so each filled bin is
+ * logged at debug level; a bin with no lower bin to take from is an error.
  */
-void validate_transmission(std::vector<DirectionBin> const& trans,
-                           std::vector<double> const& reflectivity)
+void fill_transmission(std::vector<DirectionBin>& trans,
+                       std::vector<double> const& reflectivity)
 {
-    for (size_type i = 1; i < trans.size(); ++i)
+    for (size_type i = 0; i < trans.size(); ++i)
     {
-        CELER_VALIDATE(reflectivity[i] >= 1 || !trans[i].empty(),
-                       << "Davis transmission block " << i
+        if (reflectivity[i] >= 1 || !trans[i].empty())
+        {
+            continue;
+        }
+        // Search downward for a bin with directions
+        size_type from = i;
+        while (from > 0 && trans[from].empty())
+        {
+            --from;
+        }
+        CELER_VALIDATE(!trans[from].empty(),
+                       << "Davis incidence bin " << i
                        << " has no transmitted direction but reflectivity "
-                       << reflectivity[i]);
+                       << reflectivity[i] << ", and no lower bin has one");
+        CELER_LOG(debug)
+            << "Davis incidence bin " << i << " has reflectivity "
+            << reflectivity[i]
+            << " but no transmitted direction: using those of bin " << from;
+        trans[i] = trans[from];
     }
 }
 
@@ -122,22 +170,17 @@ void validate_transmission(std::vector<DirectionBin> const& trans,
  * Check the input sizes and return the number of blocks per section.
  */
 size_type validate_sizes(
-    size_type lut_size, size_type num_bins, size_type pairs_per_block)
+    size_type lut_size, size_type num_bins, size_type num_pairs)
 {
     CELER_VALIDATE(num_bins > 0, << "empty Davis reflectivity table");
-    CELER_VALIDATE(pairs_per_block > 0, << "invalid Davis block size");
-    size_type const block_size = 2 * pairs_per_block;
+    CELER_VALIDATE(num_pairs > 0, << "invalid Davis block size");
+    size_type const block_size = 2 * num_pairs;
     CELER_VALIDATE(lut_size > 0 && lut_size % (2 * block_size) == 0,
                    << "invalid size " << lut_size
                    << " of Davis angular distribution table: expected a "
                       "multiple of "
                    << 2 * block_size);
-    size_type const num_section_blocks = lut_size / (2 * block_size);
-    CELER_VALIDATE(num_section_blocks >= num_bins,
-                   << "Davis angular distribution table has "
-                   << num_section_blocks << " blocks per section but "
-                   << num_bins << " reflectivities");
-    return num_section_blocks;
+    return lut_size / (2 * block_size);
 }
 
 //---------------------------------------------------------------------------//
@@ -145,28 +188,63 @@ size_type validate_sizes(
 
 //---------------------------------------------------------------------------//
 /*!
- * Build the per-degree Davis tables from raw RealSurface data.
+ * Get the offset from reflectivity entry to angular data block.
+ *
+ * See the class documentation for the evidence.
  */
-auto DavisTableBuilder::operator()(Span<float const> lut,
+size_type DavisTableBuilder::block_shift(G4OpticalSurfaceFinish finish)
+{
+    using G4OSF = G4OpticalSurfaceFinish;
+    switch (finish)
+    {
+        case G4OSF::Polished_LUT:
+        case G4OSF::PolishedTeflon_LUT:
+        case G4OSF::PolishedESR_LUT:
+        case G4OSF::PolishedESRGrease_LUT:
+        case G4OSF::RoughESR_LUT:
+        case G4OSF::RoughESRGrease_LUT:
+            return 1;
+        case G4OSF::Rough_LUT:
+        case G4OSF::RoughTeflon_LUT:
+        case G4OSF::Detector_LUT:
+            return 0;
+        default:
+            CELER_VALIDATE(false,
+                           << "invalid surface finish "
+                           << static_cast<int>(finish) << " for Davis model");
+    }
+    CELER_ASSERT_UNREACHABLE();
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Build the Davis tables, in one-degree incidence bins, from raw data.
+ */
+auto DavisTableBuilder::operator()(G4OpticalSurfaceFinish finish,
+                                   Span<float const> lut,
                                    Span<float const> refl,
-                                   size_type pairs_per_block) const -> Result
+                                   size_type num_pairs) const -> Result
 {
     size_type const num_bins = refl.size();
-    size_type const block_size = 2 * pairs_per_block;
+    size_type const block_size = 2 * num_pairs;
     size_type const num_section_blocks
-        = validate_sizes(lut.size(), num_bins, pairs_per_block);
+        = validate_sizes(lut.size(), num_bins, num_pairs);
+    size_type const shift = DavisTableBuilder::block_shift(finish);
+    CELER_VALIDATE(num_section_blocks >= num_bins + shift,
+                   << "Davis angular distribution table has "
+                   << num_section_blocks << " blocks per section but "
+                   << num_bins << " reflectivities need " << num_bins + shift);
     auto get_block = [&](size_type block) {
         return lut.subspan(block * block_size, block_size);
     };
 
     Result result;
-    // Uniform bins from zero to a quarter turn, for both input structs
+    // One-degree bins from zero to a quarter turn: the table has the grid, and
+    // the reflectivity has the same bins by its size
     using Turn = Turn_t<double>;
-    result.reflectivity.incident_polar_grid
-        = {Turn{0}, Turn{0.25}, num_bins + 1};
     result.reflectivity.reflectivity.reserve(num_bins);
     auto& table = result.table;
-    table.incident_polar_grid = result.reflectivity.incident_polar_grid;
+    table.incident_polar_grid = {Turn{0}, Turn{0.25}, num_bins + 1};
     table.reflection.resize(num_bins);
     std::vector<DirectionBin> trans(num_bins);
 
@@ -176,15 +254,10 @@ auto DavisTableBuilder::operator()(Span<float const> lut,
                        << "Davis reflectivity " << refl[i] << " at index " << i
                        << " is outside [0, 1]");
         result.reflectivity.reflectivity.push_back(double{refl[i]});
-        if (i == 0)
-        {
-            // Bin zero keeps its reflectivity (Geant4 reads it) but has no
-            // directions: Geant4 uses none below one degree
-            continue;
-        }
-        table.reflection[i] = reflection_block(get_block(i - 1), i - 1);
-        trans[i]
-            = extract_transmission_block(get_block(num_section_blocks + i));
+        size_type const block = i + shift;
+        table.reflection[i] = reflection_block(get_block(block), block);
+        trans[i] = extract_transmission_block(
+            get_block(num_section_blocks + block));
     }
 
     bool const any_trans
@@ -193,7 +266,7 @@ auto DavisTableBuilder::operator()(Span<float const> lut,
           });
     if (any_trans)
     {
-        validate_transmission(trans, result.reflectivity.reflectivity);
+        fill_transmission(trans, result.reflectivity.reflectivity);
         table.transmission = std::move(trans);
     }
 

@@ -66,8 +66,9 @@ roughness and interaction models without the need to specify dummy values.
 
 The Davis grid reflectivity is a probability of reflection that is constant in
 each bin of the incidence angle, as in Geant4's Davis model
-:cite:`roncali-simulationlight-2013,roncali-integratedmodel-2017`. A photon
-that is not reflected continues to the interaction model, which transmits it.
+:cite:`roncali-simulationlight-2013,roncali-integratedmodel-2017`. The step
+only selects ``interact`` or ``refract``; a later interaction model uses the
+choice.
 
 .. doxygenclass:: celeritas::optical::DavisGridReflectivityModel
 
@@ -76,19 +77,10 @@ that is not reflected continues to the interaction model, which transmits it.
 Look-up tables
 --------------
 
-A look-up table replaces an analytic description of the outgoing direction
-with tabulated samples: the interaction chooses one stored sample of the
-incidence-angle bin at random, so the table is the distribution. The samples of
 Geant4's Davis tables come from light tracked on the measured topography of a
 crystal surface :cite:`roncali-simulationlight-2013`. The grid, the sign
 conventions and the stored precision are documented with the input,
 :cpp:struct:`celeritas::inp::SurfaceLookupTable`.
-
-Whether a photon is reflected or transmitted is decided by the reflectivity
-step, for example the Davis grid reflectivity above; the table only gives the
-direction. The tables do not depend on the wavelength, and the refractive
-indices of the adjacent materials are not used: the tables are valid for the
-material pair they were computed for.
 
 The tables of Geant4's Davis model are imported into this form, see
 :ref:`optical_davis_properties`.
@@ -106,8 +98,6 @@ reflection, and refraction on the surface.
 .. doxygenclass:: celeritas::optical::DielectricInteractor
 .. doxygenstruct:: celeritas::optical::OnlyReflectionExecutor
 .. doxygenclass:: celeritas::optical::TrivialInteractor
-.. doxygenclass:: celeritas::optical::LookupTableInteractor
-.. doxygenclass:: celeritas::optical::LookupTableInteractionModel
 
 .. _surface_boundary_post:
 

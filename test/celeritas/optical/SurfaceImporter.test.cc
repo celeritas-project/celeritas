@@ -16,6 +16,7 @@
 #include "corecel/ScopedLogStorer.hh"
 #include "corecel/cont/Range.hh"
 #include "corecel/io/Logger.hh"
+#include "corecel/math/Turn.hh"
 #include "corecel/sys/Environment.hh"
 #include "geocel/SurfaceParams.hh"
 #include "celeritas/GeantTestBase.hh"
@@ -24,7 +25,6 @@
 #include "celeritas/inp/OpticalPhysics.hh"
 #include "celeritas/inp/Physics.hh"
 #include "celeritas/io/ImportData.hh"
-#include "celeritas/optical/surface/model/LookupTableInteractionModel.hh"
 
 #include "celeritas_test.hh"
 
@@ -429,12 +429,32 @@ class DavisSurfaceImporterTest : public SurfaceImporterTest
     void SetUp() override
     {
         SurfaceImporterTest::SetUp();
+#if CELERITAS_GEANT4_VERSION < 0x0a0700
+        GTEST_SKIP() << "The GDML reader of Geant4 before 10.7 does not know "
+                        "the Davis model";
+#endif
         std::string const dir = celeritas::getenv("G4REALSURFACEDATA");
         if (!std::filesystem::is_directory(dir))
         {
             GTEST_SKIP() << "Geant4 RealSurface data is not available "
                             "(G4REALSURFACEDATA)";
         }
+    }
+
+    using DirectionBin = inp::SurfaceLookupTable::DirectionBin;
+
+    //! One degree
+    static constexpr Turn_t<double> degree{1.0 / 360};
+
+    //! Mean polar angle of the directions in a bin
+    static Turn_t<double> mean_polar(DirectionBin const& bin)
+    {
+        double sum = 0;
+        for (auto const& dir : bin)
+        {
+            sum += dir.polar.value();
+        }
+        return Turn_t<double>{sum / bin.size()};
     }
 
     //! Whether the data are RealSurface 2.2, which the exact values assume
@@ -485,8 +505,6 @@ TEST_F(DavisSurfaceImporterTest, import)
     for (auto const& [surf, refl] : surfaces.reflectivity.davis_grid)
     {
         EXPECT_TRUE(refl);
-        EXPECT_EQ(91, refl.incident_polar_grid.num);
-        EXPECT_SOFT_EQ(0.25, refl.incident_polar_grid.max.value());
         ASSERT_EQ(90, refl.reflectivity.size());
         if (exact)
         {
@@ -509,14 +527,16 @@ TEST_F(DavisSurfaceImporterTest, import)
     ASSERT_EQ(90, polished.reflection.size());
     ASSERT_EQ(90, polished.transmission.size());
 
-    // Bin zero has no directions; bin i reads block i - 1 (reflection) and
-    // block i (transmission), with padding removed
-    EXPECT_TRUE(polished.reflection[0].empty());
-    EXPECT_TRUE(polished.transmission[0].empty());
+    // Bin i reads block i + 1 of both sections (polished finish), with
+    // padding removed
+    EXPECT_FALSE(polished.reflection[0].empty());
+    EXPECT_FALSE(polished.transmission[0].empty());
     if (exact)
     {
-        EXPECT_EQ(16872, polished.reflection[1].size());
-        EXPECT_EQ(16872, polished.reflection[2].size());
+        // Counts of nonzero pairs in the data file, from Python
+        EXPECT_EQ(16872, polished.reflection[0].size());
+        EXPECT_EQ(15760, polished.reflection[1].size());
+        EXPECT_EQ(16168, polished.reflection[2].size());
         EXPECT_EQ(20000, polished.reflection[41].size());
     }
     EXPECT_FALSE(polished.transmission[1].empty());
@@ -524,15 +544,66 @@ TEST_F(DavisSurfaceImporterTest, import)
     // Past the critical angle the file has no transmitted directions
     if (exact)
     {
+        // Entry 35 (reflectivity 0.999933) has no transmitted direction in
+        // its block 36: it takes those of bin 34
+        ASSERT_FALSE(polished.transmission[35].empty());
+        EXPECT_EQ(polished.transmission[34].size(),
+                  polished.transmission[35].size());
+        EXPECT_EQ(polished.transmission[34][0].polar.value(),
+                  polished.transmission[35][0].polar.value());
         EXPECT_TRUE(polished.transmission[41].empty());
+    }
+    if (exact)
+    {
+        // A polished surface reflects specularly, so the reflected polar
+        // angle must match the incidence bin. Block k of the data reflects at
+        // about k - 0.87 degrees: bin i, of centre i + 0.5 degrees, is within
+        // 0.5 degrees. Geant4's block i - 1 would be 2.37 degrees away, and
+        // block i + 2 would be 0.63 degrees away.
+        for (size_type i = 1; i <= 40; ++i)
+        {
+            auto const mean = this->mean_polar(polished.reflection[i]);
+            EXPECT_LT(std::fabs(mean.value() - (i + 0.5) * degree.value()),
+                      0.5 * degree.value())
+                << i;
+        }
+    }
+    if (exact)
+    {
+        // The transmitted directions of the polished finish follow Snell's
+        // law for the index ratio 1.82 (LYSO, the medium the data were made
+        // for): sin(transmitted) = 1.82 sin(incident). The incidence angle
+        // implied by the mean sine of the transmitted polar angle must be
+        // within 0.5 degrees of the bin centre. Block k of the data
+        // transmits at the incidence angle k - 0.87 degrees, so this checks
+        // that the transmission section is read at block i + 1: block i
+        // would be 1.37 degrees away, and block i + 2 would be 0.63 degrees
+        // away.
+        constexpr double index_ratio = 1.82;
+        for (size_type i = 1; i <= 32; ++i)
+        {
+            auto const& bin = polished.transmission[i];
+            ASSERT_FALSE(bin.empty()) << i;
+            double sum = 0;
+            for (auto const& dir : bin)
+            {
+                sum += std::sin(
+                    native_value_from(Turn_t<double>{dir.polar.value()}));
+            }
+            auto const incident = native_value_to<Turn_t<double>>(
+                std::asin(sum / bin.size() / index_ratio));
+            EXPECT_LT(std::fabs(incident.value() - (i + 0.5) * degree.value()),
+                      0.5 * degree.value())
+                << i;
+        }
     }
     for (auto const& dir : polished.reflection[41])
     {
-        EXPECT_GT(dir.cos_polar, 0);
+        EXPECT_LT(dir.polar.value(), 0.25f);
     }
     for (auto const& dir : polished.transmission[20])
     {
-        EXPECT_LT(dir.cos_polar, 0);
+        EXPECT_GT(dir.polar.value(), 0.25f);
     }
 }
 
@@ -550,24 +621,76 @@ class DavisDetectorSurfaceImporterTest : public DavisSurfaceImporterTest
 
 TEST_F(DavisDetectorSurfaceImporterTest, import)
 {
-    auto const& interaction
-        = this->imported_data().optical_physics.surfaces.interaction;
-    ASSERT_EQ(1, interaction.lookup_table.size());
-    auto const& lut = interaction.lookup_table.begin()->second;
-    EXPECT_TRUE(lut);
-    EXPECT_EQ(0, lut.table.get());
+    auto const& surfaces = this->imported_data().optical_physics.surfaces;
+    auto const& interaction = surfaces.interaction;
+    ASSERT_EQ(2, interaction.lookup_table.size());
+    ASSERT_EQ(2, interaction.lookup_tables.size());
+    ASSERT_EQ(2, surfaces.reflectivity.davis_grid.size());
 
-    ASSERT_EQ(1, interaction.lookup_tables.size());
-    auto const& detector = interaction.lookup_tables.front();
-    ASSERT_TRUE(detector);
-    EXPECT_EQ("Detector_LUT", detector.label);
+    // Each surface has the table and the reflectivity of its own finish
+    size_type num_detector{0};
+    size_type num_polished{0};
+    for (auto const& [surf, lut] : interaction.lookup_table)
+    {
+        EXPECT_TRUE(lut);
+        ASSERT_LT(lut.table.get(), interaction.lookup_tables.size());
+        auto const& table = interaction.lookup_tables[lut.table.get()];
+        ASSERT_TRUE(table);
+        auto const& refl = surfaces.reflectivity.davis_grid.at(surf);
+        ASSERT_EQ(90, refl.reflectivity.size());
+        if (table.label == "Detector_LUT")
+        {
+            ++num_detector;
+            EXPECT_EQ(90, table.reflection.size());
+            EXPECT_TRUE(table.transmission.empty());
+            if (this->is_data_2_2())
+            {
+                EXPECT_EQ(double{0.0075f}, refl.reflectivity[0]);
+                EXPECT_EQ(double{0.006582f}, refl.reflectivity[1]);
+            }
+        }
+        else
+        {
+            EXPECT_EQ("Polished_LUT", table.label);
+            ++num_polished;
+            EXPECT_EQ(90, table.transmission.size());
+            if (this->is_data_2_2())
+            {
+                EXPECT_EQ(double{0.087875f}, refl.reflectivity[0]);
+                EXPECT_EQ(double{0.082768f}, refl.reflectivity[1]);
+            }
+        }
+    }
+    EXPECT_EQ(1, num_detector);
+    EXPECT_EQ(1, num_polished);
+
+    auto const& detector = *std::find_if(
+        interaction.lookup_tables.begin(),
+        interaction.lookup_tables.end(),
+        [](auto const& t) { return t.label == "Detector_LUT"; });
     EXPECT_EQ(91, detector.incident_polar_grid.num);
-    EXPECT_EQ(90, detector.reflection.size());
-    EXPECT_TRUE(detector.transmission.empty());
 
-    // The Geant4 tables pass the validation of the interaction model
-    EXPECT_NO_THROW(optical::LookupTableInteractionModel(
-        SurfaceModelId{0}, interaction.lookup_table, interaction.lookup_tables));
+    if (this->is_data_2_2())
+    {
+        // Detector has offset zero: bin i reads block i, so bin 0 has the
+        // normal-incidence block 0 (identical to block 1) and bin 41 reads
+        // block 41. Counts of nonzero pairs and mean polar angles of the
+        // blocks, from Python on Detector_LUT; bin 89 is the last block read
+        EXPECT_EQ(15360, detector.reflection[0].size());
+        EXPECT_EQ(15360, detector.reflection[1].size());
+        EXPECT_EQ(11776, detector.reflection[2].size());
+        EXPECT_EQ(10880, detector.reflection[41].size());
+        EXPECT_EQ(15816, detector.reflection[89].size());
+        EXPECT_NEAR(0.3944642519761302 * degree.value(),
+                    this->mean_polar(detector.reflection[0]).value(),
+                    1e-2 * degree.value());
+        EXPECT_NEAR(41.00976697218928 * degree.value(),
+                    this->mean_polar(detector.reflection[41]).value(),
+                    1e-2 * degree.value());
+        EXPECT_NEAR(87.04286281329654 * degree.value(),
+                    this->mean_polar(detector.reflection[89]).value(),
+                    1e-2 * degree.value());
+    }
 }
 
 //---------------------------------------------------------------------------//

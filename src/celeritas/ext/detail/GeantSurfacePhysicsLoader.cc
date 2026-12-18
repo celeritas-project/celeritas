@@ -184,10 +184,10 @@ DavisTableBuilder::Result load_davis_table(G4OpticalSurface const& surf)
     // Geant4's accessors give the table sizes
     auto* g4surf = const_cast<G4OpticalSurface*>(&surf);
     size_type const num_refl = g4surf->GetRefMax();
-    size_type const pairs_per_block = g4surf->GetLUTbins();
+    size_type const num_pairs = g4surf->GetLUTbins();
     // Geant4's table length is one more than the data: use the largest whole
     // number of blocks per section (two sections, two floats per pair)
-    size_type const group = 4 * pairs_per_block;
+    size_type const group = 4 * num_pairs;
     size_type const num_lut = g4surf->GetInmax() / group * group;
 
     // Copy from double (G4's accessor) to float (the file's precision)
@@ -204,7 +204,7 @@ DavisTableBuilder::Result load_davis_table(G4OpticalSurface const& surf)
             g4surf->GetReflectivityLUTValue(static_cast<int>(i)));
     }
     return DavisTableBuilder{}(
-        make_span(lut), make_span(refl), pairs_per_block);
+        surf.GetFinish(), make_span(lut), make_span(refl), num_pairs);
 }
 
 //---------------------------------------------------------------------------//

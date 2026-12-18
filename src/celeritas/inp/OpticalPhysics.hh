@@ -345,15 +345,15 @@ struct GridReflection
  * Model reflectivity as a user-prescribed function of incidence angle.
  *
  * The incidence angle \f$ \theta \f$ (polar angle between the photon
- * direction and the surface normal, not its cosine) is divided into \em N
- * uniform bins by \c incident_polar_grid , which has \em N + 1 grid points
- * (bin edges) from \f$ 0 \f$ to at most a quarter turn (\f$ \pi/2 \f$ ).
- * Entry \f$ i \f$ of \c reflectivity is the probability of reflection
- * \f$ R_i \f$ for incidence angles in \f$ [\theta_i, \theta_{i+1}) \f$ ,
- * constant in the bin, and the last bin also includes larger angles. The
- * reflectivity does not depend on wavelength. A photon that is not reflected
- * is transmitted by the interaction model of the surface: no photon is
- * absorbed by the reflectivity.
+ * direction and the surface normal) from \f$ 0 \f$ to a quarter turn
+ * (\f$ \pi/2 \f$ ) is divided into \em N uniform bins, where \em N is the
+ * size of \c reflectivity . Entry \f$ i \f$ of \c reflectivity is the
+ * probability of reflection \f$ R_i \f$ for incidence angles in
+ * \f$ [i\pi/(2N), (i + 1)\pi/(2N)) \f$ , constant in the bin. The
+ * reflectivity does not depend on photon energy. The reflectivity step only
+ * selects \c interact (with probability \f$ R_i \f$ ) or \c refract; a later
+ * interaction model uses the choice. No photon is absorbed by the
+ * reflectivity.
  *
  * This is the reflectivity of Geant4's Davis model
  * \cite{roncali-simulationlight-2013, roncali-integratedmodel-2017} , which
@@ -362,19 +362,11 @@ struct GridReflection
  */
 struct DavisGridReflection
 {
-    using AngleGrid = AxisGrid<Turn_t<double>>;
-
-    //! Incidence polar angle bin edges
-    AngleGrid incident_polar_grid;
     //! Reflection probability for each incidence angle bin
     std::vector<double> reflectivity;
 
     // Whether the data are assigned
-    explicit operator bool() const
-    {
-        return incident_polar_grid
-               && reflectivity.size() + 1 == incident_polar_grid.num;
-    }
+    explicit operator bool() const { return !reflectivity.empty(); }
 };
 
 //---------------------------------------------------------------------------//
@@ -540,21 +532,21 @@ struct DielectricInteraction
  * angles in \f$ [\theta_i, \theta_{i+1}) \f$ , except that the last bin also
  * includes \f$ \theta = \pi/2 \f$ . An entry holds equally likely samples of
  * the outgoing direction. The table does not choose between reflection and
- * transmission: a photon already marked as reflected or transmitted takes a
- * direction drawn uniformly from \c reflection[i] or \c transmission[i] . A
- * table without transmission data absorbs transmitted photons. The wavelength
- * does not change and the tables do not depend on it.
+ * transmission, and it does not depend on the wavelength.
  *
- * Directions are \c Direction values (azimuth as a turn, cosine of the polar
- * angle), the quantities \c from_spherical takes (its azimuth in radians):
- * azimuth is measured from the forward in-plane direction, and the polar angle
- * from the surface normal pointing into the incident medium. Reflected
- * directions have a positive cosine and transmitted directions a negative one.
- * A bin without directions leaves the photon on its line (reversed on
- * reflection, unchanged on transmission), which is how Geant4 treats incidence
- * below one degree. Values are single precision, as in the Geant4 data files:
- * a table holds millions of samples. Surfaces may share a table. Geant4 Davis
- * surfaces are imported into this form. The kernel and references are in
+ * Directions are \c Direction values (azimuth and polar angle, both as turns
+ * in single precision): azimuth is measured from the forward in-plane
+ * direction, and the polar angle from the surface normal pointing into the
+ * incident medium. Reflected directions have a polar angle below a quarter
+ * turn and transmitted directions above it. The angle, not its cosine, is
+ * stored because the single-precision cosine of an angle within 0.014 degrees
+ * of the normal is exactly one.
+ * The Davis import leaves a transmission bin empty where the reflectivity is
+ * one, and the whole \c transmission empty for a table without transmitted
+ * directions.
+ * Values are single precision, as in the Geant4 data files: a table holds
+ * millions of samples. Surfaces may share a table. Geant4 Davis surfaces are
+ * imported into this form. References are in
  * \rstref{Look-up tables,optical_lookup_table_model} .
  */
 struct SurfaceLookupTable
@@ -564,10 +556,10 @@ struct SurfaceLookupTable
     {
         //! Azimuth in turns, from the forward in-plane direction
         Turn_t<float> azimuth;
-        //! Cosine of the polar angle from the surface normal into the
-        //! incident medium, in [-1, 1] (positive reflected, negative
+        //! Polar angle in turns, from the surface normal into the incident
+        //! medium, in [0, 0.5] (below a quarter turn reflected, above it
         //! transmitted)
-        float cos_polar{};
+        Turn_t<float> polar;
     };
     using DirectionBin = std::vector<Direction>;
     using AngleGrid = AxisGrid<Turn_t<double>>;
@@ -595,9 +587,7 @@ struct SurfaceLookupTable
 /*!
  * Interaction of a surface using a look-up table.
  *
- * A reflected photon takes a direction from the table's reflection
- * distribution, and a refracted photon takes one from the transmission
- * distribution.
+ * The table is the one in \c InteractionModels::lookup_tables .
  */
 struct LookupTableInteraction
 {

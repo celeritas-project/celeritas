@@ -8,12 +8,14 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <string>
 #include <vector>
 
 #include "corecel/cont/Array.hh"
 #include "corecel/cont/EnumArray.hh"
 #include "corecel/cont/VariantUtils.hh"
 #include "corecel/data/StateDataStore.hh"
+#include "corecel/sys/ActionRegistry.hh"
 #include "celeritas/inp/OpticalPhysics.hh"
 #include "celeritas/optical/Types.hh"
 #include "celeritas/optical/surface/SurfacePhysicsParams.hh"
@@ -214,6 +216,32 @@ class SurfacePhysicsTest : public OpticalMockTestBase
     StateDataStore<SurfacePhysicsStateData, MemSpace::host>
         surface_physics_state_;
 };
+
+//---------------------------------------------------------------------------//
+// The look-up-table interaction model is imported but not yet implemented
+TEST(SurfacePhysicsParamsTest, lookup_table_not_implemented)
+{
+    using namespace celeritas::inp;
+
+    OpticalSurfacePhysics input;
+    input.materials = {as_id_vec<OptMatId>()};
+    input.interaction.lookup_table.insert(
+        {PhysSurfaceId{0}, LookupTableInteraction{LookupTableId{0}}});
+
+    ActionRegistry registry;
+    try
+    {
+        SurfacePhysicsParams(&registry, input);
+        FAIL() << "expected a 'not implemented' error";
+    }
+    catch (RuntimeError const& e)
+    {
+        EXPECT_NE(std::string::npos,
+                  std::string{e.what()}.find("surface look-up-table "
+                                             "interaction model"))
+            << e.what();
+    }
+}
 
 //---------------------------------------------------------------------------//
 // Test initialization
@@ -813,7 +841,6 @@ class SurfacePhysicsDavisGridTest : public OpticalMockTestBase
         input.roughness.polished.emplace(surf, NoRoughness{});
 
         DavisGridReflection refl;
-        refl.incident_polar_grid = {Turn_t<double>{0}, Turn_t<double>{0.25}, 3};
         refl.reflectivity = {0.2, 0.7};
         input.reflectivity.davis_grid.emplace(surf, refl);
 
