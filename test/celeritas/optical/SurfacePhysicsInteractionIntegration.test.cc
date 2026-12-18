@@ -558,7 +558,7 @@ TEST_F(SurfacePhysicsIntegrationLookupTableTest, split)
     {
         EXPECT_EQ(0, result.num_absorbed[i]);
         EXPECT_EQ(100, result.num_reflected[i] + result.num_refracted[i]);
-        EXPECT_NEAR(50, result.num_reflected[i], 20) << i;
+        EXPECT_NEAR(50, static_cast<double>(result.num_reflected[i]), 20) << i;
     }
 }
 
