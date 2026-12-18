@@ -13,6 +13,7 @@
 
 #include "corecel/Config.hh"
 
+#include "corecel/cont/Range.hh"
 #include "corecel/data/AuxParamsRegistry.hh"
 #include "corecel/data/AuxStateVec.hh"
 #include "corecel/sys/ActionRegistry.hh"
@@ -80,7 +81,7 @@ class GeantOnloadActionTest : public SimpleCmsTestBase
 /*!
  * Exercise the stepper, onload action, and onload processor together.
  *
- * No process in this MR sets \c TrackStatus::onloaded , so no step should be
+ * No process in this MR sets an onload status, so no step should be
  * onloaded: this checks that the action and processor are correctly wired
  * into the stepping loop and that the transfer state machine cycles cleanly.
  * On device, the pinned output is reserved when the state is created.
@@ -143,6 +144,28 @@ void GeantOnloadActionTest::test_step_lifecycle()
 //---------------------------------------------------------------------------//
 // TESTS
 //---------------------------------------------------------------------------//
+TEST(GeantOnloadStatusTest, is_onloaded)
+{
+    // Onload statuses follow the dying ones so the status never decreases
+    static_assert(TrackStatus::killed < TrackStatus::begin_onload_);
+
+    std::vector<std::string> onloaded;
+    for (auto i : range(TrackStatus::size_))
+    {
+        if (is_onloaded(i))
+        {
+            onloaded.emplace_back(to_cstring(i));
+        }
+    }
+    static char const* const expected_onloaded[]
+        = {"onload_interaction", "onload_tracking"};
+    EXPECT_VEC_EQ(expected_onloaded, onloaded);
+
+    // Onloaded tracks are still valid: their hits are gathered
+    EXPECT_TRUE(is_track_valid(TrackStatus::onload_interaction));
+    EXPECT_TRUE(is_track_valid(TrackStatus::onload_tracking));
+}
+
 TEST_F(GeantOnloadActionTest, make_and_insert)
 {
     // Construct core params (and default actions) before counting

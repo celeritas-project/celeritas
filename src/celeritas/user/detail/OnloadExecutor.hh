@@ -27,10 +27,13 @@ namespace detail
 /*!
  * Gather post-step data of onloaded tracks for transfer to the host.
  *
- * Only tracks whose status is \c TrackStatus::onloaded (i.e., tracks that
- * selected a process whose final state is sampled on the host by Geant4) are
- * gathered. The track ID of every other slot is cleared so that stale data
- * from a previous step is never selected for transfer.
+ * Only tracks with an onload status (see \c is_onloaded : the final state is
+ * sampled on the host by Geant4, or transport continues on the host) are
+ * gathered. Unlike \c StepGatherExecutor , there is no detector or energy
+ * deposition filter: every onloaded track is gathered, whether or not its
+ * step is in a sensitive detector. The track ID of every other slot is
+ * cleared so that stale data from a previous step is never selected for
+ * transfer.
  */
 struct OnloadExecutor
 {
@@ -69,7 +72,7 @@ CELER_FUNCTION void OnloadExecutor::operator()(
     auto& data = this->state.data;
     auto const sim = track.sim();
 
-    if (sim.status() != TrackStatus::onloaded)
+    if (!is_onloaded(sim.status()))
     {
         // Always clear the track ID so the slot is not selected
         data.track_id[tsid] = {};

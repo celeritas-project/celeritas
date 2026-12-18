@@ -36,20 +36,57 @@ class AuxStateVec;
 /*!
  * Gather onloaded steps and hand them to a thread-local Geant4 processor.
  *
- * Tracks that selected a host-only process (e.g., gamma- or electro-nuclear)
- * are marked \c TrackStatus::onloaded . At the end of each step this action
- * gathers their post-step state into the stream's auxiliary data and passes
- * it to the stream's \c detail::OnloadProcessor , which processes host steps
- * immediately and enqueues the compaction of device steps (to be copied and
- * processed by the caller after the step completes). The processor is not
- * called during warm-up, which produces no step result.
+ * Tracks that leave Celeritas for Geant4 are marked with an onload status
+ * (see \c is_onloaded ): \c TrackStatus::onload_interaction if the final
+ * state of a host-only process (e.g., gamma- or electro-nuclear) is to be
+ * sampled by Geant4, or \c TrackStatus::onload_tracking if Geant4 is to
+ * continue transporting the track (e.g., on leaving a region). At the end of
+ * each step this action gathers their post-step state into the stream's
+ * auxiliary data and passes it to the stream's \c detail::OnloadProcessor ,
+ * which processes host steps immediately and enqueues the compaction of
+ * device steps (to be copied and processed by the caller after the step
+ * completes). The processor is not called during warm-up, which produces no
+ * step result.
  *
- * The action runs at \c StepActionOrder::user_onload , i.e. after every
- * \c user_post action regardless of registration order. In particular,
- * sensitive detector hits of the step (gathered by the \c StepCollector at
- * \c user_post) are handed to their callbacks before the track is returned to
- * Geant4, matching Geant4, where the post-step processes act before the
- * sensitive detector is called within the same step.
+ * Onloading and step collection are independent: neither action reads the
+ * other's data. Every track with an onload status is gathered, whatever
+ * volume it is in and whether or not a \c StepCollector is registered. A
+ * \c StepCollector gathers the step of an onloaded track like any other
+ * active track: with sensitive detectors, only if the pre-step volume maps
+ * to a detector (as in Geant4, where the stepping manager calls the
+ * sensitive detector of the pre-step volume, if any) and, optionally, only
+ * with nonzero energy deposition (\c Filters::nonzero_energy_deposition ).
+ * So an onloaded step may or may not also produce a hit.
+ *
+ * When a step is both collected and onloaded, the order matters. This action
+ * runs at \c StepActionOrder::user_onload , i.e. after every \c user_post
+ * action regardless of registration order, so within a step:
+ * -# \c post : the discrete interaction is applied, or a track whose
+ *    interaction is sampled on the host is marked for onloading;
+ * -# \c user_post : the \c StepCollector gathers the step, whether or not the
+ *    track is marked for onloading;
+ * -# \c user_onload : this action gathers every marked track.
+ *
+ * In Geant4 (\c G4SteppingManager::Stepping ) the post-step \c DoIt of the
+ * selected process acts before the sensitive detector \c Hit , which is the
+ * last action of the step apart from the user stepping action. For
+ * interactions sampled by Celeritas the order above is the same. For
+ * \c onload_interaction it is not: the Geant4 \c DoIt is applied only later,
+ * by the onload processor, so the hit of the step contains only the
+ * Celeritas part of the step (e.g., the energy deposited along the step up
+ * to the interaction point), and its post-step point has the
+ * pre-interaction state. The step is nevertheless collected first so that
+ * its hit is delivered, with the Celeritas track identity, before Geant4
+ * takes the track over and may produce hits from it or its secondaries.
+ * Energy deposited locally by the host interaction is not part of this hit:
+ * if the step is in a sensitive detector, it must be scored on the host.
+ *
+ * \todo The order above is between kernels in a step. When connected to
+ * \c LocalTransporter on device, hits are processed on the host one step
+ * later (\c process_copied_steps in \c complete_step and \c flush_impl ,
+ * \c process_copied_steps_if_ready in \c advance_if_ready ), so the
+ * transporter must process the copied onload steps of a step only after the
+ * copied hits of the same step.
  *
  * \note The Geant4 identity of a track (track and parent IDs, creator
  * process, and user information of the offloaded primary) is recorded by

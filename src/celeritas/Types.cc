@@ -37,7 +37,8 @@ char const* to_cstring(TrackStatus value)
         "alive",
         "errored",
         "killed",
-        "onloaded",
+        "onload_interaction",
+        "onload_tracking",
     };
     return to_cstring_impl(value);
 }
