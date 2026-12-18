@@ -27,23 +27,38 @@ using LookupTableDirection = Array<float, 2>;
 
 //---------------------------------------------------------------------------//
 /*!
+ * The directions of one bin of a table, and their weights.
+ *
+ * The directions are equally likely if \c cdf is empty. Otherwise \c cdf has
+ * one entry per direction, the cumulative probability of the directions up to
+ * and including that one.
+ */
+struct LookupTableList
+{
+    ItemRange<LookupTableDirection> directions;
+    ItemRange<real_type> cdf;
+};
+
+//---------------------------------------------------------------------------//
+/*!
  * Look-up table of a surface interaction.
  *
  * The \c incident_polar grid has \em N bins (\em N + 1 grid points) uniform
  * in the incidence polar angle (radians). The \c reflection and
  * \c transmission members each have one \em list of directions per bin. A
- * list is a range in the \c LookupTableInteractionData::directions
- * collection, and the \c LookupTableInteractionData::lists collection holds
- * these ranges, so a member is a range (one item per bin) of ranges. Every
- * reflection list holds a direction; a transmission list may be empty for a
- * bin that is never transmitted. An empty \c transmission member means the
- * table has no transmission data.
+ * list (\c LookupTableList ) is a range in the
+ * \c LookupTableInteractionData::directions collection and a range of
+ * cumulative probabilities, and the \c LookupTableInteractionData::lists
+ * collection holds the lists, so a member is a range with one list per bin.
+ * Every reflection list holds a direction; a transmission list may be empty
+ * for a bin that is never transmitted. An empty \c transmission member means
+ * the table has no transmission data.
  */
 struct LookupTableRecord
 {
     UniformGridData incident_polar;
-    ItemRange<ItemRange<LookupTableDirection>> reflection;
-    ItemRange<ItemRange<LookupTableDirection>> transmission;
+    ItemRange<LookupTableList> reflection;
+    ItemRange<LookupTableList> transmission;
 
     //! Whether the record is assigned
     explicit CELER_FUNCTION operator bool() const
@@ -77,9 +92,11 @@ struct LookupTableInteractionData
     SurfaceItems<LookupTableId> surfaces;
     TableItems<LookupTableRecord> tables;
 
-    //! Lists (ranges of \c directions) for each bin of each table
-    Items<ItemRange<LookupTableDirection>> lists;
+    //! Lists for each bin of each table
+    Items<LookupTableList> lists;
     Items<LookupTableDirection> directions;
+    //! Cumulative probabilities referenced by the lists
+    Items<real_type> reals;
 
     //// METHODS ////
 
@@ -100,6 +117,7 @@ struct LookupTableInteractionData
         tables = other.tables;
         lists = other.lists;
         directions = other.directions;
+        reals = other.reals;
         CELER_ENSURE(*this);
         return *this;
     }

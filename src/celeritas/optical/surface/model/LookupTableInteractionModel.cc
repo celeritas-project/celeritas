@@ -10,6 +10,7 @@
 
 #include "corecel/cont/Range.hh"
 #include "corecel/data/CollectionBuilder.hh"
+#include "corecel/math/PdfUtils.hh"
 #include "corecel/math/SoftEqual.hh"
 #include "corecel/math/Turn.hh"
 #include "celeritas/optical/CoreParams.hh"
@@ -56,14 +57,15 @@ UniformGridData validate_grid(inp::SurfaceLookupTable const& table)
                    << table.reflection.size() << " reflection bins but "
                    << grid.num - 1 << " incidence angle bins");
 
-    // The first bound must be exactly zero because the grid search requires
+    // The first bound must not be above zero because the grid search requires
     // that the angle is not less than the first grid point
     double const lo = native_value_from(grid.min);
     double const hi = native_value_from(grid.max);
-    CELER_VALIDATE(
-        lo == 0 && soft_equal(native_value_from(Turn_t<double>{0.25}), hi),
-        << "look-up table '" << table.label
-        << "' incidence angles must span the range from 0 to pi/2");
+    double const quarter = native_value_from(Turn_t<double>{0.25});
+    CELER_VALIDATE(lo <= 0 && (hi >= quarter || soft_equal(quarter, hi)),
+                   << "look-up table '" << table.label
+                   << "' incidence angles must cover the range from 0 to "
+                      "pi/2");
     return UniformGridData::from_bounds({lo, hi}, grid.num);
 }
 
@@ -106,6 +108,11 @@ void validate_directions(std::string const& label,
                        << to_cstring(section) << " direction (azimuth "
                        << azimuth << " turns, polar angle " << polar
                        << " turns) in bin " << bin);
+        CELER_VALIDATE(std::isfinite(dir.weight) && dir.weight > 0,
+                       << "look-up table '" << label << "' has a "
+                       << to_cstring(section) << " direction weight "
+                       << dir.weight << " in bin " << bin
+                       << " that is not positive and finite");
         if (section == Section::transmission)
         {
             CELER_VALIDATE(0.25 < polar && polar <= 0.5,
@@ -127,9 +134,39 @@ void validate_directions(std::string const& label,
 
 //---------------------------------------------------------------------------//
 /*!
+ * Insert the normalized cumulative weights of a bin unless they are all equal.
+ *
+ * The cumulative sum is normalized so that the last entry is exactly one and
+ * a uniform sample is always below it.
+ */
+ItemRange<real_type> insert_cdf(
+    inp::SurfaceLookupTable::DirectionBin const& dirs,
+    HostVal<LookupTableInteractionData>& data)
+{
+    auto is_uniform = std::all_of(dirs.begin(), dirs.end(), [&](auto const& d) {
+        return d.weight == dirs.front().weight;
+    });
+    if (is_uniform)
+    {
+        return {};
+    }
+    std::vector<real_type> cdf;
+    cdf.reserve(dirs.size());
+    double sum = 0;
+    for (auto const& dir : dirs)
+    {
+        sum += dir.weight;
+        cdf.push_back(static_cast<real_type>(sum));
+    }
+    normalize_cdf(make_span(cdf));
+    return CollectionBuilder{&data.reals}.insert_back(cdf.begin(), cdf.end());
+}
+
+//---------------------------------------------------------------------------//
+/*!
  * Insert the lists of directions for each bin of a table.
  */
-ItemRange<ItemRange<LookupTableDirection>> insert_lists(
+ItemRange<LookupTableList> insert_lists(
     std::string const& label,
     Section section,
     std::vector<inp::SurfaceLookupTable::DirectionBin> const& bins,
@@ -138,8 +175,8 @@ ItemRange<ItemRange<LookupTableDirection>> insert_lists(
     auto build_lists = CollectionBuilder{&data.lists};
     auto build_directions = CollectionBuilder{&data.directions};
 
-    std::vector<ItemRange<LookupTableDirection>> ranges;
-    ranges.reserve(bins.size());
+    std::vector<LookupTableList> lists;
+    lists.reserve(bins.size());
     for (auto i : range(bins.size()))
     {
         validate_directions(label, section, i, bins[i]);
@@ -151,10 +188,13 @@ ItemRange<ItemRange<LookupTableDirection>> insert_lists(
         {
             dirs.push_back({dir.azimuth.value(), dir.polar.value()});
         }
-        ranges.push_back(
-            build_directions.insert_back(dirs.begin(), dirs.end()));
+        LookupTableList list;
+        list.directions
+            = build_directions.insert_back(dirs.begin(), dirs.end());
+        list.cdf = insert_cdf(bins[i], data);
+        lists.push_back(list);
     }
-    return build_lists.insert_back(ranges.begin(), ranges.end());
+    return build_lists.insert_back(lists.begin(), lists.end());
 }
 
 //---------------------------------------------------------------------------//

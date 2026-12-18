@@ -527,15 +527,20 @@ struct DielectricInteraction
  * The incidence angle \f$ \theta \f$ (polar angle between the photon
  * direction and the surface normal, not its cosine) is divided into \em N
  * uniform bins by \c incident_polar_grid , which has \em N + 1 grid points
- * (bin edges) from \f$ 0 \f$ to a quarter turn (\f$ \pi/2 \f$ ). Entry
- * \f$ i \f$ of \c reflection and \c transmission applies to incidence
- * angles in \f$ [\theta_i, \theta_{i+1}) \f$ , except that the last bin also
- * includes \f$ \theta = \pi/2 \f$ . An entry holds equally likely samples of
- * the outgoing direction. The table does not choose between reflection and
- * transmission: a photon already marked as reflected or transmitted takes a
- * direction drawn uniformly from \c reflection[i] or \c transmission[i] . A
- * table without transmission data absorbs transmitted photons. The wavelength
- * does not change and the tables do not depend on it.
+ * (bin edges) covering \f$ 0 \f$ to a quarter turn (\f$ \pi/2 \f$ ): the
+ * first edge is not above zero and the last is not below a quarter turn
+ * (the LBNL tables use edges at \f$ \pm 0.5 \f$ degrees about whole
+ * degrees). Entry \f$ i \f$ of \c reflection and \c transmission applies to
+ * incidence angles in \f$ [\theta_i, \theta_{i+1}) \f$ , except that the last
+ * bin also includes \f$ \theta = \pi/2 \f$ . An entry holds samples of the
+ * outgoing direction after reflection and after transmission. Whether a
+ * photon is reflected or transmitted is decided by the reflectivity step of
+ * the surface (see \c DavisGridReflection and \c GridReflection ), and the
+ * photon then takes a direction drawn from \c reflection[i] or
+ * \c transmission[i] with probability proportional to \c Direction::weight
+ * (equal weights give a uniform draw, as for the Davis tables). A table
+ * without transmission data absorbs refracted photons. The wavelength does
+ * not change and the tables do not depend on it.
  *
  * Directions are \c Direction values (azimuth and polar angle, both as turns
  * in single precision): azimuth is measured from the forward in-plane
@@ -548,8 +553,9 @@ struct DielectricInteraction
  * surface physics checks. The Davis import leaves such a bin empty, and the
  * whole \c transmission empty for a table without transmitted directions.
  * Values are single precision, as in the Geant4 data files: a table holds
- * millions of samples. Surfaces may share a table. Geant4 Davis surfaces are
- * imported into this form. References are in
+ * millions of samples. Surfaces may share a table. Geant4 Davis surfaces and
+ * LBNL surfaces (with weighted directions) are imported into this form.
+ * References are in
  * \rstref{Look-up tables,optical_lookup_table_model} .
  */
 struct SurfaceLookupTable
@@ -563,6 +569,8 @@ struct SurfaceLookupTable
         //! medium, in [0, 0.5] (below a quarter turn reflected, above it
         //! transmitted)
         Turn_t<float> polar;
+        //! Probability relative to the other directions of the bin (> 0)
+        float weight{1};
     };
     using DirectionBin = std::vector<Direction>;
     using AngleGrid = AxisGrid<Turn_t<double>>;

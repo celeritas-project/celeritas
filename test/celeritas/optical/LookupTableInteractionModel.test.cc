@@ -187,14 +187,16 @@ TEST_F(LookupTableInteractionModelTest, surface_table_map)
     EXPECT_EQ(3, big_record.reflection.size());
     EXPECT_TRUE(big_record.transmission.empty());
     EXPECT_FLOAT_EQ(
-        0.05f, data.directions[data.lists[big_record.reflection][0]][0][1]);
+        0.05f,
+        data.directions[data.lists[big_record.reflection][0].directions][0][1]);
     // Surface 3 (small table): two bins with transmission
     auto const& small_record = data.tables[surf_table(1)];
     EXPECT_EQ(3, small_record.incident_polar.size);
     EXPECT_EQ(2, small_record.reflection.size());
     EXPECT_EQ(2, small_record.transmission.size());
     EXPECT_FLOAT_EQ(
-        0.08f, data.directions[data.lists[small_record.reflection][0]][0][1]);
+        0.08f,
+        data.directions[data.lists[small_record.reflection][0].directions][0][1]);
 
     // The grid bounds in turns (0 to 0.25) are stored in radians
     for (auto const& record : {big_record, small_record})
@@ -223,9 +225,13 @@ TEST_F(LookupTableInteractionModelTest, invalid_grid)
                        [](auto& t) { set_grid(t, 0.1, 0.25, 3); });
     expect_table_error("from 0 to pi/2",
                        [](auto& t) { set_grid(t, 0, 0.2, 3); });
-    // The first bound must be exactly zero, not just close to it
+    // The first bound must not be above zero, even by a little
     expect_table_error("from 0 to pi/2",
                        [](auto& t) { set_grid(t, 1e-12, 0.25, 3); });
+    // Bins may extend beyond the range, as for the LBNL tables
+    auto table = make_table();
+    set_grid(table, -0.25 / 90, 0.25 + 0.25 / 90, 3);
+    EXPECT_EQ("", build_error({table}));
 }
 
 //---------------------------------------------------------------------------//
@@ -269,6 +275,64 @@ TEST_F(LookupTableInteractionModelTest, invalid_directions)
     expect_table_error(
         "transmission polar angle 0.6 turns in bin 1",
         [](auto& t) { t.transmission[1][0].polar = Turn_t<float>{0.6f}; });
+
+    // Weights must be positive and finite
+    expect_table_error("reflection direction weight 0 in bin 1",
+                       [](auto& t) { t.reflection[1][1].weight = 0.f; });
+    expect_table_error("reflection direction weight -1 in bin 0",
+                       [](auto& t) { t.reflection[0][0].weight = -1.f; });
+    expect_table_error("transmission direction weight nan in bin 0",
+                       [](auto& t) { t.transmission[0][0].weight = nan; });
+    expect_table_error("reflection direction weight inf in bin 0", [](auto& t) {
+        t.reflection[0][0].weight = std::numeric_limits<float>::infinity();
+    });
+}
+
+//---------------------------------------------------------------------------//
+// Cumulative distributions are stored only for lists with unequal weights
+TEST_F(LookupTableInteractionModelTest, weights)
+{
+    auto build_model = [](inp::SurfaceLookupTable const& table) {
+        return LookupTableInteractionModel(
+            SurfaceModelId{0}, make_layers(), {table});
+    };
+    auto count_weighted = [](LookupTableInteractionModel const& model) {
+        auto const& ref = model.host_ref();
+        size_type result = 0;
+        for (auto i : range(ref.lists.size()))
+        {
+            result += !ref.lists[ItemId<LookupTableList>{i}].cdf.empty();
+        }
+        return result;
+    };
+
+    // Equal weights, including different values that are equal
+    EXPECT_EQ(0, count_weighted(build_model(make_table())));
+    {
+        auto table = make_table();
+        table.reflection[1][0].weight = 3.f;
+        table.reflection[1][1].weight = 3.f;
+        EXPECT_EQ(0, count_weighted(build_model(table)));
+    }
+
+    // One bin with weights 1 and 3: cumulative distribution 1/4, 1
+    auto table = make_table();
+    table.reflection[1][1].weight = 3.f;
+    auto model = build_model(table);
+    EXPECT_EQ(1, count_weighted(model));
+    auto const& ref = model.host_ref();
+    for (auto i : range(ref.lists.size()))
+    {
+        auto const cdf_range = ref.lists[ItemId<LookupTableList>{i}].cdf;
+        if (cdf_range.empty())
+        {
+            continue;
+        }
+        auto const cdf = ref.reals[cdf_range];
+        ASSERT_EQ(2, cdf.size());
+        EXPECT_DOUBLE_EQ(0.25, cdf[0]);
+        EXPECT_EQ(1.0, cdf[1]);
+    }
 }
 
 //---------------------------------------------------------------------------//

@@ -20,6 +20,7 @@
 
 #include "DavisTableBuilder.hh"
 #include "GeantSurfacePhysicsHelper.hh"
+#include "LbnlTableBuilder.hh"
 
 using G4ST = G4SurfaceType;
 using G4OSF = G4OpticalSurfaceFinish;
@@ -209,6 +210,75 @@ DavisTableBuilder::Result load_davis_table(G4OpticalSurface const& surf)
 
 //---------------------------------------------------------------------------//
 /*!
+ * Read the LBNL look-up table of an optical surface from Geant4.
+ */
+inp::SurfaceLookupTable load_lbnl_table(G4OpticalSurface const& surf)
+{
+    using Builder = LbnlTableBuilder;
+    auto* g4surf = const_cast<G4OpticalSurface*>(&surf);
+
+    // Geant4's accessors give the table sizes (the builder checks them)
+    int const num_theta = g4surf->GetThetaIndexMax();
+    int const num_phi = g4surf->GetPhiIndexMax();
+    CELER_VALIDATE(num_theta > 0 && num_phi > 0,
+                   << "LBNL angular distribution table of '" << surf.GetName()
+                   << "' has " << num_theta << " theta and " << num_phi
+                   << " phi indices");
+
+    // Copy from double (G4's accessor) to float (the file's precision), in
+    // the order of Geant4's array: incidence fastest, then theta, then phi
+    std::vector<float> values(Builder::num_incident
+                              * static_cast<size_type>(num_theta)
+                              * static_cast<size_type>(num_phi));
+    size_type i = 0;
+    for (int p = 0; p < num_phi; ++p)
+    {
+        for (int t = 0; t < num_theta; ++t)
+        {
+            for (int a = 0; a < static_cast<int>(Builder::num_incident); ++a)
+            {
+                values[i++] = static_cast<float>(
+                    g4surf->GetAngularDistributionValue(a, t, p));
+            }
+        }
+    }
+    return Builder{}(make_span(values),
+                     static_cast<size_type>(num_theta),
+                     static_cast<size_type>(num_phi));
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Whether the surface has any of the properties \c REFLECTIVITY, \c
+ * TRANSMITTANCE, or \c EFFICIENCY.
+ */
+bool has_reflectivity_property(GeantSurfacePhysicsHelper const& helper)
+{
+    inp::Grid grid;
+    bool result = false;
+    for (char const* name : {"REFLECTIVITY", "TRANSMITTANCE", "EFFICIENCY"})
+    {
+        result = helper.get_property(grid, name) || result;
+    }
+    return result;
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Whether Geant4 has an LBNL table file for the finish.
+ *
+ * The LBNL finishes are contiguous in the enumeration, but \c polishedair ,
+ * \c etchedair , and \c groundair have no file.
+ */
+bool has_lbnl_table(G4OpticalSurfaceFinish finish)
+{
+    return finish >= G4OSF::polishedlumirrorair
+           && finish <= G4OSF::groundvm2000glue && finish != G4OSF::polishedair
+           && finish != G4OSF::etchedair && finish != G4OSF::groundair;
+}
+
+//---------------------------------------------------------------------------//
+/*!
  * Reject Davis surface properties that the model would ignore.
  *
  * All unsupported properties are reported in one message.
@@ -315,6 +385,14 @@ void GeantSurfacePhysicsLoader::operator()(SurfaceId sid)
                        << "': Davis look-up tables are imported only for the "
                           "Davis model, so set the surface model to Geant4's "
                           "G4OpticalSurfaceModel DAVIS");
+        CELER_VALIDATE(
+            surf.GetType() != G4ST::dielectric_LUT || model == G4OSM::LUT,
+            << "optical surface '" << surf.GetName()
+            << "' (surface id=" << sid.unchecked_get() << ") has type "
+            << to_cstring(surf.GetType()) << " but model '" << to_cstring(model)
+            << "': LBNL look-up tables are imported only for the "
+               "LUT model, so set the surface model to Geant4's "
+               "G4OpticalSurfaceModel LUT");
         switch (model)
         {
             case G4OSM::glisur:
@@ -325,6 +403,9 @@ void GeantSurfacePhysicsLoader::operator()(SurfaceId sid)
                 break;
             case G4OSM::DAVIS:
                 this->insert_davis(helper);
+                break;
+            case G4OSM::LUT:
+                this->insert_lbnl(helper);
                 break;
             default:
                 CELER_NOT_IMPLEMENTED(
@@ -535,13 +616,78 @@ void GeantSurfacePhysicsLoader::insert_davis(
 
 //---------------------------------------------------------------------------//
 /*!
+ * Insert LBNL look-up-table model surface.
+ *
+ * As in Geant4's \c DielectricLUT , the reflectivity and transmittance
+ * properties (and the efficiency of absorbed photons) decide between
+ * reflection, transmission, and absorption, using the grid reflectivity
+ * (Geant4's defaults of reflectivity one and transmittance zero apply if
+ * none is given). A transmitted photon crosses the surface unchanged, as in
+ * Geant4, so the look-up table only gives the direction of each reflected
+ * photon. The tables are read from Geant4 (RealSurface data) once per
+ * finish.
+ */
+void GeantSurfacePhysicsLoader::insert_lbnl(
+    GeantSurfacePhysicsHelper const& helper)
+{
+    auto const& surf = helper.surface();
+    CELER_VALIDATE(surf.GetType() == G4ST::dielectric_LUT,
+                   << "invalid surface type " << to_cstring(surf.GetType())
+                   << " for LUT model on '" << surf.GetName()
+                   << "' (surface id=" << helper.surface_id().unchecked_get()
+                   << "): expected dielectric_LUT");
+
+    // Geant4 reads a table only for the LBNL finishes that have a file
+    auto const finish = surf.GetFinish();
+    CELER_VALIDATE(has_lbnl_table(finish),
+                   << "invalid surface finish " << to_cstring(finish)
+                   << " for LUT model on '" << surf.GetName()
+                   << "' (surface id=" << helper.surface_id().unchecked_get()
+                   << "): expected one of the LBNL finishes with a data "
+                      "file (polishedlumirrorair to groundvm2000glue, except "
+                      "polishedair, etchedair and groundair)");
+
+    // Build the table for this finish if it is new. If the build fails, the
+    // empty entry stays: setup stops after loading (as for Davis tables).
+    auto& tables = models_.interaction.lookup_tables;
+    auto [iter, inserted]
+        = lut_tables_.emplace(finish, optical::LookupTableId(tables.size()));
+    if (inserted)
+    {
+        tables.emplace_back();
+        tables.back() = load_lbnl_table(surf);
+        tables.back().label = to_cstring(finish);
+    }
+    inp::LookupTableInteraction interaction;
+    interaction.table = iter->second;
+
+    this->emplace(models_.roughness.polished, inp::NoRoughness{});
+    if (has_reflectivity_property(helper))
+    {
+        this->insert_reflectivity(helper);
+    }
+    else
+    {
+        // Geant4's look-up-table surfaces reflect every photon unless a
+        // property says otherwise
+        inp::GridReflection refl_grid;
+        refl_grid.reflectivity = inp::Grid::from_constant(1);
+        refl_grid.transmittance = inp::Grid::from_constant(0);
+        this->emplace(models_.reflectivity.grid, std::move(refl_grid));
+    }
+    this->emplace(models_.interaction.lookup_table, std::move(interaction));
+}
+
+//---------------------------------------------------------------------------//
+/*!
  * Insert grid or analytic reflectivity into \c models_ .
  *
  * If none of \c REFLECTIVITY, \c TRANSMITTANCE, or \c EFFICIENCY is given,
- * use the analytic (Fresnel) model. Otherwise use the grid model, which
- * requires \c REFLECTIVITY: without it Geant4's \c G4OpBoundaryProcess uses a
- * reflectivity of unity, so \c TRANSMITTANCE and \c EFFICIENCY alone are
- * ambiguous. \c TRANSMITTANCE defaults to zero.
+ * use the analytic (Fresnel) model. Otherwise use the
+ * grid model, which requires \c REFLECTIVITY: without it Geant4's
+ * \c G4OpBoundaryProcess uses a reflectivity of unity, so \c TRANSMITTANCE
+ * and \c EFFICIENCY alone are ambiguous and an error. \c TRANSMITTANCE
+ * defaults to zero.
  */
 void GeantSurfacePhysicsLoader::insert_reflectivity(
     GeantSurfacePhysicsHelper const& helper)

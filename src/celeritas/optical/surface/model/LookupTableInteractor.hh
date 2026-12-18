@@ -57,7 +57,10 @@ namespace optical
  *     sampled from the transmission list. A table without transmission data
  *     (for the Davis \c Detector finish, which detects photons that Geant4
  *     would transmit) absorbs a refracted photon.
- *  3. One direction is chosen uniformly from the list. The table must hold
+ *  3. One direction is chosen from the list: with equal probability, or, if
+ *     the list has direction weights \f$ w_k \f$, with probability
+ *     \f$ w_k / \sum_j w_j \f$ by binary search of the cumulative
+ *     distribution for the uniform number \f$ \xi \f$. The table must hold
  *     a direction in every reflection list (checked when the model is built)
  *     and in every transmission list a refracted photon can reach (asserted).
  *  4. With \f$ \mathbf{s} = \mathbf{n} \times \mathbf{d} \f$ normalized and
@@ -113,6 +116,9 @@ namespace optical
  *    (0, 0) padding pair, or a transmitted pair on the surface plane). The
  *    import removes placeholders, so no redrawing is needed.
  *
+ * The LBNL tables use the weights of step 3; their differences from Geant4
+ * are listed in \rstref{LBNL tables,optical_lbnl_properties} .
+ *
  * The result is used by \c SurfaceInteractionApplier to update the track.
  */
 class LookupTableInteractor
@@ -160,9 +166,12 @@ class LookupTableInteractor
     // Sample the new direction and polarization from a list of directions
     template<class Engine>
     inline CELER_FUNCTION SurfaceInteraction sample_direction(
-        ItemRange<LookupTableDirection> const& list,
-        bool reflected,
-        Engine&) const;
+        LookupTableList const& list, bool reflected, Engine&) const;
+
+    // Choose the index of a direction in a list
+    template<class Engine>
+    inline CELER_FUNCTION size_type sample_index(LookupTableList const& list,
+                                                 Engine&) const;
 
     // Calculate the new direction from azimuth and polar angle (turns)
     inline CELER_FUNCTION Real3 calc_direction(real_type azimuth,
@@ -303,19 +312,14 @@ CELER_FUNCTION SurfaceInteraction LookupTableInteractor::operator()(
  */
 template<class Engine>
 CELER_FUNCTION SurfaceInteraction LookupTableInteractor::sample_direction(
-    ItemRange<LookupTableDirection> const& list,
-    bool reflected,
-    Engine& rng) const
+    LookupTableList const& list, bool reflected, Engine& rng) const
 {
-    CELER_EXPECT(!list.empty());
+    CELER_EXPECT(!list.directions.empty());
     SurfaceInteraction result;
 
-    // Choose a direction uniformly
-    size_type const num_dirs = list.size();
-    size_type index = min<size_type>(
-        static_cast<size_type>(generate_canonical(rng) * num_dirs),
-        num_dirs - 1);
-    LookupTableDirection const& sampled = data_.directions[list][index];
+    size_type const index = this->sample_index(list, rng);
+    LookupTableDirection const& sampled
+        = data_.directions[list.directions][index];
     real_type const azimuth = sampled[0];
     real_type const polar = sampled[1];
 
@@ -328,6 +332,31 @@ CELER_FUNCTION SurfaceInteraction LookupTableInteractor::sample_direction(
     result.polarization = reflected ? this->reflect_polarization(new_dir)
                                     : this->rotate_polarization(new_dir);
     return result;
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Choose the index of a direction in a list.
+ *
+ * The index is uniform unless the list has a cumulative distribution: then it
+ * is the first entry that is greater than the uniform sample, so that entry
+ * \em k has probability \f$ \mathrm{cdf}_k - \mathrm{cdf}_{k-1} \f$ .
+ */
+template<class Engine>
+CELER_FUNCTION size_type LookupTableInteractor::sample_index(
+    LookupTableList const& list, Engine& rng) const
+{
+    size_type const size = list.directions.size();
+    real_type const xi = generate_canonical(rng);
+    auto const cdf = data_.reals[list.cdf];
+    if (!cdf.empty())
+    {
+        CELER_ASSERT(cdf.size() == size);
+        auto const iter = upper_bound(cdf.begin(), cdf.end(), xi);
+        return min<size_type>(static_cast<size_type>(iter - cdf.begin()),
+                              size - 1);
+    }
+    return min<size_type>(static_cast<size_type>(xi * size), size - 1);
 }
 
 //---------------------------------------------------------------------------//

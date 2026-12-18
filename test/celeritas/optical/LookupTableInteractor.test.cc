@@ -7,6 +7,9 @@
 #include "celeritas/optical/surface/model/LookupTableInteractor.hh"
 
 #include <cmath>
+#include <map>
+#include <memory>
+#include <random>
 #include <vector>
 
 #include "corecel/cont/Span.hh"
@@ -17,6 +20,7 @@
 #include "corecel/math/Turn.hh"
 #include "corecel/random/SequenceEngine.hh"
 #include "celeritas/Constants.hh"
+#include "celeritas/optical/surface/model/LookupTableInteractionModel.hh"
 
 #include "celeritas_test.hh"
 
@@ -78,7 +82,7 @@ class LookupTableInteractorTest : public ::celeritas::test::Test
         auto build_directions = CollectionBuilder{&host.directions};
 
         auto insert = [&](std::vector<List> const& bins) {
-            std::vector<ItemRange<LookupTableDirection>> ranges;
+            std::vector<LookupTableList> lists;
             for (auto const& b : bins)
             {
                 std::vector<LookupTableDirection> dirs;
@@ -88,10 +92,13 @@ class LookupTableInteractorTest : public ::celeritas::test::Test
                         {native_value_to<Turn_t<float>>(flt(a.azimuth)).value(),
                          native_value_to<Turn_t<float>>(flt(a.polar)).value()});
                 }
-                ranges.push_back(
-                    build_directions.insert_back(dirs.begin(), dirs.end()));
+                // Directions are equally likely: no cumulative distribution
+                LookupTableList list;
+                list.directions
+                    = build_directions.insert_back(dirs.begin(), dirs.end());
+                lists.push_back(list);
             }
-            return build_lists.insert_back(ranges.begin(), ranges.end());
+            return build_lists.insert_back(lists.begin(), lists.end());
         };
 
         LookupTableRecord record;
@@ -154,6 +161,12 @@ class LookupTableInteractorTest : public ::celeritas::test::Test
     }
 
     static float flt(double v) { return static_cast<float>(v); }
+
+    //! Polar angle in turns, in single precision, from radians
+    static Turn_t<float> turn_f(double radians)
+    {
+        return native_value_to<Turn_t<float>>(flt(radians));
+    }
 
     static real_type polar(SurfaceInteraction const& result)
     {
@@ -595,6 +608,193 @@ TEST_F(LookupTableInteractorTest, polar_sign)
               this->sample({0.5}, dir, ReflectivityAction::interact).action);
     EXPECT_EQ(Action::refracted,
               this->sample({0.5}, dir, ReflectivityAction::refract).action);
+}
+
+//---------------------------------------------------------------------------//
+// Weights select the direction by cumulative probability, and a uniform bin
+// of the same table is not changed
+class WeightedLookupTableInteractorTest : public LookupTableInteractorTest
+{
+  protected:
+    //! Three directions with polar angles 0.1, 0.2, 0.3 and these weights,
+    //! and a uniform bin of two directions
+    void build_weighted(std::vector<float> const& weights)
+    {
+        using Turn = Turn_t<float>;
+        inp::SurfaceLookupTable table;
+        table.label = "weighted";
+        table.incident_polar_grid
+            = {Turn_t<double>{0}, Turn_t<double>{0.25}, 3};
+        inp::SurfaceLookupTable::DirectionBin bin;
+        for (size_type i = 0; i < weights.size(); ++i)
+        {
+            bin.push_back({Turn{0.f},
+                           turn_f(0.1 * static_cast<double>(i + 1)),
+                           weights[i]});
+        }
+        table.reflection
+            = {bin,
+               {{Turn{0.f}, turn_f(0.4), 1.f}, {Turn{0.f}, turn_f(0.5), 1.f}}};
+
+        inp::LookupTableInteraction input;
+        input.table = LookupTableId{0};
+        model_ = std::make_unique<LookupTableInteractionModel>(
+            SurfaceModelId{0},
+            std::map<PhysSurfaceId, inp::LookupTableInteraction>{
+                {PhysSurfaceId{0}, input}},
+            std::vector<inp::SurfaceLookupTable>{table});
+    }
+
+    template<class Engine>
+    SurfaceInteraction sample_model(Engine& rng, Real3 const& dir) const
+    {
+        auto const& ref = model_->host_ref();
+        Real3 const pol
+            = make_unit_vector(make_orthogonal(Real3{0.3, 1, 0.2}, dir));
+        return LookupTableInteractor{ref,
+                                     ref.tables[LookupTableId{0}],
+                                     ReflectivityAction::interact,
+                                     dir,
+                                     pol,
+                                     Real3{0, 0, 1}}(rng);
+    }
+
+    std::unique_ptr<LookupTableInteractionModel> model_;
+};
+
+// Cumulative distribution 0.1, 0.3, 1 for weights 1, 2, 7
+TEST_F(WeightedLookupTableInteractorTest, cdf_boundaries)
+{
+    this->build_weighted({1, 2, 7});
+    Real3 const dir = this->incident(10);
+    auto polar_at = [&](double xi) {
+        auto seq = std::vector<double>{xi};
+        SequenceEngine rng = SequenceEngine::from_reals(make_span(seq));
+        return polar(this->sample_model(rng, dir));
+    };
+    EXPECT_SOFT_NEAR(0.1, polar_at(0.0), tol);
+    EXPECT_SOFT_NEAR(0.1, polar_at(0.0999), tol);
+    EXPECT_SOFT_NEAR(0.2, polar_at(0.1001), tol);
+    EXPECT_SOFT_NEAR(0.2, polar_at(0.2999), tol);
+    EXPECT_SOFT_NEAR(0.3, polar_at(0.3001), tol);
+    EXPECT_SOFT_NEAR(0.3, polar_at(0.99999), tol);
+
+    // Uniform bin (45 degrees) in the same table: two equal halves
+    Real3 const steep = this->incident(80);
+    auto uniform_at = [&](double xi) {
+        auto seq = std::vector<double>{xi};
+        SequenceEngine rng = SequenceEngine::from_reals(make_span(seq));
+        return polar(this->sample_model(rng, steep));
+    };
+    EXPECT_SOFT_NEAR(0.4, uniform_at(0.49), tol);
+    EXPECT_SOFT_NEAR(0.5, uniform_at(0.51), tol);
+}
+
+// Frequencies of 3 directions with weights 1, 2, 7 are 10%, 20%, 70% within
+// four standard deviations
+TEST_F(WeightedLookupTableInteractorTest, frequencies)
+{
+    this->build_weighted({1, 2, 7});
+    Real3 const dir = this->incident(10);
+    std::mt19937 rng(20261216);
+    constexpr size_type num_samples = 20000;
+    std::vector<size_type> counts(3, 0);
+    for (size_type i = 0; i < num_samples; ++i)
+    {
+        auto result = this->sample_model(rng, dir);
+        ASSERT_EQ(Action::reflected, result.action);
+        double const p = polar(result);
+        counts[static_cast<size_type>(std::lround(p * 10)) - 1]++;
+    }
+    std::vector<double> const expected = {0.1, 0.2, 0.7};
+    for (size_type k = 0; k < 3; ++k)
+    {
+        double const sigma = std::sqrt(expected[k] * (1 - expected[k])
+                                       / static_cast<double>(num_samples));
+        EXPECT_NEAR(expected[k],
+                    static_cast<double>(counts[k]) / num_samples,
+                    4 * sigma)
+            << "direction " << k;
+    }
+}
+
+// Weighted transmission of the second of two tables, whose grid extends half a
+// degree beyond both ends (as for LBNL tables): identical bins share a
+// cumulative distribution, but a bin with the same directions and other
+// weights does not
+TEST_F(WeightedLookupTableInteractorTest, second_table_wide_grid)
+{
+    using Turn = Turn_t<float>;
+    using DirectionBin = inp::SurfaceLookupTable::DirectionBin;
+    auto trans_bin = [](std::vector<float> const& weights) {
+        DirectionBin bin;
+        for (size_type i = 0; i < weights.size(); ++i)
+        {
+            bin.push_back({Turn{0.f},
+                           turn_f(pi - 0.1 * static_cast<double>(i + 1)),
+                           weights[i]});
+        }
+        return bin;
+    };
+
+    inp::SurfaceLookupTable first;
+    first.label = "first";
+    first.incident_polar_grid = {Turn_t<double>{0}, Turn_t<double>{0.25}, 2};
+    first.reflection = {DirectionBin{{Turn{0.f}, turn_f(std::acos(0.5)), 1.f}}};
+
+    inp::SurfaceLookupTable wide;
+    wide.label = "wide";
+    wide.incident_polar_grid
+        = {Turn_t<double>{-0.5 / 360}, Turn_t<double>{90.5 / 360}, 92};
+    wide.reflection.assign(
+        91, DirectionBin{{Turn{0.f}, turn_f(std::acos(0.9)), 1.f}});
+    wide.transmission.assign(91, trans_bin({1, 2, 7}));
+    wide.transmission[90] = trans_bin({7, 2, 1});
+
+    inp::LookupTableInteraction in_first, in_wide;
+    in_first.table = LookupTableId{0};
+    in_wide.table = LookupTableId{1};
+    LookupTableInteractionModel model(
+        SurfaceModelId{0},
+        std::map<PhysSurfaceId, inp::LookupTableInteraction>{
+            {PhysSurfaceId{0}, in_first}, {PhysSurfaceId{1}, in_wide}},
+        std::vector<inp::SurfaceLookupTable>{first, wide});
+    auto const& ref = model.host_ref();
+    auto const& record = ref.tables[LookupTableId{1}];
+
+    auto polar_at = [&](double degrees, double xi) {
+        Real3 const dir = this->incident(degrees);
+        Real3 const pol
+            = make_unit_vector(make_orthogonal(Real3{0.3, 1, 0.2}, dir));
+        auto seq = std::vector<double>{xi};
+        SequenceEngine rng = SequenceEngine::from_reals(make_span(seq));
+        auto result = LookupTableInteractor{ref,
+                                            record,
+                                            ReflectivityAction::refract,
+                                            dir,
+                                            pol,
+                                            Real3{0, 0, 1}}(rng);
+        EXPECT_EQ(Action::refracted, result.action);
+        return polar(result);
+    };
+
+    // Weights 1, 2, 7 (shared by bins 0 to 89), including normal incidence
+    for (double degrees : {0.0, 10.0, 89.0})
+    {
+        SCOPED_TRACE(degrees);
+        EXPECT_SOFT_NEAR(pi - 0.1, polar_at(degrees, 0.05), tol);
+        EXPECT_SOFT_NEAR(pi - 0.2, polar_at(degrees, 0.2), tol);
+        EXPECT_SOFT_NEAR(pi - 0.3, polar_at(degrees, 0.9), tol);
+    }
+    // Weights 7, 2, 1 in the last bin, which includes 90 degrees
+    for (double degrees : {89.6, 90.0})
+    {
+        SCOPED_TRACE(degrees);
+        EXPECT_SOFT_NEAR(pi - 0.1, polar_at(degrees, 0.05), tol);
+        EXPECT_SOFT_NEAR(pi - 0.1, polar_at(degrees, 0.65), tol);
+        EXPECT_SOFT_NEAR(pi - 0.2, polar_at(degrees, 0.8), tol);
+        EXPECT_SOFT_NEAR(pi - 0.3, polar_at(degrees, 0.95), tol);
+    }
 }
 
 //---------------------------------------------------------------------------//

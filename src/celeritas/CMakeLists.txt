@@ -273,6 +273,7 @@ if(CELERITAS_USE_Geant4)
     ext/detail/GeantScintillationLoader.cc
     ext/detail/GeantSurfacePhysicsLoader.cc
     ext/detail/HitProcessor.cc
+    ext/detail/LbnlTableBuilder.cc
     ext/detail/LevelTouchableUpdater.cc
     ext/detail/OnloadProcessor.cc
     ext/detail/NaviTouchableUpdater.cc

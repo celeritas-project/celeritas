@@ -943,7 +943,7 @@ class SurfacePhysicsLookupTableTest : public OpticalMockTestBase
         SurfaceLookupTable table;
         table.label = "test_table";
         table.incident_polar_grid
-            = {Turn_t<double>{0}, Turn_t<double>{grid_max}, 3};
+            = {Turn_t<double>{grid_min}, Turn_t<double>{grid_max}, 3};
         using DirectionBin = SurfaceLookupTable::DirectionBin;
         table.reflection
             = {DirectionBin{{Turn_t<float>{0.f}, Turn_t<float>{0.08f}}},
@@ -996,6 +996,7 @@ class SurfacePhysicsLookupTableTest : public OpticalMockTestBase
     std::vector<double> davis_values{0.2, 0.7};
     std::optional<size_type> empty_transmission_bin;
     bool transmission{true};
+    double grid_min{0};
     double grid_max{0.25};
     LookupTableId table_id{0};
 };
@@ -1073,6 +1074,16 @@ TEST_F(SurfacePhysicsLookupTableTest, bin_count_differs)
     this->expect_error({"test_table",
                         "same number of bins as the Davis grid reflectivity "
                         "(4 bins)"});
+}
+
+TEST_F(SurfacePhysicsLookupTableTest, wide_grid_rejected)
+{
+    // A grid that starts below zero and ends above a quarter turn, as the
+    // half-degree grid of an LBNL table does, is not accepted with
+    // transmission lists
+    grid_min = -0.0014;
+    grid_max = 0.2514;
+    this->expect_error({"test_table", "exactly 0 to a quarter turn"});
 }
 
 TEST_F(SurfacePhysicsLookupTableTest, grid_not_quarter_turn)
