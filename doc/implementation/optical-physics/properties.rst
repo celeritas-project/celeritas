@@ -202,21 +202,20 @@ type with any model). The import requires both: it rejects a surface of that
 type with another model, which may have no tables.
 
 The angular table has two sections (reflection and transmission) of equally
-many blocks. A block holds the outgoing directions, as (azimuth, polar angle)
-pairs, for one incidence angle of one degree, and the reflectivity table has
-one value per degree. As in Geant4's ``DielectricLUTDAVIS``, the bin for
-incidence angle :math:`\lfloor\theta\rfloor = i \ge 1` degrees draws its
-reflected directions from block :math:`i - 1` of the reflection section and its
-transmitted directions from block :math:`i` of the transmission section.
-Bin zero has no directions. Padding pairs (0, 0) are dropped, as are
-transmitted pairs that do not point below the surface. Each pair is stored as
-the azimuth in turns and the cosine of the polar angle. The number of bins, the
-number of pairs per block and the number of blocks are taken from the data.
+many blocks, and the bin for incidence angle :math:`\lfloor\theta\rfloor = i`
+degrees draws its reflected and transmitted directions from block
+:math:`i + S` of both sections; this differs from Geant4's pairing. The offset
+:math:`S` per finish, the evidence and the rules for padding, empty
+transmission bins and repeated blocks are in the documentation of
+``celeritas::detail::DavisTableBuilder`` (``DavisTableBuilder.hh``), the one
+place that gives them. Each pair is stored as the azimuth and the polar angle
+in turns.
 
 The reflectivity of the table is imported as a ``DavisGridReflection`` and the
 directions as a ``SurfaceLookupTable`` (see :ref:`optical_lookup_table_model`).
 Geant4 reads the reflectivity at the truncated incidence angle in degrees
-without interpolation, so the 90 values are constant in 90 bins with 91 edges.
+without interpolation, so the values are constant in bins of one degree from
+0 to a quarter turn.
 A Davis surface with a ``REFLECTIVITY``, ``TRANSMITTANCE`` or ``EFFICIENCY``
 property is rejected, because the model takes reflectivity and transmission
 from its table and does not model efficiency.

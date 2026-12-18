@@ -77,19 +77,10 @@ choice.
 Look-up tables
 --------------
 
-A look-up table replaces an analytic description of the outgoing direction
-with tabulated samples: the interaction chooses one stored sample of the
-incidence-angle bin at random, so the table is the distribution. The samples of
 Geant4's Davis tables come from light tracked on the measured topography of a
 crystal surface :cite:`roncali-simulationlight-2013`. The grid, the sign
 conventions and the stored precision are documented with the input,
 :cpp:struct:`celeritas::inp::SurfaceLookupTable`.
-
-Whether a photon is reflected or transmitted is decided by the reflectivity
-step, for example the Davis grid reflectivity above; the table only gives the
-direction. The tables do not depend on the wavelength, and the refractive
-indices of the adjacent materials are not used: the tables are valid for the
-material pair they were computed for.
 
 The tables of Geant4's Davis model are imported into this form, see
 :ref:`optical_davis_properties`.
