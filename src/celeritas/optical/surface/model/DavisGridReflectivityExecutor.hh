@@ -16,6 +16,7 @@
 #include "celeritas/optical/CoreTrackView.hh"
 
 #include "DavisGridReflectivityData.hh"
+#include "DavisIncidentBin.hh"
 
 namespace celeritas
 {
@@ -102,26 +103,7 @@ CELER_FUNCTION real_type DavisGridReflectivityCalculator::operator()(
     real_type cos_theta) const
 {
     auto const refl = data_.reals[record_.reflectivity];
-    size_type const last_bin = refl.size() - 1;
-
-    size_type bin;
-    if (cos_theta >= 1)
-    {
-        bin = 0;
-    }
-    else if (cos_theta <= 0)
-    {
-        bin = last_bin;
-    }
-    else
-    {
-        // Bins span a quarter turn. In single precision the quotient can round
-        // up to the number of bins just below the last edge, so cap the index
-        real_type const theta = std::acos(cos_theta);
-        real_type const quotient = theta * static_cast<real_type>(refl.size())
-                                   / native_value_from(Turn_t<real_type>{0.25});
-        bin = min(static_cast<size_type>(quotient), last_bin);
-    }
+    size_type const bin = davis_incident_bin(cos_theta, refl.size());
     real_type const result = refl[bin];
 
     // Values are probabilities and should be in [0,1]

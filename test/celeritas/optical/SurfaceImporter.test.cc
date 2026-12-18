@@ -25,6 +25,7 @@
 #include "celeritas/inp/OpticalPhysics.hh"
 #include "celeritas/inp/Physics.hh"
 #include "celeritas/io/ImportData.hh"
+#include "celeritas/optical/surface/model/LookupTableInteractionModel.hh"
 
 #include "celeritas_test.hh"
 
@@ -494,6 +495,10 @@ TEST_F(DavisSurfaceImporterTest, import)
         EXPECT_EQ(0, lut.table.get());
     }
 
+    // The Geant4 tables (with transmission) pass the model's validation
+    EXPECT_NO_THROW(optical::LookupTableInteractionModel(
+        SurfaceModelId{0}, interaction.lookup_table, interaction.lookup_tables));
+
     bool const exact = this->is_data_2_2();
     if (!exact)
     {
@@ -669,6 +674,10 @@ TEST_F(DavisDetectorSurfaceImporterTest, import)
         interaction.lookup_tables.end(),
         [](auto const& t) { return t.label == "Detector_LUT"; });
     EXPECT_EQ(91, detector.incident_polar_grid.num);
+
+    // The Geant4 tables pass the validation of the interaction model
+    EXPECT_NO_THROW(optical::LookupTableInteractionModel(
+        SurfaceModelId{0}, interaction.lookup_table, interaction.lookup_tables));
 
     if (this->is_data_2_2())
     {

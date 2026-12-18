@@ -532,7 +532,10 @@ struct DielectricInteraction
  * angles in \f$ [\theta_i, \theta_{i+1}) \f$ , except that the last bin also
  * includes \f$ \theta = \pi/2 \f$ . An entry holds equally likely samples of
  * the outgoing direction. The table does not choose between reflection and
- * transmission, and it does not depend on the wavelength.
+ * transmission: a photon already marked as reflected or transmitted takes a
+ * direction drawn uniformly from \c reflection[i] or \c transmission[i] . A
+ * table without transmission data absorbs transmitted photons. The wavelength
+ * does not change and the tables do not depend on it.
  *
  * Directions are \c Direction values (azimuth and polar angle, both as turns
  * in single precision): azimuth is measured from the forward in-plane
@@ -540,10 +543,10 @@ struct DielectricInteraction
  * incident medium. Reflected directions have a polar angle below a quarter
  * turn and transmitted directions above it. The angle, not its cosine, is
  * stored because the single-precision cosine of an angle within 0.014 degrees
- * of the normal is exactly one.
- * The Davis import leaves a transmission bin empty where the reflectivity is
- * one, and the whole \c transmission empty for a table without transmitted
- * directions.
+ * of the normal is exactly one. Every reflection bin has a direction. A
+ * transmission bin is empty only where the reflectivity is one, which the
+ * surface physics checks. The Davis import leaves such a bin empty, and the
+ * whole \c transmission empty for a table without transmitted directions.
  * Values are single precision, as in the Geant4 data files: a table holds
  * millions of samples. Surfaces may share a table. Geant4 Davis surfaces are
  * imported into this form. References are in
