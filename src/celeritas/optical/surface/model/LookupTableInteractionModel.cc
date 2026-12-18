@@ -6,13 +6,12 @@
 //---------------------------------------------------------------------------//
 #include "LookupTableInteractionModel.hh"
 
-#include <algorithm>
 #include <cmath>
 
 #include "corecel/cont/Range.hh"
 #include "corecel/data/CollectionBuilder.hh"
 #include "corecel/math/SoftEqual.hh"
-#include "celeritas/Constants.hh"
+#include "corecel/math/Turn.hh"
 #include "celeritas/optical/CoreParams.hh"
 #include "celeritas/optical/CoreState.hh"
 #include "celeritas/optical/action/ActionLauncher.hh"
@@ -27,6 +26,20 @@ namespace optical
 {
 namespace
 {
+//---------------------------------------------------------------------------//
+//! Whether a list of directions is for reflection or transmission
+enum class Section
+{
+    reflection,
+    transmission,
+};
+
+//! Get a human-readable label for the section
+char const* to_cstring(Section section)
+{
+    return section == Section::reflection ? "reflection" : "transmission";
+}
+
 //---------------------------------------------------------------------------//
 /*!
  * Check the incidence angle grid of a table and convert it to radians.
@@ -43,15 +56,14 @@ UniformGridData validate_grid(inp::SurfaceLookupTable const& table)
                    << table.reflection.size() << " reflection bins but "
                    << grid.num - 1 << " incidence angle bins");
 
-    // The first bound must not be above zero because the grid search requires
+    // The first bound must be exactly zero because the grid search requires
     // that the angle is not less than the first grid point
     double const lo = native_value_from(grid.min);
     double const hi = native_value_from(grid.max);
-    double const quarter = double{constants::pi} / 2;
-    CELER_VALIDATE(lo <= 0 && (hi >= quarter || soft_equal(quarter, hi)),
-                   << "look-up table '" << table.label
-                   << "' incidence angles must cover the range from 0 to "
-                      "pi/2");
+    CELER_VALIDATE(
+        lo == 0 && soft_equal(native_value_from(Turn_t<double>{0.25}), hi),
+        << "look-up table '" << table.label
+        << "' incidence angles must span the range from 0 to pi/2");
     return UniformGridData::from_bounds({lo, hi}, grid.num);
 }
 
@@ -72,142 +84,77 @@ void validate_table(inp::SurfaceLookupTable const& table)
 /*!
  * Check the directions of one bin.
  *
- * All values must be finite, and the cosine must be in [-1, 1]. The polar
- * angle is measured from the normal that points into the incident medium:
- * reflected directions have a positive cosine and transmitted directions a
- * negative one. A bin may have no directions.
+ * All values must be finite. The polar angle is measured from the normal that
+ * points into the incident medium: reflected directions have a polar angle in
+ * [0, 0.25) turns and transmitted directions in (0.25, 0.5]. A reflection bin
+ * must have a direction; a transmission bin may have none.
  */
 void validate_directions(std::string const& label,
-                         char const* name,
-                         bool is_transmission,
+                         Section section,
                          size_type bin,
                          inp::SurfaceLookupTable::DirectionBin const& dirs)
 {
+    CELER_VALIDATE(section == Section::transmission || !dirs.empty(),
+                   << "look-up table '" << label << "' has an empty "
+                   << to_cstring(section) << " list in bin " << bin);
     for (auto const& dir : dirs)
     {
         double const azimuth = dir.azimuth.value();
-        double const cos_polar = dir.cos_polar;
-        CELER_VALIDATE(std::isfinite(azimuth) && std::isfinite(cos_polar),
+        double const polar = dir.polar.value();
+        CELER_VALIDATE(std::isfinite(azimuth) && std::isfinite(polar),
                        << "look-up table '" << label << "' has a nonfinite "
-                       << name << " direction (azimuth " << azimuth
-                       << " turns, cosine " << cos_polar << ") in bin " << bin);
-        CELER_VALIDATE(std::isfinite(dir.weight) && dir.weight > 0,
-                       << "look-up table '" << label << "' has a " << name
-                       << " direction weight " << dir.weight << " in bin "
-                       << bin << " that is not positive and finite");
-        if (is_transmission)
+                       << to_cstring(section) << " direction (azimuth "
+                       << azimuth << " turns, polar angle " << polar
+                       << " turns) in bin " << bin);
+        if (section == Section::transmission)
         {
-            CELER_VALIDATE(-1 <= cos_polar && cos_polar < 0,
+            CELER_VALIDATE(0.25 < polar && polar <= 0.5,
                            << "look-up table '" << label
-                           << "' has a transmission polar cosine " << cos_polar
-                           << " in bin " << bin
-                           << " outside the range [-1, 0)");
+                           << "' has a transmission polar angle " << polar
+                           << " turns in bin " << bin
+                           << " outside the range (0.25, 0.5]");
         }
         else
         {
-            CELER_VALIDATE(0 < cos_polar && cos_polar <= 1,
+            CELER_VALIDATE(0 <= polar && polar < 0.25,
                            << "look-up table '" << label
-                           << "' has a reflection polar cosine " << cos_polar
-                           << " in bin " << bin << " outside the range (0, 1]");
+                           << "' has a reflection polar angle " << polar
+                           << " turns in bin " << bin
+                           << " outside the range [0, 0.25)");
         }
     }
 }
 
 //---------------------------------------------------------------------------//
 /*!
- * Insert the normalized cumulative weights of a bin unless they are all equal.
- *
- * The last entry is exactly one so that a uniform sample is always below it.
+ * Insert the lists of directions for each bin of a table.
  */
-ItemRange<real_type> insert_cdf(
-    inp::SurfaceLookupTable::DirectionBin const& dirs,
+ItemRange<ItemRange<LookupTableDirection>> insert_lists(
+    std::string const& label,
+    Section section,
+    std::vector<inp::SurfaceLookupTable::DirectionBin> const& bins,
     HostVal<LookupTableInteractionData>& data)
 {
-    auto is_uniform = std::all_of(dirs.begin(), dirs.end(), [&](auto const& d) {
-        return d.weight == dirs.front().weight;
-    });
-    if (dirs.empty() || is_uniform)
-    {
-        return {};
-    }
-    double total = 0;
-    for (auto const& dir : dirs)
-    {
-        total += dir.weight;
-    }
-    std::vector<real_type> cdf;
-    cdf.reserve(dirs.size());
-    double sum = 0;
-    for (auto const& dir : dirs)
-    {
-        sum += dir.weight;
-        cdf.push_back(static_cast<real_type>(sum / total));
-    }
-    cdf.back() = 1;
-    return CollectionBuilder{&data.reals}.insert_back(cdf.begin(), cdf.end());
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Whether two bins have the same directions and weights.
- */
-bool is_same_bin(inp::SurfaceLookupTable::DirectionBin const& a,
-                 inp::SurfaceLookupTable::DirectionBin const& b)
-{
-    return std::equal(a.begin(),
-                      a.end(),
-                      b.begin(),
-                      b.end(),
-                      [](auto const& x, auto const& y) {
-                          return x.azimuth.value() == y.azimuth.value()
-                                 && x.cos_polar == y.cos_polar
-                                 && x.weight == y.weight;
-                      });
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Insert the blocks of directions for each bin of a table.
- *
- * Consecutive identical blocks are stored once. The cumulative distribution
- * range of each block is appended to \c cdfs , in the order of the blocks.
- */
-ItemRange<ItemRange<LookupTableDirection>> insert_blocks(
-    std::string const& label,
-    char const* name,
-    bool is_transmission,
-    std::vector<inp::SurfaceLookupTable::DirectionBin> const& bins,
-    HostVal<LookupTableInteractionData>& data,
-    std::vector<ItemRange<real_type>>& cdfs)
-{
-    auto build_blocks = CollectionBuilder{&data.blocks};
+    auto build_lists = CollectionBuilder{&data.lists};
     auto build_directions = CollectionBuilder{&data.directions};
 
     std::vector<ItemRange<LookupTableDirection>> ranges;
     ranges.reserve(bins.size());
     for (auto i : range(bins.size()))
     {
-        validate_directions(label, name, is_transmission, i, bins[i]);
-        if (i > 0 && is_same_bin(bins[i], bins[i - 1]))
+        validate_directions(label, section, i, bins[i]);
+
+        // Device directions are single precision
+        std::vector<LookupTableDirection> dirs;
+        dirs.reserve(bins[i].size());
+        for (auto const& dir : bins[i])
         {
-            ranges.push_back(ranges.back());
-            cdfs.push_back(cdfs.back());
+            dirs.push_back({dir.azimuth.value(), dir.polar.value()});
         }
-        else
-        {
-            // Device directions are single precision
-            std::vector<LookupTableDirection> dirs;
-            dirs.reserve(bins[i].size());
-            for (auto const& dir : bins[i])
-            {
-                dirs.push_back({dir.azimuth.value(), dir.cos_polar});
-            }
-            ranges.push_back(
-                build_directions.insert_back(dirs.begin(), dirs.end()));
-            cdfs.push_back(insert_cdf(bins[i], data));
-        }
+        ranges.push_back(
+            build_directions.insert_back(dirs.begin(), dirs.end()));
     }
-    return build_blocks.insert_back(ranges.begin(), ranges.end());
+    return build_lists.insert_back(ranges.begin(), ranges.end());
 }
 
 //---------------------------------------------------------------------------//
@@ -215,19 +162,18 @@ ItemRange<ItemRange<LookupTableDirection>> insert_blocks(
  * Validate and insert a table.
  */
 LookupTableRecord insert_table(inp::SurfaceLookupTable const& table,
-                               HostVal<LookupTableInteractionData>& data,
-                               std::vector<ItemRange<real_type>>& cdfs)
+                               HostVal<LookupTableInteractionData>& data)
 {
     validate_table(table);
 
     LookupTableRecord record;
     record.incident_polar = validate_grid(table);
-    record.reflection = insert_blocks(
-        table.label, "reflection", false, table.reflection, data, cdfs);
+    record.reflection = insert_lists(
+        table.label, Section::reflection, table.reflection, data);
     if (!table.transmission.empty())
     {
-        record.transmission = insert_blocks(
-            table.label, "transmission", true, table.transmission, data, cdfs);
+        record.transmission = insert_lists(
+            table.label, Section::transmission, table.transmission, data);
     }
     return record;
 }
@@ -252,34 +198,22 @@ LookupTableInteractionModel::LookupTableInteractionModel(
     // Tables are only copied if a surface uses them: map the input table
     // index to the model's table ID
     std::vector<LookupTableId> table_ids(tables.size());
-    // Cumulative distribution of each block, stored only if any is weighted
-    std::vector<ItemRange<real_type>> cdfs;
 
     surfaces_.reserve(layer_map.size());
     for (auto const& [surface, input] : layer_map)
     {
-        CELER_VALIDATE(input.table && input.table.get() < tables.size(),
-                       << "surface " << surface.get()
-                       << " has an invalid look-up table ID");
+        // The table ID is validated with the surface physics input
+        CELER_EXPECT(input.table && input.table.get() < tables.size());
         surfaces_.push_back(surface);
 
         LookupTableId& table_id = table_ids[input.table.get()];
         if (!table_id)
         {
             table_id = build_tables.push_back(
-                insert_table(tables[input.table.get()], data, cdfs));
+                insert_table(tables[input.table.get()], data));
         }
 
         build_surfaces.push_back(table_id);
-    }
-
-    CELER_ASSERT(cdfs.size() == data.blocks.size());
-    if (std::any_of(cdfs.begin(), cdfs.end(), [](auto const& r) {
-            return !r.empty();
-        }))
-    {
-        CollectionBuilder{&data.block_cdfs}.insert_back(cdfs.begin(),
-                                                        cdfs.end());
     }
 
     CELER_ENSURE(data);

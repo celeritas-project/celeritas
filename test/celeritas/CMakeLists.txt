@@ -257,8 +257,6 @@ if(CELERITAS_USE_Geant4)
 
   celeritas_add_test(ext/detail/DavisTableBuilder.test.cc
     LINK_LIBRARIES testcel_celeritas_g4)
-  celeritas_add_test(ext/detail/LbnlTableBuilder.test.cc
-    LINK_LIBRARIES testcel_celeritas_g4)
   celeritas_add_test(ext/detail/GeantScintillationLoader.test.cc
     LINK_LIBRARIES testcel_celeritas_g4)
   celeritas_add_test(ext/detail/LevelTouchableUpdater.test.cc
@@ -529,7 +527,6 @@ celeritas_add_test(optical/SurfaceImporter.test.cc ${_needs_geant4}
     "DavisSurfaceImporterTest.*"
     "DavisDetectorSurfaceImporterTest.*"
     "InvalidDavisSurfaceImporterTest.*"
-    "LbnlSurfaceImporterTest.*"
 )
 celeritas_add_test(optical/gen/GeneratorCounterState.test.cc)
 

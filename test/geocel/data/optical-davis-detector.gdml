@@ -32,12 +32,19 @@
     <box lunit="cm" name="small_box" x="1" y="1" z="1"/>
     <box lunit="cm" name="world_box" x="30" y="30" z="30"/>
 
-    <!-- Davis look-up-table surface: needs RealSurface data at import -->
+    <!-- Two Davis look-up-table surfaces of different finishes: need
+         RealSurface data at import -->
     <opticalsurface name="davis_detector" model="DAVIS" finish="Detector_LUT" type="dielectric_LUTDAVIS" value="1"/>
+    <opticalsurface name="davis_polished" model="DAVIS" finish="Polished_LUT" type="dielectric_LUTDAVIS" value="1"/>
   </solids>
 
   <structure>
     <volume name="detector_box">
+      <solidref ref="small_box"/>
+      <materialref ref="Water"/>
+    </volume>
+
+    <volume name="polished_box">
       <solidref ref="small_box"/>
       <materialref ref="Water"/>
     </volume>
@@ -49,10 +56,17 @@
         <volumeref ref="detector_box"/>
         <position name="detector_pos" unit="cm" x="0" y="0" z="0"/>
       </physvol>
+      <physvol name="polished_pv">
+        <volumeref ref="polished_box"/>
+        <position name="polished_pos" unit="cm" x="5" y="0" z="0"/>
+      </physvol>
     </volume>
 
     <skinsurface name="detector_skin" surfaceproperty="davis_detector">
       <volumeref ref="detector_box"/>
+    </skinsurface>
+    <skinsurface name="polished_skin" surfaceproperty="davis_polished">
+      <volumeref ref="polished_box"/>
     </skinsurface>
   </structure>
 

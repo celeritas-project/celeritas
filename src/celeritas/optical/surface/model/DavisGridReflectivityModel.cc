@@ -8,10 +8,8 @@
 
 #include <algorithm>
 
-#include "corecel/Constants.hh"
 #include "corecel/data/CollectionBuilder.hh"
 #include "corecel/data/DedupeCollectionBuilder.hh"
-#include "corecel/math/SoftEqual.hh"
 #include "celeritas/optical/CoreParams.hh"
 #include "celeritas/optical/CoreState.hh"
 #include "celeritas/optical/action/ActionLauncher.hh"
@@ -28,33 +26,18 @@ namespace
 {
 //---------------------------------------------------------------------------//
 /*!
- * Check an input and convert its incidence angle grid to radians.
+ * Check an input.
  */
-UniformGridData validate_input(inp::DavisGridReflection const& input)
+void validate_input(inp::DavisGridReflection const& input)
 {
-    auto const& grid = input.incident_polar_grid;
-    CELER_VALIDATE(grid,
+    CELER_VALIDATE(input,
                    << "Davis grid reflectivity needs at least one incidence "
-                      "angle bin with increasing bounds");
-    CELER_VALIDATE(grid.num == input.reflectivity.size() + 1,
-                   << "Davis grid reflectivity has "
-                   << input.reflectivity.size() << " reflectivities but "
-                   << grid.num - 1 << " incidence angle bins");
-
-    // The first bound must be exactly zero because the grid search requires
-    // that the angle is not less than the first grid point
-    double const lo = native_value_from(grid.min);
-    double const hi = native_value_from(grid.max);
-    double const quarter = double{constants::pi} / 2;
-    CELER_VALIDATE(lo == 0 && (hi < quarter || soft_equal(quarter, hi)),
-                   << "Davis grid reflectivity incidence angles must span "
-                      "from 0 to at most pi/2");
+                      "angle bin");
     CELER_VALIDATE(std::all_of(input.reflectivity.begin(),
                                input.reflectivity.end(),
                                [](double r) { return 0 <= r && r <= 1; }),
                    << "Davis grid reflectivity values must be in the unit "
                       "interval [0,1]");
-    return UniformGridData::from_bounds({lo, std::min(hi, quarter)}, grid.num);
 }
 
 //---------------------------------------------------------------------------//
@@ -94,7 +77,7 @@ HostVal<DavisGridReflectivityData> build_davis_grid_reflectivity_data(
     for (auto const& [surface, input] : layer_map)
     {
         DavisGridReflectivityRecord record;
-        record.incident_polar = validate_input(input);
+        validate_input(input);
         record.reflectivity = build_reals.insert_back(
             input.reflectivity.begin(), input.reflectivity.end());
         build_surfaces.push_back(record);

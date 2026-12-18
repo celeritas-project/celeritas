@@ -50,13 +50,16 @@ class LookupTableInteractionModelTest : public ::celeritas::test::Test
         inp::SurfaceLookupTable table;
         table.label = "test_table";
         set_grid(table, 0, 0.25, 3);
-        table.reflection = {DirectionBin{{Turn_t<float>{0.f}, 0.5f}},
-                            DirectionBin{{Turn_t<float>{0.f}, 0.6f},
-                                         {Turn_t<float>{0.25f}, 0.7f}}};
+        // Polar angles in turns: reflected below 0.25, transmitted above
+        table.reflection
+            = {DirectionBin{{Turn_t<float>{0.f}, Turn_t<float>{0.08f}}},
+               DirectionBin{{Turn_t<float>{0.f}, Turn_t<float>{0.1f}},
+                            {Turn_t<float>{0.25f}, Turn_t<float>{0.11f}}}};
         if (transmission)
         {
-            table.transmission = {DirectionBin{{Turn_t<float>{0.f}, -0.5f}},
-                                  DirectionBin{{Turn_t<float>{0.f}, -0.6f}}};
+            table.transmission
+                = {DirectionBin{{Turn_t<float>{0.f}, Turn_t<float>{0.4f}}},
+                   DirectionBin{{Turn_t<float>{0.f}, Turn_t<float>{0.45f}}}};
         }
         return table;
     }
@@ -128,23 +131,79 @@ TEST_F(LookupTableInteractionModelTest, valid)
     EXPECT_EQ("", build_error({make_table()}));
     EXPECT_EQ("", build_error({make_table(false)}));
 
-    // Bins without directions are valid
+    // A transmission bin without directions is valid (a bin that never
+    // transmits), but a reflection bin without directions is not
     auto table = make_table();
-    table.reflection[0].clear();
     table.transmission[1].clear();
     EXPECT_EQ("", build_error({table}));
+    table.reflection[0].clear();
+    auto const msg = build_error({table});
+    expect_message(msg, "empty reflection list in bin 0");
+    expect_message(msg, "'test_table'");
 }
 
 //---------------------------------------------------------------------------//
-// Table IDs must be valid and refer to an existing table
-TEST_F(LookupTableInteractionModelTest, invalid_table_id)
+// Each surface gets its own table, and the incidence angle grid is converted
+// from turns to radians
+TEST_F(LookupTableInteractionModelTest, surface_table_map)
 {
-    VecTable tables{make_table()};
-    expect_message(build_error(tables, make_layers(1)),
-                   "invalid look-up table");
+    // Table 0: two bins; table 1: three bins, no transmission, distinct
+    // reflection directions
+    auto big = make_table(false);
+    set_grid(big, 0, 0.25, 4);
+    big.reflection = {DirectionBin{{Turn_t<float>{0.f}, Turn_t<float>{0.05f}}},
+                      DirectionBin{{Turn_t<float>{0.f}, Turn_t<float>{0.1f}}},
+                      DirectionBin{{Turn_t<float>{0.f}, Turn_t<float>{0.15f}}}};
+    VecTable tables{make_table(), big};
 
-    LayerMap layers{{PhysSurfaceId{0}, inp::LookupTableInteraction{}}};
-    expect_message(build_error(tables, layers), "invalid look-up table");
+    // Surface 0 uses table 1, surface 3 uses table 0, surface 5 table 1
+    inp::LookupTableInteraction first;
+    first.table = LookupTableId{1};
+    inp::LookupTableInteraction second;
+    second.table = LookupTableId{0};
+    LayerMap layers{{PhysSurfaceId{0}, first},
+                    {PhysSurfaceId{3}, second},
+                    {PhysSurfaceId{5}, first}};
+    LookupTableInteractionModel model(SurfaceModelId{0}, layers, tables);
+
+    ASSERT_EQ(3, model.get_surfaces().size());
+    EXPECT_EQ(PhysSurfaceId{0}, model.get_surfaces()[0]);
+    EXPECT_EQ(PhysSurfaceId{3}, model.get_surfaces()[1]);
+    EXPECT_EQ(PhysSurfaceId{5}, model.get_surfaces()[2]);
+
+    auto const& data = model.host_ref();
+    // Tables are stored once, in the order they are first used
+    ASSERT_EQ(2, data.tables.size());
+    ASSERT_EQ(3, data.surfaces.size());
+    auto const surf_table
+        = [&](size_type i) { return data.surfaces[SubModelId{i}]; };
+    EXPECT_EQ(surf_table(0), surf_table(2));
+    EXPECT_NE(surf_table(0), surf_table(1));
+
+    // Surface 0 (big table): three bins, four grid points, first direction
+    // from the big table, no transmission
+    auto const& big_record = data.tables[surf_table(0)];
+    EXPECT_EQ(4, big_record.incident_polar.size);
+    EXPECT_EQ(3, big_record.reflection.size());
+    EXPECT_TRUE(big_record.transmission.empty());
+    EXPECT_FLOAT_EQ(
+        0.05f, data.directions[data.lists[big_record.reflection][0]][0][1]);
+    // Surface 3 (small table): two bins with transmission
+    auto const& small_record = data.tables[surf_table(1)];
+    EXPECT_EQ(3, small_record.incident_polar.size);
+    EXPECT_EQ(2, small_record.reflection.size());
+    EXPECT_EQ(2, small_record.transmission.size());
+    EXPECT_FLOAT_EQ(
+        0.08f, data.directions[data.lists[small_record.reflection][0]][0][1]);
+
+    // The grid bounds in turns (0 to 0.25) are stored in radians
+    for (auto const& record : {big_record, small_record})
+    {
+        EXPECT_EQ(0, record.incident_polar.front);
+        EXPECT_SOFT_EQ(constants::pi / 2, record.incident_polar.back);
+    }
+    EXPECT_SOFT_EQ(constants::pi / 6, big_record.incident_polar.delta);
+    EXPECT_SOFT_EQ(constants::pi / 4, small_record.incident_polar.delta);
 }
 
 //---------------------------------------------------------------------------//
@@ -164,17 +223,13 @@ TEST_F(LookupTableInteractionModelTest, invalid_grid)
                        [](auto& t) { set_grid(t, 0.1, 0.25, 3); });
     expect_table_error("from 0 to pi/2",
                        [](auto& t) { set_grid(t, 0, 0.2, 3); });
-    // The first bound must not be above zero, even by a little
+    // The first bound must be exactly zero, not just close to it
     expect_table_error("from 0 to pi/2",
                        [](auto& t) { set_grid(t, 1e-12, 0.25, 3); });
-    // Bins may extend beyond the range, as for the LBNL tables
-    auto table = make_table();
-    set_grid(table, -0.25 / 90, 0.25 + 0.25 / 90, 3);
-    EXPECT_EQ("", build_error({table}));
 }
 
 //---------------------------------------------------------------------------//
-// Azimuth and polar cosine of the directions
+// Azimuth and polar angle of the directions
 TEST_F(LookupTableInteractionModelTest, invalid_directions)
 {
     constexpr float inf = std::numeric_limits<float>::infinity();
@@ -182,86 +237,38 @@ TEST_F(LookupTableInteractionModelTest, invalid_directions)
     expect_table_error("nonfinite reflection direction", [](auto& t) {
         t.reflection[1][1].azimuth = Turn_t<float>{nan};
     });
-    expect_table_error("nonfinite reflection direction",
-                       [](auto& t) { t.reflection[0][0].cos_polar = inf; });
+    expect_table_error("nonfinite reflection direction", [](auto& t) {
+        t.reflection[0][0].polar = Turn_t<float>{inf};
+    });
     expect_table_error("nonfinite transmission direction", [](auto& t) {
         t.transmission[1][0].azimuth = Turn_t<float>{-inf};
     });
-    expect_table_error("nonfinite transmission direction",
-                       [](auto& t) { t.transmission[0][0].cos_polar = nan; });
+    expect_table_error("nonfinite transmission direction", [](auto& t) {
+        t.transmission[0][0].polar = Turn_t<float>{nan};
+    });
 
     // Reflected directions must stay in the incident medium
-    expect_table_error("reflection polar cosine -0.5 in bin 1",
-                       [](auto& t) { t.reflection[1][1].cos_polar = -0.5f; });
-    expect_table_error("reflection polar cosine 1.5 in bin 0",
-                       [](auto& t) { t.reflection[0][0].cos_polar = 1.5f; });
-    expect_table_error("reflection polar cosine 0 in bin 0",
-                       [](auto& t) { t.reflection[0][0].cos_polar = 0.f; });
+    expect_table_error(
+        "reflection polar angle -0.1 turns in bin 1",
+        [](auto& t) { t.reflection[1][1].polar = Turn_t<float>{-0.1f}; });
+    expect_table_error(
+        "reflection polar angle 0.4 turns in bin 0",
+        [](auto& t) { t.reflection[0][0].polar = Turn_t<float>{0.4f}; });
+    // A direction in the surface plane belongs to neither medium
+    expect_table_error(
+        "reflection polar angle 0.25 turns in bin 0",
+        [](auto& t) { t.reflection[0][0].polar = Turn_t<float>{0.25f}; });
 
     // Transmitted directions must enter the next medium
-    expect_table_error("transmission polar cosine 1 in bin 0",
-                       [](auto& t) { t.transmission[0][0].cos_polar = 1.f; });
-    expect_table_error("transmission polar cosine 0 in bin 1",
-                       [](auto& t) { t.transmission[1][0].cos_polar = 0.f; });
-    expect_table_error("transmission polar cosine -1.5 in bin 1", [](auto& t) {
-        t.transmission[1][0].cos_polar = -1.5f;
-    });
-
-    // Weights must be positive and finite
-    expect_table_error("reflection direction weight 0 in bin 1",
-                       [](auto& t) { t.reflection[1][1].weight = 0.f; });
-    expect_table_error("reflection direction weight -1 in bin 0",
-                       [](auto& t) { t.reflection[0][0].weight = -1.f; });
-    expect_table_error("transmission direction weight nan in bin 0",
-                       [](auto& t) { t.transmission[0][0].weight = nan; });
-    expect_table_error("reflection direction weight inf in bin 0", [](auto& t) {
-        t.reflection[0][0].weight = std::numeric_limits<float>::infinity();
-    });
-}
-
-//---------------------------------------------------------------------------//
-// Cumulative distributions are stored only for bins with unequal weights
-TEST_F(LookupTableInteractionModelTest, weights)
-{
-    auto build_model = [](inp::SurfaceLookupTable const& table) {
-        return LookupTableInteractionModel(
-            SurfaceModelId{0}, make_layers(), {table});
-    };
-
-    // Equal weights, including different values that are equal
-    {
-        auto model = build_model(make_table());
-        EXPECT_TRUE(model.host_ref().block_cdfs.empty());
-    }
-    {
-        auto table = make_table();
-        table.reflection[1][0].weight = 3.f;
-        table.reflection[1][1].weight = 3.f;
-        auto model = build_model(table);
-        EXPECT_TRUE(model.host_ref().block_cdfs.empty());
-    }
-
-    // One bin with weights 1 and 3: cumulative distribution 1/4, 1
-    auto table = make_table();
-    table.reflection[1][1].weight = 3.f;
-    auto model = build_model(table);
-    auto const& ref = model.host_ref();
-    ASSERT_EQ(ref.blocks.size(), ref.block_cdfs.size());
-    size_type num_weighted = 0;
-    for (size_type i = 0; i < ref.block_cdfs.size(); ++i)
-    {
-        auto const cdf_range = ref.block_cdfs[ItemId<ItemRange<real_type>>{i}];
-        if (cdf_range.empty())
-        {
-            continue;
-        }
-        ++num_weighted;
-        auto const cdf = ref.reals[cdf_range];
-        ASSERT_EQ(2, cdf.size());
-        EXPECT_DOUBLE_EQ(0.25, cdf[0]);
-        EXPECT_EQ(1.0, cdf[1]);
-    }
-    EXPECT_EQ(1, num_weighted);
+    expect_table_error(
+        "transmission polar angle 0 turns in bin 0",
+        [](auto& t) { t.transmission[0][0].polar = Turn_t<float>{0.f}; });
+    expect_table_error(
+        "transmission polar angle 0.25 turns in bin 1",
+        [](auto& t) { t.transmission[1][0].polar = Turn_t<float>{0.25f}; });
+    expect_table_error(
+        "transmission polar angle 0.6 turns in bin 1",
+        [](auto& t) { t.transmission[1][0].polar = Turn_t<float>{0.6f}; });
 }
 
 //---------------------------------------------------------------------------//

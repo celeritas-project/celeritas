@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
 //! \file celeritas/optical/surface/model/LookupTableInteractionData.hh
+//! \sa test/celeritas/optical/LookupTableInteractionModel.test.cc
 //---------------------------------------------------------------------------//
 #pragma once
 
@@ -19,8 +20,9 @@ namespace celeritas
 namespace optical
 {
 //---------------------------------------------------------------------------//
-//! Azimuth (turns) and cosine of the polar angle of a sampled photon, stored
-//! in single precision regardless of \c real_type
+//! Azimuth and polar angle (both in turns) of a sampled photon, stored
+//! in single precision regardless of \c real_type because a table holds
+//! millions of directions
 using LookupTableDirection = Array<float, 2>;
 
 //---------------------------------------------------------------------------//
@@ -29,12 +31,13 @@ using LookupTableDirection = Array<float, 2>;
  *
  * The \c incident_polar grid has \em N bins (\em N + 1 grid points) uniform
  * in the incidence polar angle (radians). The \c reflection and
- * \c transmission entries are ranges (one per bin) of directions in the
- * \c LookupTableInteractionData::blocks collection. A range may be empty
- * (the photon stays on its line). An empty \c transmission range means the
- * table has no transmission data. The directions of a block are equally likely
- * unless \c LookupTableInteractionData::block_cdfs has a cumulative
- * distribution for the block.
+ * \c transmission members each have one \em list of directions per bin. A
+ * list is a range in the \c LookupTableInteractionData::directions
+ * collection, and the \c LookupTableInteractionData::lists collection holds
+ * these ranges, so a member is a range (one item per bin) of ranges. Every
+ * reflection list holds a direction; a transmission list may be empty for a
+ * bin that is never transmitted. An empty \c transmission member means the
+ * table has no transmission data.
  */
 struct LookupTableRecord
 {
@@ -74,24 +77,17 @@ struct LookupTableInteractionData
     SurfaceItems<LookupTableId> surfaces;
     TableItems<LookupTableRecord> tables;
 
-    //! Ranges of directions for each bin of each table
-    Items<ItemRange<LookupTableDirection>> blocks;
+    //! Lists (ranges of \c directions) for each bin of each table
+    Items<ItemRange<LookupTableDirection>> lists;
     Items<LookupTableDirection> directions;
-
-    //! Cumulative probability of each direction of a block, parallel to
-    //! \c blocks (empty if every block is uniform); an empty range for a
-    //! block means that its directions are equally likely
-    Items<ItemRange<real_type>> block_cdfs;
-    //! Cumulative probabilities referenced by \c block_cdfs
-    Items<real_type> reals;
 
     //// METHODS ////
 
     //! Whether data are assigned and valid
     explicit CELER_FUNCTION operator bool() const
     {
-        // Directions may be empty if every bin is empty
-        return !surfaces.empty() && !tables.empty() && !blocks.empty();
+        return !surfaces.empty() && !tables.empty() && !lists.empty()
+               && !directions.empty();
     }
 
     //! Assign from another set of data
@@ -102,10 +98,8 @@ struct LookupTableInteractionData
         CELER_EXPECT(other);
         surfaces = other.surfaces;
         tables = other.tables;
-        blocks = other.blocks;
+        lists = other.lists;
         directions = other.directions;
-        block_cdfs = other.block_cdfs;
-        reals = other.reals;
         CELER_ENSURE(*this);
         return *this;
     }

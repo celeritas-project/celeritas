@@ -200,7 +200,6 @@ class SurfacePhysicsIntegrationEfficiencyTest
 inp::DavisGridReflection make_davis_grid_reflection()
 {
     inp::DavisGridReflection refl;
-    refl.incident_polar_grid = {Turn_t<double>{0}, Turn_t<double>{0.25}, 4};
     refl.reflectivity = {0.0, 0.5, 1.0};
     return refl;
 }
@@ -295,7 +294,9 @@ class SurfacePhysicsIntegrationDavisActionTest
             // sqrt(n / 4) = 31.6; allow 4.5 sigma (142 photons)
             EXPECT_EQ(num_photons,
                       collect_.counts[1][0] + collect_.counts[1][1]);
-            EXPECT_NEAR(num_photons / 2, collect_.counts[1][0], 142);
+            EXPECT_NEAR(static_cast<double>(num_photons / 2),
+                        static_cast<double>(collect_.counts[1][0]),
+                        142);
             // Reflectivity 1: all interact
             EXPECT_EQ(num_photons, collect_.counts[2][0]);
             EXPECT_EQ(0, collect_.counts[2][1]);

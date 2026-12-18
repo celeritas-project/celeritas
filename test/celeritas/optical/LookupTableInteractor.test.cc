@@ -7,17 +7,16 @@
 #include "celeritas/optical/surface/model/LookupTableInteractor.hh"
 
 #include <cmath>
-#include <map>
-#include <memory>
-#include <random>
 #include <vector>
 
 #include "corecel/cont/Span.hh"
 #include "corecel/data/CollectionBuilder.hh"
 #include "corecel/data/ParamsDataStore.hh"
+#include "corecel/grid/UniformGrid.hh"
+#include "corecel/grid/UniformGridData.hh"
+#include "corecel/math/Turn.hh"
 #include "corecel/random/SequenceEngine.hh"
 #include "celeritas/Constants.hh"
-#include "celeritas/optical/surface/model/LookupTableInteractionModel.hh"
 
 #include "celeritas_test.hh"
 
@@ -30,6 +29,7 @@ namespace test
 using namespace ::celeritas::test;
 using Action = SurfaceInteraction::Action;
 constexpr double pi = static_cast<double>(constants::pi);
+constexpr size_type num_edges = 91;
 //---------------------------------------------------------------------------//
 
 class LookupTableInteractorTest : public ::celeritas::test::Test
@@ -41,7 +41,7 @@ class LookupTableInteractorTest : public ::celeritas::test::Test
         float azimuth;
         float polar;
     };
-    using Block = std::vector<Angles>;
+    using List = std::vector<Angles>;
 
     //! Number of one-degree bins in the default table
     static constexpr size_type num_bins = 90;
@@ -49,11 +49,11 @@ class LookupTableInteractorTest : public ::celeritas::test::Test
     //! Tolerance for angles that are stored in single precision
     static constexpr real_type tol = 1e-4;
 
-    //! Build a table with the same blocks for every degree
-    void build(Block const& reflection, Block const& transmission = {})
+    //! Build a table with the same lists for every degree
+    void build(List const& reflection, List const& transmission = {})
     {
-        std::vector<Block> refls(num_bins, reflection);
-        std::vector<Block> trans;
+        std::vector<List> refls(num_bins, reflection);
+        std::vector<List> trans;
         if (!transmission.empty())
         {
             trans.assign(num_bins, transmission);
@@ -61,23 +61,23 @@ class LookupTableInteractorTest : public ::celeritas::test::Test
         this->build(num_bins, refls, trans);
     }
 
-    //! Build a table with one-degree bins and distinct blocks per bin
-    void build(std::vector<Block> const& reflection,
-               std::vector<Block> const& transmission)
+    //! Build a table with one-degree bins and distinct lists per bin
+    void build(std::vector<List> const& reflection,
+               std::vector<List> const& transmission)
     {
         this->build(num_bins, reflection, transmission);
     }
 
     //! Build a table with uniform bins from 0 to pi/2
     void build(size_type bins,
-               std::vector<Block> const& reflection,
-               std::vector<Block> const& transmission)
+               std::vector<List> const& reflection,
+               std::vector<List> const& transmission)
     {
         HostVal<LookupTableInteractionData> host;
-        auto build_blocks = CollectionBuilder{&host.blocks};
+        auto build_lists = CollectionBuilder{&host.lists};
         auto build_directions = CollectionBuilder{&host.directions};
 
-        auto insert = [&](std::vector<Block> const& bins) {
+        auto insert = [&](std::vector<List> const& bins) {
             std::vector<ItemRange<LookupTableDirection>> ranges;
             for (auto const& b : bins)
             {
@@ -85,12 +85,13 @@ class LookupTableInteractorTest : public ::celeritas::test::Test
                 for (auto const& a : b)
                 {
                     dirs.push_back(
-                        {flt(a.azimuth / (2 * pi)), flt(std::cos(a.polar))});
+                        {native_value_to<Turn_t<float>>(flt(a.azimuth)).value(),
+                         native_value_to<Turn_t<float>>(flt(a.polar)).value()});
                 }
                 ranges.push_back(
                     build_directions.insert_back(dirs.begin(), dirs.end()));
             }
-            return build_blocks.insert_back(ranges.begin(), ranges.end());
+            return build_lists.insert_back(ranges.begin(), ranges.end());
         };
 
         LookupTableRecord record;
@@ -115,7 +116,7 @@ class LookupTableInteractorTest : public ::celeritas::test::Test
     //! Incident direction at the given angle (deg) from the normal (+z)
     static Real3 incident(double degrees)
     {
-        return incident_rad(degrees * pi / 180);
+        return incident_rad(native_value_from(Turn_t<double>{degrees / 360}));
     }
 
     //! Sample with the given random number sequence
@@ -167,10 +168,10 @@ class LookupTableInteractorTest : public ::celeritas::test::Test
 TEST_F(LookupTableInteractorTest, angle_bins)
 {
     // Bin i has a single reflection direction with polar angle (i + 1) / 100
-    std::vector<Block> refls;
+    std::vector<List> refls;
     for (size_type i = 0; i < num_bins; ++i)
     {
-        refls.push_back(Block{{0.f, flt((i + 1) * 0.01)}});
+        refls.push_back(List{{0.f, flt((i + 1) * 0.01)}});
     }
     this->build(refls, {});
 
@@ -189,12 +190,35 @@ TEST_F(LookupTableInteractorTest, angle_bins)
 }
 
 //---------------------------------------------------------------------------//
+// An angle just below the last grid point is in the last bin, even where the
+// grid index rounds up to the grid point (single precision: 1.57079625 gives
+// index 90 of 91 points)
+TEST(IncidentBinTest, below_last_grid_point)
+{
+    UniformGridData const data
+        = UniformGridData::from_bounds({0, pi / 2}, num_edges);
+    UniformGrid const grid{data};
+    auto find_incident_bin = &LookupTableInteractor::find_incident_bin;
+
+    EXPECT_EQ(0, find_incident_bin(grid, 0));
+    EXPECT_EQ(89, find_incident_bin(grid, real_type(1.57079625)));
+    EXPECT_EQ(
+        89, find_incident_bin(grid, std::nextafter(grid.back(), real_type{0})));
+    EXPECT_EQ(89, find_incident_bin(grid, grid.back()));
+    EXPECT_EQ(89, find_incident_bin(grid, real_type(2)));
+    // Just below the start of the last bin
+    EXPECT_EQ(88,
+              find_incident_bin(grid, std::nextafter(grid[89], real_type{0})));
+    EXPECT_EQ(89, find_incident_bin(grid, grid[89]));
+}
+
+//---------------------------------------------------------------------------//
 // Uniform bins other than one degree: three bins with edges {0, pi/6, pi/3,
 // pi/2}
 TEST_F(LookupTableInteractorTest, three_bins)
 {
     this->build(
-        3, {Block{{0.f, 0.1f}}, Block{{0.f, 0.2f}}, Block{{0.f, 0.3f}}}, {});
+        3, {List{{0.f, 0.1f}}, List{{0.f, 0.2f}}, List{{0.f, 0.3f}}}, {});
 
     auto polar_at = [&](double theta) {
         auto result = this->sample({0.5}, this->incident_rad(theta));
@@ -215,7 +239,7 @@ TEST_F(LookupTableInteractorTest, three_bins)
 // The reflectivity action selects reflection or transmission
 TEST_F(LookupTableInteractorTest, action)
 {
-    this->build(Block{{0.f, 0.5f}}, Block{{0.f, 2.5f}});
+    this->build(List{{0.f, 0.5f}}, List{{0.f, 2.5f}});
     Real3 const dir = this->incident(30);
     {
         auto result = this->sample({0.5}, dir, ReflectivityAction::interact);
@@ -239,17 +263,17 @@ TEST_F(LookupTableInteractorTest, direction)
     real_type const s = static_cast<real_type>(std::sin(el));
 
     // Incident (sin30, 0, -cos30): s = n x d = +y, t = s x n = +x
-    this->build(Block{{0.f, flt(el)}});
+    this->build(List{{0.f, flt(el)}});
     {
         auto result = this->sample({0.5}, dir);
         EXPECT_VEC_NEAR((Real3{s, 0, c}), result.direction, tol);
     }
-    this->build(Block{{flt(pi / 2), flt(el)}});
+    this->build(List{{flt(pi / 2), flt(el)}});
     {
         auto result = this->sample({0.5}, dir);
         EXPECT_VEC_NEAR((Real3{0, s, c}), result.direction, tol);
     }
-    this->build(Block{{flt(-pi / 2), flt(el)}});
+    this->build(List{{flt(-pi / 2), flt(el)}});
     {
         auto result = this->sample({0.5}, dir);
         EXPECT_VEC_NEAR((Real3{0, -s, c}), result.direction, tol);
@@ -257,20 +281,80 @@ TEST_F(LookupTableInteractorTest, direction)
 
     // Incident along +x-z diagonal in the xz plane flips the frame: d with
     // negative x has s = -y
-    this->build(Block{{flt(pi / 2), flt(el)}});
+    this->build(List{{flt(pi / 2), flt(el)}});
     {
         auto result = this->sample({0.5}, Real3{-dir[0], 0, dir[2]});
         EXPECT_VEC_NEAR((Real3{0, -s, c}), result.direction, tol);
     }
 
-    // Exactly normal incidence: polar angle and unit length are preserved
+    // Exactly normal incidence: s = n x e is -x for polarization +y, and t is
+    // +y; polar angle and unit length are preserved
     {
-        auto result = this->sample({0.5}, Real3{0, 0, -1});
+        Real3 const pol{0, 1, 0};
+        auto result = this->sample(
+            {0.5}, Real3{0, 0, -1}, pol, ReflectivityAction::interact);
         EXPECT_SOFT_NEAR(el, polar(result), tol);
         EXPECT_SOFT_EQ(1.0, norm(result.direction));
-        EXPECT_SOFT_NEAR(0, dot_product(result.direction, Real3{1, 0, 0}), tol);
-        EXPECT_SOFT_NEAR(s, std::fabs(result.direction[1]), tol);
+        EXPECT_VEC_NEAR((Real3{-s, 0, c}), result.direction, tol);
+        this->build(List{{0.f, flt(el)}});
+        result = this->sample(
+            {0.5}, Real3{0, 0, -1}, pol, ReflectivityAction::interact);
+        EXPECT_VEC_NEAR((Real3{0, s, c}), result.direction, tol);
     }
+}
+
+//---------------------------------------------------------------------------//
+// Normal incidence on a surface whose normal is not along z: the in-plane axes
+// are chosen from the normal, and the azimuth has no reference
+TEST_F(LookupTableInteractorTest, normal_incidence_oblique_normal)
+{
+    Real3 const normal = make_unit_vector(Real3{2, 2, 1});
+    Real3 const dir = -normal;
+    Real3 const pol = make_unit_vector(
+        make_orthogonal(Real3{real_type{0.3}, 1, real_type{0.2}}, dir));
+
+    for (double el : {0.4, 2.5})
+    {
+        SCOPED_TRACE(el);
+        this->build(List{{0.7f, flt(el)}}, List{{0.7f, flt(el)}});
+        auto result = this->sample({0.5},
+                                   dir,
+                                   pol,
+                                   normal,
+                                   el < pi / 2 ? ReflectivityAction::interact
+                                               : ReflectivityAction::refract);
+        EXPECT_EQ(el < pi / 2 ? Action::reflected : Action::refracted,
+                  result.action);
+        EXPECT_SOFT_EQ(1.0, norm(result.direction));
+        EXPECT_SOFT_NEAR(
+            std::cos(el), dot_product(result.direction, normal), tol);
+        EXPECT_SOFT_EQ(1.0, norm(result.polarization));
+        EXPECT_SOFT_NEAR(
+            0, dot_product(result.polarization, result.direction), tol);
+    }
+}
+
+//---------------------------------------------------------------------------//
+// A transmitted direction that is almost opposite to the incident direction
+// (both nearly along the surface) cannot rotate the polarization: it is kept
+// and made perpendicular to the new direction
+TEST_F(LookupTableInteractorTest, transmission_backward_tangent)
+{
+    // Incident 1e-6 radian above the surface plane (moving in +x), and
+    // transmitted 1e-6 radian below it, backward (azimuth of half a turn)
+    constexpr double eps = 1e-6;
+    this->build(List{{0.f, 0.1f}}, List{{flt(pi), flt(pi / 2 + eps)}});
+    Real3 const dir
+        = make_unit_vector(Real3{1, 0, -static_cast<real_type>(eps)});
+    Real3 const pol{0, 1, 0};
+    auto result = this->sample({0.5}, dir, pol, ReflectivityAction::refract);
+    EXPECT_EQ(Action::refracted, result.action);
+    EXPECT_LT(dot_product(dir, result.direction), -0.999);
+    // The polarization is the incident one, made perpendicular
+    EXPECT_SOFT_EQ(1.0, norm(result.polarization));
+    EXPECT_SOFT_NEAR(
+        0, dot_product(result.polarization, result.direction), tol);
+    EXPECT_SOFT_NEAR(1.0, std::fabs(result.polarization[1]), tol);
 }
 
 //---------------------------------------------------------------------------//
@@ -280,7 +364,7 @@ TEST_F(LookupTableInteractorTest, oblique_normal)
     Real3 const normal = make_unit_vector(Real3{1, 2, 2});
     // Perpendicular to the normal
     Real3 const w = make_unit_vector(cross_product(normal, Real3{0, 0, 1}));
-    double const theta = 40 * pi / 180;
+    double const theta = native_value_from(Turn_t<double>{40.0 / 360});
     Real3 dir;
     for (size_type i = 0; i < 3; ++i)
     {
@@ -301,8 +385,8 @@ TEST_F(LookupTableInteractorTest, oblique_normal)
                                std::pair<double, double>{-1.0, 2.3}})
     {
         SCOPED_TRACE(el);
-        this->build(Block{{flt(azimuth), flt(el)}},
-                    Block{{flt(azimuth), flt(el)}});
+        this->build(List{{flt(azimuth), flt(el)}},
+                    List{{flt(azimuth), flt(el)}});
         auto result = this->sample({0.5},
                                    dir,
                                    pol,
@@ -330,10 +414,10 @@ TEST_F(LookupTableInteractorTest, oblique_normal)
 }
 
 //---------------------------------------------------------------------------//
-// Choose uniformly among the directions of a block
+// Choose uniformly among the directions of a list
 TEST_F(LookupTableInteractorTest, direction_selection)
 {
-    this->build(Block{{0.f, 0.1f}, {0.f, 0.2f}, {0.f, 0.3f}, {0.f, 0.4f}});
+    this->build(List{{0.f, 0.1f}, {0.f, 0.2f}, {0.f, 0.3f}, {0.f, 0.4f}});
     Real3 const dir = this->incident(10);
     EXPECT_SOFT_NEAR(0.1, polar(this->sample({0.0}, dir)), tol);
     EXPECT_SOFT_NEAR(0.2, polar(this->sample({0.3}, dir)), tol);
@@ -345,8 +429,8 @@ TEST_F(LookupTableInteractorTest, direction_selection)
 // Polarization is a unit vector perpendicular to the new direction
 TEST_F(LookupTableInteractorTest, polarization)
 {
-    this->build(Block{{0.7f, 0.9f}, {-2.0f, 0.2f}},
-                Block{{0.3f, 2.5f}, {2.0f, 1.9f}});
+    this->build(List{{0.7f, 0.9f}, {-2.0f, 0.2f}},
+                List{{0.3f, 2.5f}, {2.0f, 1.9f}});
     for (double degrees : {0.0, 0.3, 20.0, 60.0, 85.0})
     {
         Real3 const dir = this->incident(degrees);
@@ -377,7 +461,7 @@ TEST_F(LookupTableInteractorTest, polarization)
 TEST_F(LookupTableInteractorTest, polarization_round_off)
 {
     // Reflection to 0.3 rad and transmission to 2.5 rad from the normal
-    this->build(Block{{0.7f, 0.3f}}, Block{{0.3f, 2.5f}});
+    this->build(List{{0.7f, 0.3f}}, List{{0.3f, 2.5f}});
     for (double degrees : {20.0, 60.0, 89.0})
     {
         // Incident polarization off by 1e-4 rad from transverse
@@ -416,7 +500,7 @@ TEST_F(LookupTableInteractorTest, polarization_values)
 
     // Reflection to (1/sqrt2, 0, 1/sqrt2): the mirror flips the component
     // out of the plane
-    this->build(Block{{0.f, flt(pi / 4)}});
+    this->build(List{{0.f, flt(pi / 4)}});
     {
         auto result
             = this->sample({0.5}, dir, pol, ReflectivityAction::interact);
@@ -426,7 +510,7 @@ TEST_F(LookupTableInteractorTest, polarization_values)
 
     // Transmission to (1/sqrt2, 0, -1/sqrt2): rotation by -15 degrees about
     // y keeps the out-of-plane component
-    this->build(Block{{0.f, 0.5f}}, Block{{0.f, flt(3 * pi / 4)}});
+    this->build(List{{0.f, 0.5f}}, List{{0.f, flt(3 * pi / 4)}});
     {
         auto result
             = this->sample({0.5}, dir, pol, ReflectivityAction::refract);
@@ -441,7 +525,7 @@ TEST_F(LookupTableInteractorTest, transmission_undeflected)
 {
     // Polar angle 150 degrees from the normal at azimuth zero is the incident
     // direction at 30 degrees
-    this->build(Block{{0.f, 0.5f}}, Block{{0.f, flt(5 * pi / 6)}});
+    this->build(List{{0.f, 0.5f}}, List{{0.f, flt(5 * pi / 6)}});
     Real3 const dir = this->incident(30);
     real_type const sqrt3 = static_cast<real_type>(std::sqrt(3.0));
     Real3 const pol{real_type{0.6} * sqrt3 / 2, real_type{0.8}, real_type{0.3}};
@@ -457,9 +541,9 @@ TEST_F(LookupTableInteractorTest, transmission_undeflected)
 TEST_F(LookupTableInteractorTest, no_deflection)
 {
     // Polar angle pi at normal incidence returns the incident direction (d = -n)
-    this->build(Block{{0.f, flt(pi)}});
+    this->build(List{{0.f, 0.5f}}, List{{0.f, flt(pi)}});
     Real3 const dir{0, 0, -1};
-    auto result = this->sample({0.5}, dir);
+    auto result = this->sample({0.5}, dir, ReflectivityAction::refract);
     EXPECT_VEC_NEAR(dir, result.direction, tol);
     EXPECT_EQ(Action::refracted, result.action);
     EXPECT_SOFT_NEAR(1.0, norm(result.polarization), tol);
@@ -471,8 +555,8 @@ TEST_F(LookupTableInteractorTest, no_deflection)
 // A table without transmission data absorbs a refracted photon
 TEST_F(LookupTableInteractorTest, absorption)
 {
-    Block refl{{0.f, 0.5f}};
-    Block trans{{0.f, 2.5f}};
+    List refl{{0.f, 0.5f}};
+    List trans{{0.f, 2.5f}};
     Real3 const dir = this->incident(30);
 
     this->build(refl, trans);
@@ -487,155 +571,87 @@ TEST_F(LookupTableInteractorTest, absorption)
 }
 
 //---------------------------------------------------------------------------//
-// The sign of cos(polar angle) selects reflection or refraction
+// A direction 1e-4 radians from the normal keeps its angle (the cosine of
+// that angle in single precision is exactly one)
+TEST_F(LookupTableInteractorTest, near_normal)
+{
+    this->build(List{{0.f, 1e-4f}});
+    auto const result = this->sample({0.5}, this->incident(0));
+    EXPECT_EQ(Action::reflected, result.action);
+    EXPECT_SOFT_NEAR(real_type{1e-4},
+                     std::hypot(result.direction[0], result.direction[1]),
+                     tol);
+    EXPECT_SOFT_EQ(1.0, norm(result.direction));
+}
+
+//---------------------------------------------------------------------------//
+// The reflectivity action selects the list; the polar angle of its direction
+// (below or above a quarter turn) agrees with it
 TEST_F(LookupTableInteractorTest, polar_sign)
 {
-    this->build(Block{{0.f, 1.5f}});
+    this->build(List{{0.f, 1.5f}}, List{{0.f, 1.7f}});
     Real3 const dir = this->incident(5);
-    EXPECT_EQ(Action::reflected, this->sample({0.5}, dir).action);
-    this->build(Block{{0.f, 1.7f}});
-    EXPECT_EQ(Action::refracted, this->sample({0.5}, dir).action);
+    EXPECT_EQ(Action::reflected,
+              this->sample({0.5}, dir, ReflectivityAction::interact).action);
+    EXPECT_EQ(Action::refracted,
+              this->sample({0.5}, dir, ReflectivityAction::refract).action);
 }
 
 //---------------------------------------------------------------------------//
-// A bin without reflection directions reverses the direction and keeps the
-// polarization
-TEST_F(LookupTableInteractorTest, empty_reflection_bin)
+// A table with transmission lists takes the bin of the Davis reflectivity, so
+// a refracted photon never reaches a list that is empty because the
+// reflectivity is one there. At some cosines the bin of the Davis formula
+// (int(theta * N / quarter turn)) is one below the bin of the grid search
+// (int(theta / delta)): in double, cos(44 delta) is one.
+TEST_F(LookupTableInteractorTest, davis_bin_at_edge)
 {
-    this->build(1, {Block{}}, {Block{Angles{0.f, 2.5f}}});
-    Real3 const dir = this->incident(30);
-    Real3 const pol = make_unit_vector(
-        make_orthogonal(Real3{real_type{0.3}, 1, real_type{0.2}}, dir));
+    UniformGridData const grid_data
+        = UniformGridData::from_bounds({0, pi / 2}, num_edges);
+    UniformGrid const grid{grid_data};
+    real_type const quarter = static_cast<real_type>(pi / 2);
 
-    auto result = this->sample({0.5}, dir, pol, ReflectivityAction::interact);
-    EXPECT_EQ(Action::reflected, result.action);
-    EXPECT_VEC_NEAR(-dir, result.direction, real_type(1e-6));
-    EXPECT_VEC_EQ(pol, result.polarization);
-    EXPECT_TRUE(result.is_valid());
-}
-
-//---------------------------------------------------------------------------//
-// A bin without transmission directions keeps direction and polarization
-TEST_F(LookupTableInteractorTest, empty_transmission_bin)
-{
-    this->build(1, {Block{Angles{0.f, 0.5f}}}, {Block{}});
-    Real3 const dir = this->incident(30);
-    Real3 const pol = make_unit_vector(
-        make_orthogonal(Real3{real_type{0.3}, 1, real_type{0.2}}, dir));
-
-    auto result = this->sample({0.5}, dir, pol, ReflectivityAction::refract);
-    EXPECT_EQ(Action::refracted, result.action);
-    EXPECT_VEC_EQ(dir, result.direction);
-    EXPECT_VEC_EQ(pol, result.polarization);
-    EXPECT_TRUE(result.is_valid());
-}
-
-//---------------------------------------------------------------------------//
-// Weights select the direction by cumulative probability, and a uniform block
-// of the same table is not changed
-class WeightedLookupTableInteractorTest : public LookupTableInteractorTest
-{
-  protected:
-    //! Three directions with polar angles 0.1, 0.2, 0.3 and these weights,
-    //! and a uniform bin of two directions
-    void build_weighted(std::vector<float> const& weights)
+    // Find a cosine, near the cosine of an edge, for which the bins differ
+    size_type edge = 0;
+    real_type cos_theta = 0;
+    for (size_type e = 1; e < num_bins && !edge; ++e)
     {
-        using Turn = Turn_t<float>;
-        inp::SurfaceLookupTable table;
-        table.label = "weighted";
-        table.incident_polar_grid
-            = {Turn_t<double>{0}, Turn_t<double>{0.25}, 3};
-        inp::SurfaceLookupTable::DirectionBin bin;
-        for (size_type i = 0; i < weights.size(); ++i)
+        real_type const c0 = std::cos(static_cast<real_type>(grid[e]));
+        for (int sign : {1, -1})
         {
-            bin.push_back({Turn{0.f},
-                           flt(std::cos(0.1 * static_cast<double>(i + 1))),
-                           weights[i]});
+            real_type cc = c0;
+            for (int i = 0; i < 40 && !edge; ++i)
+            {
+                real_type const angle = std::acos(cc);
+                auto const davis = static_cast<size_type>(
+                    angle * static_cast<real_type>(num_bins) / quarter);
+                if (davis + 1 == e && grid.find(angle) == e)
+                {
+                    edge = e;
+                    cos_theta = cc;
+                }
+                cc = std::nextafter(cc, real_type(2 * sign));
+            }
         }
-        table.reflection = {bin,
-                            {{Turn{0.f}, flt(std::cos(0.4)), 1.f},
-                             {Turn{0.f}, flt(std::cos(0.5)), 1.f}}};
-
-        inp::LookupTableInteraction input;
-        input.table = LookupTableId{0};
-        model_ = std::make_unique<LookupTableInteractionModel>(
-            SurfaceModelId{0},
-            std::map<PhysSurfaceId, inp::LookupTableInteraction>{
-                {PhysSurfaceId{0}, input}},
-            std::vector<inp::SurfaceLookupTable>{table});
     }
+    ASSERT_GT(edge, 0u) << "no cosine where the bins differ";
 
-    template<class Engine>
-    SurfaceInteraction sample_model(Engine& rng, Real3 const& dir) const
+    // Reflectivity below one up to the bin below the edge and one from the
+    // edge: transmission lists exist below the edge only, with polar angle
+    // 1.6 + 0.01 i radians
+    std::vector<List> refls(num_bins, List{{0.f, 0.1f}});
+    std::vector<List> trans(num_bins);
+    for (size_type i = 0; i < edge; ++i)
     {
-        auto const& ref = model_->host_ref();
-        Real3 const pol
-            = make_unit_vector(make_orthogonal(Real3{0.3, 1, 0.2}, dir));
-        return LookupTableInteractor{ref,
-                                     ref.tables[LookupTableId{0}],
-                                     ReflectivityAction::interact,
-                                     dir,
-                                     pol,
-                                     Real3{0, 0, 1}}(rng);
+        trans[i] = List{{0.f, flt(1.6 + i * 0.01)}};
     }
+    this->build(refls, trans);
 
-    std::unique_ptr<LookupTableInteractionModel> model_;
-};
-
-// Cumulative distribution 0.1, 0.3, 1 for weights 1, 2, 7
-TEST_F(WeightedLookupTableInteractorTest, cdf_boundaries)
-{
-    this->build_weighted({1, 2, 7});
-    Real3 const dir = this->incident(10);
-    auto polar_at = [&](double xi) {
-        auto seq = std::vector<double>{xi};
-        SequenceEngine rng = SequenceEngine::from_reals(make_span(seq));
-        return polar(this->sample_model(rng, dir));
-    };
-    EXPECT_SOFT_NEAR(0.1, polar_at(0.0), tol);
-    EXPECT_SOFT_NEAR(0.1, polar_at(0.0999), tol);
-    EXPECT_SOFT_NEAR(0.2, polar_at(0.1001), tol);
-    EXPECT_SOFT_NEAR(0.2, polar_at(0.2999), tol);
-    EXPECT_SOFT_NEAR(0.3, polar_at(0.3001), tol);
-    EXPECT_SOFT_NEAR(0.3, polar_at(0.99999), tol);
-
-    // Uniform bin (45 degrees) in the same table: two equal halves
-    Real3 const steep = this->incident(80);
-    auto uniform_at = [&](double xi) {
-        auto seq = std::vector<double>{xi};
-        SequenceEngine rng = SequenceEngine::from_reals(make_span(seq));
-        return polar(this->sample_model(rng, steep));
-    };
-    EXPECT_SOFT_NEAR(0.4, uniform_at(0.49), tol);
-    EXPECT_SOFT_NEAR(0.5, uniform_at(0.51), tol);
-}
-
-// Frequencies of 3 directions with weights 1, 2, 7 are 10%, 20%, 70% within
-// four standard deviations
-TEST_F(WeightedLookupTableInteractorTest, frequencies)
-{
-    this->build_weighted({1, 2, 7});
-    Real3 const dir = this->incident(10);
-    std::mt19937 rng(20261216);
-    constexpr size_type num_samples = 20000;
-    std::vector<size_type> counts(3, 0);
-    for (size_type i = 0; i < num_samples; ++i)
-    {
-        auto result = this->sample_model(rng, dir);
-        ASSERT_EQ(Action::reflected, result.action);
-        double const p = polar(result);
-        counts[static_cast<size_type>(std::lround(p * 10)) - 1]++;
-    }
-    std::vector<double> const expected = {0.1, 0.2, 0.7};
-    for (size_type k = 0; k < 3; ++k)
-    {
-        double const sigma = std::sqrt(expected[k] * (1 - expected[k])
-                                       / static_cast<double>(num_samples));
-        EXPECT_NEAR(expected[k],
-                    static_cast<double>(counts[k]) / num_samples,
-                    4 * sigma)
-            << "direction " << k;
-    }
+    Real3 const dir{std::sqrt(1 - cos_theta * cos_theta), 0, -cos_theta};
+    auto const result = this->sample({0.5}, dir, ReflectivityAction::refract);
+    EXPECT_EQ(Action::refracted, result.action);
+    // The direction of the bin below the edge
+    EXPECT_SOFT_NEAR(
+        static_cast<real_type>(1.6 + (edge - 1) * 0.01), polar(result), tol);
 }
 
 //---------------------------------------------------------------------------//

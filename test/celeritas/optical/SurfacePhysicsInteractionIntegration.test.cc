@@ -336,9 +336,6 @@ class SurfacePhysicsIntegrationLookupTableTest
         input.roughness.polished.emplace(phys_surface, inp::NoRoughness{});
 
         inp::DavisGridReflection davis;
-        davis.incident_polar_grid.min = Turn_t<double>{0};
-        davis.incident_polar_grid.max = Turn_t<double>{0.25};
-        davis.incident_polar_grid.num = 91;
         davis.reflectivity.assign(90, reflectivity_);
         input.reflectivity.davis_grid.emplace(phys_surface, davis);
 
@@ -352,11 +349,15 @@ class SurfacePhysicsIntegrationLookupTableTest
         table.incident_polar_grid.max = Turn_t<double>{0.25};
         table.incident_polar_grid.num = 91;
         table.reflection.assign(
-            90, {{Turn_t<float>{0.f}, static_cast<float>(std::cos(0.3))}});
+            90,
+            {{Turn_t<float>{0.f},
+              native_value_to<Turn_t<float>>(float{0.3f})}});
         if (with_transmission_)
         {
             table.transmission.assign(
-                90, {{Turn_t<float>{0.f}, static_cast<float>(std::cos(2.5))}});
+                90,
+                {{Turn_t<float>{0.f},
+                  native_value_to<Turn_t<float>>(float{2.5f})}});
         }
         input.interaction.lookup_tables.push_back(std::move(table));
     }

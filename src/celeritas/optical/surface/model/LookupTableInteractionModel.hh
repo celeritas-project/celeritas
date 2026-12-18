@@ -31,12 +31,14 @@ namespace optical
  *
  * The constructor validates the user-provided tables: each referenced table
  * must have a uniform incidence-angle grid of at least one bin
- * covering 0 to \f$ \pi/2 \f$ (the first bound not above zero), and as many
- * transmission bins (if any) as reflection bins. A bin may have no
- * directions. All directions must be finite, with a polar cosine in (0, 1] for
- * reflection and in [-1, 0) for transmission, and a positive finite weight. A
- * bin whose weights are not all equal gets a cumulative distribution for
- * sampling.
+ * from 0 to \f$ \pi/2 \f$ (the first bound exactly zero), and as many
+ * transmission bins (if any) as reflection bins. Every reflection bin must
+ * have a direction; a transmission bin may have none, and the surface physics
+ * then requires a reflectivity of one in the bin. All directions must be
+ * finite, with a polar angle in [0, 0.25)
+ * turns for reflection and in (0.25, 0.5] turns for transmission: a direction
+ * in the surface plane belongs to neither the incident nor the transmitting
+ * volume.
  */
 class LookupTableInteractionModel : public SurfaceModel
 {

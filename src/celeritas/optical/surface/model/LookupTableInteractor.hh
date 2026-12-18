@@ -8,7 +8,6 @@
 
 #include <cmath>
 
-#include "corecel/grid/NonuniformGrid.hh"
 #include "corecel/grid/UniformGrid.hh"
 #include "corecel/math/Algorithms.hh"
 #include "corecel/math/ArrayOperators.hh"
@@ -19,6 +18,7 @@
 #include "celeritas/optical/CoreTrackView.hh"
 #include "celeritas/optical/surface/SurfacePhysicsUtils.hh"
 
+#include "DavisIncidentBin.hh"
 #include "LookupTableInteractionData.hh"
 #include "SurfaceInteraction.hh"
 
@@ -33,44 +33,57 @@ namespace optical
  * A look-up table (see \c inp::SurfaceLookupTable) replaces the analytic
  * optical surface models with tabulated data, such as Geant4's Davis tables
  * (Roncali et al., 2017). The incidence angle range is divided into uniform
- * bins, and each bin has a list of
- * directions (azimuth turn, cosine of the polar angle) for reflected and for
- * transmitted photons. The
- * reflectivity step (see \c DavisGridReflectivityModel) has already chosen
+ * \em bins. Each bin has two \em lists of directions, one for reflected and
+ * one for transmitted photons, and a direction is an azimuth and a polar angle
+ * (both in turns). In the notation below, \f$ \mathbf{d} \f$ is
+ * the unit incident direction, \f$ \mathbf{e} \f$ the unit polarization
+ * (perpendicular to \f$ \mathbf{d} \f$ ), \f$ \mathbf{n} \f$ the unit surface
+ * normal in global coordinates, pointing into the incident volume, and
+ * primes mark the values after the interaction.
+ *
+ * The reflectivity step (see \c DavisGridReflectivityModel) has already chosen
  * between reflection and transmission, and the sampling is:
  *
  *  1. The incidence angle
  *     \f$ \theta = \arccos(-\mathbf{d} \cdot \mathbf{n}) \f$ selects the
  *     table bin \f$ i \f$ with \f$ \theta_i \le \theta < \theta_{i+1} \f$.
- *     An angle at or beyond the last grid point uses the last bin. The \e
- *     global normal \f$ \mathbf{n} \f$ points into the incident volume.
+ *     An angle at or beyond the last grid point uses the last bin. A table
+ *     with transmission lists takes the bin from \c davis_incident_bin ,
+ *     the function of \c DavisGridReflectivityCalculator , so that the bin
+ *     of the reflectivity and of the list are the same.
  *  2. If the reflectivity action is \c interact, the photon is reflected and
- *     the direction is sampled from the reflection entry of the bin. If the
+ *     the direction is sampled from the reflection list of the bin. If the
  *     action is \c refract, the photon is transmitted and the direction is
- *     sampled from the transmission entry. A table without transmission data
- *     (a detector finish) absorbs a refracted photon.
- *  3. One direction is chosen from the reflection or transmission entry: with
- *     equal probability, or, if the entry has direction weights \f$ w_k \f$,
- *     with probability \f$ w_k / \sum_j w_j \f$ by binary search of the
- *     cumulative distribution for the uniform number \f$ \xi \f$. An entry
- *     without directions leaves the photon on its line: the
- *     direction is reversed on reflection, and direction and polarization are
- *     unchanged on transmission.
- *  4. With \f$ \mathbf{s} = \mathbf{n} \times \mathbf{d} \f$ normalized (any
- *     unit vector perpendicular to \f$ \mathbf{n} \f$ at normal incidence) and
+ *     sampled from the transmission list. A table without transmission data
+ *     (for the Davis \c Detector finish, which detects photons that Geant4
+ *     would transmit) absorbs a refracted photon.
+ *  3. One direction is chosen uniformly from the list. The table must hold
+ *     a direction in every reflection list (checked when the model is built)
+ *     and in every transmission list a refracted photon can reach (asserted).
+ *  4. With \f$ \mathbf{s} = \mathbf{n} \times \mathbf{d} \f$ normalized and
  *     \f$ \mathbf{t} = \mathbf{s} \times \mathbf{n} \f$, the new direction is
  *     \f$ \mathbf{d}' = \sin\epsilon\cos\alpha\,\mathbf{t}
  *     + \sin\epsilon\sin\alpha\,\mathbf{s} + \cos\epsilon\,\mathbf{n} \f$
- *     for azimuth \f$ \alpha \f$ and polar angle \f$ \epsilon \f$, with
- *     \f$ \sin\epsilon = \sqrt{1 - \cos^2\epsilon} \f$.
- *  5. For a reflected photon (\f$ \cos\epsilon > 0 \f$), the polarization
- *     is mirrored in the plane that maps \f$ \mathbf{d} \f$ onto
- *     \f$ \mathbf{d}' \f$: \f$ \mathbf{e}' = -\mathbf{e}
+ *     for azimuth \f$ \alpha \f$ and polar angle \f$ \epsilon \f$, with the
+ *     sine and cosine calculated from the stored angle. At normal incidence
+ *     \f$ \mathbf{n} \times \mathbf{d} \f$ vanishes, so
+ *     \f$ \mathbf{s} \f$ is \f$ \mathbf{n} \times \mathbf{e} \f$ normalized
+ *     and \f$ \mathbf{t} = \mathbf{e} \f$: the azimuth is measured from the
+ *     polarization (\c FresnelCalculator uses \f$ \mathbf{e} \times
+ *     \mathbf{n} \f$ ).
+ *  5. The tables carry no polarization, so the polarization is moved with the
+ *     direction and kept a unit vector perpendicular to \f$ \mathbf{d}' \f$ ,
+ *     as the later steps require. For a reflected photon
+ *     (\f$ \epsilon < \pi/2 \f$), \f$ \mathbf{e} \f$ is mirrored in the
+ *     plane that maps \f$ \mathbf{d} \f$ onto \f$ \mathbf{d}' \f$ ,
+ *     which is the polarization change of a specular reflection:
+ *     \f$ \mathbf{e}' = -\mathbf{e}
  *     + 2 (\mathbf{e} \cdot \mathbf{f}) \mathbf{f} \f$ with
  *     \f$ \mathbf{f} \f$ the unit vector along
- *     \f$ \mathbf{d}' - \mathbf{d} \f$. For a transmitted photon, the
- *     polarization is rotated with the direction about the axis
- *     \f$ \mathbf{d} \times \mathbf{d}' \f$ (parallel transport):
+ *     \f$ \mathbf{d}' - \mathbf{d} \f$. For a transmitted photon, \f$
+ *     \mathbf{e} \f$ is rotated with the direction about the axis
+ *     \f$ \mathbf{d} \times \mathbf{d}' \f$ (parallel transport, the
+ *     smallest rotation of \f$ \mathbf{d} \f$ onto \f$ \mathbf{d}' \f$ ):
  *     \f$ \mathbf{e}' = \mathbf{e} - \frac{\mathbf{e} \cdot
  *     \mathbf{d}'}{1 + \mathbf{d} \cdot \mathbf{d}'}
  *     (\mathbf{d} + \mathbf{d}') \f$. This is the identity for an
@@ -80,25 +93,25 @@ namespace optical
  *     normalized, so that round-off in the incident polarization and in
  *     \f$ \mathbf{f} \f$ (inaccurate at grazing reflection, where
  *     \f$ \mathbf{d}' \approx \mathbf{d} \f$) does not accumulate.
- *  6. The result is a reflection if \f$ \cos\epsilon > 0 \f$ (the photon
- *     stays in the incident volume) and a refraction otherwise.
+ *  6. The result is a reflection if the reflectivity action is \c interact
+ *     and a refraction otherwise. The polar angle of the sampled direction
+ *     must agree: \f$ \epsilon < \pi/2 \f$ (the photon stays in the incident
+ *     volume) for a reflection and above it for a refraction, which is
+ *     asserted.
  *
- * The tables are read by bin with no interpolation. The tables carry no
- * polarization information.
+ * The tables are read by bin with no interpolation.
  *
  * Differences from Geant4 11.4.3 for tables imported from Davis data:
- *  - The reflected polarization is mirrored rather than left unchanged, and
- *    the transmitted polarization is rotated with the direction (Geant4
- *    mirrors the polarization for transmission as well).
- *  - A refracted photon on a table without transmission data (a detector
- *    finish) is absorbed and not detected, because efficiency is not modelled
- *    (Geant4 detects it with the efficiency, and loops forever if the
- *    efficiency is zero).
- *  - Placeholder blocks and (0, 0) padding are removed on import, so no
- *    rejection loop is needed.
- *
- * The LBNL tables (see \c LbnlTableBuilder ) use the weights of step 3 and
- * their differences from Geant4 are listed there.
+ *  - Polarization: Geant4 leaves the polarization of a reflected photon
+ *    unchanged (its code notes "needs revision"), so the polarization need
+ *    not be perpendicular to the new direction, and mirrors that of a
+ *    transmitted photon. Here the polarization of a reflected photon is
+ *    mirrored, and that of a transmitted photon is rotated with the
+ *    direction, so that the polarization stays perpendicular to the new
+ *    direction (see step 5).
+ *  - Geant4 redraws a direction until the pair is not a placeholder (a
+ *    (0, 0) padding pair, or a transmitted pair on the surface plane). The
+ *    import removes placeholders, so no redrawing is needed.
  *
  * The result is used by \c SurfaceInteractionApplier to update the track.
  */
@@ -132,6 +145,10 @@ class LookupTableInteractor
     template<class Engine>
     inline CELER_FUNCTION SurfaceInteraction operator()(Engine&) const;
 
+    // Find the bin of a uniform incidence-angle grid that contains an angle
+    static inline CELER_FUNCTION size_type find_incident_bin(
+        UniformGrid const& grid, real_type theta);
+
   private:
     DataRef const& data_;
     LookupTableRecord const& table_;
@@ -140,21 +157,16 @@ class LookupTableInteractor
     Real3 const& pol_;
     Real3 const& normal_;
 
-    using BlockId = ItemId<ItemRange<LookupTableDirection>>;
-
-    // Sample the new direction and polarization from a block of directions
+    // Sample the new direction and polarization from a list of directions
     template<class Engine>
     inline CELER_FUNCTION SurfaceInteraction sample_direction(
-        BlockId block, SurfaceInteraction::Action empty_action, Engine&) const;
+        ItemRange<LookupTableDirection> const& list,
+        bool reflected,
+        Engine&) const;
 
-    // Choose the index of a direction in a block
-    template<class Engine>
-    inline CELER_FUNCTION size_type sample_index(
-        BlockId block, size_type size, Engine&) const;
-
-    // Calculate the new direction from azimuth turn and polar cosine
+    // Calculate the new direction from azimuth and polar angle (turns)
     inline CELER_FUNCTION Real3 calc_direction(real_type azimuth,
-                                               real_type cos_polar) const;
+                                               real_type polar) const;
 
     // Mirror the polarization for a reflected photon
     inline CELER_FUNCTION Real3 reflect_polarization(
@@ -224,6 +236,25 @@ CELER_FUNCTION LookupTableInteractor::LookupTableInteractor(
 
 //---------------------------------------------------------------------------//
 /*!
+ * Find the bin of a uniform incidence-angle grid that contains an angle.
+ *
+ * Bin \em i is \f$ [\theta_i, \theta_{i+1}) \f$ , and an angle at or beyond
+ * the last grid point is in the last bin. \c UniformGrid::find rounds: for an
+ * angle just below a grid point (in single precision, an angle
+ * of 1.57079625 against a last grid point of \f$ \pi/2 \f$ ) it can return
+ * the index of that point, which is not a bin. Only angles below the start of
+ * the last bin use \c find .
+ */
+CELER_FUNCTION size_type LookupTableInteractor::find_incident_bin(
+    UniformGrid const& grid, real_type theta)
+{
+    CELER_EXPECT(theta >= 0);
+    size_type const last_bin = grid.size() - 2;
+    return theta < grid[last_bin] ? grid.find(theta) : last_bin;
+}
+
+//---------------------------------------------------------------------------//
+/*!
  * Sample the interaction.
  */
 template<class Engine>
@@ -231,17 +262,26 @@ CELER_FUNCTION SurfaceInteraction LookupTableInteractor::operator()(
     Engine& rng) const
 {
     // Select the incidence angle bin
-    real_type const theta = std::acos(
-        clamp(-dot_product(dir_, normal_), real_type{0}, real_type{1}));
+    real_type const cos_theta = -dot_product(dir_, normal_);
     UniformGrid const grid{table_.incident_polar};
-    size_type const bin = theta < grid.back() ? grid.find(theta)
-                                              : grid.size() - 2;
+    size_type bin;
+    if (!table_.transmission.empty())
+    {
+        // The reflectivity is a Davis grid (checked at setup): use its bin
+        // function so that the reflectivity and the table bins are equal
+        bin = davis_incident_bin(cos_theta, grid.size() - 1);
+    }
+    else
+    {
+        real_type const theta
+            = std::acos(clamp(cos_theta, real_type{0}, real_type{1}));
+        bin = find_incident_bin(grid, theta);
+    }
 
     if (action_ == ReflectivityAction::interact)
     {
-        return this->sample_direction(table_.reflection[bin],
-                                      SurfaceInteraction::Action::reflected,
-                                      rng);
+        return this->sample_direction(
+            data_.lists[table_.reflection][bin], true, rng);
     }
 
     if (table_.transmission.empty())
@@ -251,107 +291,69 @@ CELER_FUNCTION SurfaceInteraction LookupTableInteractor::operator()(
     }
 
     return this->sample_direction(
-        table_.transmission[bin], SurfaceInteraction::Action::refracted, rng);
+        data_.lists[table_.transmission][bin], false, rng);
 }
 
 //---------------------------------------------------------------------------//
 /*!
- * Sample a direction from a block and calculate the new track state.
+ * Sample a direction from a list and calculate the new track state.
  *
- * An empty block leaves the photon on its line with the given action: the
- * direction is reversed if the action is a reflection.
+ * The list must not be empty, and its directions must be reflected (polar
+ * angle below a quarter turn) if \c reflected is true, transmitted otherwise.
  */
 template<class Engine>
 CELER_FUNCTION SurfaceInteraction LookupTableInteractor::sample_direction(
-    BlockId block_id, SurfaceInteraction::Action empty_action, Engine& rng) const
+    ItemRange<LookupTableDirection> const& list,
+    bool reflected,
+    Engine& rng) const
 {
-    ItemRange<LookupTableDirection> const block = data_.blocks[block_id];
+    CELER_EXPECT(!list.empty());
     SurfaceInteraction result;
-    if (block.empty())
-    {
-        result.action = empty_action;
-        result.direction
-            = empty_action == SurfaceInteraction::Action::reflected ? -dir_
-                                                                    : dir_;
-        result.polarization = pol_;
-        return result;
-    }
 
-    size_type const index = this->sample_index(block_id, block.size(), rng);
-    LookupTableDirection const& sampled = data_.directions[block][index];
+    // Choose a direction uniformly
+    size_type const num_dirs = list.size();
+    size_type index = min<size_type>(
+        static_cast<size_type>(generate_canonical(rng) * num_dirs),
+        num_dirs - 1);
+    LookupTableDirection const& sampled = data_.directions[list][index];
     real_type const azimuth = sampled[0];
-    real_type const cos_polar = sampled[1];
+    real_type const polar = sampled[1];
 
-    Real3 const new_dir = this->calc_direction(azimuth, cos_polar);
-    bool const is_reflected = cos_polar > 0;
+    Real3 const new_dir = this->calc_direction(azimuth, polar);
+    CELER_ASSERT(reflected == (polar < real_type{0.25}));
 
-    result.action = is_reflected ? SurfaceInteraction::Action::reflected
-                                 : SurfaceInteraction::Action::refracted;
+    result.action = reflected ? SurfaceInteraction::Action::reflected
+                              : SurfaceInteraction::Action::refracted;
     result.direction = new_dir;
-    result.polarization = is_reflected ? this->reflect_polarization(new_dir)
-                                       : this->rotate_polarization(new_dir);
+    result.polarization = reflected ? this->reflect_polarization(new_dir)
+                                    : this->rotate_polarization(new_dir);
     return result;
 }
 
 //---------------------------------------------------------------------------//
 /*!
- * Choose the index of a direction from a block of the given size.
- *
- * The index is uniform unless the block has a cumulative distribution: then it
- * is the first entry that is greater than the uniform sample, so that entry
- * \em k has probability \f$ \mathrm{cdf}_k - \mathrm{cdf}_{k-1} \f$ .
- */
-template<class Engine>
-CELER_FUNCTION size_type LookupTableInteractor::sample_index(
-    BlockId block, size_type size, Engine& rng) const
-{
-    real_type const xi = generate_canonical(rng);
-    if (!data_.block_cdfs.empty())
-    {
-        auto const cdf_range
-            = data_.block_cdfs[ItemId<ItemRange<real_type>>{block.get()}];
-        auto const cdf = data_.reals[cdf_range];
-        if (!cdf.empty())
-        {
-            CELER_ASSERT(cdf.size() == size);
-            auto const iter = upper_bound(cdf.begin(), cdf.end(), xi);
-            return min<size_type>(static_cast<size_type>(iter - cdf.begin()),
-                                  size - 1);
-        }
-    }
-    return min<size_type>(static_cast<size_type>(xi * size), size - 1);
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Calculate the new direction from azimuth (turns) and polar cosine.
+ * Calculate the new direction from azimuth and polar angle (turns).
  *
  * The local frame has \em s as the in-plane perpendicular direction.
  */
 CELER_FUNCTION Real3 LookupTableInteractor::calc_direction(
-    real_type azimuth, real_type cos_polar) const
+    real_type azimuth, real_type polar) const
 {
     Real3 s = cross_product(normal_, dir_);
     if (norm(s) < sqrt_tol<real_type>)
     {
-        // Normal incidence: any unit vector perpendicular to the normal
-        size_type axis = 0;
-        for (size_type i = 1; i < 3; ++i)
-        {
-            if (std::fabs(normal_[i]) < std::fabs(normal_[axis]))
-            {
-                axis = i;
-            }
-        }
-        Real3 unit{0, 0, 0};
-        unit[axis] = 1;
-        s = cross_product(normal_, unit);
+        // Normal incidence: the polarization is perpendicular to the
+        // direction, and so to the normal
+        s = cross_product(normal_, pol_);
+        CELER_ASSERT(norm(s) > real_type{0.5});
     }
     s = make_unit_vector(s);
     Real3 const t = cross_product(s, normal_);
 
-    real_type const sin_polar
-        = std::sqrt(max<real_type>(1 - ipow<2>(cos_polar), 0));
+    // The sine and cosine come from the angle, not the other way around:
+    // the cosine of an angle near the normal is one to within rounding
+    real_type sin_polar, cos_polar;
+    sincos(Turn{polar}, &sin_polar, &cos_polar);
     real_type sin_az, cos_az;
     sincos(Turn{azimuth}, &sin_az, &cos_az);
 
@@ -372,19 +374,14 @@ CELER_FUNCTION Real3 LookupTableInteractor::calc_direction(
 CELER_FUNCTION Real3 LookupTableInteractor::reflect_polarization(
     Real3 const& new_dir) const
 {
+    // The new direction points away from the surface and the old one into it,
+    // so the two differ
     Real3 const diff = new_dir - dir_;
     real_type const diff_norm = norm(diff);
-    if (diff_norm == 0)
-    {
-        return pol_;
-    }
+    CELER_ASSERT(diff_norm > 0);
     Real3 const f = diff / diff_norm;
-    real_type const e_dot_f = dot_product(pol_, f);
-    Real3 result;
-    for (size_type i = 0; i < 3; ++i)
-    {
-        result[i] = -pol_[i] + 2 * e_dot_f * f[i];
-    }
+    // Mirror image of the polarization in the plane perpendicular to f
+    Real3 const result = -geometric_reflected_from(pol_, f);
     return make_unit_vector(make_orthogonal(result, new_dir));
 }
 
