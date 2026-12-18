@@ -15,10 +15,8 @@
 #include "corecel/cont/Range.hh"
 #include "corecel/inp/Distributions.hh"
 #include "corecel/inp/Grid.hh"
-#include "corecel/math/Turn.hh"
 #include "celeritas/Quantities.hh"
 #include "celeritas/Types.hh"
-#include "celeritas/inp/Field.hh"
 #include "celeritas/io/ImportOpticalMaterial.hh"
 #include "celeritas/io/ImportOpticalModel.hh"
 #include "celeritas/optical/Types.hh"
@@ -348,9 +346,10 @@ struct GridReflection
  * size of \c reflectivity . Entry \f$ i \f$ of \c reflectivity is the
  * probability of reflection \f$ R_i \f$ for incidence angles in
  * \f$ [i\pi/(2N), (i + 1)\pi/(2N)) \f$ , constant in the bin. The
- * reflectivity does not depend on wavelength. A photon that is not reflected
- * is transmitted by the interaction model of the surface: no photon is
- * absorbed by the reflectivity.
+ * reflectivity does not depend on photon energy. The reflectivity step only
+ * selects \c interact (with probability \f$ R_i \f$ ) or \c refract; a later
+ * interaction model uses the choice. No photon is absorbed by the
+ * reflectivity.
  *
  * This is the reflectivity of Geant4's Davis model
  * \cite{roncali-simulationlight-2013, roncali-integratedmodel-2017} , which

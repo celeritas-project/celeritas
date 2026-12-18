@@ -25,10 +25,11 @@ namespace optical
  * depend on the photon energy, as in Geant4's Davis model
  * (\c G4OpBoundaryProcess::DielectricLUTDAVIS ). A photon is reflected with
  * probability \f$ R_i \f$ ; the model then sets the reflectivity action to
- * \c interact. Otherwise the action is \c refract. Unlike \c transmit, which
+ * \c interact. Otherwise the action is \c refract. This step only selects
+ * the action; a later interaction model uses the choice (reflect after
+ * \c interact, transmit after \c refract). Unlike \c transmit, which
  * crosses the surface unchanged, \c refract continues to the interaction
- * model, which transmits the photon (for a Davis surface, into a direction
- * sampled from a table). No photon is absorbed by this step.
+ * model. No photon is absorbed by this step.
  *
  * Surfaces with the same reflectivity values share storage.
  */
