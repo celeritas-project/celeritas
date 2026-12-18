@@ -118,9 +118,8 @@ CELER_FUNCTION real_type DavisGridReflectivityCalculator::operator()(
         // Bins span a quarter turn. In single precision the quotient can round
         // up to the number of bins just below the last edge, so cap the index
         real_type const theta = std::acos(cos_theta);
-        real_type const quotient
-            = theta * static_cast<real_type>(refl.size())
-              / native_value_from(Turn_t<real_type>{0.25});
+        real_type const quotient = theta * static_cast<real_type>(refl.size())
+                                   / native_value_from(Turn_t<real_type>{0.25});
         bin = min(static_cast<size_type>(quotient), last_bin);
     }
     real_type const result = refl[bin];
