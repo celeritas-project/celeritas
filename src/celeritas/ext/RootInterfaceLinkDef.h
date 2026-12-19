@@ -74,6 +74,8 @@
 #pragma link C++ class celeritas::Quantity<celeritas::units::Amu,double>+;
 #pragma link C++ class celeritas::Quantity<celeritas::units::InvCentimeterCubed,double>+;
 #pragma link C++ class celeritas::Quantity<celeritas::units::HalfSpin,short>+;
+#pragma link C++ class celeritas::Quantity<celeritas::lengthunits::Centimeter,double>+;
+#pragma link C++ class celeritas::Quantity<celeritas::UnitInverse<celeritas::units::Second>,double>+;
 
 
 // Event data used by Geant4/Celeritas offloading applications

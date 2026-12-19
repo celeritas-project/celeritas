@@ -10,6 +10,8 @@
 
 #include "corecel/Types.hh"
 
+#include "Quantities.hh"
+
 namespace celeritas
 {
 namespace inp
@@ -65,7 +67,7 @@ struct Tracking
     OpticalTrackingLimits optical_limits;
 
     //! Hardcoded maximum step for debugging charged particles (none if zero)
-    real_type force_step_limit{};
+    Length force_step_limit{};
 };
 
 //---------------------------------------------------------------------------//

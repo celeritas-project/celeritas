@@ -58,7 +58,7 @@ struct DistributionOptions
  * - \c num_events: total number of events to generate
  * - \c primaries_per_event: number of primaries to generate in each event
  * - \c energy: energy distribution type and parameters
- * - \c position: spatial distribution type and parameters
+ * - \c position: spatial distribution type and parameters [len]
  * - \c direction: angular distribution type and parameters
  *
  * \deprecated See inp::PrimaryGenerator

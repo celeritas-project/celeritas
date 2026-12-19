@@ -85,13 +85,11 @@ class EnergyLossDistributionTest : public Test
         ParticleParams::Input par_inp{{"electron",
                                        pdg::electron(),
                                        MevMass{0.5109989461},
-                                       ElementaryCharge{-1},
-                                       stable_decay_constant},
+                                       ElementaryCharge{-1}},
                                       {"mu_minus",
                                        pdg::mu_minus(),
                                        MevMass{105.6583745},
-                                       ElementaryCharge{-1},
-                                       stable_decay_constant}};
+                                       ElementaryCharge{-1}}};
         particles = std::make_shared<ParticleParams>(std::move(par_inp));
 
         // Construct shared cutoff params

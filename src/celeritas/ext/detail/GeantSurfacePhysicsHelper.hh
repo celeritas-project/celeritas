@@ -10,7 +10,6 @@
 #include <G4LogicalSurface.hh>
 #include <G4OpticalSurface.hh>
 
-#include "corecel/inp/Grid.hh"
 #include "geocel/GeantGeoParams.hh"
 #include "geocel/Types.hh"
 
@@ -30,7 +29,7 @@ class GeantSurfacePhysicsHelper
 {
   public:
     // Construct with SurfaceId; this expects a valid GeantGeoParams
-    explicit GeantSurfacePhysicsHelper(SurfaceId sid);
+    explicit inline GeantSurfacePhysicsHelper(SurfaceId sid);
 
     //! True if optical surface properties are attached
     explicit operator bool() const { return surface_ != nullptr; }
@@ -39,7 +38,7 @@ class GeantSurfacePhysicsHelper
     SurfaceId surface_id() const { return sid_; }
 
     // Get Geant4 optical surface
-    G4OpticalSurface const& surface() const;
+    inline G4OpticalSurface const& surface() const;
 
     // Access the raw property getter for this surface
     GeantMaterialPropertyGetter const& property_getter() const
@@ -47,9 +46,6 @@ class GeantSurfacePhysicsHelper
         CELER_ASSERT(*this);
         return get_property_;
     }
-
-    // Populate Grid optical property from name, in [MeV, unitless]
-    bool get_property(inp::Grid& dst, std::string const& name) const;
 
     //! Write surface name and surface id to a stream
     friend std::ostream& operator<<(std::ostream& os,
@@ -100,29 +96,6 @@ G4OpticalSurface const& GeantSurfacePhysicsHelper::surface() const
 {
     CELER_ASSERT(*this);
     return *surface_;
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Get mev-to-unitless grid property from material properties table.
- *
- * \note Currently all imported parameters are in [energy] vs. [unitless], and
- * therefore units are abstracted from the function call. The grids currently
- * pulled by this helper are:
- * - Reflectivity
- * - Transmittance
- * - Efficiency
- * - Specular spike
- * - Specular lobe
- * - Backscatter
- * - Surface refractive index
- */
-bool GeantSurfacePhysicsHelper::get_property(inp::Grid& dst,
-                                             std::string const& name) const
-{
-    auto loaded
-        = get_property_(dst, name, {ImportUnits::mev, ImportUnits::unitless});
-    return loaded;
 }
 
 //---------------------------------------------------------------------------//

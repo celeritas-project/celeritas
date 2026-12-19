@@ -37,8 +37,7 @@ class RayleighInteractorTest : public InteractorHostTestBase
         constexpr auto zero = zero_quantity();
 
         // Set up shared particle data for RayleighModel
-        Base::set_particle_params(
-            {{"gamma", pdg::gamma(), zero, zero, stable_decay_constant}});
+        Base::set_particle_params({{"gamma", pdg::gamma(), zero, zero}});
         auto const& particles = *this->particle_params();
         model_ref_.gamma = particles.find(pdg::gamma());
 

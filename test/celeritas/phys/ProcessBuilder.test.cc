@@ -540,8 +540,7 @@ TEST_F(ProcessBuilderTest, neutron_elastic)
         {"neutron",
          pdg::neutron(),
          units::MevMass{939.5654133},
-         zero_quantity(),
-         constants::stable_decay_constant},
+         zero_quantity()},
     };
     SPConstParticle particle_params
         = std::make_shared<ParticleParams>(std::move(particle_inp));

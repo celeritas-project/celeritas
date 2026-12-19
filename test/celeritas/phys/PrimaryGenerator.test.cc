@@ -9,6 +9,7 @@
 #include "corecel/math/ArrayUtils.hh"
 #include "corecel/random/distribution/DeltaDistribution.hh"
 #include "corecel/random/distribution/IsotropicDistribution.hh"
+#include "geocel/UnitUtils.hh"
 #include "celeritas/inp/Events.hh"
 #include "celeritas/phys/ParticleParams.hh"
 #include "celeritas/phys/Primary.hh"
@@ -36,13 +37,11 @@ class PrimaryGeneratorTest : public Test
         constexpr auto zero = zero_quantity();
 
         // Create particle defs
-        ParticleParams::Input defs{
-            {"gamma", pdg::gamma(), zero, zero, stable_decay_constant},
-            {"electron",
-             pdg::electron(),
-             units::MevMass{0.5109989461},
-             units::ElementaryCharge{-1},
-             stable_decay_constant}};
+        ParticleParams::Input defs{{"gamma", pdg::gamma(), zero, zero},
+                                   {"electron",
+                                    pdg::electron(),
+                                    units::MevMass{0.5109989461},
+                                    units::ElementaryCharge{-1}}};
         particles_ = std::make_shared<ParticleParams>(std::move(defs));
     }
 
@@ -78,7 +77,7 @@ TEST_F(PrimaryGeneratorTest, basic)
         {
             EXPECT_EQ(MevEnergy{10}, p.energy);
             EXPECT_REAL_EQ(0.0, p.time);
-            EXPECT_VEC_SOFT_EQ(Real3({1, 2, 3}), p.position);
+            EXPECT_VEC_SOFT_EQ(from_cm({1, 2, 3}), p.position);
             EXPECT_TRUE(is_soft_unit_vector(p.direction));
             particle_id.push_back(p.particle_id.unchecked_get());
             event_id.push_back(p.event_id.unchecked_get());
@@ -106,7 +105,10 @@ TEST_F(PrimaryGeneratorTest, options)
     opts.num_events = 1;
     opts.primaries_per_event = 10;
     opts.energy = {DS::delta, {1}};
-    opts.position = {DS::box, {-3, -3, -3, 3, 3, 3}};
+
+    // Native units, converted to cm in the input and back: the box excludes
+    // the origin so that a missing or extra unit conversion is detected
+    opts.position = {DS::box, {1, 1, 1, 2, 2, 2}};
     opts.direction = {DS::isotropic, {}};
 
     auto generate_primaries = PrimaryGenerator::from_options(particles_, opts);
@@ -123,7 +125,7 @@ TEST_F(PrimaryGeneratorTest, options)
         EXPECT_REAL_EQ(0.0, p.time);
         for (auto x : p.position)
         {
-            EXPECT_TRUE(x >= -3 && x <= 3);
+            EXPECT_TRUE(x >= 1 && x <= 2);
         }
         EXPECT_TRUE(is_soft_unit_vector(p.direction));
     }
@@ -135,7 +137,7 @@ TEST_F(PrimaryGeneratorTest, options)
         out.erase("_units");
         out.erase("_version");
         EXPECT_JSON_EQ(
-            R"json({"_format":"primary-generator","direction":{"distribution":"isotropic","params":[]},"energy":{"distribution":"delta","params":[1.0]},"num_events":1,"pdg":[22],"position":{"distribution":"box","params":[-3.0,-3.0,-3.0,3.0,3.0,3.0]},"primaries_per_event":10,"seed":0})json",
+            R"json({"_format":"primary-generator","direction":{"distribution":"isotropic","params":[]},"energy":{"distribution":"delta","params":[1.0]},"num_events":1,"pdg":[22],"position":{"distribution":"box","params":[1.0,1.0,1.0,2.0,2.0,2.0]},"primaries_per_event":10,"seed":0})json",
             std::string(out.dump()));
     }
 }

@@ -100,10 +100,11 @@ RayleighMfpCalculator::RayleighMfpCalculator(
     inp::OpticalRayleighAnalytic const& rayleigh,
     ::celeritas::MaterialView const& core_material)
     : calc_rindex_(material.make_refractive_index_calculator())
-    , density_fluctuation_(
-          (rayleigh.scale_factor ? *rayleigh.scale_factor : 1)
-          * rayleigh.compressibility * core_material.temperature()
-          * celeritas::constants::k_boltzmann / (6 * celeritas::constants::pi))
+    , density_fluctuation_((rayleigh.scale_factor ? *rayleigh.scale_factor : 1)
+                           * native_value_from(rayleigh.compressibility)
+                           * core_material.temperature()
+                           * celeritas::constants::k_boltzmann
+                           / (6 * celeritas::constants::pi))
 {
     CELER_EXPECT(rayleigh);
     CELER_EXPECT(material.material_id() == core_material.optical_material_id());
