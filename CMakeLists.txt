@@ -616,7 +616,8 @@ if(CELERITAS_USE_covfie)
 endif()
 
 if(CELERITAS_USE_VecGeom)
-  set(_min_vecgeom_version 1.2.11)
+  # 2.2 is needed for the NavView navigation interface
+  set(_min_vecgeom_version 2.2)
   if(NOT VecGeom_FOUND)
     find_package(VecGeom ${_min_vecgeom_version} REQUIRED)
   elseif(VecGeom_VERSION VERSION_LESS _min_vecgeom_version)
@@ -627,24 +628,6 @@ if(CELERITAS_USE_VecGeom)
       OFF
     )
   endif()
-  if(VecGeom_VERSION VERSION_GREATER_EQUAL 2.0
-      AND VecGeom_VERSION VERSION_LESS 2.2)
-    # 2.2 is needed for the NavView navigation interface
-    celeritas_error_incompatible_option(
-      "VecGeom version \"${VecGeom_VERSION}\" at \"${VecGeom_DIR}\" is not supported by Celeritas: you must use VecGeom 1.2.11 or update to 2.2 or higher"
-      CELERITAS_USE_VecGeom
-      OFF
-    )
-  endif()
-
-  # Save VecGeom_NAV variable for diagnostics
-  if(VecGeom_VERSION VERSION_LESS 2.0)
-    if(VecGeom_USE_NAVINDEX)
-      set(VecGeom_NAV "index")
-    else()
-      set(VecGeom_NAV "path")
-    endif()
-  endif()
 
   # Celeritas and VecGeom must use the same GPU backend: only the RDC link
   # wrappers resolve the device symbols of a GPU-enabled VecGeom
@@ -654,12 +637,6 @@ if(CELERITAS_USE_VecGeom)
         celeritas_error_incompatible_option(
           "VecGeom ${VecGeom_VERSION} installation at \"${VecGeom_DIR}\" is not ${_lang}-enabled"
           CELERITAS_USE_${_lang}
-          OFF
-        )
-      elseif(VecGeom_NAV STREQUAL "path")
-        celeritas_error_incompatible_option(
-          "VecGeom installation at \"${VecGeom_DIR}\" was built with VecGeom_NAV=path: use index or tuple instead for ${_lang} compatibility"
-          CELERITAS_USE_VecGeom
           OFF
         )
       elseif(NOT (VecGeom_${_lang}_ARCHITECTURES

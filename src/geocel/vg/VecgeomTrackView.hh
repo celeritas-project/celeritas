@@ -29,15 +29,7 @@
 #include "VecgeomData.hh"
 #include "VecgeomTypes.hh"
 
-#if CELERITAS_VECGEOM_VERSION < 0x020000
-#    include "detail/BVHNavigator.hh"
-#else
-#    include "detail/SolidsNavigator.hh"
-#endif
-
-#if CELER_VGNAV == CELER_VGNAV_PATH
-#    include <VecGeom/navigation/NavStatePath.h>
-#endif
+#include "detail/SolidsNavigator.hh"
 
 #if !CELER_DEVICE_COMPILE
 #    include "corecel/io/Logger.hh"
@@ -71,11 +63,7 @@ class VecgeomTrackView
     using Initializer_t = GeoTrackInitializer;
     using ParamsRef = NativeCRef<VecgeomParamsData>;
     using StateRef = NativeRef<VecgeomStateData>;
-#if CELERITAS_VECGEOM_VERSION < 0x020000
-    using Navigator = celeritas::detail::BVHNavigator;
-#else
     using Navigator = celeritas::detail::SolidsNavigator;
-#endif
     using ImplVolInstanceId = VgVolumeInstanceId;
     using real_type = vg_real_type;
     //!@}
@@ -550,7 +538,7 @@ CELER_FUNCTION void VecgeomTrackView::move_to_boundary()
     }
     vgstate_.SetBoundaryState(true);
 
-    if (CELERITAS_VECGEOM_VERSION >= 0x020000 && !is_push_)
+    if (!is_push_)
     {
         // Don't recalculate normal if bumping on a reentrant surface
         VgReal3 normal;

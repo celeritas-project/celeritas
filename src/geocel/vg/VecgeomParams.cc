@@ -44,7 +44,6 @@
 #include "corecel/io/StringUtils.hh"
 #include "corecel/sys/Device.hh"
 #include "corecel/sys/Environment.hh"
-#include "corecel/sys/ScopedLimitSaver.hh"
 #include "corecel/sys/ScopedProfiling.hh"
 #include "geocel/GeantGeoParams.hh"
 #include "geocel/VolumeVisitor.hh"
@@ -88,11 +87,7 @@ namespace
 // HELPER TYPES
 //---------------------------------------------------------------------------//
 
-#if CELERITAS_VECGEOM_VERSION >= 0x020000
 using ABBoxManager_t = vecgeom::ABBoxManager<vecgeom::Precision>;
-#else
-using ABBoxManager_t = vecgeom::ABBoxManager;
-#endif
 
 //---------------------------------------------------------------------------//
 // HELPER CLASSES
@@ -237,12 +232,7 @@ vecgeom::VPlacedVolume const& get_placed_volume(vecgeom::GeoManager const& geo,
 {
     CELER_EXPECT(ivi_id);
 
-#if CELERITAS_VECGEOM_VERSION >= 0x020000
-#    define VG_GETPLACEDVOLUME GetPlacedVolume
-#else
-#    define VG_GETPLACEDVOLUME FindPlacedVolume
-#endif
-    auto* vgpv = const_cast<vecgeom::GeoManager&>(geo).VG_GETPLACEDVOLUME(
+    auto* vgpv = const_cast<vecgeom::GeoManager&>(geo).GetPlacedVolume(
         ivi_id.unchecked_get());
     CELER_ENSURE(vgpv);
     return *vgpv;
@@ -279,17 +269,13 @@ void check_bvh_device_pointers()
 {
     auto ptrs = detail::bvh_pointers_device();
 
-    detail::DeviceBVH_t const* bvh_symbol_ptr{nullptr};
-#ifdef VECGEOM_BVHMANAGER_DEVICE
-    bvh_symbol_ptr = BVHManager::GetDeviceBVH();
-#endif
+    detail::DeviceBVH_t const* bvh_symbol_ptr = BVHManager::GetDeviceBVH();
     if (ptrs.kernel == nullptr || ptrs.kernel != ptrs.symbol
         || (bvh_symbol_ptr && (ptrs.kernel != bvh_symbol_ptr)))
     {
         // It's very bad if the kernel-viewed BVH pointer is null or
-        // inconsistent with the VecGeom-provided BVH pointer (only
-        // available in very recent VecGeom). It's bad (but not really
-        // necessary?) if MemcpyFromSymbol fails when accessed from
+        // inconsistent with the VecGeom-provided BVH pointer. It's bad (but
+        // not really necessary?) if MemcpyFromSymbol fails when accessed from
         // Celeritas
         CELER_LOG(error)
             << "VecGeom device code may not be correctly linked or "
@@ -299,11 +285,7 @@ void check_bvh_device_pointers()
             << " from Celeritas device kernel, "
             << StreamablePointer{ptrs.symbol}
             << " from Celeritas runtime symbol, "
-#ifdef VECGEOM_BVHMANAGER_DEVICE
             << StreamablePointer{bvh_symbol_ptr}
-#else
-            << "unavailable"
-#endif
             << " from VecGeom runtime symbol)";
     }
 }
@@ -659,10 +641,10 @@ inp::Model VecgeomParams::make_model_input() const
 /*!
  * After loading solids, set up VecGeom tracking data and copy to GPU.
  *
- * After instantiating the device manager, which can change the stack limits,
- * we adjust the stack size based on a user variable due to VecGeom recursive
- * virtual function calls. This is necessary for deeply nested geometry such as
- * CMS, as well as certain cases with debug symbols and assertions.
+ * After instantiating the device manager, we adjust the stack size based on a
+ * user variable due to VecGeom recursive virtual function calls. This is
+ * necessary for deeply nested geometry such as CMS, as well as certain cases
+ * with debug symbols and assertions.
  *
  * See https://github.com/celeritas-project/celeritas/issues/614
  */
@@ -680,12 +662,7 @@ void VecgeomParams::build_volume_tracking()
 
     if (celeritas::device())
     {
-        {
-            // NOTE: this *MUST* be the first time the device manager is
-            // called, otherwise we can't restore limits.
-            ScopedLimitSaver save_limits;
-            VG_DEVICE_CALL(VgDeviceManager::Instance());
-        }
+        VG_DEVICE_CALL(VgDeviceManager::Instance());
 
         // Set custom stack and heap size now that it's been initialized
         if (std::string var = celeritas::getenv("CUDA_STACK_SIZE");
@@ -739,16 +716,12 @@ void VecgeomParams::build_volume_tracking()
             CELER_LOG(debug) << "Initializing BVH on GPU";
             ScopedTimeAndRedirect time_and_output_(
                 "vecgeom::BVHManager::DeviceInit");
-#if defined(VECGEOM_BVHMANAGER_DEVICE)
             auto* bvh_ptr = BVHManager::DeviceInit();
             auto* bvh_symbol_ptr = BVHManager::GetDeviceBVH();
             CELER_VALIDATE(bvh_ptr && bvh_ptr == bvh_symbol_ptr,
                            << "inconsistent BVH device pointer: allocated "
                            << bvh_ptr << " but copy-from-symbol returned "
                            << bvh_symbol_ptr);
-#elif CELER_USE_DEVICE
-            BVHManager::DeviceInit();
-#endif
             CELER_DEVICE_API_CALL(PeekAtLastError());
         }
 

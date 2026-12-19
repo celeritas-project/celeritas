@@ -88,11 +88,6 @@ if(CELERITAS_USE_VecGeom)
     vg/RaytraceImager.cc
     vg/SafetyImager.cc
   )
-  if(VecGeom_NAV STREQUAL "path")
-    list(APPEND SOURCES
-      vg/detail/VecgeomNavCollection.cc
-    )
-  endif()
   if(VecGeom_GDML_FOUND)
     list(APPEND PRIVATE_DEPS VecGeom::vgdml)
   endif()

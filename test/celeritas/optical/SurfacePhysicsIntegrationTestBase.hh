@@ -108,7 +108,7 @@ class SurfacePhysicsIntegrationTestBase : public GeantTestBase
      * Reference results:
      * - Double precision
      * - Supplies valid surface normals and supports relocation on boundary
-     *   (never VecGeom 1, not currently 2.2)
+     *   (not currently VecGeom 2.2)
      * - xorwow with track slots
      */
     static constexpr bool reference_configuration
