@@ -371,10 +371,6 @@ if(CELERITAS_USE_CUDA OR CELERITAS_USE_HIP)
 endif()
 
 if(CELERITAS_USE_CUDA)
-  list(APPEND SOURCES
-    sys/ScopedLimitSaver.cuda.cc
-  )
-
   # NVTX is header-only and only used by these sources: add its include
   # directory privately so that downstream projects don't need to find it
   celeritas_add_object_library(corecel_nvtx_obj

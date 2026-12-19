@@ -37,10 +37,8 @@ packages:
       - "@6.28:"
   vecgeom:
     require:
-      - "@1.2.11:1,2.2:"
+      - "@2.2:"
       - +gdml
-    version:
-      - "2"
 
 definitions:
   - specs_celer_dev:

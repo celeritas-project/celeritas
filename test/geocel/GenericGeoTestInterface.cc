@@ -159,7 +159,7 @@ void TracePropagator::operator()(CheckedGeoTrackView& geo,
         // Move to the boundary and attempt to cross
         GGTI_TRY_GEO_ACTION(geo, geo.move_to_boundary());
         GGTI_TRY_GEO_ACTION(geo, geo.cross_boundary());
-        if (geo.check_normal() && !geo.is_outside())
+        if (!geo.is_outside())
         {
             Real3 normal{};
             GGTI_TRY_GEO_ACTION(geo, normal = geo.normal());
@@ -252,15 +252,6 @@ auto GenericGeoTestInterface::track(Real3 const& pos,
     TrackingResult result;
     CheckedGeoTrackView geo = this->make_checked_track_view();
     CELER_ASSERT(geo);
-    if (!geo.check_normal())
-    {
-        static int warn_count{0};
-        world_logger()(CELER_CODE_PROVENANCE,
-                       warn_count++ == 0 ? LogLevel::warning : LogLevel::debug)
-            << "Surface normal checking is disabled for "
-            << this->gdml_basename() << " using " << this->geometry_type();
-        result.disable_surface_normal();
-    }
 
     // Note: position is scaled according to test
     auto init = this->make_initializer(pos, dir);

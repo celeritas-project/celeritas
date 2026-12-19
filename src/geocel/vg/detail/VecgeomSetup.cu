@@ -7,12 +7,9 @@
 #include "VecgeomSetup.hh"
 
 #include <VecGeom/management/BVHManager.h>
+#include <VecGeom/management/DeviceGlobals.h>
 
 #include "corecel/Config.hh"
-
-#if CELERITAS_VECGEOM_VERSION >= 0x020000
-#    include <VecGeom/management/DeviceGlobals.h>
-#endif
 
 #if CELER_VGNAV == CELER_VGNAV_TUPLE
 #    include <VecGeom/navigation/NavStateTuple.h>
@@ -74,11 +71,7 @@ struct LogicalVolumesGetter
     __device__ void operator()(ThreadId tid)
     {
         CELER_EXPECT(tid == ThreadId{0});
-#if CELERITAS_VECGEOM_VERSION >= 0x020000
         *dest = vecgeom::globaldevicegeomdata::gDeviceLogicalVolumes;
-#else
-        *dest = nullptr;
-#endif
     }
 };
 
@@ -94,11 +87,7 @@ struct PlacedVolumesGetter
     __device__ void operator()(ThreadId tid)
     {
         CELER_EXPECT(tid == ThreadId{0});
-#if CELERITAS_VECGEOM_VERSION >= 0x020000
         *dest = vecgeom::globaldevicegeomdata::gCompactPlacedVolBuffer;
-#else
-        *dest = nullptr;
-#endif
     }
 };
 
@@ -145,13 +134,8 @@ DevicePointers<DeviceBVH_t const> bvh_pointers_device()
     // Copy from symbol using runtime API
     CELER_DEVICE_API_CALL(
         MemcpyFromSymbol(static_cast<void*>(&result.symbol),
-#if CELERITAS_VECGEOM_VERSION >= 0x020000
                          vgdevice::dBVH<vgbvh_real_type>,
                          sizeof(vgdevice::dBVH<vgbvh_real_type>),
-#else
-                         vgdevice::dBVH,
-                         sizeof(vgdevice::dBVH),
-#endif
                          0,
                          CELER_DEVICE_API_SYMBOL(MemcpyDeviceToHost)));
     CELER_DEVICE_API_CALL(DeviceSynchronize());
@@ -184,14 +168,11 @@ DevicePointers<VgNavIndex const> navindex_pointers_device()
 
 void check_other_device_pointers()
 {
-    if constexpr (CELERITAS_VECGEOM_VERSION >= 0x020000)
-    {
-        CELER_VALIDATE(get_device_pointer<LogicalVolumesGetter>() != nullptr,
-                       << "failed to copy VG logical volumes to GPU");
+    CELER_VALIDATE(get_device_pointer<LogicalVolumesGetter>() != nullptr,
+                   << "failed to copy VG logical volumes to GPU");
 
-        CELER_VALIDATE(get_device_pointer<PlacedVolumesGetter>() != nullptr,
-                       << "failed to copy VG placed volumes to GPU");
-    }
+    CELER_VALIDATE(get_device_pointer<PlacedVolumesGetter>() != nullptr,
+                   << "failed to copy VG placed volumes to GPU");
 }
 
 #if CELER_VGNAV == CELER_VGNAV_TUPLE
