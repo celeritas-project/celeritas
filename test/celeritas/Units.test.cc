@@ -6,8 +6,9 @@
 //---------------------------------------------------------------------------//
 #include "celeritas/Units.hh"
 
+#include "corecel/math/Algorithms.hh"
 #include "celeritas/UnitTypes.hh"
-#include "celeritas/ext/GeantUnits.hh"
+#include "celeritas/ext/GeantUnits.hh"  // IWYU pragma: keep
 
 #include "celeritas_test.hh"
 
@@ -34,14 +35,13 @@ namespace test
 //---------------------------------------------------------------------------//
 TEST(UnitsTest, equivalence)
 {
-    EXPECT_REAL_EQ(ampere * ampere * second * second * second * second
-                       / (kilogram * meter * meter),
-                   farad);
-    EXPECT_REAL_EQ(kilogram * meter * meter / (second * second), joule);
+    EXPECT_REAL_EQ(
+        ipow<2>(ampere) * ipow<4>(second) / (kilogram * ipow<2>(meter)), farad);
+    EXPECT_REAL_EQ(kilogram * ipow<2>(meter) / ipow<2>(second), joule);
 
     if (CELERITAS_UNITS == CELERITAS_UNITS_CGS)
     {
-        constexpr auto erg = gram * centimeter * centimeter / (second * second);
+        constexpr auto erg = gram * ipow<2>(centimeter) / ipow<2>(second);
 
         EXPECT_EQ(1_r, erg);
         EXPECT_EQ(1e7 * erg, joule);
@@ -51,8 +51,11 @@ TEST(UnitsTest, equivalence)
     }
     else if (CELERITAS_UNITS == CELERITAS_UNITS_CLHEP)
     {
+        constexpr double e_si = 1.602176634e-19;
         EXPECT_EQ(1, constants::e_electron);
-        EXPECT_REAL_EQ(1e6 / 1.602176634e-19, kilogram);
+        EXPECT_REAL_EQ(1e6 / e_si, kilogram);
+        // Water density is ~6.24e18 in CLHEP
+        EXPECT_REAL_EQ(1 / e_si, gram / ipow<3>(centimeter));
         EXPECT_REAL_EQ(1e-3, tesla);
     }
 }
