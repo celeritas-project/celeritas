@@ -220,6 +220,7 @@ set(_import_filter
   "MuDecaySlabs.*"
   "OneSteelSphere.*"
   "OneSteelSphereGG.*"
+  "OpNovice.*"
   "Solids.*"
   "TestEm3*"
 )
