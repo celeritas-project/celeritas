@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gdml xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://service-spi.web.cern.ch/service-spi/app/releases/GDML/schema/gdml.xsd">
+
+  <define>
+    <matrix name="RI_vacuum" coldim="2" values="1e-06 1 1e-05 1"/>
+    <matrix name="RI_water" coldim="2" values="1e-07 1 5e-07 1 1.5e-06 1.3333 2.5e-06 1.3333 3.5e-06 2 1e-05 2"/>
+    <matrix name="ABS" coldim="2" values="1e-06 1e8 1e-05 1e8"/>
+    <matrix name="Surface_Eff" coldim="2" values="1e-06 0.5 2e-05 0.5"/>
+    <matrix name="Surface_Refl" coldim="2" values="1e-06 0.9 2e-05 0.9"/>
+    <matrix name="Surface_Trans" coldim="2" values="1e-06 0.05 2e-05 0.05"/>
+  </define>
+
+  <materials>
+    <element name="Hydrogen" formula="H"  Z="1.">  <atom value="1.01"/>   </element>
+    <element name="Oxygen"   formula="O"  Z="8.">  <atom value="16.0"/>   </element>
+    <material name="Water" formula="H20" state="liquid">
+      <D unit="g/cm3" value="1.0"/>
+      <composite n="2" ref="Hydrogen"/>
+      <composite n="1" ref="Oxygen"/>
+      <property name="RINDEX" ref="RI_water"/>
+      <property name="ABSLENGTH" ref="ABS"/>
+    </material>
+    <material name="Vacuum" state="gas">
+      <T unit="K" value="2.73"/>
+      <P unit="pascal" value="3e-18"/>
+      <MEE unit="eV" value="21.8"/>
+      <D unit="g/cm3" value="1e-25"/>
+      <fraction n="1" ref="Hydrogen"/>
+      <property name="RINDEX" ref="RI_vacuum"/>
+      <property name="ABSLENGTH" ref="ABS"/>
+    </material>
+  </materials>
+
+  <solids>
+    <box lunit="cm" name="small_box" x="1" y="1" z="1"/>
+    <box lunit="cm" name="world_box" x="30" y="30" z="30"/>
+
+    <!-- Two LBNL look-up-table surfaces with the same finish, one without
+         properties (it reflects every photon): need RealSurface data at
+         import (the tables of one finish take seconds to read) -->
+    <opticalsurface name="lbnl_ground_teflon" model="LUT" finish="groundteflonair" type="dielectric_LUT" value="1">
+      <property name="REFLECTIVITY" ref="Surface_Refl"/>
+      <property name="TRANSMITTANCE" ref="Surface_Trans"/>
+      <property name="EFFICIENCY" ref="Surface_Eff"/>
+    </opticalsurface>
+    <opticalsurface name="lbnl_no_properties" model="LUT" finish="groundteflonair" type="dielectric_LUT" value="1"/>
+  </solids>
+
+  <structure>
+    <volume name="lbnl_box">
+      <solidref ref="small_box"/>
+      <materialref ref="Water"/>
+    </volume>
+    <volume name="lbnl_box_2">
+      <solidref ref="small_box"/>
+      <materialref ref="Water"/>
+    </volume>
+    <volume name="world">
+      <solidref ref="world_box"/>
+      <materialref ref="Vacuum"/>
+      <physvol name="lbnl_pv">
+        <volumeref ref="lbnl_box"/>
+        <position name="lbnl_pos" unit="cm" x="-3" y="0" z="0"/>
+      </physvol>
+      <physvol name="lbnl_pv_2">
+        <volumeref ref="lbnl_box_2"/>
+        <position name="lbnl_pos_2" unit="cm" x="3" y="0" z="0"/>
+      </physvol>
+    </volume>
+
+    <skinsurface name="lbnl_skin" surfaceproperty="lbnl_ground_teflon">
+      <volumeref ref="lbnl_box"/>
+    </skinsurface>
+    <skinsurface name="lbnl_skin_2" surfaceproperty="lbnl_no_properties">
+      <volumeref ref="lbnl_box_2"/>
+    </skinsurface>
+  </structure>
+
+  <setup name="Default" version="1.0">
+    <world ref="world"/>
+  </setup>
+
+</gdml>

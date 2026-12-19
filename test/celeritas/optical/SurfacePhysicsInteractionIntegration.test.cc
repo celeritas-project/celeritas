@@ -4,8 +4,13 @@
 //---------------------------------------------------------------------------//
 //! \file celeritas/optical/SurfacePhysicsInteractionIntegration.test.cc
 //---------------------------------------------------------------------------//
+#include <cmath>
+#include <utility>
+#include <vector>
 
+#include "corecel/cont/Range.hh"
 #include "corecel/math/Turn.hh"
+#include "celeritas/Constants.hh"
 #include "celeritas/inp/Tracking.hh"
 #include "celeritas/optical/SimParams.hh"
 
@@ -313,6 +318,102 @@ class SurfacePhysicsIntegrationBackPaintedTest
 
 //---------------------------------------------------------------------------//
 /*!
+ * Build a look-up-table surface with constant reflectivity and single
+ * directions.
+ *
+ * Reflected photons have a polar angle of 0.3 rad (staying in the incident
+ * volume) and transmitted photons 2.5 rad (entering the next volume).
+ */
+class SurfacePhysicsIntegrationLookupTableTest
+    : public SurfacePhysicsInteractionIntegrationTest
+{
+  public:
+    void setup_surface_models(inp::OpticalSurfacePhysics& input) const final
+    {
+        PhysSurfaceId phys_surface{0};
+
+        input.materials.push_back({});
+        input.roughness.polished.emplace(phys_surface, inp::NoRoughness{});
+
+        inp::DavisGridReflection davis;
+        davis.reflectivity.assign(90, reflectivity_);
+        input.reflectivity.davis_grid.emplace(phys_surface, davis);
+
+        inp::LookupTableInteraction lut;
+        lut.table = LookupTableId{0};
+        input.interaction.lookup_table.emplace(phys_surface, lut);
+
+        inp::SurfaceLookupTable table;
+        table.label = "test_table";
+        table.incident_polar_grid.min = Turn_t<double>{0};
+        table.incident_polar_grid.max = Turn_t<double>{0.25};
+        table.incident_polar_grid.num = 91;
+        table.reflection.assign(
+            90,
+            {{Turn_t<float>{0.f},
+              native_value_to<Turn_t<float>>(float{0.3f})}});
+        if (with_transmission_)
+        {
+            table.transmission.assign(
+                90,
+                {{Turn_t<float>{0.f},
+                  native_value_to<Turn_t<float>>(float{2.5f})}});
+        }
+        input.interaction.lookup_tables.push_back(std::move(table));
+    }
+
+  protected:
+    double reflectivity_{0};
+    bool with_transmission_{true};
+};
+
+//---------------------------------------------------------------------------//
+/*!
+ * Build an LBNL-style look-up-table surface: grid reflectivity (constant in
+ * the incidence angle), and a table of weighted reflected directions with bins
+ * centered on whole degrees, so the grid extends half a degree beyond both
+ * ends.
+ */
+class SurfacePhysicsIntegrationWeightedTableTest
+    : public SurfacePhysicsInteractionIntegrationTest
+{
+  public:
+    void setup_surface_models(inp::OpticalSurfacePhysics& input) const final
+    {
+        PhysSurfaceId phys_surface{0};
+
+        input.materials.push_back({});
+        input.roughness.polished.emplace(phys_surface, inp::NoRoughness{});
+
+        inp::GridReflection refl;
+        refl.reflectivity = inp::Grid::from_constant(reflectivity_);
+        refl.transmittance = inp::Grid::from_constant(transmittance_);
+        input.reflectivity.grid.emplace(phys_surface, std::move(refl));
+
+        inp::LookupTableInteraction lut;
+        lut.table = LookupTableId{0};
+        input.interaction.lookup_table.emplace(phys_surface, lut);
+
+        inp::SurfaceLookupTable table;
+        table.label = "weighted_table";
+        table.incident_polar_grid.min = Turn_t<double>{-0.5 / 360};
+        table.incident_polar_grid.max = Turn_t<double>{90.5 / 360};
+        table.incident_polar_grid.num = 92;
+        // Two directions with different weights in every bin
+        table.reflection.assign(
+            91,
+            {{Turn_t<float>{0.f}, native_value_to<Turn_t<float>>(0.3f), 1.f},
+             {Turn_t<float>{0.5f}, native_value_to<Turn_t<float>>(0.6f), 3.f}});
+        input.interaction.lookup_tables.push_back(std::move(table));
+    }
+
+  protected:
+    double reflectivity_{1};
+    double transmittance_{0};
+};
+
+//---------------------------------------------------------------------------//
+/*!
  * Transmit through a gap layer, backscatter, and transmit back.
  *
  * Crossing the surface takes three surface physics iterations. With one
@@ -408,6 +509,121 @@ TEST_F(SurfacePhysicsIntegrationTransmitTest, transmit)
     expected.num_refracted = {100, 100, 100};
     expected.num_reflected = {0, 0, 0};
     expected.num_absorbed = {0, 0, 0};
+
+    this->reference_run(angles, expected);
+}
+
+//---------------------------------------------------------------------------//
+// Look-up tables with the Davis grid reflectivity
+TEST_F(SurfacePhysicsIntegrationLookupTableTest, reflect)
+{
+    reflectivity_ = 1;
+
+    std::vector<RealTurn> angles{RealTurn{0}, 30 * degree, 60 * degree};
+
+    SurfaceTestResults expected;
+    expected.num_reflected = {100, 100, 100};
+    expected.num_refracted = {0, 0, 0};
+    expected.num_absorbed = {0, 0, 0};
+
+    this->reference_run(angles, expected);
+}
+
+TEST_F(SurfacePhysicsIntegrationLookupTableTest, transmit)
+{
+    reflectivity_ = 0;
+
+    std::vector<RealTurn> angles{RealTurn{0}, 30 * degree, 60 * degree};
+
+    SurfaceTestResults expected;
+    expected.num_reflected = {0, 0, 0};
+    expected.num_refracted = {100, 100, 100};
+    expected.num_absorbed = {0, 0, 0};
+
+    this->reference_run(angles, expected);
+}
+
+// The reflectivity step splits photons into reflected and transmitted: with
+// R = 0.5 the counts are binomial with 100 trials, mean 50, standard deviation
+// 5; the tolerance is four standard deviations
+TEST_F(SurfacePhysicsIntegrationLookupTableTest, split)
+{
+    reflectivity_ = 0.5;
+
+    std::vector<RealTurn> angles{RealTurn{0}, 30 * degree, 60 * degree};
+
+    auto result = this->run(angles);
+    ASSERT_EQ(3, result.num_refracted.size());
+    if (!reference_configuration)
+    {
+        // Counts are meaningful only with relocation on the boundary, as in
+        // reference_run
+        return;
+    }
+    for (auto i : range(angles.size()))
+    {
+        EXPECT_EQ(0, result.num_absorbed[i]);
+        EXPECT_EQ(100, result.num_reflected[i] + result.num_refracted[i]);
+        EXPECT_NEAR(50, static_cast<double>(result.num_reflected[i]), 20) << i;
+    }
+}
+
+TEST_F(SurfacePhysicsIntegrationLookupTableTest, absorb)
+{
+    reflectivity_ = 0;
+    with_transmission_ = false;
+
+    std::vector<RealTurn> angles{RealTurn{0}, 30 * degree, 60 * degree};
+
+    SurfaceTestResults expected;
+    expected.num_reflected = {0, 0, 0};
+    expected.num_refracted = {0, 0, 0};
+    expected.num_absorbed = {100, 100, 100};
+
+    this->reference_run(angles, expected);
+}
+
+//---------------------------------------------------------------------------//
+// Weighted look-up table with the grid reflectivity: every photon is reflected
+// into a direction of the table, or absorbed if the reflectivity is zero (the
+// transmittance is zero, as is the efficiency), or transmitted unchanged
+TEST_F(SurfacePhysicsIntegrationWeightedTableTest, reflect)
+{
+    std::vector<RealTurn> angles{RealTurn{0}, 30 * degree, 60 * degree};
+
+    SurfaceTestResults expected;
+    expected.num_reflected = {100, 100, 100};
+    expected.num_refracted = {0, 0, 0};
+    expected.num_absorbed = {0, 0, 0};
+
+    this->reference_run(angles, expected);
+}
+
+// A photon transmitted by the grid reflectivity crosses the surface unchanged,
+// without using the table
+TEST_F(SurfacePhysicsIntegrationWeightedTableTest, transmit)
+{
+    reflectivity_ = 0;
+    transmittance_ = 1;
+    std::vector<RealTurn> angles{RealTurn{0}, 30 * degree, 60 * degree};
+
+    SurfaceTestResults expected;
+    expected.num_reflected = {0, 0, 0};
+    expected.num_refracted = {100, 100, 100};
+    expected.num_absorbed = {0, 0, 0};
+
+    this->reference_run(angles, expected);
+}
+
+TEST_F(SurfacePhysicsIntegrationWeightedTableTest, absorb)
+{
+    reflectivity_ = 0;
+    std::vector<RealTurn> angles{RealTurn{0}, 30 * degree, 60 * degree};
+
+    SurfaceTestResults expected;
+    expected.num_reflected = {0, 0, 0};
+    expected.num_refracted = {0, 0, 0};
+    expected.num_absorbed = {100, 100, 100};
 
     this->reference_run(angles, expected);
 }

@@ -264,6 +264,7 @@ if(CELERITAS_USE_Geant4)
     ext/GeantStepView.cc
     ext/GeantTrackReconstruction.cc
     ext/HadronicInteractor.cc
+    ext/detail/DavisTableBuilder.cc
     ext/detail/EmStandardPhysics.cc
     ext/detail/GeantMicroXsCalculator.cc
     ext/detail/GeantModelImporter.cc
@@ -273,6 +274,7 @@ if(CELERITAS_USE_Geant4)
     ext/detail/GeantScintillationLoader.cc
     ext/detail/GeantSurfacePhysicsLoader.cc
     ext/detail/HitProcessor.cc
+    ext/detail/LbnlTableBuilder.cc
     ext/detail/LevelTouchableUpdater.cc
     ext/detail/OnloadProcessor.cc
     ext/detail/NaviTouchableUpdater.cc
@@ -444,10 +446,12 @@ celeritas_polysource(optical/gen/detail/GeneratorAlgorithms)
 celeritas_polysource(optical/gen/detail/GeneratorCounterAlgorithms)
 celeritas_polysource(optical/gen/detail/OffloadAlgorithms)
 celeritas_polysource(optical/surface/BoundaryAction)
+celeritas_polysource(optical/surface/model/DavisGridReflectivityModel)
 celeritas_polysource(optical/surface/model/DielectricInteractionModel)
 celeritas_polysource(optical/surface/model/FresnelReflectivityModel)
 celeritas_polysource(optical/surface/model/GaussianRoughnessModel)
 celeritas_polysource(optical/surface/model/GridReflectivityModel)
+celeritas_polysource(optical/surface/model/LookupTableInteractionModel)
 celeritas_polysource(optical/surface/model/OnlyReflectionModel)
 celeritas_polysource(optical/surface/model/PolishedRoughnessModel)
 celeritas_polysource(optical/surface/model/SmearRoughnessModel)
