@@ -264,6 +264,7 @@ if(CELERITAS_USE_Geant4)
     ext/GeantStepView.cc
     ext/GeantTrackReconstruction.cc
     ext/HadronicInteractor.cc
+    ext/detail/DavisTableBuilder.cc
     ext/detail/EmStandardPhysics.cc
     ext/detail/GeantMicroXsCalculator.cc
     ext/detail/GeantModelImporter.cc
@@ -444,6 +445,7 @@ celeritas_polysource(optical/gen/detail/GeneratorAlgorithms)
 celeritas_polysource(optical/gen/detail/GeneratorCounterAlgorithms)
 celeritas_polysource(optical/gen/detail/OffloadAlgorithms)
 celeritas_polysource(optical/surface/BoundaryAction)
+celeritas_polysource(optical/surface/model/DavisGridReflectivityModel)
 celeritas_polysource(optical/surface/model/DielectricInteractionModel)
 celeritas_polysource(optical/surface/model/FresnelReflectivityModel)
 celeritas_polysource(optical/surface/model/GaussianRoughnessModel)

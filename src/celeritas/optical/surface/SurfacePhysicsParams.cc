@@ -11,6 +11,7 @@
 #include "celeritas/inp/OpticalPhysics.hh"
 #include "celeritas/phys/SurfacePhysicsMapBuilder.hh"
 
+#include "model/DavisGridReflectivityModel.hh"
 #include "model/DielectricInteractionModel.hh"
 #include "model/FresnelReflectivityModel.hh"
 #include "model/GaussianRoughnessModel.hh"
@@ -43,6 +44,34 @@ PhysSurfaceId::size_type num_phys_surfaces(
     return num;
 }
 
+//---------------------------------------------------------------------------//
+/*!
+ * Check that interactions can follow a reflectivity that refracts.
+ *
+ * Interaction models that do not yet use the reflectivity action cannot
+ * transmit a refracted photon, so only the trivial interactions that
+ * transmit or absorb can be combined with the Davis grid reflectivity. The
+ * transmit mode ignores the reflectivity action and passes a refracted photon
+ * through. The absorb mode ignores the reflectivity action and absorbs a
+ * refracted photon. Backscatter is rejected because it would reflect a
+ * refracted photon.
+ */
+void validate_refract(inp::OpticalSurfacePhysics const& input)
+{
+    for (auto const& [surface, refl] : input.reflectivity.davis_grid)
+    {
+        auto iter = input.interaction.trivial.find(surface);
+        CELER_VALIDATE(iter != input.interaction.trivial.end()
+                           && iter->second
+                                  != TrivialInteractionMode::backscatter,
+                       << "physics surface " << surface.get()
+                       << " uses a Davis grid reflectivity, which is only "
+                          "supported with a trivial interaction that "
+                          "transmits or absorbs");
+    }
+}
+
+//---------------------------------------------------------------------------//
 }  // namespace
 
 //---------------------------------------------------------------------------//
@@ -139,6 +168,14 @@ auto SurfacePhysicsParams::build_models(
 {
     SurfaceStepModels step_models;
 
+    // Tables are imported but no model uses them yet
+    if (!input.interaction.lookup_table.empty())
+    {
+        CELER_NOT_IMPLEMENTED("surface look-up-table interaction model");
+    }
+
+    validate_refract(input);
+
     for (auto step : range(SurfacePhysicsOrder::size_))
     {
         // Build models
@@ -155,6 +192,8 @@ auto SurfacePhysicsParams::build_models(
             case SurfacePhysicsOrder::reflectivity:
                 build_model.build<GridReflectivityModel>(
                     input.reflectivity.grid);
+                build_model.build<DavisGridReflectivityModel>(
+                    input.reflectivity.davis_grid);
                 build_model.build<FresnelReflectivityModel>(
                     input.reflectivity.fresnel);
                 break;

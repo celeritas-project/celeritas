@@ -64,6 +64,27 @@ roughness and interaction models without the need to specify dummy values.
 .. doxygenclass:: celeritas::optical::GridReflectivityModel
 .. doxygenclass:: celeritas::optical::FresnelReflectivityModel
 
+The Davis grid reflectivity is a probability of reflection that is constant in
+each bin of the incidence angle, as in Geant4's Davis model
+:cite:`roncali-simulationlight-2013,roncali-integratedmodel-2017`. The step
+only selects ``interact`` or ``refract``; a later interaction model uses the
+choice.
+
+.. doxygenclass:: celeritas::optical::DavisGridReflectivityModel
+
+.. _optical_lookup_table_model:
+
+Look-up tables
+--------------
+
+Geant4's Davis tables come from light tracked on the measured topography of a
+crystal surface :cite:`roncali-simulationlight-2013`. The grid, the sign
+conventions and the stored precision are documented with the input,
+:cpp:struct:`celeritas::inp::SurfaceLookupTable`.
+
+The tables of Geant4's Davis model are imported into this form, see
+:ref:`optical_davis_properties`.
+
 .. _surface_interaction:
 
 Interaction

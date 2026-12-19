@@ -6,13 +6,16 @@
 //---------------------------------------------------------------------------//
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <set>
+#include <string>
 #include <vector>
 
 #include "corecel/cont/Array.hh"
 #include "corecel/cont/EnumArray.hh"
 #include "corecel/cont/VariantUtils.hh"
 #include "corecel/data/StateDataStore.hh"
+#include "corecel/sys/ActionRegistry.hh"
 #include "celeritas/inp/OpticalPhysics.hh"
 #include "celeritas/optical/Types.hh"
 #include "celeritas/optical/surface/SurfacePhysicsParams.hh"
@@ -169,6 +172,7 @@ class SurfacePhysicsTest : public OpticalMockTestBase
                 {PSI{6}, FresnelReflection{}},
                 {PSI{7}, FresnelReflection{}},
             },
+            {},
         };
 
         input.interaction = InteractionModels{
@@ -182,6 +186,8 @@ class SurfacePhysicsTest : public OpticalMockTestBase
                 {PSI{6}, {ReflectionForm::from_lobe(), false}},
                 {PSI{7}, {ReflectionForm::from_spike(), false}},
             },
+            {},
+            {},
             {},
             {},
         };
@@ -210,6 +216,32 @@ class SurfacePhysicsTest : public OpticalMockTestBase
     StateDataStore<SurfacePhysicsStateData, MemSpace::host>
         surface_physics_state_;
 };
+
+//---------------------------------------------------------------------------//
+// The look-up-table interaction model is imported but not yet implemented
+TEST(SurfacePhysicsParamsTest, lookup_table_not_implemented)
+{
+    using namespace celeritas::inp;
+
+    OpticalSurfacePhysics input;
+    input.materials = {as_id_vec<OptMatId>()};
+    input.interaction.lookup_table.insert(
+        {PhysSurfaceId{0}, LookupTableInteraction{LookupTableId{0}}});
+
+    ActionRegistry registry;
+    try
+    {
+        SurfacePhysicsParams(&registry, input);
+        FAIL() << "expected a 'not implemented' error";
+    }
+    catch (RuntimeError const& e)
+    {
+        EXPECT_NE(std::string::npos,
+                  std::string{e.what()}.find("surface look-up-table "
+                                             "interaction model"))
+            << e.what();
+    }
+}
 
 //---------------------------------------------------------------------------//
 // Test initialization
@@ -789,6 +821,87 @@ TEST_F(SurfacePhysicsTest, traversal_direction)
         };
 
         EXPECT_VEC_EQ(expected_directions, directions);
+    }
+}
+
+//---------------------------------------------------------------------------//
+// Surface with a Davis grid reflectivity
+class SurfacePhysicsDavisGridTest : public OpticalMockTestBase
+{
+  protected:
+    void SetUp() override {}
+
+    SPConstOpticalSurfacePhysics build_optical_surface_physics() override
+    {
+        using namespace celeritas::inp;
+        PhysSurfaceId const surf{0};
+
+        OpticalSurfacePhysics input;
+        input.materials = {as_id_vec<OptMatId>()};
+        input.roughness.polished.emplace(surf, NoRoughness{});
+
+        DavisGridReflection refl;
+        refl.reflectivity = {0.2, 0.7};
+        input.reflectivity.davis_grid.emplace(surf, refl);
+
+        if (trivial)
+        {
+            input.interaction.trivial.emplace(surf, *trivial);
+        }
+        else
+        {
+            input.interaction.dielectric.emplace(
+                surf,
+                DielectricInteraction{ReflectionForm::from_spike(), false});
+        }
+        return std::make_shared<SurfacePhysicsParams const>(
+            this->optical_action_reg().get(), input);
+    }
+
+    //! Trivial interaction mode, or dielectric interaction if unset
+    std::optional<TrivialInteractionMode> trivial;
+};
+
+TEST_F(SurfacePhysicsDavisGridTest, transmit_interaction)
+{
+    trivial = TrivialInteractionMode::transmit;
+    EXPECT_TRUE(this->optical_surface_physics());
+}
+
+TEST_F(SurfacePhysicsDavisGridTest, absorb_interaction)
+{
+    trivial = TrivialInteractionMode::absorb;
+    EXPECT_TRUE(this->optical_surface_physics());
+}
+
+TEST_F(SurfacePhysicsDavisGridTest, backscatter_interaction)
+{
+    trivial = TrivialInteractionMode::backscatter;
+    try
+    {
+        this->optical_surface_physics();
+        ADD_FAILURE() << "no error for a Davis grid with backscatter";
+    }
+    catch (RuntimeError const& e)
+    {
+        EXPECT_NE(std::string::npos,
+                  std::string{e.what()}.find("trivial interaction that"))
+            << e.what();
+    }
+}
+
+TEST_F(SurfacePhysicsDavisGridTest, dielectric_interaction)
+{
+    try
+    {
+        this->optical_surface_physics();
+        ADD_FAILURE() << "no error for a Davis grid with a dielectric";
+    }
+    catch (RuntimeError const& e)
+    {
+        EXPECT_NE(std::string::npos,
+                  std::string{e.what()}.find("trivial interaction that"))
+            << e.what();
     }
 }
 
