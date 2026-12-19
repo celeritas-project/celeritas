@@ -159,7 +159,7 @@ struct AppliesValidVolumetric
  * action set instead.
  *
  * For the interaction surface physics step, it should only be executed when
- * the surface reflectivity action is set to interact.
+ * the surface reflectivity action is set to interact or refract.
  *
  * Tracks absorbed on the surface are killed but keep the surface stepping
  * action, so they must be excluded explicitly when the surface physics loop
@@ -180,7 +180,9 @@ struct IsSurfaceModelEqual
                && s_phys.interface(step).surface_model_id() == model
                && (step != SurfacePhysicsOrder::interaction
                    || s_phys.reflectivity_action()
-                          == ReflectivityAction::interact);
+                          == ReflectivityAction::interact
+                   || s_phys.reflectivity_action()
+                          == ReflectivityAction::refract);
     }
 };
 

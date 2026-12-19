@@ -9,13 +9,18 @@
 #include <algorithm>
 #include <map>
 #include <optional>
+#include <string>
 #include <variant>
+#include <vector>
 
+#include "corecel/cont/EnumArray.hh"
 #include "corecel/cont/Range.hh"
 #include "corecel/inp/Distributions.hh"
 #include "corecel/inp/Grid.hh"
+#include "corecel/math/Turn.hh"
 #include "celeritas/Quantities.hh"
 #include "celeritas/Types.hh"
+#include "celeritas/inp/Field.hh"
 #include "celeritas/io/ImportOpticalMaterial.hh"
 #include "celeritas/io/ImportOpticalModel.hh"
 #include "celeritas/optical/Types.hh"
@@ -337,6 +342,35 @@ struct GridReflection
 
 //---------------------------------------------------------------------------//
 /*!
+ * Model reflectivity as a user-prescribed function of incidence angle.
+ *
+ * The incidence angle \f$ \theta \f$ (polar angle between the photon
+ * direction and the surface normal) from \f$ 0 \f$ to a quarter turn
+ * (\f$ \pi/2 \f$ ) is divided into \em N uniform bins, where \em N is the
+ * size of \c reflectivity . Entry \f$ i \f$ of \c reflectivity is the
+ * probability of reflection \f$ R_i \f$ for incidence angles in
+ * \f$ [i\pi/(2N), (i + 1)\pi/(2N)) \f$ , constant in the bin. The
+ * reflectivity does not depend on photon energy. The reflectivity step only
+ * selects \c interact (with probability \f$ R_i \f$ ) or \c refract; a later
+ * interaction model uses the choice. No photon is absorbed by the
+ * reflectivity.
+ *
+ * This is the reflectivity of Geant4's Davis model
+ * \cite{roncali-simulationlight-2013, roncali-integratedmodel-2017} , which
+ * reads one value per degree of the truncated incidence angle without
+ * interpolation.
+ */
+struct DavisGridReflection
+{
+    //! Reflection probability for each incidence angle bin
+    std::vector<double> reflectivity;
+
+    // Whether the data are assigned
+    explicit operator bool() const { return !reflectivity.empty(); }
+};
+
+//---------------------------------------------------------------------------//
+/*!
  * Model reflectivity analytically using the Fresnel equations.
  */
 struct FresnelReflection
@@ -488,6 +522,87 @@ struct DielectricInteraction
 
 //---------------------------------------------------------------------------//
 /*!
+ * Look-up table of outgoing directions for a surface interaction.
+ *
+ * The incidence angle \f$ \theta \f$ (polar angle between the photon
+ * direction and the surface normal, not its cosine) is divided into \em N
+ * uniform bins by \c incident_polar_grid , which has \em N + 1 grid points
+ * (bin edges) from \f$ 0 \f$ to a quarter turn (\f$ \pi/2 \f$ ). Entry
+ * \f$ i \f$ of \c reflection and \c transmission applies to incidence
+ * angles in \f$ [\theta_i, \theta_{i+1}) \f$ , except that the last bin also
+ * includes \f$ \theta = \pi/2 \f$ . An entry holds equally likely samples of
+ * the outgoing direction. The table does not choose between reflection and
+ * transmission: a photon already marked as reflected or transmitted takes a
+ * direction drawn uniformly from \c reflection[i] or \c transmission[i] . A
+ * table without transmission data absorbs transmitted photons. The wavelength
+ * does not change and the tables do not depend on it.
+ *
+ * Directions are \c Direction values (azimuth and polar angle, both as turns
+ * in single precision): azimuth is measured from the forward in-plane
+ * direction, and the polar angle from the surface normal pointing into the
+ * incident medium. Reflected directions have a polar angle below a quarter
+ * turn and transmitted directions above it. The angle, not its cosine, is
+ * stored because the single-precision cosine of an angle within 0.014 degrees
+ * of the normal is exactly one. Every reflection bin has a direction. A
+ * transmission bin is empty only where the reflectivity is one, which the
+ * surface physics checks. The Davis import leaves such a bin empty, and the
+ * whole \c transmission empty for a table without transmitted directions.
+ * Values are single precision, as in the Geant4 data files: a table holds
+ * millions of samples. Surfaces may share a table. Geant4 Davis surfaces are
+ * imported into this form. References are in
+ * \rstref{Look-up tables,optical_lookup_table_model} .
+ */
+struct SurfaceLookupTable
+{
+    //! Outgoing direction about the surface normal
+    struct Direction
+    {
+        //! Azimuth in turns, from the forward in-plane direction
+        Turn_t<float> azimuth;
+        //! Polar angle in turns, from the surface normal into the incident
+        //! medium, in [0, 0.5] (below a quarter turn reflected, above it
+        //! transmitted)
+        Turn_t<float> polar;
+    };
+    using DirectionBin = std::vector<Direction>;
+    using AngleGrid = AxisGrid<Turn_t<double>>;
+
+    //! Description of the table origin
+    std::string label;
+    //! Incidence polar angle bins
+    AngleGrid incident_polar_grid;
+    //! Angular distribution of reflected photons for each bin
+    std::vector<DirectionBin> reflection;
+    //! Angular distribution of transmitted photons (empty: no transmission)
+    std::vector<DirectionBin> transmission;
+
+    // Whether the data are assigned
+    explicit operator bool() const
+    {
+        return incident_polar_grid
+               && reflection.size() + 1 == incident_polar_grid.num
+               && (transmission.empty()
+                   || transmission.size() == reflection.size());
+    }
+};
+
+//---------------------------------------------------------------------------//
+/*!
+ * Interaction of a surface using a look-up table.
+ *
+ * The table is the one in \c InteractionModels::lookup_tables .
+ */
+struct LookupTableInteraction
+{
+    //! Table in \c InteractionModels::lookup_tables
+    optical::LookupTableId table;
+
+    // Whether the data are assigned
+    explicit operator bool() const { return static_cast<bool>(table); }
+};
+
+//---------------------------------------------------------------------------//
+/*!
  * Surface roughness description.
  */
 struct RoughnessModels
@@ -516,11 +631,13 @@ struct ReflectivityModels
     std::map<PhysSurfaceId, GridReflection> grid;
     //! Surfaces using the analytic Fresnel equations
     std::map<PhysSurfaceId, FresnelReflection> fresnel;
+    //! Surfaces using an incidence-angle grid (Davis)
+    std::map<PhysSurfaceId, DavisGridReflection> davis_grid;
 
     // Whether any models are present
     explicit operator bool() const
     {
-        return !grid.empty() || !fresnel.empty();
+        return !grid.empty() || !davis_grid.empty() || !fresnel.empty();
     }
 };
 
@@ -541,11 +658,17 @@ struct InteractionModels
     //! Strictly reflective interactions of a single type
     std::map<PhysSurfaceId, optical::ReflectionMode> only_reflection;
 
+    //! Look-up-table interactions
+    std::map<PhysSurfaceId, LookupTableInteraction> lookup_table;
+
+    //! Look-up tables, shared by surfaces
+    std::vector<SurfaceLookupTable> lookup_tables;
+
     // Whether any models are present
     explicit operator bool() const
     {
         return !dielectric.empty() || !trivial.empty()
-               || !only_reflection.empty();
+               || !only_reflection.empty() || !lookup_table.empty();
     }
 };
 
