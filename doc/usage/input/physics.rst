@@ -73,6 +73,7 @@ Geant4, but it allows for user-extensible surface physics models. See
 .. celerstruct:: inp::OpticalSurfacePhysics
 
 .. celerstruct:: inp::GridReflection
+.. celerstruct:: inp::DavisGridReflection
 .. celerstruct:: inp::SmearRoughness
 .. celerstruct:: inp::GaussianRoughness
 .. celerstruct:: inp::ReflectionForm

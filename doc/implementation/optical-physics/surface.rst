@@ -64,6 +64,14 @@ roughness and interaction models without the need to specify dummy values.
 .. doxygenclass:: celeritas::optical::GridReflectivityModel
 .. doxygenclass:: celeritas::optical::FresnelReflectivityModel
 
+The Davis grid reflectivity is a probability of reflection that is constant in
+each bin of the incidence angle, as in Geant4's Davis model
+:cite:`roncali-simulationlight-2013,roncali-integratedmodel-2017`. The step
+only selects ``interact`` or ``refract``; a later interaction model uses the
+choice.
+
+.. doxygenclass:: celeritas::optical::DavisGridReflectivityModel
+
 .. _surface_interaction:
 
 Interaction
