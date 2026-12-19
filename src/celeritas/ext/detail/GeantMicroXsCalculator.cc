@@ -6,6 +6,8 @@
 //---------------------------------------------------------------------------//
 #include "GeantMicroXsCalculator.hh"
 
+#include <algorithm>
+#include <G4Element.hh>
 #include <G4Material.hh>
 #include <G4VEmModel.hh>
 
@@ -39,13 +41,24 @@ GeantMicroXsCalculator::GeantMicroXsCalculator(
 //---------------------------------------------------------------------------//
 /*!
  * Calculate cross sections for all elements in the material.
+ *
+ * The resulting grids are ordered by increasing element index to match the
+ * imported material's element components, which may differ from the order in
+ * the Geant4 material's element vector.
  */
 void GeantMicroXsCalculator::operator()(VecDouble const& energy_grid,
                                         VecGrid* result_xs) const
 {
     CELER_EXPECT(result_xs);
 
-    auto const& elements = *material_.GetElementVector();
+    // Copy elements and sort by increasing index for consistency with
+    // ImportGeoMaterial::elements
+    auto elements = *material_.GetElementVector();
+    std::sort(elements.begin(),
+              elements.end(),
+              [](G4Element const* lhs, G4Element const* rhs) {
+                  return lhs->GetIndex() < rhs->GetIndex();
+              });
 
     // Resize microscopic cross sections for all elements
     result_xs->resize(elements.size());
