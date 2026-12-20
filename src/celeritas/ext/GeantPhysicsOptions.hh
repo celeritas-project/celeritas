@@ -143,6 +143,9 @@ struct GeantPhysicsOptions
     bool integral_approach{true};
     //!@}
 
+    //! Reduce number of grid points for micro xs: see GeantModelImporter
+    static constexpr double micro_xs_bin_coarseness{6.0};
+
     //!@{
     //! \name Cutoff options
 
