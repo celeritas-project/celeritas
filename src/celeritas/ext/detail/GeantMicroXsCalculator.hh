@@ -21,10 +21,6 @@ namespace celeritas
 namespace detail
 {
 //---------------------------------------------------------------------------//
-//! Return the material's elements sorted by increasing index.
-std::vector<G4Element const*> sorted_elements(G4Material const& material);
-
-//---------------------------------------------------------------------------//
 /*!
  * Calculate microscopic cross sections for an EM model.
  *

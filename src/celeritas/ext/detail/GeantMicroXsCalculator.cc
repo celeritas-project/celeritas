@@ -20,18 +20,6 @@ namespace celeritas
 namespace detail
 {
 //---------------------------------------------------------------------------//
-std::vector<G4Element const*> sorted_elements(G4Material const& material)
-{
-    auto result = *material.GetElementVector();
-    std::sort(result.begin(),
-              result.end(),
-              [](G4Element const* lhs, G4Element const* rhs) {
-                  return lhs->GetIndex() < rhs->GetIndex();
-              });
-    return result;
-}
-
-//---------------------------------------------------------------------------//
 /*!
  * Construct with Geant4 classes.
  */
@@ -56,7 +44,13 @@ GeantMicroXsCalculator::VecGrid GeantMicroXsCalculator::operator()(
 {
     CELER_EXPECT(secondary_production_cut >= 0);
 
-    auto elements = sorted_elements(material);
+    // Sort elements by increasing index
+    auto elements = *material.GetElementVector();
+    std::sort(elements.begin(),
+              elements.end(),
+              [](G4Element const* lhs, G4Element const* rhs) {
+                  return lhs->GetIndex() < rhs->GetIndex();
+              });
 
     // Resize microscopic cross sections for all elements
     VecGrid result_xs(elements.size());
