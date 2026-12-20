@@ -136,6 +136,7 @@ ImportModel GeantModelImporter::operator()(G4VEmModel const& model) const
 
     // Calculate lower cutoff energy for the model in each material
     result.materials.resize(materials_.size());
+    GeantMicroXsCalculator calc_xs(model, *g4particle_);
 
     for (auto mat_idx : celeritas::range(materials_.size()))
     {
@@ -181,8 +182,7 @@ ImportModel GeantModelImporter::operator()(G4VEmModel const& model) const
                 min_energy, max_energy, std::max<size_type>(3, num_bins));
 
             // Calculate cross sections
-            GeantMicroXsCalculator calc_xs(model, *g4particle_, g4mat, cutoff);
-            calc_xs(energy, &model_mat.micro_xs);
+            model_mat.micro_xs = calc_xs(g4mat, cutoff, energy);
         }
         model_mat.energy = {min_energy, max_energy};
     }

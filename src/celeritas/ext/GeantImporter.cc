@@ -70,6 +70,7 @@
 #include "geocel/ScopedGeantLogger.hh"
 #include "geocel/VolumeParams.hh"  // IWYU pragma: keep
 #include "celeritas/Types.hh"
+#include "celeritas/ext/detail/GeantMicroXsCalculator.hh"
 #include "celeritas/io/ImportData.hh"
 #include "celeritas/io/ImportUnits.hh"
 #include "celeritas/phys/PDGNumber.hh"
@@ -514,6 +515,7 @@ std::vector<ImportGeoMaterial> import_geo_materials()
         CELER_ASSERT(i == static_cast<std::size_t>(g4material->GetIndex()));
         auto const* g4elements = g4material->GetElementVector();
         CELER_ASSERT(g4elements);
+        auto const elements = detail::sorted_elements(*g4material);
 
         // Populate material information
         ImportGeoMaterial material;
@@ -524,10 +526,13 @@ std::vector<ImportGeoMaterial> import_geo_materials()
                                   * numdens_scale;
 
         // Populate element information for this material
-        for (int j : range(g4elements->size()))
+        for (auto const* g4element : elements)
         {
-            auto const& g4element = g4elements->at(j);
             CELER_ASSERT(g4element);
+            auto const iter
+                = std::find(g4elements->begin(), g4elements->end(), g4element);
+            CELER_ASSERT(iter != g4elements->end());
+            auto const j = std::distance(g4elements->begin(), iter);
 
             ImportMatElemComponent elem_comp;
             elem_comp.element_id = g4element->GetIndex();
@@ -539,14 +544,6 @@ std::vector<ImportGeoMaterial> import_geo_materials()
             // Add material's element information
             material.elements.push_back(elem_comp);
         }
-
-        // Sort element components by increasing element ID
-        std::sort(material.elements.begin(),
-                  material.elements.end(),
-                  [](ImportMatElemComponent const& lhs,
-                     ImportMatElemComponent const& rhs) {
-                      return lhs.element_id < rhs.element_id;
-                  });
 
         // Add material to vector
         materials[i] = std::move(material);

@@ -21,6 +21,10 @@ namespace celeritas
 namespace detail
 {
 //---------------------------------------------------------------------------//
+//! Return the material's elements sorted by increasing index.
+std::vector<G4Element const*> sorted_elements(G4Material const& material);
+
+//---------------------------------------------------------------------------//
 /*!
  * Calculate microscopic cross sections for an EM model.
  *
@@ -40,18 +44,16 @@ class GeantMicroXsCalculator
 
   public:
     GeantMicroXsCalculator(G4VEmModel const& model,
-                           G4ParticleDefinition const& particle,
-                           G4Material const& material,
-                           double secondary_production_cut);
+                           G4ParticleDefinition const& particle);
 
     // Calculate micro cross sections for all elements in the material
-    void operator()(VecDouble const& energy, VecGrid* xs) const;
+    VecGrid operator()(G4Material const& material,
+                       double secondary_production_cut,
+                       VecDouble const& energy) const;
 
   private:
     G4VEmModel& model_;
     G4ParticleDefinition const& particle_;
-    G4Material const& material_;
-    double secondary_cut_;
 };
 
 //---------------------------------------------------------------------------//
