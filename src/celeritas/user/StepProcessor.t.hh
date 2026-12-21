@@ -27,8 +27,9 @@ namespace celeritas
  * only in \c StepTransfer.t.hh . Defining them in the class would require
  * those definitions in every file that creates or destroys a processor.
  */
-template<class C>
-StepProcessor<C>::StepProcessor(C&& consume) : consume_{std::move(consume)}
+template<class ConsumerT>
+StepProcessor<ConsumerT>::StepProcessor(ConsumerT&& consume)
+    : consume_{std::move(consume)}
 {
 }
 
@@ -38,15 +39,15 @@ StepProcessor<C>::StepProcessor(C&& consume) : consume_{std::move(consume)}
  *
  * Steps that have not been processed are discarded.
  */
-template<class C>
-StepProcessor<C>::~StepProcessor() = default;
+template<class ConsumerT>
+StepProcessor<ConsumerT>::~StepProcessor() = default;
 
 //---------------------------------------------------------------------------//
 /*!
  * Process steps generated on the CPU.
  */
-template<class C>
-void StepProcessor<C>::operator()(StepStateHostRef const& states)
+template<class ConsumerT>
+void StepProcessor<ConsumerT>::operator()(StepStateHostRef const& states)
 {
     this->process_local_steps(transfer_.copy(states));
 }
@@ -61,8 +62,8 @@ void StepProcessor<C>::operator()(StepStateHostRef const& states)
  * \c cudaHostAlloc and \c cudaFreeHost , which serialize CUDA API calls from
  * all host threads.
  */
-template<class C>
-void StepProcessor<C>::reserve(StepStateDeviceRef const& states)
+template<class ConsumerT>
+void StepProcessor<ConsumerT>::reserve(StepStateDeviceRef const& states)
 {
     transfer_.reserve(states);
 }
@@ -81,8 +82,8 @@ void StepProcessor<C>::reserve(StepStateDeviceRef const& states)
  * space, so the step that produces this data can be launched before that copy
  * completes. The pinned host output must have been allocated with \c reserve .
  */
-template<class C>
-void StepProcessor<C>::operator()(StepStateDeviceRef const& states)
+template<class ConsumerT>
+void StepProcessor<ConsumerT>::operator()(StepStateDeviceRef const& states)
 {
     transfer_.compact_async(states);
 }
@@ -97,8 +98,8 @@ void StepProcessor<C>::operator()(StepStateDeviceRef const& states)
  * The copy is enqueued on the memcpy stream without synchronizing. This does
  * nothing if no compacted steps are pending.
  */
-template<class C>
-void StepProcessor<C>::copy_pending_steps()
+template<class ConsumerT>
+void StepProcessor<ConsumerT>::copy_pending_steps()
 {
     if (!transfer_.has_compacted())
     {
@@ -114,8 +115,8 @@ void StepProcessor<C>::copy_pending_steps()
 /*!
  * Wait for and process copied device steps.
  */
-template<class C>
-void StepProcessor<C>::process_copied_steps()
+template<class ConsumerT>
+void StepProcessor<ConsumerT>::process_copied_steps()
 {
     if (transfer_.take())
     {
@@ -127,8 +128,8 @@ void StepProcessor<C>::process_copied_steps()
 /*!
  * Process copied device steps only if the copy has completed.
  */
-template<class C>
-void StepProcessor<C>::process_copied_steps_if_ready()
+template<class ConsumerT>
+void StepProcessor<ConsumerT>::process_copied_steps_if_ready()
 {
     if (transfer_.try_take())
     {
@@ -140,8 +141,8 @@ void StepProcessor<C>::process_copied_steps_if_ready()
 /*!
  * Get and reset number of steps counted (generally once per event).
  */
-template<class C>
-size_type StepProcessor<C>::exchange_steps()
+template<class ConsumerT>
+size_type StepProcessor<ConsumerT>::exchange_steps()
 {
     using namespace celeritas::literals;
     CELER_EXPECT(!this->has_pending_steps());
@@ -152,8 +153,8 @@ size_type StepProcessor<C>::exchange_steps()
 /*!
  * Process steps already copied into temporary CPU storage.
  */
-template<class C>
-void StepProcessor<C>::process_local_steps(StepOutput const& steps)
+template<class ConsumerT>
+void StepProcessor<ConsumerT>::process_local_steps(StepOutput const& steps)
 {
     if (steps)
     {
