@@ -65,7 +65,6 @@ AncestorExitTester::AncestorExitTester(GenericGeoTestInterface* test,
 {
     CELER_EXPECT(num_tracks_ > 0);
     CELER_EXPECT(tol_ > 0);
-    geo_.check_normal(false);
 }
 
 //---------------------------------------------------------------------------//

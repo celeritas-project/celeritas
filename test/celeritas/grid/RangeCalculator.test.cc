@@ -6,6 +6,8 @@
 //---------------------------------------------------------------------------//
 #include "celeritas/grid/RangeCalculator.hh"
 
+#include <cmath>
+
 #include "CalculatorTestBase.hh"
 #include "celeritas_test.hh"
 
@@ -24,7 +26,7 @@ class RangeCalculatorTest : public CalculatorTestBase
     {
         // Energy from 1e1 to 1e4 MeV with 3 bins (4 points)
         inp::UniformGrid grid;
-        grid.x = {10, 1e4};
+        grid.x = {std::log(10), std::log(1e4)};
         grid.y = {0.5, 5, 50, 500};
         this->build(grid);
     }

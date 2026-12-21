@@ -12,7 +12,7 @@
 #include "corecel/Assert.hh"
 #include "corecel/Macros.hh"
 #include "corecel/Types.hh"
-#include "corecel/data/DeviceVector.hh"
+#include "corecel/data/DeviceValue.hh"
 #include "celeritas/Types.hh"
 
 #include "RZMapFieldData.hh"  // primary template + const_reference/device spec
@@ -64,11 +64,11 @@ template<>
 struct RZMapFieldParamsData<Ownership::value, MemSpace::device>
     : RZMapFieldParamsDataBase<MemSpace::device>
 {
-    view_t const& get_view() const { return field_view.device_ref()[0]; }
+    view_t const& get_view() const { return *field_view.data(); }
 
     explicit operator bool() const
     {
-        return field.get() && field_view.size() == 1;
+        return field.get() && static_cast<bool>(field_view);
     }
 
     RZMapFieldParamsData& operator=(
@@ -85,8 +85,7 @@ struct RZMapFieldParamsData<Ownership::value, MemSpace::device>
             field = std::make_unique<field_t>(*other.field);
 
             // Store view_t in device memory; pass pointer to kernel
-            field_view = DeviceVector<view_t>{1};
-            field_view.copy_to_device(make_span<view_t const>({{*field}}));
+            field_view = DeviceValue<view_t>{view_t{*field}};
         }
         else
         {
@@ -101,7 +100,7 @@ struct RZMapFieldParamsData<Ownership::value, MemSpace::device>
     }
 
     std::unique_ptr<field_t> field;
-    DeviceVector<view_t> field_view;
+    DeviceValue<view_t> field_view;
 };
 
 //---------------------------------------------------------------------------//

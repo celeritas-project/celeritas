@@ -6,7 +6,7 @@
 cmake_minimum_required(VERSION 3.18...4.1)
 project(CeleritasAccelExample VERSION 0.1.0 LANGUAGES CXX)
 
-find_package(Celeritas 0.7 REQUIRED)
+find_package(Celeritas 0.8 REQUIRED)
 find_package(Geant4 REQUIRED)
 
 if(NOT CELERITAS_USE_Geant4)
@@ -15,7 +15,7 @@ if(NOT CELERITAS_USE_Geant4)
 endif()
 
 add_executable(simple-offload simple-offload.cc)
-celeritas_target_link_libraries(simple-offload
+celeritas_target_link_libraries(simple-offload PRIVATE
   Celeritas::G4
   ${Geant4_LIBRARIES}
 )
@@ -25,7 +25,7 @@ if(Geant4_VERSION VERSION_LESS 11.0)
 endif()
 
 add_executable(trackingmanager-offload trackingmanager-offload.cc)
-celeritas_target_link_libraries(trackingmanager-offload
+celeritas_target_link_libraries(trackingmanager-offload PRIVATE
   Celeritas::G4
   ${Geant4_LIBRARIES}
 )
@@ -35,7 +35,7 @@ if(Geant4_VERSION VERSION_LESS 11.1)
 endif()
 
 add_executable(fastsim-offload fastsim-offload.cc)
-celeritas_target_link_libraries(fastsim-offload
+celeritas_target_link_libraries(fastsim-offload PRIVATE
   Celeritas::G4
   ${Geant4_LIBRARIES}
 )

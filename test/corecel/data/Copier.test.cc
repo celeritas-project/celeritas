@@ -6,9 +6,11 @@
 //---------------------------------------------------------------------------//
 #include "corecel/data/Copier.hh"
 
+#include <utility>
 #include <vector>
 
 #include "corecel/cont/Range.hh"
+#include "corecel/data/DeviceValue.hh"
 #include "corecel/data/DeviceVector.hh"
 #include "corecel/data/PinnedAllocator.hh"
 #include "corecel/sys/Device.hh"
@@ -109,15 +111,11 @@ TEST(CopyBytesTest, TEST_IF_CELER_DEVICE(device_memcpy_stream))
 TEST(CopierTest, TEST_IF_CELER_DEVICE(device_single_el))
 {
     device().create_streams(1);
-    DeviceVector<int> device_vec(1);
-    {
-        int src{1234};
-        device_vec.copy_to_device({&src, 1});
-    }
+    DeviceValue<int> device_val{1234};
 
     int dst{-1};
     Copier copy{make_observer(&dst), StreamId{0}};
-    copy(ObserverPtr<int const, MemSpace::device>{device_vec.data()});
+    copy(make_observer(std::as_const(device_val)));
     EXPECT_EQ(1234, dst);
 }
 

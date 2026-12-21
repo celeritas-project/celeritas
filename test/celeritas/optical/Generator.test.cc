@@ -266,6 +266,8 @@ TEST_F(LArSphereGeneratorTest, offload)
     osi_.problem.generator = inp::OpticalOffloadGenerator{};
     osi_.geant_setup.cherenkov = CherenkovPhysicsOptions{};
     osi_.geant_setup.scintillation = ScintillationPhysicsOptions{};
+    // Use the scintillation rise times from the geometry
+    osi_.geant_setup.scintillation->finite_rise_time = true;
 
     // Set number of track slots and number of distributions
     osi_.problem.capacity.tracks = 4096;
@@ -316,6 +318,18 @@ TEST_F(LArSphereGeneratorTest, offload)
         "surface-physics",
         "tracking-cut",
     };
+    EXPECT_VEC_EQ(expected_labels, labels);
+
+    // Run again with the same runner: times are reset by each call, and the
+    // timers keep working across calls
+    run.insert(make_span(host_data));
+    result = run();
+    labels.clear();
+    for (auto const& [label, time] : result.action_times)
+    {
+        labels.insert(label);
+        EXPECT_GT(time, 0);
+    }
     EXPECT_VEC_EQ(expected_labels, labels);
 }
 

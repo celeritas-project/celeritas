@@ -8,8 +8,8 @@
 
 #include "corecel/cont/Range.hh"
 #include "geocel/UnitUtils.hh"
+#include "celeritas/FourSteelSlabsTestBase.hh"
 #include "celeritas/Quantities.hh"
-#include "celeritas/RootTestBase.hh"
 #include "celeritas/Types.hh"
 #include "celeritas/io/ImportData.hh"
 #include "celeritas/mat/ElementView.hh"
@@ -200,9 +200,7 @@ TEST_F(CutoffParamsTest, apply_post_interaction)
 
 //---------------------------------------------------------------------------//
 
-#define CutoffParamsImportTest \
-    TEST_IF_CELERITAS_USE_ROOT(CutoffParamsImportTest)
-class CutoffParamsImportTest : public RootTestBase
+class CutoffParamsImportTest : public FourSteelSlabsTestBase
 {
   protected:
     void fixup_data(ImportData& imported) const override
@@ -210,14 +208,6 @@ class CutoffParamsImportTest : public RootTestBase
         // Prevent external data loading, which is not relevant
         imported.processes.clear();
     }
-
-    std::string_view gdml_basename() const override
-    {
-        return "four-steel-slabs"sv;
-    }
-
-    SPConstTrackInit build_init() override { CELER_ASSERT_UNREACHABLE(); }
-    SPConstAction build_along_step() override { CELER_ASSERT_UNREACHABLE(); }
 };
 
 TEST_F(CutoffParamsImportTest, import_cutoffs)

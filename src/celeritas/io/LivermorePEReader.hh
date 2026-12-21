@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <filesystem>
 #include <string>
 
 #include "corecel/inp/Grid.hh"
@@ -39,7 +40,7 @@ class LivermorePEReader
 
   private:
     // Directory containing the Livermore photoelectric data
-    std::string path_;
+    std::filesystem::path path_;
     // Interpolation method
     inp::Interpolation interpolation_;
 };

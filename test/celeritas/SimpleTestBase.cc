@@ -100,7 +100,7 @@ auto SimpleTestBase::build_cutoff() -> SPConstCutoff
 auto SimpleTestBase::build_physics() -> SPConstPhysics
 {
     PhysicsParams::Input input;
-    input.options.secondary_stack_factor = this->secondary_stack_factor();
+    input.secondary_stack_factor = this->secondary_stack_factor();
 
     ImportProcess compton_data;
     compton_data.particle_pdg = pdg::gamma().get();
@@ -168,9 +168,8 @@ auto SimpleTestBase::build_physics() -> SPConstPhysics
 //---------------------------------------------------------------------------//
 auto SimpleTestBase::build_sim() -> SPConstSim
 {
-    SimParams::Input input;
-    input.particles = this->particle();
-    return std::make_shared<SimParams>(input);
+    return std::make_shared<SimParams>(
+        inp::LoopingOptions{}, inp::CoreTrackingLimits{}, *this->particle());
 }
 
 //---------------------------------------------------------------------------//

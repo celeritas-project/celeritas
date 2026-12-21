@@ -705,10 +705,7 @@ TEST_F(TwoBoxesTest, electron_tangent_cross)
         EXPECT_LT(distance(Real3({dy - 1, x, 0}), geo.dir()), 2e-5)
             << "Ending direction at " << geo.dir();
 
-        if (geo.check_normal())
-        {
-            EXPECT_NORMAL_EQUIV((Real3{0, 1, 0}), geo.normal());
-        }
+        EXPECT_NORMAL_EQUIV((Real3{0, 1, 0}), geo.normal());
         geo.cross_boundary();
         EXPECT_EQ("world", this->volume_name(geo));
     }
@@ -761,10 +758,7 @@ TEST_F(TwoBoxesTest, electron_corner_hit)
         EXPECT_LT(distance(Real3({dy - 1, x, 0}), geo.dir()), 1.5e-5_r)
             << "Ending direction at " << geo.dir();
 
-        if (geo.check_normal())
-        {
-            EXPECT_NORMAL_EQUIV((Real3{0, 1, 0}), geo.normal());
-        }
+        EXPECT_NORMAL_EQUIV((Real3{0, 1, 0}), geo.normal());
 
         EXPECT_NO_THROW(geo.cross_boundary());
         EXPECT_EQ("world", this->volume_name(geo));
@@ -790,10 +784,7 @@ TEST_F(TwoBoxesTest, electron_corner_hit)
         EXPECT_LT(distance(Real3({dy - 1, x, 0}), geo.dir()), 1e-4)
             << "Ending direction at " << geo.dir();
 
-        if (geo.check_normal())
-        {
-            EXPECT_NORMAL_EQUIV((Real3{0, 1, 0}), geo.normal());
-        }
+        EXPECT_NORMAL_EQUIV((Real3{0, 1, 0}), geo.normal());
 
         EXPECT_NO_THROW(geo.cross_boundary());
         EXPECT_EQ("world", this->volume_name(geo));
@@ -813,10 +804,7 @@ TEST_F(TwoBoxesTest, electron_corner_hit)
         EXPECT_LT(distance(Real3({-5, 5 + dy, 0}), geo.pos()), 1e-5);
         EXPECT_LT(distance(Real3({-1, 0, 0}), geo.dir()), 1e-5);
 
-        if (geo.check_normal())
-        {
-            EXPECT_VEC_SOFT_EQ((Real3{-1, 0, 0}), geo.normal());
-        }
+        EXPECT_VEC_SOFT_EQ((Real3{-1, 0, 0}), geo.normal());
         EXPECT_NO_THROW(geo.cross_boundary());
         EXPECT_EQ("world", this->volume_name(geo));
     }
@@ -1118,10 +1106,9 @@ TEST_F(TwoBoxesTest, TEST_IF_CELERITAS_DOUBLE(nonuniform_field))
 // zero-length boundary step is proportional to the position
 TEST_F(TwoBoxesTest, TEST_IF_CELERITAS_DOUBLE(far_from_origin))
 {
-    if (CELERITAS_CORE_GEO != CELERITAS_CORE_GEO_VECGEOM
-        || CELERITAS_VECGEOM_VERSION < 0x020000)
+    if (CELERITAS_CORE_GEO != CELERITAS_CORE_GEO_VECGEOM)
     {
-        GTEST_SKIP() << "Only VecGeom 2 can initialize a track on the world "
+        GTEST_SKIP() << "Only VecGeom can initialize a track on the world "
                         "boundary";
     }
 
@@ -1251,14 +1238,14 @@ TEST_F(SimpleCmsTest, TEST_IF_CELERITAS_DOUBLE(electron_stuck))
         = [&geo]() { return std::hypot(geo.pos()[0], geo.pos()[1]); };
     EXPECT_SOFT_EQ(30.000000000000011, calc_radius());
 
-    // NOTE: vecgeom 2.x puts this position slightly *outside* the beam
+    // NOTE: VecGeom puts this position slightly *outside* the beam
     // tube rather than *inside*
-    if (using_vg && CELERITAS_VECGEOM_VERSION >= 0x020000)
+    if (using_vg)
     {
-        // TODO: VecGeom 2.x diverges from other geometry: it puts the track in
+        // TODO: VecGeom diverges from other geometry: it puts the track in
         // the inner volume rather than outer
         EXPECT_EQ("vacuum_tube", this->volume_name(geo));
-        GTEST_SKIP() << "FIXME: VecGeom 2.x setup changed";
+        GTEST_SKIP() << "FIXME: VecGeom setup changed";
     }
     EXPECT_EQ("si_tracker", this->volume_name(geo));
     {
@@ -1277,12 +1264,8 @@ TEST_F(SimpleCmsTest, TEST_IF_CELERITAS_DOUBLE(electron_stuck))
             EXPECT_SOFT_EQ(29.999999999999996, calc_radius());
             EXPECT_EQ("si_tracker", this->volume_name(geo));
             ASSERT_TRUE(geo.is_on_boundary());
-            if (geo.check_normal())
-            {
-                EXPECT_NORMAL_EQUIV(
-                    (Real3{0.810979751655143, 0.58507421956993, 0}),
-                    geo.normal());
-            }
+            EXPECT_NORMAL_EQUIV(
+                (Real3{0.810979751655143, 0.58507421956993, 0}), geo.normal());
             geo.cross_boundary();
         }
     }
@@ -1308,12 +1291,8 @@ TEST_F(SimpleCmsTest, TEST_IF_CELERITAS_DOUBLE(electron_stuck))
 
         ASSERT_TRUE(geo.is_on_boundary());
 
-        if (geo.check_normal())
-        {
-            EXPECT_VEC_SOFT_EQ(
-                (Real3{-0.819614018634831, -0.572916102459394, 0}),
-                geo.normal());
-        }
+        EXPECT_VEC_SOFT_EQ((Real3{-0.819614018634831, -0.572916102459394, 0}),
+                           geo.normal());
         EXPECT_SOFT_EQ(30, calc_radius());
         geo.cross_boundary();
         EXPECT_EQ("si_tracker", this->volume_name(geo));

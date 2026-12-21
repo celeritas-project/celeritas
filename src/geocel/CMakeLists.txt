@@ -88,20 +88,15 @@ if(CELERITAS_USE_VecGeom)
     vg/RaytraceImager.cc
     vg/SafetyImager.cc
   )
-  if(VecGeom_NAV STREQUAL "path")
-    list(APPEND SOURCES
-      vg/detail/VecgeomNavCollection.cc
-    )
-  endif()
   if(VecGeom_GDML_FOUND)
     list(APPEND PRIVATE_DEPS VecGeom::vgdml)
   endif()
-  if(CELERITAS_USE_CUDA)
+  if(CELERITAS_USE_CUDA OR CELERITAS_USE_HIP)
     list(APPEND SOURCES
       vg/RaytraceImager.cu
       vg/detail/VecgeomSetup.cu
     )
-    # VecGeom CUDA is required in this case; those libraries are automatically
+    # VecGeom CUDA/HIP is required in this case; those libraries are automatically
     # configured via the CudaRdc linking
   endif()
   list(APPEND PRIVATE_DEPS VecGeom::vecgeom)

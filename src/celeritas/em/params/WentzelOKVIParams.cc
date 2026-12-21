@@ -54,11 +54,12 @@ std::shared_ptr<WentzelOKVIParams> WentzelOKVIParams::from_import(
         }
         // Polar angle limit between single and multiple scattering if both
         // models are present
-        return data.em_params.msc_theta_limit;
+        return data.em_options.coulomb_scattering.polar_angle_limit;
     }();
-    opts.screening_factor = data.em_params.screening_factor;
-    opts.angle_limit_factor = data.em_params.angle_limit_factor;
-    opts.form_factor = data.em_params.form_factor;
+    auto const& cs_options = data.em_options.coulomb_scattering;
+    opts.screening_factor = cs_options.screening_factor;
+    opts.angle_limit_factor = cs_options.angle_limit_factor;
+    opts.form_factor = cs_options.nuclear_form_factor;
 
     return std::make_shared<WentzelOKVIParams>(materials, particles, opts);
 }
