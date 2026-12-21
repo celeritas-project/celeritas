@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include "corecel/Macros.hh"
 #include "corecel/Types.hh"
 
 #include "detail/StepTransfer.hh"
@@ -109,12 +110,7 @@ class StepProcessor
 
     // Protected destructor prevents deletion of pointer-to-base
     ~StepProcessor();
-
-    // Move but do not copy
-    StepProcessor(StepProcessor&&);
-    StepProcessor& operator=(StepProcessor&&);
-    StepProcessor(StepProcessor const&) = delete;
-    StepProcessor& operator=(StepProcessor const&) = delete;
+    CELER_DEFAULT_MOVE_DELETE_COPY(StepProcessor);
 
   private:
     //! Copy of host or device steps to temporary CPU storage

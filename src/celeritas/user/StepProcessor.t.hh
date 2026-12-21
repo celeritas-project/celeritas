@@ -22,8 +22,10 @@ namespace celeritas
  *
  * If a device is active, this creates the event for copying device steps.
  *
- * The special member functions are defined here, rather than defaulted in the
- * class, so that the transfer is instantiated only alongside this class.
+ * The constructor and destructor are defined here, rather than defaulted in
+ * the class, because they call those of \c StepTransfer , which are defined
+ * only in \c StepTransfer.t.hh . Defaulting them in the class would require
+ * those definitions in every file that creates or destroys a processor.
  */
 template<class O, class H, class D>
 StepProcessor<O, H, D>::StepProcessor() = default;
@@ -36,17 +38,6 @@ StepProcessor<O, H, D>::StepProcessor() = default;
  */
 template<class O, class H, class D>
 StepProcessor<O, H, D>::~StepProcessor() = default;
-
-//---------------------------------------------------------------------------//
-//! Move construct
-template<class O, class H, class D>
-StepProcessor<O, H, D>::StepProcessor(StepProcessor&&) = default;
-
-//---------------------------------------------------------------------------//
-//! Move assign
-template<class O, class H, class D>
-auto StepProcessor<O, H, D>::operator=(StepProcessor&&)
-    -> StepProcessor& = default;
 
 //---------------------------------------------------------------------------//
 /*!
