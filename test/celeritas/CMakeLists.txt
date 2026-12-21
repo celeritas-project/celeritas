@@ -255,6 +255,8 @@ if(CELERITAS_USE_Geant4)
     LINK_LIBRARIES testcel_celeritas_g4
     ENVIRONMENT "${CELER_G4ENV}")
 
+  celeritas_add_test(ext/detail/DavisTableBuilder.test.cc
+    LINK_LIBRARIES testcel_celeritas_g4)
   celeritas_add_test(ext/detail/GeantScintillationLoader.test.cc
     LINK_LIBRARIES testcel_celeritas_g4)
   celeritas_add_test(ext/detail/LevelTouchableUpdater.test.cc
@@ -487,6 +489,8 @@ add_g4_optical_tests(optical/GeneratorCounters WlsSlabGeneratorCountersTest prim
 celeritas_add_test(optical/Absorption.test.cc)
 celeritas_add_test(optical/Cherenkov.test.cc)
 celeritas_add_test(optical/GroupVelocityCalculator.test.cc)
+celeritas_add_test(optical/LookupTableInteractionModel.test.cc)
+celeritas_add_test(optical/LookupTableInteractor.test.cc)
 celeritas_add_test(optical/Mie.test.cc)
 celeritas_add_test(optical/OpticalCollector.test.cc
   GPU ${_needs_geant4})
@@ -502,6 +506,7 @@ celeritas_add_test(optical/VolumeSurfaceSelector.test.cc
     LINK_LIBRARIES testcel_geocel)
 celeritas_add_test(optical/SurfacePhysics.test.cc)
 celeritas_add_test(optical/ReflectionFormSampler.test.cc)
+celeritas_add_test(optical/DavisGridReflectivityModel.test.cc)
 celeritas_add_test(optical/Fresnel.test.cc)
 celeritas_add_test(optical/SurfacePhysicsUtils.test.cc)
 celeritas_add_test(optical/TrivialSurfaceInteractor.test.cc)
@@ -515,6 +520,9 @@ celeritas_add_test(optical/SurfaceImporter.test.cc ${_needs_geant4}
   FILTER
     "SurfaceImporterTest.*"
     "InvalidSurfaceImporterTest.*"
+    "DavisSurfaceImporterTest.*"
+    "DavisDetectorSurfaceImporterTest.*"
+    "InvalidDavisSurfaceImporterTest.*"
 )
 celeritas_add_test(optical/gen/GeneratorCounterState.test.cc)
 

@@ -11,10 +11,12 @@
 #include "celeritas/inp/OpticalPhysics.hh"
 #include "celeritas/phys/SurfacePhysicsMapBuilder.hh"
 
+#include "model/DavisGridReflectivityModel.hh"
 #include "model/DielectricInteractionModel.hh"
 #include "model/FresnelReflectivityModel.hh"
 #include "model/GaussianRoughnessModel.hh"
 #include "model/GridReflectivityModel.hh"
+#include "model/LookupTableInteractionModel.hh"
 #include "model/OnlyReflectionModel.hh"
 #include "model/PolishedRoughnessModel.hh"
 #include "model/SmearRoughnessModel.hh"
@@ -43,6 +45,127 @@ PhysSurfaceId::size_type num_phys_surfaces(
     return num;
 }
 
+//---------------------------------------------------------------------------//
+/*!
+ * Check that interactions can follow a reflectivity that refracts.
+ *
+ * Interaction models that do not use the reflectivity action cannot transmit
+ * a refracted photon, so only the look-up-table model and the trivial
+ * interactions that transmit or absorb can be combined with the Davis grid
+ * reflectivity. The look-up-table model reads the reflectivity action. The
+ * transmit mode ignores the reflectivity action and passes a refracted photon
+ * through. The absorb mode ignores the reflectivity action and absorbs a
+ * refracted photon. Backscatter is rejected because it would reflect a
+ * refracted photon.
+ */
+void validate_refract(inp::OpticalSurfacePhysics const& input)
+{
+    for (auto const& [surface, refl] : input.reflectivity.davis_grid)
+    {
+        auto iter = input.interaction.trivial.find(surface);
+        CELER_VALIDATE(
+            input.interaction.lookup_table.count(surface) > 0
+                || (iter != input.interaction.trivial.end()
+                    && iter->second != TrivialInteractionMode::backscatter),
+            << "physics surface " << surface.get()
+            << " uses a Davis grid reflectivity, which is only supported "
+               "with a look-up-table interaction or a trivial interaction "
+               "that transmits or absorbs");
+    }
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Check the tables of the look-up-table interactions and their reflectivity.
+ *
+ * Each surface must refer to an existing table. The Fresnel reflectivity is
+ * rejected: the table replaces the directions that Fresnel's law gives, so
+ * the reflectivity would pass through without a message. A smear or Gaussian
+ * roughness is rejected because the table ignores it. A table with
+ * transmission data also needs the Davis grid reflectivity, the only one that
+ * returns \c refract in the
+ * models of this input, with an incidence grid of exactly 0 to a quarter turn
+ * and as many bins as the reflectivity, and the reflectivity must be one
+ * wherever a transmission list is empty. A table without transmission data is
+ * valid with the grid reflectivity, which transmits (without change) or
+ * absorbs, and the table gives the direction of reflected photons only.
+ */
+void validate_lookup_table_reflectivity(inp::OpticalSurfacePhysics const& input)
+{
+    for (auto const& [surface, lut] : input.interaction.lookup_table)
+    {
+        CELER_VALIDATE(lut.table,
+                       << "physics surface " << surface.get()
+                       << " has a look-up-table interaction without a table");
+        CELER_VALIDATE(
+            lut.table.get() < input.interaction.lookup_tables.size(),
+            << "physics surface " << surface.get()
+            << " has a look-up-table interaction with table "
+            << lut.table.get() << ", but only "
+            << input.interaction.lookup_tables.size() << " tables are given");
+        auto const& table = input.interaction.lookup_tables[lut.table.get()];
+        CELER_VALIDATE(input.reflectivity.fresnel.count(surface) == 0,
+                       << "physics surface " << surface.get()
+                       << " has a look-up table (\"" << table.label
+                       << "\") and a Fresnel reflectivity: use a grid "
+                          "reflectivity");
+        CELER_VALIDATE(input.roughness.smear.count(surface) == 0
+                           && input.roughness.gaussian.count(surface) == 0,
+                       << "physics surface " << surface.get()
+                       << " has a look-up table (\"" << table.label
+                       << "\") and a smear or Gaussian roughness, which the "
+                          "table would ignore");
+        if (table.transmission.empty())
+        {
+            continue;
+        }
+        auto const refl_iter = input.reflectivity.davis_grid.find(surface);
+        CELER_VALIDATE(refl_iter != input.reflectivity.davis_grid.end(),
+                       << "physics surface " << surface.get()
+                       << " has a look-up table with transmission data (\""
+                       << table.label
+                       << "\") but no Davis grid reflectivity, so the "
+                          "transmission data would never be used");
+
+        // The interactor takes the table bin with the function of the
+        // reflectivity (davis_incident_bin), which is the bin of the table
+        // only if the table has the same number of bins from 0 to pi/2
+        auto const& refl = refl_iter->second.reflectivity;
+        auto const& grid = table.incident_polar_grid;
+        CELER_VALIDATE(
+            grid.min.value() == 0 && grid.max.value() == 0.25
+                && grid.num == refl.size() + 1,
+            << "physics surface " << surface.get()
+            << " has a look-up table with transmission data (\"" << table.label
+            << "\") whose incidence angle grid must span exactly 0 to a "
+               "quarter turn with the same number of bins as the Davis grid "
+               "reflectivity ("
+            << refl.size() << " bins)");
+
+        // A photon that is not reflected needs a transmission direction in
+        // its bin
+        for (size_type i = 0; i < refl.size(); ++i)
+        {
+            // (a bin count that differs from the reflection's is reported
+            // when the model is built)
+            if (i >= table.transmission.size()
+                || !table.transmission[i].empty())
+            {
+                continue;
+            }
+            CELER_VALIDATE(refl[i] >= 1,
+                           << "physics surface " << surface.get()
+                           << " has a look-up table (\"" << table.label
+                           << "\") with an empty transmission list in bin "
+                           << i << " but a Davis grid reflectivity of "
+                           << refl[i] << " in bin " << i
+                           << ": a photon that is not reflected "
+                              "would have no direction");
+        }
+    }
+}
+
+//---------------------------------------------------------------------------//
 }  // namespace
 
 //---------------------------------------------------------------------------//
@@ -139,6 +262,9 @@ auto SurfacePhysicsParams::build_models(
 {
     SurfaceStepModels step_models;
 
+    validate_refract(input);
+    validate_lookup_table_reflectivity(input);
+
     for (auto step : range(SurfacePhysicsOrder::size_))
     {
         // Build models
@@ -155,6 +281,8 @@ auto SurfacePhysicsParams::build_models(
             case SurfacePhysicsOrder::reflectivity:
                 build_model.build<GridReflectivityModel>(
                     input.reflectivity.grid);
+                build_model.build<DavisGridReflectivityModel>(
+                    input.reflectivity.davis_grid);
                 build_model.build<FresnelReflectivityModel>(
                     input.reflectivity.fresnel);
                 break;
@@ -165,6 +293,9 @@ auto SurfacePhysicsParams::build_models(
                     input.interaction.trivial);
                 build_model.build<OnlyReflectionModel>(
                     input.interaction.only_reflection);
+                build_model.build<LookupTableInteractionModel>(
+                    input.interaction.lookup_table,
+                    input.interaction.lookup_tables);
                 break;
             default:
                 CELER_ASSERT_UNREACHABLE();

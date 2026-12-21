@@ -182,3 +182,53 @@ material property table.
    +-------------------------+--------------------------------------+----------------------------+
    | ``groundbackpainted``   | UNIFIED dielectric-dielectric ground | Ground front-painted       |
    +-------------------------+--------------------------------------+----------------------------+
+
+.. _optical_davis_properties:
+
+``DAVIS``/``LUTDAVIS``
+^^^^^^^^^^^^^^^^^^^^^^^
+
+Geant4 provides tables of reflectivity and outgoing directions through its
+Davis look-up table (LUT) model (named after the University of California,
+Davis, where it was developed), which uses tables
+computed from the measured three-dimensional topography of LYSO crystal
+surfaces :cite:`roncali-simulationlight-2013`, with a reflector attached to
+the crystal for some finishes :cite:`roncali-integratedmodel-2017`. Geant4
+ships the tables in its ``RealSurface`` data, and the finish selects the table
+:cite:`stockhoff-advancedoptical-2017`. Since Geant4 10.7 the
+``G4OpticalSurface`` constructor reads them only for a surface with model
+``DAVIS`` and type ``dielectric_LUTDAVIS`` (older versions read them for that
+type with any model). The import requires both: it rejects a surface of that
+type with another model, which may have no tables.
+
+The angular table has two sections (reflection and transmission) of equally
+many blocks, and the bin for incidence angle :math:`\lfloor\theta\rfloor = i`
+degrees draws its reflected and transmitted directions from block
+:math:`i + S` of both sections; this differs from Geant4's pairing. The offset
+:math:`S` per finish, the evidence and the rules for padding, empty
+transmission bins and repeated blocks are in the documentation of
+``celeritas::detail::DavisTableBuilder`` (``DavisTableBuilder.hh``), the one
+place that gives them. Each pair is stored as the azimuth and the polar angle
+in turns.
+
+The reflectivity of the table is imported as a ``DavisGridReflection`` and the
+directions as a ``SurfaceLookupTable`` (see :ref:`optical_lookup_table_model`).
+Geant4 reads the reflectivity at the truncated incidence angle in degrees
+without interpolation, so the values are constant in bins of one degree from
+0 to a quarter turn.
+A Davis surface with a ``REFLECTIVITY``, ``TRANSMITTANCE`` or ``EFFICIENCY``
+property is rejected, because the model takes reflectivity and transmission
+from its table and does not model efficiency.
+
+.. table:: Mapping of Davis surfaces to Celeritas inputs (in the ``celeritas::inp`` namespace).
+
+   +----------------------------------------+-------------------------------------------------------------+
+   | Geant4                                 | Celeritas                                                   |
+   +========================================+=============================================================+
+   | ``dielectric_LUTDAVIS`` type           | :code:`DavisGridReflection` (reflectivity) and              |
+   |                                        | :code:`LookupTableInteraction` (outgoing directions), on a  |
+   |                                        | polished surface                                            |
+   +----------------------------------------+-------------------------------------------------------------+
+   | ``*_LUT`` finish                       | :code:`LookupTableInteraction::table`: one shared           |
+   |                                        | :code:`SurfaceLookupTable` per finish                       |
+   +----------------------------------------+-------------------------------------------------------------+
