@@ -24,6 +24,12 @@ namespace detail
 //---------------------------------------------------------------------------//
 /*!
  * Convert models for a single process.
+ *
+ * - Model energy limits are set based on model, particle, and cutoff values
+ * - If the model class requires elemental cross sections, a reduced-resolution
+ *   energy grid (see \c GeantPhysicsOptions::micro_xs_bin_coarseness or the
+ *   original magic constant in \c G4EmUtility::InitialiseElementSelectors )
+ *   is calculated and cross sections are evaluated for those grid points.
  */
 class GeantModelImporter
 {
@@ -46,6 +52,7 @@ class GeantModelImporter
     PDGNumber particle_{};
     PDGNumber secondary_{};
     G4ParticleDefinition const* g4particle_{nullptr};
+    double micro_bins_per_decade_{};
 
     //// FUNCTIONS ////
     double get_cutoff(size_type mat_idx) const;

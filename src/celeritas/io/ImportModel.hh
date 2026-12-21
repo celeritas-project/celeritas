@@ -103,8 +103,8 @@ struct ImportModel
 {
     ImportModelClass model_class{ImportModelClass::size_};
     std::vector<ImportModelMaterial> materials;
-    double low_energy_limit{0};
-    double high_energy_limit{0};
+    double low_energy_limit{0};  // [MeV]
+    double high_energy_limit{0};  // [MeV]
 
     explicit operator bool() const
     {

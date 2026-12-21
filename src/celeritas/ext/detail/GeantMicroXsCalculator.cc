@@ -22,20 +22,11 @@ namespace detail
 //---------------------------------------------------------------------------//
 /*!
  * Construct with Geant4 classes.
- *
- * The secondary production cut should be nonzero if a secondary is produced.
  */
 GeantMicroXsCalculator::GeantMicroXsCalculator(
-    G4VEmModel const& model,
-    G4ParticleDefinition const& particle,
-    G4Material const& material,
-    double secondary_production_cut)
-    : model_{const_cast<G4VEmModel&>(model)}
-    , particle_{particle}
-    , material_{material}
-    , secondary_cut_{secondary_production_cut}
+    G4VEmModel const& model, G4ParticleDefinition const& particle)
+    : model_{const_cast<G4VEmModel&>(model)}, particle_{particle}
 {
-    CELER_EXPECT(secondary_cut_ >= 0);
 }
 
 //---------------------------------------------------------------------------//
@@ -46,14 +37,15 @@ GeantMicroXsCalculator::GeantMicroXsCalculator(
  * imported material's element components, which may differ from the order in
  * the Geant4 material's element vector.
  */
-void GeantMicroXsCalculator::operator()(VecDouble const& energy_grid,
-                                        VecGrid* result_xs) const
+GeantMicroXsCalculator::VecGrid GeantMicroXsCalculator::operator()(
+    G4Material const& material,
+    double secondary_production_cut,
+    VecDouble const& energy_grid) const
 {
-    CELER_EXPECT(result_xs);
+    CELER_EXPECT(secondary_production_cut >= 0);
 
-    // Copy elements and sort by increasing index for consistency with
-    // ImportGeoMaterial::elements
-    auto elements = *material_.GetElementVector();
+    // Sort elements by increasing index
+    auto elements = *material.GetElementVector();
     std::sort(elements.begin(),
               elements.end(),
               [](G4Element const* lhs, G4Element const* rhs) {
@@ -61,24 +53,24 @@ void GeantMicroXsCalculator::operator()(VecDouble const& energy_grid,
               });
 
     // Resize microscopic cross sections for all elements
-    result_xs->resize(elements.size());
-    for (auto& grid : *result_xs)
+    VecGrid result_xs(elements.size());
+    for (auto& grid : result_xs)
     {
         grid.x = {std::log(energy_grid.front()), std::log(energy_grid.back())};
         grid.y.resize(energy_grid.size());
     }
 
-    auto calc_element_xs
-        = [this, &elements](std::size_t elcomp_idx, double energy) {
-              // Calculate microscopic cross section
-              double xs = model_.ComputeCrossSectionPerAtom(
-                  &particle_,
-                  elements[elcomp_idx],
-                  energy,
-                  secondary_cut_,
-                  /* max_energy = */ std::numeric_limits<double>::max());
-              return clamp_to_nonneg(xs);
-          };
+    auto calc_element_xs = [this, &elements, secondary_production_cut](
+                               std::size_t elcomp_idx, double energy) {
+        // Calculate microscopic cross section
+        double xs = model_.ComputeCrossSectionPerAtom(
+            &particle_,
+            elements[elcomp_idx],
+            energy,
+            secondary_production_cut,
+            /* max_energy = */ std::numeric_limits<double>::max());
+        return clamp_to_nonneg(xs);
+    };
     double const xs_scaling = native_value_from_clhep(ImportUnits::len_sq);
 
     // Outer loop over energy to reduce material setup calls
@@ -86,17 +78,17 @@ void GeantMicroXsCalculator::operator()(VecDouble const& energy_grid,
     {
         double const energy = energy_grid[energy_idx];
         CELER_ASSERT(energy > 0);
-        model_.SetupForMaterial(&particle_, &material_, energy);
+        model_.SetupForMaterial(&particle_, &material, energy);
 
         // Inner loop over elements
         for (auto elcomp_idx : range(elements.size()))
         {
-            (*result_xs)[elcomp_idx].y[energy_idx]
+            result_xs[elcomp_idx].y[energy_idx]
                 = calc_element_xs(elcomp_idx, energy) * xs_scaling;
         }
     }
 
-    for (auto& grid : *result_xs)
+    for (auto& grid : result_xs)
     {
         // Avoid cross-section vectors starting or ending with zero values.
         // Geant4 simply uses the next/previous bin value when the vector's
@@ -114,6 +106,8 @@ void GeantMicroXsCalculator::operator()(VecDouble const& energy_grid,
             grid.y[last_idx] = grid.y[last_idx - 1];
         }
     }
+
+    return result_xs;
 }
 
 //---------------------------------------------------------------------------//
