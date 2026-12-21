@@ -6,7 +6,9 @@
 //---------------------------------------------------------------------------//
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <set>
+#include <string>
 #include <vector>
 
 #include "corecel/cont/Array.hh"
@@ -169,6 +171,7 @@ class SurfacePhysicsTest : public OpticalMockTestBase
                 {PSI{6}, FresnelReflection{}},
                 {PSI{7}, FresnelReflection{}},
             },
+            {},
         };
 
         input.interaction = InteractionModels{
@@ -182,6 +185,8 @@ class SurfacePhysicsTest : public OpticalMockTestBase
                 {PSI{6}, {ReflectionForm::from_lobe(), false}},
                 {PSI{7}, {ReflectionForm::from_spike(), false}},
             },
+            {},
+            {},
             {},
             {},
         };
@@ -790,6 +795,317 @@ TEST_F(SurfacePhysicsTest, traversal_direction)
 
         EXPECT_VEC_EQ(expected_directions, directions);
     }
+}
+
+//---------------------------------------------------------------------------//
+// Surface with a Davis grid reflectivity
+class SurfacePhysicsDavisGridTest : public OpticalMockTestBase
+{
+  protected:
+    void SetUp() override {}
+
+    SPConstOpticalSurfacePhysics build_optical_surface_physics() override
+    {
+        using namespace celeritas::inp;
+        PhysSurfaceId const surf{0};
+
+        OpticalSurfacePhysics input;
+        input.materials = {as_id_vec<OptMatId>()};
+        input.roughness.polished.emplace(surf, NoRoughness{});
+
+        DavisGridReflection refl;
+        refl.reflectivity = {0.2, 0.7};
+        input.reflectivity.davis_grid.emplace(surf, refl);
+
+        if (trivial)
+        {
+            input.interaction.trivial.emplace(surf, *trivial);
+        }
+        else
+        {
+            input.interaction.dielectric.emplace(
+                surf,
+                DielectricInteraction{ReflectionForm::from_spike(), false});
+        }
+        return std::make_shared<SurfacePhysicsParams const>(
+            this->optical_action_reg().get(), input);
+    }
+
+    //! Trivial interaction mode, or dielectric interaction if unset
+    std::optional<TrivialInteractionMode> trivial;
+};
+
+TEST_F(SurfacePhysicsDavisGridTest, transmit_interaction)
+{
+    trivial = TrivialInteractionMode::transmit;
+    EXPECT_TRUE(this->optical_surface_physics());
+}
+
+TEST_F(SurfacePhysicsDavisGridTest, absorb_interaction)
+{
+    trivial = TrivialInteractionMode::absorb;
+    EXPECT_TRUE(this->optical_surface_physics());
+}
+
+TEST_F(SurfacePhysicsDavisGridTest, backscatter_interaction)
+{
+    trivial = TrivialInteractionMode::backscatter;
+    try
+    {
+        this->optical_surface_physics();
+        ADD_FAILURE() << "no error for a Davis grid with backscatter";
+    }
+    catch (RuntimeError const& e)
+    {
+        EXPECT_NE(std::string::npos,
+                  std::string{e.what()}.find("trivial interaction that"))
+            << e.what();
+    }
+}
+
+TEST_F(SurfacePhysicsDavisGridTest, dielectric_interaction)
+{
+    try
+    {
+        this->optical_surface_physics();
+        ADD_FAILURE() << "no error for a Davis grid with a dielectric";
+    }
+    catch (RuntimeError const& e)
+    {
+        EXPECT_NE(std::string::npos,
+                  std::string{e.what()}.find("trivial interaction that"))
+            << e.what();
+    }
+}
+
+//---------------------------------------------------------------------------//
+// Surface with a look-up table: the transmission data are used only if the
+// reflectivity can refract
+class SurfacePhysicsLookupTableTest : public OpticalMockTestBase
+{
+  protected:
+    enum class Reflectivity
+    {
+        fresnel,
+        grid,
+        davis_grid
+    };
+
+    enum class Roughness
+    {
+        polished,
+        smear,
+        gaussian
+    };
+
+    void SetUp() override {}
+
+    SPConstOpticalSurfacePhysics build_optical_surface_physics() override
+    {
+        using namespace celeritas::inp;
+        PhysSurfaceId const surf{0};
+
+        OpticalSurfacePhysics input;
+        input.materials = {as_id_vec<OptMatId>()};
+        switch (roughness)
+        {
+            case Roughness::polished:
+                input.roughness.polished.emplace(surf, NoRoughness{});
+                break;
+            case Roughness::smear:
+                input.roughness.smear.emplace(surf, SmearRoughness{0.1});
+                break;
+            case Roughness::gaussian:
+                input.roughness.gaussian.emplace(surf, GaussianRoughness{0.1});
+                break;
+        }
+
+        switch (reflectivity)
+        {
+            case Reflectivity::fresnel:
+                input.reflectivity.fresnel.emplace(surf, FresnelReflection{});
+                break;
+            case Reflectivity::grid:
+                input.reflectivity.grid.emplace(
+                    surf,
+                    GridReflection{Grid{{0.0, 1.0}, {0.1, 0.3}},
+                                   Grid{{0.0, 1.0}, {0.0, 0.0}},
+                                   Grid{}});
+                break;
+            case Reflectivity::davis_grid: {
+                DavisGridReflection refl;
+                refl.reflectivity = davis_values;
+                input.reflectivity.davis_grid.emplace(surf, refl);
+                break;
+            }
+        }
+
+        SurfaceLookupTable table;
+        table.label = "test_table";
+        table.incident_polar_grid
+            = {Turn_t<double>{grid_min}, Turn_t<double>{grid_max}, 3};
+        using DirectionBin = SurfaceLookupTable::DirectionBin;
+        table.reflection
+            = {DirectionBin{{Turn_t<float>{0.f}, Turn_t<float>{0.08f}}},
+               DirectionBin{{Turn_t<float>{0.f}, Turn_t<float>{0.1f}}}};
+        if (transmission)
+        {
+            table.transmission
+                = {DirectionBin{{Turn_t<float>{0.f}, Turn_t<float>{0.4f}}},
+                   DirectionBin{{Turn_t<float>{0.f}, Turn_t<float>{0.45f}}}};
+            if (empty_transmission_bin)
+            {
+                table.transmission[*empty_transmission_bin].clear();
+            }
+        }
+        input.interaction.lookup_tables.push_back(std::move(table));
+        input.interaction.lookup_table.emplace(
+            surf, LookupTableInteraction{table_id});
+        return std::make_shared<SurfacePhysicsParams const>(
+            this->optical_action_reg().get(), input);
+    }
+
+    //! Building fails with an error that names surface 0 and has the text
+    void expect_error(std::vector<std::string> const& texts)
+    {
+        try
+        {
+            this->optical_surface_physics();
+            ADD_FAILURE() << "no error";
+        }
+        catch (RuntimeError const& e)
+        {
+            std::string const msg = e.what();
+            EXPECT_NE(std::string::npos, msg.find("physics surface 0")) << msg;
+            for (auto const& text : texts)
+            {
+                EXPECT_NE(std::string::npos, msg.find(text)) << msg;
+            }
+        }
+    }
+
+    //! Building fails with an error naming the surface and the table
+    void expect_unused_transmission()
+    {
+        this->expect_error(
+            {"test_table", "transmission data would never be used"});
+    }
+
+    Reflectivity reflectivity{Reflectivity::davis_grid};
+    Roughness roughness{Roughness::polished};
+    std::vector<double> davis_values{0.2, 0.7};
+    std::optional<size_type> empty_transmission_bin;
+    bool transmission{true};
+    double grid_min{0};
+    double grid_max{0.25};
+    LookupTableId table_id{0};
+};
+
+TEST_F(SurfacePhysicsLookupTableTest, davis_with_transmission)
+{
+    // Transmission data need the Davis grid reflectivity
+    EXPECT_TRUE(this->optical_surface_physics());
+}
+
+TEST_F(SurfacePhysicsLookupTableTest, fresnel_rejected)
+{
+    // A Fresnel reflectivity is rejected, here with transmission data
+    reflectivity = Reflectivity::fresnel;
+    this->expect_error({"Fresnel reflectivity"});
+}
+
+TEST_F(SurfacePhysicsLookupTableTest, fresnel_rejected_without_transmission)
+{
+    transmission = false;
+    reflectivity = Reflectivity::fresnel;
+    this->expect_error({"Fresnel reflectivity"});
+}
+
+TEST_F(SurfacePhysicsLookupTableTest, null_table)
+{
+    table_id = LookupTableId{};
+    this->expect_error({"without a table"});
+}
+
+TEST_F(SurfacePhysicsLookupTableTest, table_out_of_range)
+{
+    table_id = LookupTableId{1};
+    this->expect_error({"with table 1, but only 1 tables are given"});
+}
+
+TEST_F(SurfacePhysicsLookupTableTest, grid_without_transmission)
+{
+    transmission = false;
+    reflectivity = Reflectivity::grid;
+    EXPECT_TRUE(this->optical_surface_physics());
+}
+
+TEST_F(SurfacePhysicsLookupTableTest, grid_transmission_unused)
+{
+    reflectivity = Reflectivity::grid;
+    this->expect_unused_transmission();
+}
+
+TEST_F(SurfacePhysicsLookupTableTest, smear_roughness_rejected)
+{
+    roughness = Roughness::smear;
+    this->expect_error({"test_table", "smear or Gaussian roughness"});
+}
+
+TEST_F(SurfacePhysicsLookupTableTest, gaussian_roughness_rejected)
+{
+    roughness = Roughness::gaussian;
+    this->expect_error({"test_table", "smear or Gaussian roughness"});
+}
+
+TEST_F(SurfacePhysicsLookupTableTest, empty_transmission_bin)
+{
+    // Bin 1 has no transmitted direction, but the reflectivity there is 0.7
+    empty_transmission_bin = 1;
+    this->expect_error({"test_table",
+                        "empty transmission list in bin 1",
+                        "Davis grid reflectivity of 0.7 in bin 1"});
+}
+
+TEST_F(SurfacePhysicsLookupTableTest, bin_count_differs)
+{
+    // The table has 2 bins and the reflectivity 4: the bins would differ
+    davis_values = {0.2, 1.0, 0.9, 1.0};
+    this->expect_error({"test_table",
+                        "same number of bins as the Davis grid reflectivity "
+                        "(4 bins)"});
+}
+
+TEST_F(SurfacePhysicsLookupTableTest, wide_grid_rejected)
+{
+    // A grid that starts below zero and ends above a quarter turn, as the
+    // half-degree grid of an LBNL table does, is not accepted with
+    // transmission lists
+    grid_min = -0.0014;
+    grid_max = 0.2514;
+    this->expect_error({"test_table", "exactly 0 to a quarter turn"});
+}
+
+TEST_F(SurfacePhysicsLookupTableTest, grid_not_quarter_turn)
+{
+    // A grid that is only close to a quarter turn is not accepted
+    grid_max = 0.2500001;
+    this->expect_error({"test_table", "exactly 0 to a quarter turn"});
+}
+
+TEST_F(SurfacePhysicsLookupTableTest, empty_transmission_bin_reflected)
+{
+    // No photon refracts in a bin where the reflectivity is one
+    empty_transmission_bin = 1;
+    davis_values = {0.2, 1.0};
+    EXPECT_TRUE(this->optical_surface_physics());
+}
+
+TEST_F(SurfacePhysicsLookupTableTest, no_transmission_data)
+{
+    // A table without any transmission data (detector) needs no direction
+    transmission = false;
+    EXPECT_TRUE(this->optical_surface_physics());
 }
 
 //---------------------------------------------------------------------------//

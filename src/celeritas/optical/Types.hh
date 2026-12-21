@@ -24,6 +24,9 @@ using LocalSurfaceId
 //! Opaque index of sub-surface material region
 using LocalPositionId = OpaqueId<struct LocalMat_, unsigned short int>;
 
+//! Opaque index of a surface look-up table
+using LookupTableId = OpaqueId<struct LookupTable_>;
+
 }  // namespace optical
 
 using ScintComponentId = OpaqueId<struct ScintDistributionRecord>;
@@ -87,6 +90,10 @@ enum class ReflectivityAction
     transmit,  //!< transmit with no change
     interact,  //!< continue to sample surface interaction
     absorb,  //!< absorb on surface
+    refract,  //!< continue to an interaction that transmits
+    //! Number of actions sampled from grids (transmit and interact);
+    //! absorb and refract are never sampled from grids. The value stays at
+    //! absorb because GridReflectivityData sizes its array with it.
     size_ = absorb,
 };
 
