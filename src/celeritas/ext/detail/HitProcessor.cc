@@ -34,9 +34,9 @@
 #include "celeritas/ext/GeantTrackReconstruction.hh"
 #include "celeritas/user/DetectorSteps.hh"
 #include "celeritas/user/StepData.hh"
+#include "celeritas/user/detail/StepTransfer.t.hh"
 
 #include "LevelTouchableUpdater.hh"
-#include "StepTransfer.t.hh"
 #include "../GeantStepPointView.hh"
 #include "../GeantStepView.hh"
 

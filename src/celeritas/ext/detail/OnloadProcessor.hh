@@ -18,8 +18,8 @@
 #include "celeritas/Types.hh"
 #include "celeritas/user/OnloadData.hh"
 #include "celeritas/user/OnloadSteps.hh"
+#include "celeritas/user/detail/StepTransfer.hh"
 
-#include "StepTransfer.hh"
 #include "../GeantTrackReconstruction.hh"
 
 class G4ParticleDefinition;

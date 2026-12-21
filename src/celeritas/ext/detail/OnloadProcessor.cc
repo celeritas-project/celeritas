@@ -23,8 +23,8 @@
 #include "celeritas/ext/GeantTrackReconstruction.hh"
 #include "celeritas/user/OnloadData.hh"
 #include "celeritas/user/OnloadSteps.hh"
+#include "celeritas/user/detail/StepTransfer.t.hh"
 
-#include "StepTransfer.t.hh"
 #include "../GeantStepPointView.hh"
 #include "../GeantStepView.hh"
 

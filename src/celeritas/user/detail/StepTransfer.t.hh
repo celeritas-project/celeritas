@@ -2,7 +2,7 @@
 // Copyright Celeritas contributors: see top-level COPYRIGHT file for details
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
-//! \file celeritas/ext/detail/StepTransfer.t.hh
+//! \file celeritas/user/detail/StepTransfer.t.hh
 //---------------------------------------------------------------------------//
 #pragma once
 

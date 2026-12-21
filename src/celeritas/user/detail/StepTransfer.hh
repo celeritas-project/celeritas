@@ -2,7 +2,7 @@
 // Copyright Celeritas contributors: see top-level COPYRIGHT file for details
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
-//! \file celeritas/ext/detail/StepTransfer.hh
+//! \file celeritas/user/detail/StepTransfer.hh
 //---------------------------------------------------------------------------//
 #pragma once
 
@@ -37,7 +37,7 @@ namespace detail
  * processor, which includes \c StepTransfer.t.hh .
  *
  * Host step data is copied immediately by \c copy . Device step data goes
- * through three phases so that the device-to-host transfer and the Geant4
+ * through three phases so that the device-to-host transfer and the host
  * processing can overlap with the next step:
  * 1. \b Compacted: \c compact_async enqueues the selection and compaction of
  *    steps into the state's scratch space, along with an asynchronous copy of

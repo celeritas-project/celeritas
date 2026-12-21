@@ -18,8 +18,8 @@
 #include "celeritas/Types.hh"
 #include "celeritas/user/DetectorSteps.hh"
 #include "celeritas/user/StepData.hh"
+#include "celeritas/user/detail/StepTransfer.hh"
 
-#include "StepTransfer.hh"
 #include "TouchableUpdaterInterface.hh"
 #include "../GeantTrackReconstruction.hh"
 
