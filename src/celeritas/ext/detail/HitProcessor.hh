@@ -67,14 +67,11 @@ namespace detail
  * - \c G4SteppingManager::ProcessSecondariesFromParticleChange
  * - \c G4Step::UpdateTrack
  */
-class HitProcessor final
+class HitProcessor final : public StepConsumerInterface<DetectorStepOutput>
 {
   public:
     //!@{
     //! \name Type aliases
-    using StepOutput = DetectorStepOutput;
-    using StepStateHostRef = HostRef<StepStateData>;
-    using StepStateDeviceRef = DeviceRef<StepStateData>;
     using SPConstVecLV
         = std::shared_ptr<std::vector<G4LogicalVolume const*> const>;
     using VecParticle = std::vector<G4ParticleDefinition const*>;
@@ -88,10 +85,11 @@ class HitProcessor final
                  StepSelection const& selection,
                  StepPointBool const& locate_touchable);
 
-    CELER_DEFAULT_MOVE_DELETE_COPY(HitProcessor);
+    ~HitProcessor() final;
+    CELER_DELETE_COPY_MOVE(HitProcessor);
 
     // Generate and call hits from a detector output
-    void operator()(DetectorStepOutput const& out) const;
+    void operator()(DetectorStepOutput const& out) final;
 
     // Generate and call hits from a single detector hit
     void operator()(DetectorStepOutput const& out, size_type i) const;
@@ -123,9 +121,8 @@ class HitProcessor final
     //! Step points
     EnumArray<StepPoint, G4StepPoint*> step_points_{{nullptr, nullptr}};
 
-    //! Geant4 reference-counted pointer to a G4VTouchable, null if not located
-    //! (indirect because Geant4 can't copy or move an empty handle)
-    EnumArray<StepPoint, std::unique_ptr<G4TouchableHandle>> touch_handle_;
+    //! Geant4 reference-counted pointer to a G4VTouchable
+    EnumArray<StepPoint, G4TouchableHandle> touch_handle_;
     //! Navigator for finding points
     std::unique_ptr<TouchableUpdaterInterface> update_touchable_;
     //! Whether geometry-related step status can be updated
@@ -156,10 +153,4 @@ G4VSensitiveDetector* HitProcessor::detector(DetectorId did) const
 
 //---------------------------------------------------------------------------//
 }  // namespace detail
-
-//---------------------------------------------------------------------------//
-// Instantiated in HitProcessor.cc
-extern template class StepProcessor<detail::HitProcessor>;
-
-//---------------------------------------------------------------------------//
 }  // namespace celeritas

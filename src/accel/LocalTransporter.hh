@@ -23,18 +23,16 @@ class G4Track;
 namespace celeritas
 {
 //---------------------------------------------------------------------------//
-namespace detail
-{
-class HitProcessor;
-}  // namespace detail
-
+struct DetectorStepOutput;
 struct SetupOptions;
+template<Ownership W, MemSpace M>
+struct StepStateData;
 class CoreStateInterface;
 class OffloadWriter;
 class OpticalCollector;
 class ParticleParams;
 class SharedParams;
-template<class ConsumerT>
+template<class OutputT, template<Ownership, MemSpace> class StateT>
 class StepProcessor;
 class StepperInterface;
 struct StepperResult;
@@ -232,7 +230,8 @@ class LocalTransporter final : public TrackOffloadInterface
     bool transport_active_{false};
 
     // Thread-local Geant4 integration data
-    std::shared_ptr<StepProcessor<detail::HitProcessor>> hit_processor_;
+    std::shared_ptr<StepProcessor<DetectorStepOutput, StepStateData>>
+        hit_processor_;
     std::shared_ptr<GeantTrackReconstruction> track_reconstruction_;
     std::shared_ptr<OpticalCollector const> optical_;
 

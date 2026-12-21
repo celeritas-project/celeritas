@@ -23,7 +23,6 @@
 #include "celeritas/ext/GeantTrackReconstruction.hh"
 #include "celeritas/user/OnloadData.hh"
 #include "celeritas/user/OnloadSteps.hh"
-#include "celeritas/user/StepProcessor.t.hh"
 
 #include "../GeantStepPointView.hh"
 #include "../GeantStepView.hh"
@@ -49,6 +48,10 @@ OnloadProcessor::OnloadProcessor(VecParticle const& particles)
 }
 
 //---------------------------------------------------------------------------//
+//! Default destructor
+OnloadProcessor::~OnloadProcessor() = default;
+
+//---------------------------------------------------------------------------//
 /*!
  * Generate and call onloaded steps from a onloaded output.
  *
@@ -56,7 +59,7 @@ OnloadProcessor::OnloadProcessor(VecParticle const& particles)
  * the output of its transfer. For tests, we can call this function explicitly
  * using local test data.
  */
-void OnloadProcessor::operator()(OnloadStepOutput const& out) const
+void OnloadProcessor::operator()(OnloadStepOutput const& out)
 {
     ScopedProfiling profile_this{"process-onloaded-steps"};
     trace_counter("process-onloaded-steps", out.size());
@@ -80,11 +83,4 @@ void OnloadProcessor::operator()(OnloadStepOutput const& out, size_type i) const
 
 //---------------------------------------------------------------------------//
 }  // namespace detail
-
-//---------------------------------------------------------------------------//
-// EXPLICIT INSTANTIATION
-//---------------------------------------------------------------------------//
-template class StepProcessor<detail::OnloadProcessor>;
-
-//---------------------------------------------------------------------------//
 }  // namespace celeritas

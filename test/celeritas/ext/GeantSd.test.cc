@@ -31,6 +31,7 @@
 #include "celeritas/phys/ParticleParams.hh"
 #include "celeritas/phys/Primary.hh"
 #include "celeritas/user/StepCollector.hh"
+#include "celeritas/user/StepProcessor.hh"
 
 #include "SensDetTestBase.hh"
 #include "SimpleSensitiveDetector.hh"
@@ -172,7 +173,7 @@ void SimpleCmsTest::test_step_lifecycle()
         EXPECT_FALSE(step.has_outstanding_result());
         ASSERT_FALSE(processor_->has_pending_steps());
         EXPECT_EQ(0, this->num_hits());
-        EXPECT_EQ(0, processor_->exchange_steps());
+        EXPECT_EQ(0, processor_->exchange_count());
     }
 
     size_type consumed_hits{};
@@ -196,14 +197,14 @@ void SimpleCmsTest::test_step_lifecycle()
         processor_->process_copied_steps();
         EXPECT_FALSE(processor_->has_pending_steps());
         EXPECT_EQ(this->num_hits() - consumed_hits,
-                  processor_->exchange_steps());
+                  processor_->exchange_count());
         consumed_hits = this->num_hits();
 
         // Processing again must not deliver the same batch twice.
         processor_->copy_pending_steps();
         processor_->process_copied_steps();
         EXPECT_EQ(consumed_hits, this->num_hits());
-        EXPECT_EQ(0, processor_->exchange_steps());
+        EXPECT_EQ(0, processor_->exchange_count());
         return result;
     };
 

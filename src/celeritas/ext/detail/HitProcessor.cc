@@ -34,7 +34,6 @@
 #include "celeritas/ext/GeantTrackReconstruction.hh"
 #include "celeritas/user/DetectorSteps.hh"
 #include "celeritas/user/StepData.hh"
-#include "celeritas/user/StepProcessor.t.hh"
 
 #include "LevelTouchableUpdater.hh"
 #include "../GeantStepPointView.hh"
@@ -145,9 +144,8 @@ HitProcessor::HitProcessor(SPConstVecLV detector_volumes,
             if (locate_touchable[sp])
             {
                 // Create touchable handle for this step point
-                touch_handle_[sp] = std::make_unique<G4TouchableHandle>(
-                    new G4TouchableHistory);
-                step_points_[sp]->SetTouchableHandle(*touch_handle_[sp]);
+                touch_handle_[sp] = new G4TouchableHistory;
+                step_points_[sp]->SetTouchableHandle(touch_handle_[sp]);
                 if (!update_touchable_)
                 {
                     CELER_EXPECT(ss_.points[sp].volume_instance_ids);
@@ -177,6 +175,10 @@ HitProcessor::HitProcessor(SPConstVecLV detector_volumes,
 }
 
 //---------------------------------------------------------------------------//
+//! Default destructor
+HitProcessor::~HitProcessor() = default;
+
+//---------------------------------------------------------------------------//
 /*!
  * Generate and call hits from a detector output.
  *
@@ -184,7 +186,7 @@ HitProcessor::HitProcessor(SPConstVecLV detector_volumes,
  * the output of its transfer. For tests, we can call this function explicitly
  * using local test data.
  */
-void HitProcessor::operator()(DetectorStepOutput const& out) const
+void HitProcessor::operator()(DetectorStepOutput const& out)
 {
     ScopedProfiling profile_this{"process-hits"};
     trace_counter("process-hits", out.size());
@@ -225,7 +227,7 @@ void HitProcessor::operator()(DetectorStepOutput const& out, size_type i) const
         {
             CELER_ASSERT(update_touchable_);
             // Update navigation state
-            bool success = (*update_touchable_)(out, i, sp, (*touch_handle)());
+            bool success = (*update_touchable_)(out, i, sp, touch_handle());
 
             if (CELER_UNLIKELY(!success))
             {
@@ -303,11 +305,4 @@ void HitProcessor::operator()(DetectorStepOutput const& out, size_type i) const
 
 //---------------------------------------------------------------------------//
 }  // namespace detail
-
-//---------------------------------------------------------------------------//
-// EXPLICIT INSTANTIATION
-//---------------------------------------------------------------------------//
-template class StepProcessor<detail::HitProcessor>;
-
-//---------------------------------------------------------------------------//
 }  // namespace celeritas

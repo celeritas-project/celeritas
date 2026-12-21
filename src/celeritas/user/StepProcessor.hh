@@ -6,91 +6,127 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <memory>
+
 #include "corecel/Macros.hh"
 #include "corecel/Types.hh"
-
-#include "detail/StepTransfer.hh"
+#include "corecel/data/AsyncSnapshot.hh"
+#include "corecel/sys/DeviceEvent.hh"
 
 namespace celeritas
 {
 //---------------------------------------------------------------------------//
 /*!
- * Transfer step-like data to the host and process it in batches.
+ * Interface for using batches of steps in host storage.
  *
- * This owns a consumer and the host-side output, drives the asynchronous
- * device-to-host pipeline, and counts the steps it delivers. The \c ConsumerT
- * defines how to use each batch of steps. It must be movable and provide:
- * - \c StepOutput : host-side output container (e.g. \c DetectorStepOutput ).
- *   It must be default constructible, contextually convertible to \c bool
- *   (true if nonempty), and have a \c size method that returns the number of
- *   steps.
- * - \c StepStateHostRef / \c StepStateDeviceRef : host/device reference to the
- *   state data (e.g. \c HostRef<StepStateData> ). The free functions
- *   \c copy_steps , \c reserve_compacted_steps , \c compact_steps_async and
- *   \c copy_compacted_steps_async must be findable by argument-dependent
- *   lookup for these types.
- * - A call operator that takes a <code>StepOutput const&</code>.
+ * The call operator is given a nonempty batch of steps that is valid only for
+ * the duration of the call.
  *
- * Host step data is copied and processed immediately by the call operator.
+ * \tparam OutputT Host-side output container (e.g. \c DetectorStepOutput )
+ */
+template<class OutputT>
+class StepConsumerInterface
+{
+  public:
+    virtual ~StepConsumerInterface() = default;
+
+    //! Process a batch of steps
+    virtual void operator()(OutputT const&) = 0;
+
+  protected:
+    StepConsumerInterface() = default;
+    CELER_DEFAULT_COPY_MOVE(StepConsumerInterface);
+};
+
+//---------------------------------------------------------------------------//
+/*!
+ * Transfer step-like data from the host or device and process it in batches.
+ *
+ * This holds the host-side output and the asynchronous device-to-host
+ * pipeline, passes each nonempty batch of steps to the consumer it owns, and
+ * counts the steps. It is instantiated in \c StepProcessor.cc for each
+ * combination of:
+ * - \c OutputT : host-side output container (e.g. \c DetectorStepOutput )
+ * - \c StateT : state data collection group (e.g. \c StepStateData )
+ *
+ * for which the free functions \c copy_steps , \c reserve_compacted_steps ,
+ * \c compact_steps_async , and \c copy_compacted_steps_async are defined.
+ *
+ * Host step data is copied and processed immediately by \c process_steps .
  * Device step data goes through three phases so that the device-to-host
  * transfer and the host processing can overlap with the next step:
- * 1. \b Compacted: the call operator enqueues the selection and compaction of
- *    steps without synchronizing.
+ * 1. \b Compacted: \c compact_steps enqueues the selection and compaction of
+ *    steps into the state's scratch space, along with an asynchronous copy of
+ *    the number of selected steps to pinned host memory, without
+ *    synchronizing. Because the enqueued kernels read the gathered step data,
+ *    it may be overwritten only by work enqueued later on the same stream.
  * 2. \b Copied: once the producing step is complete, \c copy_pending_steps
- *    enqueues the copy of the compacted data to pinned host storage, without
- *    synchronizing.
+ *    reads the number of selected steps and enqueues the copy of the
+ *    compacted data to pinned host storage on the device's \c memcpy_stream ,
+ *    without synchronizing. The next compaction makes the state's stream wait
+ *    for this copy, so the next step can be launched immediately.
  * 3. \b Processed: \c process_copied_steps waits for the copy, or
- *    \c process_copied_steps_if_ready polls it, and then processes the batch.
+ *    \c process_copied_steps_if_ready polls it, and then calls the consumer.
  *
- * One step can be compacted while the previous one is still copied and waiting
- * to be processed. Compacted steps must be copied before the next compaction,
- * and no device steps may be pending when processing host steps, reserving
- * storage, or exchanging the step count. Since the copy overwrites the
- * previous output, \c copy_pending_steps processes any previously copied steps
- * first, and does nothing if no compacted steps are pending.
- * \c has_pending_steps is true if any steps are compacted or copied but not
- * yet processed.
+ * These phases move each step through two buffers, the device \em scratch
+ * space and the pinned host \em output, which act as a two-stage pipeline:
+ * step \em n+1 can be compacted in the scratch while step \em n is still
+ * copied in the output, waiting to be processed.
+ * \verbatim
+                        compact_steps
+   scratch:   free ------------------------> compacted
+               ^                                 |
+               +------ copy_pending_steps -------+
+                                                 | (enqueues the copy)
+                                                 v
+   output:    empty <----------------------- copied
+                  process_copied_steps[_if_ready]
+   \endverbatim
  *
- * The consumer is called only for nonempty batches, and the output it is given
- * is valid only for the duration of the call.
+ * When the scratch is "free", the device may still be reading it for the
+ * previous copy: the next compaction waits for that copy on the device. The
+ * state is (scratch, output):
+ * - \c process_steps , \c reserve , and \c exchange_count require (free,
+ *   empty), i.e., \c has_pending_steps is false;
+ * - \c compact_steps requires that the scratch is free;
+ * - \c copy_pending_steps does nothing if the scratch is free. Since the copy
+ *   overwrites the output, it processes any previously copied steps first; and
+ * - \c process_copied_steps and \c process_copied_steps_if_ready do nothing if
+ *   the output is empty.
  *
- * The template is explicitly instantiated in the source file of each consumer,
- * which includes \c StepProcessor.t.hh .
- *
- * \warning All callbacks of a \c StepCollector share the scratch space used
- * for compaction, so no other callback may call \c compact_steps_async on the
- * same states while a copy is in flight.
- *
- * \internal See \c detail::StepTransfer for the state machine that sequences
- * the device and pinned host buffers.
+ * \warning The next compaction waits only for this class's copy. Since all
+ * callbacks of a \c StepCollector share the scratch space, no other callback
+ * may compact into it with \c compact_steps_async while a copy is in flight,
+ * or the copied data would be silently replaced with later step data.
  */
-template<class ConsumerT>
-class StepProcessor final
+template<class OutputT, template<Ownership, MemSpace> class StateT>
+class StepProcessor
 {
   public:
     //!@{
     //! \name Type aliases
-    using StepStateHostRef = typename ConsumerT::StepStateHostRef;
-    using StepStateDeviceRef = typename ConsumerT::StepStateDeviceRef;
-    using StepOutput = typename ConsumerT::StepOutput;
+    using Consumer = StepConsumerInterface<OutputT>;
+    using UPConsumer = std::unique_ptr<Consumer>;
+    using StepStateHostRef = StateT<Ownership::reference, MemSpace::host>;
+    using StepStateDeviceRef = StateT<Ownership::reference, MemSpace::device>;
     //!@}
 
   public:
-    // Construct with a consumer and without any pending steps
-    explicit StepProcessor(ConsumerT&& consume);
+    // Construct with the consumer of the steps
+    explicit StepProcessor(UPConsumer consume);
 
-    // Wait for any pending device compaction or copy
+    // Wait for any pending device compaction or copy before releasing buffers
     ~StepProcessor();
-    CELER_DEFAULT_MOVE_DELETE_COPY(StepProcessor);
+    CELER_DELETE_COPY_MOVE(StepProcessor);
 
-    // Process CPU-generated steps
-    void operator()(StepStateHostRef const&);
+    // Copy and process host steps
+    void process_steps(StepStateHostRef const&);
 
     // Allocate pinned host output for the largest possible device step
     void reserve(StepStateDeviceRef const&);
 
-    // Enqueue compaction of device-generated steps for later processing
-    void operator()(StepStateDeviceRef const&);
+    // Enqueue compaction of device steps without synchronizing
+    void compact_steps(StepStateDeviceRef const&);
 
     // Enqueue the copy of compacted device steps after their step completes
     void copy_pending_steps();
@@ -98,33 +134,65 @@ class StepProcessor final
     // Wait for and process copied device steps
     void process_copied_steps();
 
-    // Process copied device steps if the copy has completed
+    // Process copied device steps only if the copy has completed
     void process_copied_steps_if_ready();
 
-    //! Whether device-generated step data is pending
-    bool has_pending_steps() const noexcept { return transfer_.has_pending(); }
+    // Get and reset the number of processed steps
+    size_type exchange_count();
 
-    // Get and reset the steps counted (generally once per event)
-    size_type exchange_steps();
+    //! Whether device step data is pending
+    bool has_pending_steps() const noexcept
+    {
+        return this->scratch_state() != ScratchState::free
+               || output_ != OutputState::empty;
+    }
 
     //! Access the consumer of the steps
-    ConsumerT const& consumer() const { return consume_; }
+    Consumer const& consumer() const { return *consume_; }
 
   private:
-    using Transfer
-        = detail::StepTransfer<StepOutput, StepStateHostRef, StepStateDeviceRef>;
+    //! State of the device scratch space (see the class documentation)
+    enum class ScratchState
+    {
+        free,  //!< Available for the next compaction
+        compacted,  //!< Holds compacted steps awaiting a copy
+    };
 
-    //! Process a batch of steps in host storage
-    ConsumerT consume_;
+    //! State of the pinned host output (see the class documentation)
+    enum class OutputState
+    {
+        empty,  //!< Available for the next copy
+        copied,  //!< Holds copied steps awaiting processing
+    };
 
-    //! Copy of host or device steps to temporary CPU storage
-    Transfer transfer_;
+    //! Process each batch of steps
+    UPConsumer consume_;
+    //! Accumulated number of processed steps
+    size_type count_{0};
 
-    //! Accumulated number of steps
-    size_type num_steps_{0};
+    //! Temporary CPU step information
+    OutputT steps_;
 
-    // Process steps already copied into temporary CPU storage
-    void process_local_steps(StepOutput const&);
+    //! Device step data compacted in the scratch space, awaiting a copy
+    StepStateDeviceRef pending_device_steps_;
+    //! Number of compacted device steps, whose load completes the compaction
+    AsyncSnapshot<size_type> num_selected_;
+    //! Completion of the copy of compacted steps to \c steps_
+    DeviceEvent copied_{nullptr};
+    //! Whether \c steps_ holds copied device steps awaiting processing
+    OutputState output_{OutputState::empty};
+    //! Whether \c steps_ is reserved for the largest possible device step
+    bool steps_reserved_{false};
+
+    //! State of the scratch space, derived from the pending step data
+    ScratchState scratch_state() const noexcept
+    {
+        return pending_device_steps_ ? ScratchState::compacted
+                                     : ScratchState::free;
+    }
+
+    // Count and consume the steps in temporary CPU storage
+    void consume_output();
 };
 
 //---------------------------------------------------------------------------//

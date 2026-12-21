@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #include "celeritas/ext/detail/OnloadProcessor.hh"
 
+#include <memory>
 #include <vector>
 #include <G4ParticleTable.hh>
 
@@ -31,7 +32,8 @@ namespace
 {
 //---------------------------------------------------------------------------//
 //! Copy and process pending device steps synchronously
-void process_pending(StepProcessor<OnloadProcessor>& process_steps)
+void process_pending(
+    StepProcessor<OnloadStepOutput, OnloadStateData>& process_steps)
 {
     process_steps.copy_pending_steps();
     process_steps.process_copied_steps();
@@ -148,46 +150,46 @@ TEST_F(OnloadProcessorTest, output)
 //---------------------------------------------------------------------------//
 TEST_F(OnloadProcessorTest, host)
 {
-    StepProcessor<OnloadProcessor> process_steps{
-        OnloadProcessor{this->make_particles()}};
+    StepProcessor<OnloadStepOutput, OnloadStateData> process_steps{
+        std::make_unique<OnloadProcessor>(this->make_particles())};
     auto host_states = this->make_host_states();
 
     // Host steps are processed immediately
-    process_steps(make_ref(host_states));
+    process_steps.process_steps(make_ref(host_states));
     EXPECT_FALSE(process_steps.has_pending_steps());
-    process_steps(make_ref(host_states));
-    EXPECT_EQ(6, process_steps.exchange_steps());
-    EXPECT_EQ(0, process_steps.exchange_steps());
+    process_steps.process_steps(make_ref(host_states));
+    EXPECT_EQ(6, process_steps.exchange_count());
+    EXPECT_EQ(0, process_steps.exchange_count());
 
     // Inactive slots are not processed
     host_states.data.track_id[TrackSlotId{3}] = {};
-    process_steps(make_ref(host_states));
-    EXPECT_EQ(2, process_steps.exchange_steps());
+    process_steps.process_steps(make_ref(host_states));
+    EXPECT_EQ(2, process_steps.exchange_count());
 
     // No active slots
     for (auto tid : range(TrackSlotId{host_states.size()}))
     {
         host_states.data.track_id[tid] = {};
     }
-    process_steps(make_ref(host_states));
-    EXPECT_EQ(0, process_steps.exchange_steps());
+    process_steps.process_steps(make_ref(host_states));
+    EXPECT_EQ(0, process_steps.exchange_count());
 
     // Device-only operations are no-ops without pending steps
     process_steps.copy_pending_steps();
     process_steps.process_copied_steps();
     process_steps.process_copied_steps_if_ready();
     EXPECT_FALSE(process_steps.has_pending_steps());
-    EXPECT_EQ(0, process_steps.exchange_steps());
+    EXPECT_EQ(0, process_steps.exchange_count());
 }
 
 //---------------------------------------------------------------------------//
 TEST_F(OnloadProcessorTest, TEST_IF_CELER_DEVICE(deferred_device))
 {
-    StepProcessor<OnloadProcessor> process_steps{
-        OnloadProcessor{this->make_particles()}};
+    StepProcessor<OnloadStepOutput, OnloadStateData> process_steps{
+        std::make_unique<OnloadProcessor>(this->make_particles())};
     EXPECT_FALSE(process_steps.has_pending_steps());
     process_pending(process_steps);
-    EXPECT_EQ(0, process_steps.exchange_steps());
+    EXPECT_EQ(0, process_steps.exchange_count());
 
     auto host_states = this->make_host_states();
 
@@ -203,25 +205,27 @@ TEST_F(OnloadProcessorTest, TEST_IF_CELER_DEVICE(deferred_device))
     process_steps.reserve(make_ref(device_states));
     EXPECT_FALSE(process_steps.has_pending_steps());
 
-    process_steps(make_ref(device_states));
+    process_steps.compact_steps(make_ref(device_states));
     EXPECT_TRUE(process_steps.has_pending_steps());
 
     if (CELERITAS_DEBUG)
     {
         // Compaction can't be enqueued twice without a copy
-        EXPECT_THROW(process_steps(make_ref(device_states)), DebugError);
-        EXPECT_THROW(process_steps.exchange_steps(), DebugError);
+        EXPECT_THROW(process_steps.compact_steps(make_ref(device_states)),
+                     DebugError);
+        EXPECT_THROW(process_steps.exchange_count(), DebugError);
         // Reallocating could free memory that pending copies target
         EXPECT_THROW(process_steps.reserve(make_ref(device_states)),
                      DebugError);
         // Host steps can't overwrite the output while device steps pend
-        EXPECT_THROW(process_steps(make_ref(host_states)), DebugError);
+        EXPECT_THROW(process_steps.process_steps(make_ref(host_states)),
+                     DebugError);
         EXPECT_TRUE(process_steps.has_pending_steps());
     }
 
     process_pending(process_steps);
     EXPECT_FALSE(process_steps.has_pending_steps());
-    EXPECT_EQ(3, process_steps.exchange_steps());
+    EXPECT_EQ(3, process_steps.exchange_count());
 
     // An empty batch must clear the previous output, not deliver it again
     for (auto tid : range(TrackSlotId{host_states.size()}))
@@ -229,11 +233,11 @@ TEST_F(OnloadProcessorTest, TEST_IF_CELER_DEVICE(deferred_device))
         host_states.data.track_id[tid] = {};
     }
     device_states.data = host_states.data;
-    process_steps(make_ref(device_states));
+    process_steps.compact_steps(make_ref(device_states));
     EXPECT_TRUE(process_steps.has_pending_steps());
     process_pending(process_steps);
     EXPECT_FALSE(process_steps.has_pending_steps());
-    EXPECT_EQ(0, process_steps.exchange_steps());
+    EXPECT_EQ(0, process_steps.exchange_count());
 
     // Copying the next step processes the previous one first
     auto set_device_steps = [&](real_type scale) {
@@ -241,13 +245,13 @@ TEST_F(OnloadProcessorTest, TEST_IF_CELER_DEVICE(deferred_device))
         device_states.data = host_states.data;
     };
     set_device_steps(2);
-    process_steps(make_ref(device_states));
+    process_steps.compact_steps(make_ref(device_states));
     celeritas::device().stream(StreamId{0}).sync();
     process_steps.copy_pending_steps();
     EXPECT_TRUE(process_steps.has_pending_steps());
 
     set_device_steps(3);
-    process_steps(make_ref(device_states));
+    process_steps.compact_steps(make_ref(device_states));
     celeritas::device().stream(StreamId{0}).sync();
     process_steps.copy_pending_steps();
     EXPECT_TRUE(process_steps.has_pending_steps());
@@ -255,12 +259,12 @@ TEST_F(OnloadProcessorTest, TEST_IF_CELER_DEVICE(deferred_device))
     celeritas::device().memcpy_stream(StreamId{0}).sync();
     process_steps.process_copied_steps_if_ready();
     EXPECT_FALSE(process_steps.has_pending_steps());
-    EXPECT_EQ(6, process_steps.exchange_steps());
+    EXPECT_EQ(6, process_steps.exchange_count());
 
     // Processing without a pending copy is a null-op
     process_steps.process_copied_steps();
     process_steps.process_copied_steps_if_ready();
-    EXPECT_EQ(0, process_steps.exchange_steps());
+    EXPECT_EQ(0, process_steps.exchange_count());
 }
 
 //---------------------------------------------------------------------------//

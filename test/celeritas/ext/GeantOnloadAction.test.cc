@@ -100,7 +100,7 @@ void GeantOnloadActionTest::test_step_lifecycle()
     step.warm_up();
     EXPECT_FALSE(step.has_outstanding_result());
     EXPECT_FALSE(processor.has_pending_steps());
-    EXPECT_EQ(0, processor.exchange_steps());
+    EXPECT_EQ(0, processor.exchange_count());
 
     auto complete_step = [&] {
         step.wait();
@@ -111,7 +111,7 @@ void GeantOnloadActionTest::test_step_lifecycle()
         processor.copy_pending_steps();
         processor.process_copied_steps();
         EXPECT_FALSE(processor.has_pending_steps());
-        EXPECT_EQ(0, processor.exchange_steps());
+        EXPECT_EQ(0, processor.exchange_count());
         return result;
     };
 
@@ -234,9 +234,12 @@ TEST_F(GeantOnloadActionTest, local_processor)
     // Each state creates and owns its own processor
     auto step = this->make_stepper<MemSpace::host>();
     auto& processor = action->processor(step.state().aux());
-    EXPECT_TRUE(processor.consumer().track_reconstruction());
+    auto* process_steps
+        = dynamic_cast<detail::OnloadProcessor const*>(&processor.consumer());
+    ASSERT_TRUE(process_steps);
+    EXPECT_TRUE(process_steps->track_reconstruction());
     EXPECT_FALSE(processor.has_pending_steps());
-    EXPECT_EQ(0, processor.exchange_steps());
+    EXPECT_EQ(0, processor.exchange_count());
 
     auto other = this->make_stepper<MemSpace::host>();
     EXPECT_NE(&processor, &action->processor(other.state().aux()));

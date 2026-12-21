@@ -2,12 +2,9 @@
 // Copyright Celeritas contributors: see top-level COPYRIGHT file for details
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
-//! \file celeritas/user/detail/StepTransfer.t.hh
-//! \sa celeritas/user/StepProcessor.test.cc
+//! \file celeritas/user/StepProcessor.cc
 //---------------------------------------------------------------------------//
-#pragma once
-
-#include "StepTransfer.hh"
+#include "StepProcessor.hh"
 
 #include <exception>
 #include <utility>
@@ -16,17 +13,25 @@
 #include "corecel/io/Logger.hh"
 #include "corecel/sys/Device.hh"
 
+#include "DetectorSteps.hh"
+#include "OnloadData.hh"
+#include "OnloadSteps.hh"
+#include "StepData.hh"
+
 namespace celeritas
-{
-namespace detail
 {
 //---------------------------------------------------------------------------//
 /*!
- * Create the event for copying steps if a device is active.
+ * Construct with the consumer of the steps.
+ *
+ * If a device is active, this creates the event for copying device steps.
  */
-template<class O, class H, class D>
-StepTransfer<O, H, D>::StepTransfer()
+template<class OutputT, template<Ownership, MemSpace> class StateT>
+StepProcessor<OutputT, StateT>::StepProcessor(UPConsumer consume)
+    : consume_{std::move(consume)}
 {
+    CELER_EXPECT(consume_);
+
     if (celeritas::device())
     {
         // Create the event for copying steps
@@ -43,12 +48,12 @@ StepTransfer<O, H, D>::StepTransfer()
  * complete before that memory is freed (e.g., when an exception unwinds the
  * transporter mid-step).
  */
-template<class O, class H, class D>
-StepTransfer<O, H, D>::~StepTransfer()
+template<class OutputT, template<Ownership, MemSpace> class StateT>
+StepProcessor<OutputT, StateT>::~StepProcessor()
 {
     try
     {
-        if (this->has_pending())
+        if (this->has_pending_steps())
         {
             num_selected_.sync();
             copied_.sync();
@@ -57,32 +62,29 @@ StepTransfer<O, H, D>::~StepTransfer()
     catch (std::exception const& e)
     {
         CELER_LOG_LOCAL(error) << "Failed to wait for pending step compaction "
-                                  "or copy while destroying step transfer: "
+                                  "or copy while destroying step processor: "
                                << e.what();
     }
     catch (...)
     {
         CELER_LOG_LOCAL(error) << "Failed to wait for pending step compaction "
-                                  "or copy while destroying step transfer: "
+                                  "or copy while destroying step processor: "
                                   "unknown exception";
     }
 }
 
 //---------------------------------------------------------------------------//
 /*!
- * Copy steps generated on the CPU.
- *
- * The returned output is the same as \c output and is valid until the next
- * copy.
+ * Copy and process steps generated on the CPU.
  */
-template<class O, class H, class D>
-auto StepTransfer<O, H, D>::copy(StepStateHostRef const& states)
-    -> StepOutput const&
+template<class OutputT, template<Ownership, MemSpace> class StateT>
+void StepProcessor<OutputT, StateT>::process_steps(
+    StepStateHostRef const& states)
 {
-    CELER_EXPECT(!this->has_pending());
+    CELER_EXPECT(!this->has_pending_steps());
 
     copy_steps(&steps_, states);
-    return steps_;
+    this->consume_output();
 }
 
 //---------------------------------------------------------------------------//
@@ -95,11 +97,11 @@ auto StepTransfer<O, H, D>::copy(StepStateHostRef const& states)
  * \c cudaHostAlloc and \c cudaFreeHost , which serialize CUDA API calls from
  * all host threads.
  */
-template<class O, class H, class D>
-void StepTransfer<O, H, D>::reserve(StepStateDeviceRef const& states)
+template<class OutputT, template<Ownership, MemSpace> class StateT>
+void StepProcessor<OutputT, StateT>::reserve(StepStateDeviceRef const& states)
 {
     CELER_EXPECT(states);
-    CELER_EXPECT(!this->has_pending());
+    CELER_EXPECT(!this->has_pending_steps());
 
     reserve_compacted_steps(&steps_, states);
     steps_reserved_ = true;
@@ -118,8 +120,9 @@ void StepTransfer<O, H, D>::reserve(StepStateDeviceRef const& states)
  * space, so the step that produces this data can be launched before that copy
  * completes. The pinned host output must have been allocated with \c reserve .
  */
-template<class O, class H, class D>
-void StepTransfer<O, H, D>::compact_async(StepStateDeviceRef const& states)
+template<class OutputT, template<Ownership, MemSpace> class StateT>
+void StepProcessor<OutputT, StateT>::compact_steps(
+    StepStateDeviceRef const& states)
 {
     CELER_EXPECT(states);
     CELER_EXPECT(this->scratch_state() == ScratchState::free);
@@ -137,23 +140,25 @@ void StepTransfer<O, H, D>::compact_async(StepStateDeviceRef const& states)
 /*!
  * Enqueue the copy of compacted device steps after their step completes.
  *
- * This waits for the compaction enqueued by \c compact_async , which has
+ * This waits for the compaction enqueued by \c compact_steps , which has
  * already completed if the caller established device step completion. The
  * copy is enqueued on the memcpy stream without synchronizing. This does
  * nothing if no compacted steps are pending.
  *
- * The copy overwrites the output, so any previously copied steps \b must have
- * been taken (and processed) before this call.
+ * The copy overwrites the output, so any previously copied steps are processed
+ * first.
  */
-template<class O, class H, class D>
-void StepTransfer<O, H, D>::copy_pending_async()
+template<class OutputT, template<Ownership, MemSpace> class StateT>
+void StepProcessor<OutputT, StateT>::copy_pending_steps()
 {
     if (this->scratch_state() == ScratchState::free)
     {
         return;
     }
 
-    CELER_EXPECT(output_ == OutputState::empty);
+    // The copy overwrites the output, so finish processing it first
+    this->process_copied_steps();
+    CELER_ASSERT(output_ == OutputState::empty);
 
     // The count is loaded after the compaction, so the host-observed load
     // also orders the copy after the compaction. Keep the steps pending until
@@ -181,40 +186,70 @@ void StepTransfer<O, H, D>::copy_pending_async()
 
 //---------------------------------------------------------------------------//
 /*!
- * Wait for copied device steps and mark them as taken.
+ * Wait for and process copied device steps.
  *
- * This returns false if no copy is pending. After a true return, \c output
- * holds the copied steps until the next copy.
+ * This does nothing if no copy is pending.
  */
-template<class O, class H, class D>
-bool StepTransfer<O, H, D>::take()
+template<class OutputT, template<Ownership, MemSpace> class StateT>
+void StepProcessor<OutputT, StateT>::process_copied_steps()
 {
     if (output_ == OutputState::empty)
     {
-        return false;
+        return;
     }
 
     copied_.sync();
     output_ = OutputState::empty;
-    return true;
+    this->consume_output();
 }
 
 //---------------------------------------------------------------------------//
 /*!
- * Mark copied device steps as taken only if the copy has completed.
+ * Process copied device steps only if the copy has completed.
  *
- * This returns false if no copy is pending or if the copy is still in flight.
+ * This does nothing if no copy is pending or if the copy is still in flight.
  */
-template<class O, class H, class D>
-bool StepTransfer<O, H, D>::try_take()
+template<class OutputT, template<Ownership, MemSpace> class StateT>
+void StepProcessor<OutputT, StateT>::process_copied_steps_if_ready()
 {
-    if (output_ != OutputState::copied || !copied_.ready())
+    if (output_ == OutputState::copied && copied_.ready())
     {
-        return false;
+        this->process_copied_steps();
     }
-    return this->take();
 }
 
 //---------------------------------------------------------------------------//
-}  // namespace detail
+/*!
+ * Get and reset the number of processed steps (generally once per event).
+ */
+template<class OutputT, template<Ownership, MemSpace> class StateT>
+size_type StepProcessor<OutputT, StateT>::exchange_count()
+{
+    using namespace celeritas::literals;
+    CELER_EXPECT(!this->has_pending_steps());
+    return std::exchange(count_, 0_sz);
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Count and consume the steps in temporary CPU storage.
+ */
+template<class OutputT, template<Ownership, MemSpace> class StateT>
+void StepProcessor<OutputT, StateT>::consume_output()
+{
+    if (steps_)
+    {
+        count_ += steps_.size();
+        (*consume_)(steps_);
+    }
+}
+
+//---------------------------------------------------------------------------//
+// EXPLICIT INSTANTIATION
+//---------------------------------------------------------------------------//
+
+template class StepProcessor<DetectorStepOutput, StepStateData>;
+template class StepProcessor<OnloadStepOutput, OnloadStateData>;
+
+//---------------------------------------------------------------------------//
 }  // namespace celeritas

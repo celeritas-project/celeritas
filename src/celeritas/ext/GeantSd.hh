@@ -27,13 +27,11 @@ namespace inp
 {
 struct GeantSd;
 }
-namespace detail
-{
-class HitProcessor;
-}
 
 class ParticleParams;
-template<class ConsumerT>
+class GeantTrackReconstruction;
+struct DetectorStepOutput;
+template<class OutputT, template<Ownership, MemSpace> class StateT>
 class StepProcessor;
 
 //---------------------------------------------------------------------------//
@@ -60,8 +58,9 @@ class GeantSd final : public StepInterface
     using StepStateDeviceRef = DeviceRef<StepStateData>;
     using SPConstVecLV
         = std::shared_ptr<std::vector<G4LogicalVolume const*> const>;
-    using Processor = StepProcessor<detail::HitProcessor>;
+    using Processor = StepProcessor<DetectorStepOutput, StepStateData>;
     using SPProcessor = std::shared_ptr<Processor>;
+    using SPTrackReconstruction = std::shared_ptr<GeantTrackReconstruction>;
     using VecVolId = std::vector<VolumeId>;
     using VecParticle = std::vector<G4ParticleDefinition const*>;
     using StepPointBool = EnumArray<StepPoint, bool>;
@@ -81,6 +80,9 @@ class GeantSd final : public StepInterface
 
     // Create local hit processor
     SPProcessor make_local_processor(StreamId sid);
+
+    // Access the track reconstruction used by a local hit processor
+    static SPTrackReconstruction const& track_reconstruction(Processor const&);
 
     // Selection of data required for this interface
     Filters filters() const final;
@@ -143,6 +145,12 @@ inline GeantSd::GeantSd(
 inline GeantSd::~GeantSd() = default;
 
 inline GeantSd::SPProcessor GeantSd::make_local_processor(StreamId)
+{
+    CELER_ASSERT_UNREACHABLE();
+}
+
+inline auto GeantSd::track_reconstruction(Processor const&)
+    -> SPTrackReconstruction const&
 {
     CELER_ASSERT_UNREACHABLE();
 }

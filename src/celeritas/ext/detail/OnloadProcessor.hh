@@ -48,14 +48,11 @@ namespace detail
  * processed, use a view of that shared per-thread data instead of this
  * instance, keeping only the \c G4Step and tracks local to this processor.
  */
-class OnloadProcessor final
+class OnloadProcessor final : public StepConsumerInterface<OnloadStepOutput>
 {
   public:
     //!@{
     //! \name Type aliases
-    using StepOutput = OnloadStepOutput;
-    using StepStateHostRef = HostRef<OnloadStateData>;
-    using StepStateDeviceRef = DeviceRef<OnloadStateData>;
     using VecParticle = std::vector<G4ParticleDefinition const*>;
     //!@}
 
@@ -63,10 +60,11 @@ class OnloadProcessor final
     // Construct from particles
     OnloadProcessor(VecParticle const& particles);
 
-    CELER_DEFAULT_MOVE_DELETE_COPY(OnloadProcessor);
+    ~OnloadProcessor() final;
+    CELER_DELETE_COPY_MOVE(OnloadProcessor);
 
     // Generate and call steps from an onloaded output
-    void operator()(OnloadStepOutput const& out) const;
+    void operator()(OnloadStepOutput const& out) final;
 
     // Generate and call steps from a single onloaded step
     void operator()(OnloadStepOutput const& out, size_type i) const;
@@ -87,10 +85,4 @@ class OnloadProcessor final
 
 //---------------------------------------------------------------------------//
 }  // namespace detail
-
-//---------------------------------------------------------------------------//
-// Instantiated in OnloadProcessor.cc
-extern template class StepProcessor<detail::OnloadProcessor>;
-
-//---------------------------------------------------------------------------//
 }  // namespace celeritas

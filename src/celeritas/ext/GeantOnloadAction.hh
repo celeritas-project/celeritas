@@ -25,13 +25,9 @@ class G4ParticleDefinition;
 namespace celeritas
 {
 //---------------------------------------------------------------------------//
-namespace detail
-{
-class OnloadProcessor;
-}
-
 class AuxStateVec;
-template<class ConsumerT>
+struct OnloadStepOutput;
+template<class OutputT, template<Ownership, MemSpace> class StateT>
 class StepProcessor;
 
 //---------------------------------------------------------------------------//
@@ -117,7 +113,7 @@ class GeantOnloadAction final : public CoreStepActionInterface,
     //!@{
     //! \name Type aliases
     using VecParticle = std::vector<G4ParticleDefinition const*>;
-    using Processor = StepProcessor<detail::OnloadProcessor>;
+    using Processor = StepProcessor<OnloadStepOutput, OnloadStateData>;
     template<MemSpace M>
     using StateRef = OnloadStateData<Ownership::reference, M>;
     //!@}

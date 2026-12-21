@@ -7,6 +7,7 @@
 #include "celeritas/user/StepProcessor.hh"
 
 #include <initializer_list>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -16,7 +17,6 @@
 #include "corecel/sys/Stream.hh"
 #include "celeritas/user/OnloadData.hh"
 #include "celeritas/user/OnloadSteps.hh"
-#include "celeritas/user/StepProcessor.t.hh"
 
 #include "celeritas_test.hh"
 
@@ -32,37 +32,35 @@ using VecBatch = std::vector<std::vector<int>>;
 /*!
  * Record the track IDs of each batch of steps.
  */
-class StepRecorder
+class StepRecorder final : public StepConsumerInterface<OnloadStepOutput>
 {
   public:
-    using StepOutput = OnloadStepOutput;
-    using StepStateHostRef = HostRef<OnloadStateData>;
-    using StepStateDeviceRef = DeviceRef<OnloadStateData>;
+    //! Construct with a persistent list of batches to append to
+    explicit StepRecorder(VecBatch* batches) : batches_{batches}
+    {
+        CELER_EXPECT(batches_);
+    }
 
     //! Save the track IDs in a batch
-    void operator()(OnloadStepOutput const& out)
+    void operator()(OnloadStepOutput const& out) final
     {
         std::vector<int> ids;
         for (TrackId tid : out.track_id)
         {
             ids.push_back(static_cast<int>(tid.unchecked_get()));
         }
-        batches_.push_back(std::move(ids));
+        batches_->push_back(std::move(ids));
     }
 
-    //! Access all recorded batches
-    VecBatch const& batches() const { return batches_; }
-
   private:
-    VecBatch batches_;
+    VecBatch* batches_;
 };
-
-using RecordingProcessor = StepProcessor<StepRecorder>;
 
 //---------------------------------------------------------------------------//
 class StepProcessorTest : public ::celeritas::test::Test
 {
   protected:
+    using Processor = StepProcessor<OnloadStepOutput, OnloadStateData>;
     using HostStates = OnloadStateData<Ownership::value, MemSpace::host>;
     using DeviceStates = OnloadStateData<Ownership::value, MemSpace::device>;
 
@@ -99,54 +97,41 @@ class StepProcessorTest : public ::celeritas::test::Test
     }
 
     HostVal<OnloadParamsData> params_;
+    VecBatch batches_;
 };
 
 //---------------------------------------------------------------------------//
 TEST_F(StepProcessorTest, host)
 {
-    RecordingProcessor process{StepRecorder{}};
+    Processor process{std::make_unique<StepRecorder>(&batches_)};
     EXPECT_FALSE(process.has_pending_steps());
-    EXPECT_EQ(0, process.exchange_steps());
+    EXPECT_EQ(0, process.exchange_count());
 
     // Host steps are processed immediately
     auto states = this->make_host_states({3, 1, 4});
-    process(make_ref(states));
+    process.process_steps(make_ref(states));
     EXPECT_FALSE(process.has_pending_steps());
-    EXPECT_EQ((VecBatch{{3, 1, 4}}), process.consumer().batches());
+    EXPECT_EQ((VecBatch{{3, 1, 4}}), batches_);
 
     // An empty step isn't delivered and doesn't repeat the previous one
     states = this->make_host_states({});
-    process(make_ref(states));
-    EXPECT_EQ(1, process.consumer().batches().size());
+    process.process_steps(make_ref(states));
+    EXPECT_EQ(1, batches_.size());
 
     states = this->make_host_states({5, 9});
-    process(make_ref(states));
-    EXPECT_EQ((VecBatch{{3, 1, 4}, {5, 9}}), process.consumer().batches());
+    process.process_steps(make_ref(states));
+    EXPECT_EQ((VecBatch{{3, 1, 4}, {5, 9}}), batches_);
 
     // Steps are accumulated over batches and reset
-    EXPECT_EQ(5, process.exchange_steps());
-    EXPECT_EQ(0, process.exchange_steps());
+    EXPECT_EQ(5, process.exchange_count());
+    EXPECT_EQ(0, process.exchange_count());
 
     // Device-only operations are no-ops without pending steps
     process.copy_pending_steps();
     process.process_copied_steps();
     process.process_copied_steps_if_ready();
-    EXPECT_EQ(2, process.consumer().batches().size());
-    EXPECT_EQ(0, process.exchange_steps());
-}
-
-//---------------------------------------------------------------------------//
-TEST_F(StepProcessorTest, move)
-{
-    RecordingProcessor original{StepRecorder{}};
-    auto states = this->make_host_states({3, 1});
-    original(make_ref(states));
-
-    // The consumer and step count are preserved
-    RecordingProcessor process{std::move(original)};
-    process(make_ref(states));
-    EXPECT_EQ((VecBatch{{3, 1}, {3, 1}}), process.consumer().batches());
-    EXPECT_EQ(4, process.exchange_steps());
+    EXPECT_EQ(2, batches_.size());
+    EXPECT_EQ(0, process.exchange_count());
 }
 
 //---------------------------------------------------------------------------//
@@ -154,7 +139,7 @@ TEST_F(StepProcessorTest, TEST_IF_CELER_DEVICE(deferred_device))
 {
     device().create_streams(1);
 
-    RecordingProcessor process{StepRecorder{}};
+    Processor process{std::make_unique<StepRecorder>(&batches_)};
     DeviceStates states;
     resize(&states, make_const_ref(params_), StreamId{0}, num_slots);
     process.reserve(make_ref(states));
@@ -164,7 +149,7 @@ TEST_F(StepProcessorTest, TEST_IF_CELER_DEVICE(deferred_device))
     auto step = [&](std::initializer_list<int> track_ids) {
         auto host_states = this->make_host_states(track_ids);
         states.data = host_states.data;
-        process(make_ref(states));
+        process.compact_steps(make_ref(states));
         device().stream(StreamId{0}).sync();
     };
 
@@ -173,29 +158,29 @@ TEST_F(StepProcessorTest, TEST_IF_CELER_DEVICE(deferred_device))
     EXPECT_TRUE(process.has_pending_steps());
     process.copy_pending_steps();
     EXPECT_TRUE(process.has_pending_steps());
-    EXPECT_EQ(VecBatch{}, process.consumer().batches());
+    EXPECT_EQ(VecBatch{}, batches_);
 
     // Copying the next step processes the previous one first
     step({5, 9});
-    EXPECT_EQ(VecBatch{}, process.consumer().batches());
+    EXPECT_EQ(VecBatch{}, batches_);
     process.copy_pending_steps();
     EXPECT_TRUE(process.has_pending_steps());
-    EXPECT_EQ((VecBatch{{3, 1, 4}}), process.consumer().batches());
+    EXPECT_EQ((VecBatch{{3, 1, 4}}), batches_);
 
     // Polling after the copy completes processes the remaining step
     device().memcpy_stream(StreamId{0}).sync();
     process.process_copied_steps_if_ready();
     EXPECT_FALSE(process.has_pending_steps());
-    EXPECT_EQ((VecBatch{{3, 1, 4}, {5, 9}}), process.consumer().batches());
-    EXPECT_EQ(5, process.exchange_steps());
+    EXPECT_EQ((VecBatch{{3, 1, 4}, {5, 9}}), batches_);
+    EXPECT_EQ(5, process.exchange_count());
 
     // An empty step isn't delivered
     step({});
     process.copy_pending_steps();
     process.process_copied_steps();
     EXPECT_FALSE(process.has_pending_steps());
-    EXPECT_EQ(2, process.consumer().batches().size());
-    EXPECT_EQ(0, process.exchange_steps());
+    EXPECT_EQ(2, batches_.size());
+    EXPECT_EQ(0, process.exchange_count());
 }
 
 //---------------------------------------------------------------------------//

@@ -184,6 +184,7 @@ list(APPEND SOURCES
   user/SimpleCaloData.cc
   user/StepCollector.cc
   user/StepDiagnosticBase.cc
+  user/StepProcessor.cc
   user/StepTimes.cc
   user/detail/StepParams.cc
 )

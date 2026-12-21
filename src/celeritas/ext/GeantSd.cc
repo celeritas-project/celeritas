@@ -123,9 +123,25 @@ auto GeantSd::make_local_processor(StreamId sid) -> SPProcessor
     CELER_EXPECT(sid < processors_.size());
 
     return processors_.make(sid, [this] {
-        return new Processor{detail::HitProcessor{
-            geant_vols_, particles_, selection_, locate_touchable_}};
+        return new Processor{std::make_unique<detail::HitProcessor>(
+            geant_vols_, particles_, selection_, locate_touchable_)};
     });
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Access the track reconstruction used by a local hit processor.
+ *
+ * The processor must have been created by \c make_local_processor . The result
+ * is null if tracks are not reconstructed.
+ */
+auto GeantSd::track_reconstruction(Processor const& processor)
+    -> SPTrackReconstruction const&
+{
+    auto const* process_hits
+        = dynamic_cast<detail::HitProcessor const*>(&processor.consumer());
+    CELER_EXPECT(process_hits);
+    return process_hits->track_reconstruction();
 }
 
 //---------------------------------------------------------------------------//
@@ -156,8 +172,8 @@ auto GeantSd::filters() const -> Filters
  */
 void GeantSd::process_steps(HostStepState state)
 {
-    auto& process_hits = this->get_local_hit_processor(state.stream_id);
-    process_hits(state.steps);
+    auto& processor = this->get_local_hit_processor(state.stream_id);
+    processor.process_steps(state.steps);
 }
 
 //---------------------------------------------------------------------------//
@@ -170,8 +186,8 @@ void GeantSd::process_steps(HostStepState state)
  */
 void GeantSd::process_steps(DeviceStepState state)
 {
-    auto& process_hits = this->get_local_hit_processor(state.stream_id);
-    process_hits(state.steps);
+    auto& processor = this->get_local_hit_processor(state.stream_id);
+    processor.compact_steps(state.steps);
 }
 
 //---------------------------------------------------------------------------//

@@ -39,7 +39,6 @@
 #include "celeritas/ext/GeantSd.hh"  // IWYU pragma: keep
 #include "celeritas/ext/GeantTrackReconstruction.hh"
 #include "celeritas/ext/GeantTrackView.hh"
-#include "celeritas/ext/detail/HitProcessor.hh"
 #include "celeritas/global/ActionSequence.hh"
 #include "celeritas/global/CoreParams.hh"  // IWYU pragma: keep
 #include "celeritas/global/Stepper.hh"
@@ -49,7 +48,10 @@
 #include "celeritas/optical/OpticalCollector.hh"
 #include "celeritas/phys/ParticleParams.hh"  // IWYU pragma: keep
 #include "celeritas/phys/Primary.hh"
+#include "celeritas/user/DetectorSteps.hh"
 #include "celeritas/user/StepCollector.hh"
+#include "celeritas/user/StepData.hh"
+#include "celeritas/user/StepProcessor.hh"
 
 #include "SetupOptions.hh"
 #include "SharedParams.hh"
@@ -176,8 +178,7 @@ LocalTransporter::LocalTransporter(SetupOptions const& options,
     if (auto const& hit_manager = params.hit_manager())
     {
         hit_processor_ = hit_manager->make_local_processor(stream_id);
-        track_reconstruction_
-            = hit_processor_->consumer().track_reconstruction();
+        track_reconstruction_ = GeantSd::track_reconstruction(*hit_processor_);
     }
     if (!track_reconstruction_)
     {
@@ -707,7 +708,7 @@ void LocalTransporter::flush_impl()
     {
         // Process hits from the final step
         hit_processor_->process_copied_steps();
-        auto num_hits = hit_processor_->exchange_steps();
+        auto num_hits = hit_processor_->exchange_count();
         if (num_hits > 0)
         {
             CELER_LOG_LOCAL(debug) << "Reconstituted " << num_hits

@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #include "GeantOnloadAction.hh"
 
+#include <memory>
 #include <utility>
 
 #include "corecel/data/AuxParamsRegistry.hh"
@@ -81,7 +82,15 @@ void step_impl(GeantOnloadAction const& action,
     // Warmup produces no step result: don't retain data that won't be used
     if (!state.warming_up())
     {
-        onload_state.processor()(steps);
+        auto& processor = onload_state.processor();
+        if constexpr (M == MemSpace::host)
+        {
+            processor.process_steps(steps);
+        }
+        else
+        {
+            processor.compact_steps(steps);
+        }
     }
 }
 
@@ -179,7 +188,8 @@ auto GeantOnloadAction::create_state(
     CELER_EXPECT(size > 0);
 
     auto make_processor = [this] {
-        return std::make_unique<Processor>(detail::OnloadProcessor{particles_});
+        return std::make_unique<Processor>(
+            std::make_unique<detail::OnloadProcessor>(particles_));
     };
 
     if (m == MemSpace::host)
