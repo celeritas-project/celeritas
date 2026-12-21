@@ -50,9 +50,9 @@ ORANGE_SURFACE_TRAITS(s,   Sphere);
 ORANGE_SURFACE_TRAITS(kx,  ConeAligned<Axis::x>);
 ORANGE_SURFACE_TRAITS(ky,  ConeAligned<Axis::y>);
 ORANGE_SURFACE_TRAITS(kz,  ConeAligned<Axis::z>);
-ORANGE_SURFACE_TRAITS(tzc, Toroid);
 ORANGE_SURFACE_TRAITS(sq,  SimpleQuadric);
 ORANGE_SURFACE_TRAITS(gq,  GeneralQuadric);
+ORANGE_SURFACE_TRAITS(tzc, Toroid);
 ORANGE_SURFACE_TRAITS(inv, Involute);
 // clang-format on
 
