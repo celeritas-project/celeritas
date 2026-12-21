@@ -148,8 +148,9 @@ HitProcessor::HitProcessor(SPConstVecLV detector_volumes,
             if (locate_touchable[sp])
             {
                 // Create touchable handle for this step point
-                touch_handle_[sp] = new G4TouchableHistory;
-                step_points_[sp]->SetTouchableHandle(touch_handle_[sp]);
+                touch_handle_[sp] = std::make_unique<G4TouchableHandle>(
+                    new G4TouchableHistory);
+                step_points_[sp]->SetTouchableHandle(*touch_handle_[sp]);
                 if (!update_touchable_)
                 {
                     CELER_EXPECT(ss_.points[sp].volume_instance_ids);
@@ -227,7 +228,7 @@ void HitProcessor::operator()(DetectorStepOutput const& out, size_type i) const
         {
             CELER_ASSERT(update_touchable_);
             // Update navigation state
-            bool success = (*update_touchable_)(out, i, sp, touch_handle());
+            bool success = (*update_touchable_)(out, i, sp, (*touch_handle)());
 
             if (CELER_UNLIKELY(!success))
             {

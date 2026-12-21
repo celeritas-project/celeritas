@@ -12,6 +12,7 @@
 #include <memory>
 #include <random>
 #include <thread>
+#include <utility>
 #include <vector>
 #include <G4DynamicParticle.hh>
 #include <G4LogicalVolume.hh>
@@ -899,6 +900,25 @@ TEST_F(SimpleCmsTest, touchable_midvol)
         ref.pre_physvol = {"had_calorimeter_pv", "had_calorimeter_pv"};
         EXPECT_REF_EQ(ref, result);
     }
+}
+
+//---------------------------------------------------------------------------//
+TEST_F(SimpleCmsTest, move)
+{
+    selection_.particle_id = false;
+    selection_.primary_id = false;
+    selection_.parent_id = false;
+    selection_.generation = false;
+    // Only one of the step points has a touchable
+    locate_touchable_ = {true, false};
+    HitProcessor original = this->make_hit_processor();
+    HitProcessor process_hits{std::move(original)};
+    process_hits(this->make_dso());
+
+    auto& result = this->get_hits("si_tracker");
+    SimpleHitsResult ref = result;
+    ref.pre_physvol = {"si_tracker_pv"};
+    EXPECT_REF_EQ(ref, result);
 }
 
 //---------------------------------------------------------------------------//

@@ -129,8 +129,9 @@ class HitProcessor final : public StepProcessor<DetectorStepOutput,
     //! Step points
     EnumArray<StepPoint, G4StepPoint*> step_points_{{nullptr, nullptr}};
 
-    //! Geant4 reference-counted pointer to a G4VTouchable
-    EnumArray<StepPoint, G4TouchableHandle> touch_handle_;
+    //! Geant4 reference-counted pointer to a G4VTouchable, null if not located
+    //! (indirect because Geant4 can't copy or move an empty handle)
+    EnumArray<StepPoint, std::unique_ptr<G4TouchableHandle>> touch_handle_;
     //! Navigator for finding points
     std::unique_ptr<TouchableUpdaterInterface> update_touchable_;
     //! Whether geometry-related step status can be updated
