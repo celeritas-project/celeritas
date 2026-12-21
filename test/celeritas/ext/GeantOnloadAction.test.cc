@@ -234,7 +234,7 @@ TEST_F(GeantOnloadActionTest, local_processor)
     // Each state creates and owns its own processor
     auto step = this->make_stepper<MemSpace::host>();
     auto& processor = action->processor(step.state().aux());
-    EXPECT_TRUE(processor.track_reconstruction());
+    EXPECT_TRUE(processor.consumer().track_reconstruction());
     EXPECT_FALSE(processor.has_pending_steps());
     EXPECT_EQ(0, processor.exchange_steps());
 

@@ -17,18 +17,19 @@ namespace celeritas
 /*!
  * Transfer step-like data to the host and process it in batches.
  *
- * This base class owns the host-side output and drives the asynchronous
- * device-to-host pipeline, and it counts the steps it delivers. A daughter
- * class defines how to consume each batch of steps by implementing the call
- * operator that takes a \c StepOutput . The template parameters are:
- * - \c OutputT : host-side output container (e.g. \c DetectorStepOutput ). It
- *   must be default constructible, contextually convertible to \c bool (true
- *   if nonempty), and have a \c size method that returns the number of steps.
- * - \c HostRefT / \c DeviceRefT : host/device reference to the state data
- *   (e.g. \c HostRef<StepStateData> ). The free functions \c copy_steps ,
- *   \c reserve_compacted_steps , \c compact_steps_async and
+ * This owns a consumer and the host-side output, drives the asynchronous
+ * device-to-host pipeline, and counts the steps it delivers. The \c ConsumerT
+ * defines how to use each batch of steps. It must be movable and provide:
+ * - \c StepOutput : host-side output container (e.g. \c DetectorStepOutput ).
+ *   It must be default constructible, contextually convertible to \c bool
+ *   (true if nonempty), and have a \c size method that returns the number of
+ *   steps.
+ * - \c StepStateHostRef / \c StepStateDeviceRef : host/device reference to the
+ *   state data (e.g. \c HostRef<StepStateData> ). The free functions
+ *   \c copy_steps , \c reserve_compacted_steps , \c compact_steps_async and
  *   \c copy_compacted_steps_async must be findable by argument-dependent
  *   lookup for these types.
+ * - A call operator that takes a <code>StepOutput const&</code>.
  *
  * Host step data is copied and processed immediately by the call operator.
  * Device step data goes through three phases so that the device-to-host
@@ -50,13 +51,11 @@ namespace celeritas
  * \c has_pending_steps is true if any steps are compacted or copied but not
  * yet processed.
  *
- * The daughter's call operator is invoked only for nonempty batches, and the
- * output it is given is valid only for the duration of the call. Steps are
- * counted only if they are delivered by this class, not if the daughter's call
- * operator is invoked directly.
+ * The consumer is called only for nonempty batches, and the output it is given
+ * is valid only for the duration of the call.
  *
- * The template is explicitly instantiated in the source file of each daughter
- * class, which includes \c StepProcessor.t.hh .
+ * The template is explicitly instantiated in the source file of each consumer,
+ * which includes \c StepProcessor.t.hh .
  *
  * \warning All callbacks of a \c StepCollector share the scratch space used
  * for compaction, so no other callback may call \c compact_steps_async on the
@@ -65,18 +64,25 @@ namespace celeritas
  * \internal See \c detail::StepTransfer for the state machine that sequences
  * the device and pinned host buffers.
  */
-template<class OutputT, class HostRefT, class DeviceRefT>
-class StepProcessor
+template<class ConsumerT>
+class StepProcessor final
 {
   public:
     //!@{
     //! \name Type aliases
-    using StepStateHostRef = HostRefT;
-    using StepStateDeviceRef = DeviceRefT;
-    using StepOutput = OutputT;
+    using StepStateHostRef = typename ConsumerT::StepStateHostRef;
+    using StepStateDeviceRef = typename ConsumerT::StepStateDeviceRef;
+    using StepOutput = typename ConsumerT::StepOutput;
     //!@}
 
   public:
+    // Construct with a consumer and without any pending steps
+    explicit StepProcessor(ConsumerT&& consume);
+
+    // Wait for any pending device compaction or copy
+    ~StepProcessor();
+    CELER_DEFAULT_MOVE_DELETE_COPY(StepProcessor);
+
     // Process CPU-generated steps
     void operator()(StepStateHostRef const&);
 
@@ -98,23 +104,21 @@ class StepProcessor
     //! Whether device-generated step data is pending
     bool has_pending_steps() const noexcept { return transfer_.has_pending(); }
 
-    //! Process a batch of steps in host storage
-    virtual void operator()(StepOutput const&) const = 0;
-
     // Get and reset the steps counted (generally once per event)
     size_type exchange_steps();
 
-  protected:
-    // Construct without any pending steps
-    StepProcessor();
-
-    // Protected destructor prevents deletion of pointer-to-base
-    ~StepProcessor();
-    CELER_DEFAULT_MOVE_DELETE_COPY(StepProcessor);
+    //! Access the consumer of the steps
+    ConsumerT const& consumer() const { return consume_; }
 
   private:
+    using Transfer
+        = detail::StepTransfer<StepOutput, StepStateHostRef, StepStateDeviceRef>;
+
+    //! Process a batch of steps in host storage
+    ConsumerT consume_;
+
     //! Copy of host or device steps to temporary CPU storage
-    detail::StepTransfer<OutputT, HostRefT, DeviceRefT> transfer_;
+    Transfer transfer_;
 
     //! Accumulated number of steps
     size_type num_steps_{0};

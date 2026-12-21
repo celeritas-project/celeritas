@@ -282,7 +282,7 @@ TEST_F(SimpleCmsTest, no_change)
 TEST_F(SimpleCmsTest, recreate_local_processor)
 {
     GeantSd man = this->make_hit_manager();
-    std::weak_ptr<GeantSd::HitProcessor> previous = processor_;
+    std::weak_ptr<GeantSd::Processor> previous = processor_;
 
     // In production the processor is created only by the LocalTransporter
     // constructor, and IntegrationSingleton guards against initializing a

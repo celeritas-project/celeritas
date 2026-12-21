@@ -35,9 +35,6 @@ namespace detail
 //---------------------------------------------------------------------------//
 /*!
  * Construct local navigator and step data.
- *
- * If a device is active, the base class also creates the event for copying
- * device steps.
  */
 OnloadProcessor::OnloadProcessor(VecParticle const& particles)
 {
@@ -55,8 +52,8 @@ OnloadProcessor::OnloadProcessor(VecParticle const& particles)
 /*!
  * Generate and call onloaded steps from a onloaded output.
  *
- * In an application setting, this is always called by the base class with the
- * output of its transfer. For tests, we can call this function explicitly
+ * In an application setting, this is always called by a \c StepProcessor with
+ * the output of its transfer. For tests, we can call this function explicitly
  * using local test data.
  */
 void OnloadProcessor::operator()(OnloadStepOutput const& out) const
@@ -87,9 +84,7 @@ void OnloadProcessor::operator()(OnloadStepOutput const& out, size_type i) const
 //---------------------------------------------------------------------------//
 // EXPLICIT INSTANTIATION
 //---------------------------------------------------------------------------//
-template class StepProcessor<OnloadStepOutput,
-                             HostRef<OnloadStateData>,
-                             DeviceRef<OnloadStateData>>;
+template class StepProcessor<detail::OnloadProcessor>;
 
 //---------------------------------------------------------------------------//
 }  // namespace celeritas

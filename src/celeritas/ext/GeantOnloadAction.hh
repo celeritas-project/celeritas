@@ -31,6 +31,8 @@ class OnloadProcessor;
 }
 
 class AuxStateVec;
+template<class ConsumerT>
+class StepProcessor;
 
 //---------------------------------------------------------------------------//
 /*!
@@ -115,7 +117,7 @@ class GeantOnloadAction final : public CoreStepActionInterface,
     //!@{
     //! \name Type aliases
     using VecParticle = std::vector<G4ParticleDefinition const*>;
-    using OnloadProcessor = detail::OnloadProcessor;
+    using Processor = StepProcessor<detail::OnloadProcessor>;
     template<MemSpace M>
     using StateRef = OnloadStateData<Ownership::reference, M>;
     //!@}
@@ -177,7 +179,7 @@ class GeantOnloadAction final : public CoreStepActionInterface,
     VecParticle const& geant_particles() const { return particles_; }
 
     // Access the local processor of a stream
-    OnloadProcessor& processor(AuxStateVec&) const;
+    Processor& processor(AuxStateVec&) const;
 
     // Access the gathered step data of a stream
     template<MemSpace M>
@@ -220,7 +222,7 @@ inline auto GeantOnloadAction::create_state(
     CELER_ASSERT_UNREACHABLE();
 }
 
-inline auto GeantOnloadAction::processor(AuxStateVec&) const -> OnloadProcessor&
+inline auto GeantOnloadAction::processor(AuxStateVec&) const -> Processor&
 {
     CELER_ASSERT_UNREACHABLE();
 }

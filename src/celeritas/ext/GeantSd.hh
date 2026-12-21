@@ -33,6 +33,8 @@ class HitProcessor;
 }
 
 class ParticleParams;
+template<class ConsumerT>
+class StepProcessor;
 
 //---------------------------------------------------------------------------//
 /*!
@@ -58,8 +60,8 @@ class GeantSd final : public StepInterface
     using StepStateDeviceRef = DeviceRef<StepStateData>;
     using SPConstVecLV
         = std::shared_ptr<std::vector<G4LogicalVolume const*> const>;
-    using HitProcessor = detail::HitProcessor;
-    using SPProcessor = std::shared_ptr<HitProcessor>;
+    using Processor = StepProcessor<detail::HitProcessor>;
+    using SPProcessor = std::shared_ptr<Processor>;
     using VecVolId = std::vector<VolumeId>;
     using VecParticle = std::vector<G4ParticleDefinition const*>;
     using StepPointBool = EnumArray<StepPoint, bool>;
@@ -119,7 +121,7 @@ class GeantSd final : public StepInterface
     StepPointBool locate_touchable_{};
 
     // Thread-local hit processors
-    detail::LocalProcessorSlots<HitProcessor> processors_;
+    detail::LocalProcessorSlots<Processor> processors_;
 
     // Construct vecgeom/geant volumes
     void setup_volumes(Input const& setup);
@@ -127,7 +129,7 @@ class GeantSd final : public StepInterface
     void setup_particles(ParticleParams const& par);
 
     // Ensure thread-local hit processor exists and return it
-    HitProcessor& get_local_hit_processor(StreamId);
+    Processor& get_local_hit_processor(StreamId);
 };
 
 #if !CELERITAS_USE_GEANT4

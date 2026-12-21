@@ -34,6 +34,8 @@ class OffloadWriter;
 class OpticalCollector;
 class ParticleParams;
 class SharedParams;
+template<class ConsumerT>
+class StepProcessor;
 class StepperInterface;
 struct StepperResult;
 
@@ -230,7 +232,7 @@ class LocalTransporter final : public TrackOffloadInterface
     bool transport_active_{false};
 
     // Thread-local Geant4 integration data
-    std::shared_ptr<detail::HitProcessor> hit_processor_;
+    std::shared_ptr<StepProcessor<detail::HitProcessor>> hit_processor_;
     std::shared_ptr<GeantTrackReconstruction> track_reconstruction_;
     std::shared_ptr<OpticalCollector const> optical_;
 

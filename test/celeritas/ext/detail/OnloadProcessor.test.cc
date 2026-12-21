@@ -31,7 +31,7 @@ namespace
 {
 //---------------------------------------------------------------------------//
 //! Copy and process pending device steps synchronously
-void process_pending(OnloadProcessor& process_steps)
+void process_pending(StepProcessor<OnloadProcessor>& process_steps)
 {
     process_steps.copy_pending_steps();
     process_steps.process_copied_steps();
@@ -119,14 +119,10 @@ TEST_F(OnloadProcessorTest, construct)
         // No particles: track reconstruction is disabled
         OnloadProcessor process_steps{{}};
         EXPECT_FALSE(process_steps.track_reconstruction());
-        EXPECT_FALSE(process_steps.has_pending_steps());
-        EXPECT_EQ(0, process_steps.exchange_steps());
     }
     {
         OnloadProcessor process_steps{this->make_particles()};
         EXPECT_TRUE(process_steps.track_reconstruction());
-        EXPECT_FALSE(process_steps.has_pending_steps());
-        EXPECT_EQ(0, process_steps.exchange_steps());
     }
 }
 
@@ -136,10 +132,9 @@ TEST_F(OnloadProcessorTest, output)
     OnloadProcessor process_steps{this->make_particles()};
     auto const out = this->make_output();
 
-    // Processing a single step or a test output directly does not count steps
+    // Process a single step or a test output directly
     process_steps(out, 0);
     process_steps(out);
-    EXPECT_EQ(0, process_steps.exchange_steps());
 
     // An empty output is a null-op
     process_steps(OnloadStepOutput{});
@@ -153,7 +148,8 @@ TEST_F(OnloadProcessorTest, output)
 //---------------------------------------------------------------------------//
 TEST_F(OnloadProcessorTest, host)
 {
-    OnloadProcessor process_steps{this->make_particles()};
+    StepProcessor<OnloadProcessor> process_steps{
+        OnloadProcessor{this->make_particles()}};
     auto host_states = this->make_host_states();
 
     // Host steps are processed immediately
@@ -187,7 +183,8 @@ TEST_F(OnloadProcessorTest, host)
 //---------------------------------------------------------------------------//
 TEST_F(OnloadProcessorTest, TEST_IF_CELER_DEVICE(deferred_device))
 {
-    OnloadProcessor process_steps{this->make_particles()};
+    StepProcessor<OnloadProcessor> process_steps{
+        OnloadProcessor{this->make_particles()}};
     EXPECT_FALSE(process_steps.has_pending_steps());
     process_pending(process_steps);
     EXPECT_EQ(0, process_steps.exchange_steps());

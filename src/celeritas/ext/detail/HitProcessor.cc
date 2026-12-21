@@ -98,9 +98,6 @@ G4StepStatus get_step_status(DetectorStepOutput const& out,
 //---------------------------------------------------------------------------//
 /*!
  * Construct local navigator and step data.
- *
- * If a device is active, the base class also creates the event for copying
- * device hits.
  */
 HitProcessor::HitProcessor(SPConstVecLV detector_volumes,
                            VecParticle const& particles,
@@ -183,8 +180,8 @@ HitProcessor::HitProcessor(SPConstVecLV detector_volumes,
 /*!
  * Generate and call hits from a detector output.
  *
- * In an application setting, this is always called by the base class with the
- * output of its transfer. For tests, we can call this function explicitly
+ * In an application setting, this is always called by a \c StepProcessor with
+ * the output of its transfer. For tests, we can call this function explicitly
  * using local test data.
  */
 void HitProcessor::operator()(DetectorStepOutput const& out) const
@@ -310,9 +307,7 @@ void HitProcessor::operator()(DetectorStepOutput const& out, size_type i) const
 //---------------------------------------------------------------------------//
 // EXPLICIT INSTANTIATION
 //---------------------------------------------------------------------------//
-template class StepProcessor<DetectorStepOutput,
-                             HostRef<StepStateData>,
-                             DeviceRef<StepStateData>>;
+template class StepProcessor<detail::HitProcessor>;
 
 //---------------------------------------------------------------------------//
 }  // namespace celeritas

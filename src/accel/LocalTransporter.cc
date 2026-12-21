@@ -176,7 +176,8 @@ LocalTransporter::LocalTransporter(SetupOptions const& options,
     if (auto const& hit_manager = params.hit_manager())
     {
         hit_processor_ = hit_manager->make_local_processor(stream_id);
-        track_reconstruction_ = hit_processor_->track_reconstruction();
+        track_reconstruction_
+            = hit_processor_->consumer().track_reconstruction();
     }
     if (!track_reconstruction_)
     {

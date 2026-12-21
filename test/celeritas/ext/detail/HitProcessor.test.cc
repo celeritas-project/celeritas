@@ -53,7 +53,7 @@ namespace
 {
 //---------------------------------------------------------------------------//
 //! Copy and process pending device hits synchronously
-void process_pending(HitProcessor& process_hits)
+void process_pending(StepProcessor<HitProcessor>& process_hits)
 {
     process_hits.copy_pending_steps();
     process_hits.process_copied_steps();
@@ -434,8 +434,8 @@ auto SimpleCmsTest::run_threads(int num_threads, int num_steps)
                     detectors.back().get());
             }
 
-            HitProcessor process_hits{
-                detector_volumes, {}, selection, {false, false}};
+            StepProcessor<HitProcessor> process_hits{
+                HitProcessor{detector_volumes, {}, selection, {false, false}}};
 
             StreamId const stream_id(thread_idx);
             HostVal<StepStateData> host_states;
@@ -678,7 +678,7 @@ TEST_F(SimpleCmsTest, TEST_IF_CELER_DEVICE(deferred_device))
     selection_.step_length = true;
     selection_.points[StepPoint::pre].time = true;
 
-    HitProcessor process_hits = this->make_hit_processor();
+    StepProcessor<HitProcessor> process_hits{this->make_hit_processor()};
     EXPECT_FALSE(process_hits.has_pending_steps());
     process_pending(process_hits);
     EXPECT_EQ(0, process_hits.exchange_steps());

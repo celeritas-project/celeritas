@@ -123,8 +123,8 @@ auto GeantSd::make_local_processor(StreamId sid) -> SPProcessor
     CELER_EXPECT(sid < processors_.size());
 
     return processors_.make(sid, [this] {
-        return new HitProcessor(
-            geant_vols_, particles_, selection_, locate_touchable_);
+        return new Processor{detail::HitProcessor{
+            geant_vols_, particles_, selection_, locate_touchable_}};
     });
 }
 
@@ -249,7 +249,7 @@ void GeantSd::setup_particles(ParticleParams const& par)
 /*!
  * Return the local hit processor.
  */
-auto GeantSd::get_local_hit_processor(StreamId sid) -> HitProcessor&
+auto GeantSd::get_local_hit_processor(StreamId sid) -> Processor&
 {
     return processors_.get(sid);
 }

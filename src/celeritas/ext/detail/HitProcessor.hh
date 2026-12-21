@@ -34,11 +34,6 @@ namespace celeritas
 struct StepSelection;
 struct DetectorStepOutput;
 
-// Instantiated in HitProcessor.cc
-extern template class StepProcessor<DetectorStepOutput,
-                                    HostRef<StepStateData>,
-                                    DeviceRef<StepStateData>>;
-
 namespace detail
 {
 //---------------------------------------------------------------------------//
@@ -53,9 +48,10 @@ namespace detail
  * thread-local object allocators for the navigation state and tracks mean this
  * class \b must be destroyed on the same thread on which it was created.
  *
- * The \c StepProcessor base class transfers steps from host or device states
- * and passes each nonempty batch to this class: see its documentation for the
- * phases that let device steps overlap with hit processing.
+ * This is the consumer of a \c StepProcessor , which transfers steps from host
+ * or device states and calls this class with each nonempty batch: see its
+ * documentation for the phases that let device steps overlap with hit
+ * processing.
  *
  * Processing a step:
  * - loops over detector steps;
@@ -71,13 +67,14 @@ namespace detail
  * - \c G4SteppingManager::ProcessSecondariesFromParticleChange
  * - \c G4Step::UpdateTrack
  */
-class HitProcessor final : public StepProcessor<DetectorStepOutput,
-                                                HostRef<StepStateData>,
-                                                DeviceRef<StepStateData>>
+class HitProcessor final
 {
   public:
     //!@{
     //! \name Type aliases
+    using StepOutput = DetectorStepOutput;
+    using StepStateHostRef = HostRef<StepStateData>;
+    using StepStateDeviceRef = DeviceRef<StepStateData>;
     using SPConstVecLV
         = std::shared_ptr<std::vector<G4LogicalVolume const*> const>;
     using VecParticle = std::vector<G4ParticleDefinition const*>;
@@ -93,11 +90,8 @@ class HitProcessor final : public StepProcessor<DetectorStepOutput,
 
     CELER_DEFAULT_MOVE_DELETE_COPY(HitProcessor);
 
-    // Process host steps, or enqueue compaction of device steps
-    using StepProcessor::operator();
-
     // Generate and call hits from a detector output
-    void operator()(DetectorStepOutput const& out) const final;
+    void operator()(DetectorStepOutput const& out) const;
 
     // Generate and call hits from a single detector hit
     void operator()(DetectorStepOutput const& out, size_type i) const;
@@ -162,4 +156,10 @@ G4VSensitiveDetector* HitProcessor::detector(DetectorId did) const
 
 //---------------------------------------------------------------------------//
 }  // namespace detail
+
+//---------------------------------------------------------------------------//
+// Instantiated in HitProcessor.cc
+extern template class StepProcessor<detail::HitProcessor>;
+
+//---------------------------------------------------------------------------//
 }  // namespace celeritas

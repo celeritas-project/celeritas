@@ -30,7 +30,7 @@ namespace
  */
 struct OnloadStateBase : public AuxStateInterface
 {
-    virtual detail::OnloadProcessor& processor() = 0;
+    virtual GeantOnloadAction::Processor& processor() = 0;
 };
 
 //---------------------------------------------------------------------------//
@@ -45,9 +45,9 @@ template<MemSpace M>
 struct OnloadActionState final : public OnloadStateBase
 {
     StateDataStore<OnloadStateData, M> steps;
-    std::unique_ptr<detail::OnloadProcessor> local_processor;
+    std::unique_ptr<GeantOnloadAction::Processor> local_processor;
 
-    detail::OnloadProcessor& processor() final
+    GeantOnloadAction::Processor& processor() final
     {
         CELER_ASSERT(local_processor);
         return *local_processor;
@@ -178,8 +178,9 @@ auto GeantOnloadAction::create_state(
     CELER_EXPECT(sid);
     CELER_EXPECT(size > 0);
 
-    auto make_processor
-        = [this] { return std::make_unique<OnloadProcessor>(particles_); };
+    auto make_processor = [this] {
+        return std::make_unique<Processor>(detail::OnloadProcessor{particles_});
+    };
 
     if (m == MemSpace::host)
     {
@@ -208,7 +209,7 @@ auto GeantOnloadAction::create_state(
  * This is used by the caller to complete the transfer of device steps after
  * the step result is ready.
  */
-auto GeantOnloadAction::processor(AuxStateVec& aux) const -> OnloadProcessor&
+auto GeantOnloadAction::processor(AuxStateVec& aux) const -> Processor&
 {
     auto* state = dynamic_cast<OnloadStateBase*>(&aux.at(aux_id_));
     CELER_ASSERT(state);

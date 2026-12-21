@@ -30,11 +30,6 @@ namespace celeritas
 {
 struct OnloadStepOutput;
 
-// Instantiated in OnloadProcessor.cc
-extern template class StepProcessor<OnloadStepOutput,
-                                    HostRef<OnloadStateData>,
-                                    DeviceRef<OnloadStateData>>;
-
 namespace detail
 {
 //---------------------------------------------------------------------------//
@@ -42,8 +37,9 @@ namespace detail
  * Transfer Celeritas onloaded steps to Geant4.
  *
  * This serves a similar purpose to the \c HitProcessor class for hit objects.
- * The \c StepProcessor base class transfers steps from host or device states
- * and passes each nonempty batch to this class: see its documentation.
+ * It is the consumer of a \c StepProcessor , which transfers steps from host
+ * or device states and calls this class with each nonempty batch: see its
+ * documentation.
  *
  * \todo The track reconstruction created here is never passed to
  * \c GeantTrackReconstruction::acquire , so it has no Geant4 identity (track
@@ -52,13 +48,14 @@ namespace detail
  * processed, use a view of that shared per-thread data instead of this
  * instance, keeping only the \c G4Step and tracks local to this processor.
  */
-class OnloadProcessor final : public StepProcessor<OnloadStepOutput,
-                                                   HostRef<OnloadStateData>,
-                                                   DeviceRef<OnloadStateData>>
+class OnloadProcessor final
 {
   public:
     //!@{
     //! \name Type aliases
+    using StepOutput = OnloadStepOutput;
+    using StepStateHostRef = HostRef<OnloadStateData>;
+    using StepStateDeviceRef = DeviceRef<OnloadStateData>;
     using VecParticle = std::vector<G4ParticleDefinition const*>;
     //!@}
 
@@ -68,11 +65,8 @@ class OnloadProcessor final : public StepProcessor<OnloadStepOutput,
 
     CELER_DEFAULT_MOVE_DELETE_COPY(OnloadProcessor);
 
-    // Process host steps, or enqueue compaction of device steps
-    using StepProcessor::operator();
-
     // Generate and call steps from an onloaded output
-    void operator()(OnloadStepOutput const& out) const final;
+    void operator()(OnloadStepOutput const& out) const;
 
     // Generate and call steps from a single onloaded step
     void operator()(OnloadStepOutput const& out, size_type i) const;
@@ -93,4 +87,10 @@ class OnloadProcessor final : public StepProcessor<OnloadStepOutput,
 
 //---------------------------------------------------------------------------//
 }  // namespace detail
+
+//---------------------------------------------------------------------------//
+// Instantiated in OnloadProcessor.cc
+extern template class StepProcessor<detail::OnloadProcessor>;
+
+//---------------------------------------------------------------------------//
 }  // namespace celeritas
