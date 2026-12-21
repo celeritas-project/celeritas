@@ -41,27 +41,6 @@ auto VecgeomTestBase::build_geometry() const -> SPConstGeo
 }
 
 //---------------------------------------------------------------------------//
-/*!
- * Update a checked track view to modify normal checking.
- */
-CheckedGeoTrackView VecgeomTestBase::make_checked_track_view()
-{
-    auto result = GenericGeoTestBase<VecgeomParams>::make_checked_track_view();
-    result.check_normal(CELERITAS_VECGEOM_VERSION >= 0x020000);
-    return result;
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Get the safety tolerance: lower for surface geo.
- */
-GenericGeoTrackingTolerance VecgeomTestBase::tracking_tol() const
-{
-    GenericGeoTrackingTolerance result = Base::tracking_tol();
-    return result;
-}
-
-//---------------------------------------------------------------------------//
 template class GenericGeoTestBase<VecgeomParams>;
 
 //---------------------------------------------------------------------------//

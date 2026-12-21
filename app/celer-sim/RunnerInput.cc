@@ -125,11 +125,7 @@ inp::Problem load_problem(RunnerInput const& ri)
 
         if (ri.use_device)
         {
-            p.control.device_debug = [&ri] {
-                inp::DeviceDebug dd;
-                dd.sync_stream = ri.action_times;
-                return dd;
-            }();
+            p.control.device_debug = inp::DeviceDebug{};
         }
         p.control.track_order = ri.track_order;
     }

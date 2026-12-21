@@ -22,19 +22,19 @@ repos:
 
   # Type-specific character fixes and formatting
   - repo: https://github.com/sethrj/fix-non-ascii
-    rev: v1.0.0 # 18 May 2026 (immutable)
+    rev: v1.0.2 # 18 May 2026 (immutable)
     hooks:
       - id: fix-non-ascii
         files: '\.(cc|hh|cu|cmake)$|CMakeLists\.txt$'
 
   - repo: https://github.com/pre-commit/mirrors-clang-format
-    rev: dd18dad857d6133e90bbe478f4f2f22ec0030269 # v22.1.5, 18 May 2026
+    rev: f4d7745e17a28aad7eed2f4874ca8d1568c11c4c # v22.1.8, 12 Jul 2026
     hooks:
       - id: clang-format
         types_or: [file]
         files: \.(cc|hh|h|cpp|hpp|cu|cuh)(\.in)?$
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.15.13 # 14 May 2026 (immutable)
+    rev: v0.17.6 # 14 May 2026 (immutable)
     hooks:
       - id: ruff-format
   - repo: local

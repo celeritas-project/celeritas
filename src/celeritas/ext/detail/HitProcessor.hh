@@ -15,12 +15,11 @@
 #include "corecel/Macros.hh"
 #include "corecel/Types.hh"
 #include "corecel/cont/EnumArray.hh"
-#include "corecel/data/AsyncSnapshot.hh"
-#include "corecel/sys/DeviceEvent.hh"
 #include "celeritas/Types.hh"
 #include "celeritas/user/DetectorSteps.hh"
 #include "celeritas/user/StepData.hh"
 
+#include "StepTransfer.hh"
 #include "TouchableUpdaterInterface.hh"
 #include "../GeantTrackReconstruction.hh"
 
@@ -54,52 +53,20 @@ namespace detail
  * Device step data goes through three phases so that the device-to-host
  * transfer and the Geant4 hit processing can overlap with the next step:
  * 1. \b Compacted: the call operator enqueues the selection and compaction of
- *    detector steps into the state's scratch space, along with an
- *    asynchronous copy of the number of selected steps to pinned host memory,
- *    without synchronizing. Because the enqueued kernels read the gathered
- *    step data, it may be overwritten only by work enqueued later on the same
- *    stream.
+ *    detector steps without synchronizing.
  * 2. \b Copied: once the producing step is complete, \c copy_pending_steps
- *    reads the number of selected steps and enqueues the copy of the
- *    compacted data to pinned host storage on the device's \c memcpy_stream ,
- *    without synchronizing. The next compaction makes the state's stream wait
- *    for this copy, so the next step can be launched immediately.
+ *    enqueues the copy of the compacted data to pinned host storage, without
+ *    synchronizing.
  * 3. \b Processed: \c process_copied_steps waits for the copy, or
  *    \c process_copied_steps_if_ready polls it, and then reconstructs hits.
  *
- * These phases move each step through two buffers, the device \em scratch
- * space and the pinned host \em output, which act as a two-stage pipeline:
- * step \em n+1 can be compacted in the scratch while step \em n is still
- * copied in the output, waiting to be processed.
- * \verbatim
-                      operator()(DeviceRef)
-   scratch:   free ------------------------> compacted
-               ^                                 |
-               +------- copy_pending_steps ------+
-                                                 | (enqueues the copy)
-                                                 v
-   output:    empty <----------------------- copied
-                 process_copied_steps[_if_ready]
-   \endverbatim
- *
- * When the scratch is "free", the device may still be reading it for the
- * previous copy: the next compaction waits for that copy on the device. The
- * calls allowed in each combined (scratch, output) state are:
- * - (free, empty): \c reserve , \c operator() and \c exchange_hits ;
- * - (compacted, empty): \c copy_pending_steps ;
- * - (free, copied): \c operator() and \c process_copied_steps[_if_ready] ;
- * - (compacted, copied): \c copy_pending_steps , which processes the output
- *   first, and \c process_copied_steps[_if_ready] .
- *
- * Copy and process calls in other states are no-ops, and
- * \c has_pending_steps is true in every state but (free, empty). The output
- * state is stored, while the scratch state is derived from whether compacted
- * step data is pending, so each buffer's state has a single source.
- *
- * \warning The next compaction waits only for this processor's copy. Since
- * all callbacks of a \c StepCollector share the scratch space, no other
- * callback may compact into it with \c compact_steps_async while a copy is in
- * flight, or the copied hits would be silently replaced with later step data.
+ * The device and pinned host buffers, the state machine that sequences these
+ * phases, and the constraints on the calls allowed in each state are owned by
+ * the \c StepTransfer member: see its documentation. This class decides when
+ * to take the copied output from the transfer and processes it. Since the
+ * copy overwrites the transferred output, \c copy_pending_steps processes any
+ * previously copied hits first, and does nothing if no compacted steps are
+ * pending. \c has_pending_steps is true in every state but (free, empty).
  *
  * Processing a step:
  * - loops over detector steps;
@@ -135,8 +102,6 @@ class HitProcessor
                  StepSelection const& selection,
                  StepPointBool const& locate_touchable);
 
-    // Wait for any pending device compaction before releasing its buffers
-    ~HitProcessor();
     CELER_DEFAULT_MOVE_DELETE_COPY(HitProcessor);
 
     // Process CPU-generated hits
@@ -158,11 +123,7 @@ class HitProcessor
     void process_copied_steps_if_ready();
 
     //! Whether device-generated hit data is pending
-    bool has_pending_steps() const noexcept
-    {
-        return this->scratch_state() != ScratchState::free
-               || output_ != OutputState::empty;
-    }
+    bool has_pending_steps() const noexcept { return transfer_.has_pending(); }
 
     // Generate and call hits from a detector output (for testing)
     void operator()(DetectorStepOutput const& out) const;
@@ -186,38 +147,18 @@ class HitProcessor
     }
 
   private:
-    //! State of the device scratch space (see the class documentation)
-    enum class ScratchState
-    {
-        free,  //!< Available for the next compaction
-        compacted,  //!< Holds compacted steps awaiting a copy
-    };
-
-    //! State of the pinned host output (see the class documentation)
-    enum class OutputState
-    {
-        empty,  //!< Available for the next copy
-        copied,  //!< Holds copied steps awaiting processing
-    };
+    using Transfer = StepTransfer<DetectorStepOutput,
+                                  HostRef<StepStateData>,
+                                  DeviceRef<StepStateData>>;
 
     //! Detector volumes for navigation updating
     SPConstVecLV detector_volumes_;
     StepSelection ss_;
     //! Map detector IDs to sensitive detectors
     std::vector<G4VSensitiveDetector*> detectors_;
-    //! Temporary CPU hit information
-    DetectorStepOutput steps_;
 
-    //! Device step data compacted in the scratch space, awaiting a copy
-    StepStateDeviceRef pending_device_steps_;
-    //! Number of compacted device steps, whose load completes the compaction
-    AsyncSnapshot<size_type> num_selected_;
-    //! Completion of the copy of compacted steps to \c steps_
-    DeviceEvent copied_{nullptr};
-    //! Whether \c steps_ holds copied device steps awaiting processing
-    OutputState output_{OutputState::empty};
-    //! Whether \c steps_ is reserved for the largest possible device step
-    bool steps_reserved_{false};
+    //! Copy of host or device steps to temporary CPU storage
+    Transfer transfer_;
 
     //! Shared step object
     std::shared_ptr<G4Step> step_;
@@ -238,15 +179,13 @@ class HitProcessor
     size_type num_hits_{0};
 
     // Process hits already copied into temporary CPU storage
-    void process_local_steps();
-
-    //! State of the scratch space, derived from the pending step data
-    ScratchState scratch_state() const noexcept
-    {
-        return pending_device_steps_ ? ScratchState::compacted
-                                     : ScratchState::free;
-    }
+    void process_local_steps(DetectorStepOutput const&);
 };
+
+// Instantiated in HitProcessor.cc
+extern template class StepTransfer<DetectorStepOutput,
+                                   HostRef<StepStateData>,
+                                   DeviceRef<StepStateData>>;
 
 //---------------------------------------------------------------------------//
 // INLINE DEFINITIONS

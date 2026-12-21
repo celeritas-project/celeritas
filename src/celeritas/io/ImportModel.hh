@@ -68,6 +68,9 @@ enum class ImportModelClass
  * needs_micro_xs function indicates which models should store the cross
  * section data.
  *
+ * The cross section grids have the same order as the corresponding
+ * \c ImportGeoMaterial::elements .
+ *
  * The energy grid's boundaries determine the model's energy bounds and will
  * always be set.
  */

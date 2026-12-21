@@ -188,15 +188,13 @@ auto SimpleCmsTest::reference_avg_path() const -> SpanConstReal
 {
     if (CELERITAS_CORE_GEO == CELERITAS_CORE_GEO_VECGEOM)
     {
-        static real_type paths[]
-            = {56, 390, 255.5, 497.960489118954, 451, 1137, 1870};
-        if (using_vg && CELERITAS_VECGEOM_VERSION >= 0x020000)
-        {
-            // TODO: try to fix any discrepancies from vg2.x
-            paths[4] = 454.195842538179;
-            paths[5] = 1148.46821493334;
-            paths[6] = 1871.43143781146;
-        }
+        static real_type const paths[] = {56,
+                                          390,
+                                          255.5,
+                                          497.960489118954,
+                                          454.195842538179,
+                                          1148.46821493334,
+                                          1871.43143781146};
         return make_span(paths);
     }
     else
@@ -248,9 +246,9 @@ auto ThreeSpheresTest::reference_avg_path() const -> SpanConstReal
         6.54698622785098,
         376.100451629357,
     };
-    if (using_vg && CELERITAS_VECGEOM_VERSION >= 0x020000)
+    if (using_vg)
     {
-        // TODO: try to fix any discrepancies from vg2.x
+        // TODO: try to fix any discrepancies from VecGeom
         paths[0] = 0.193968509125204;
         paths[2] = 6.63492117919102;
     }

@@ -4,19 +4,20 @@
 # -- Path setup --------------------------------------------------------------
 
 import datetime
-import os
 import json
+import os
 import sys
 import time
 from pathlib import Path
-from sphinx import __version__ as sphinx_version
+
+from sphinx import __version__ as sphinx_version  # type: ignore
 
 # -- Project information -----------------------------------------------------
 
 # See https://reproducible-builds.org/docs/source-date-epoch/
 build_date = datetime.datetime.fromtimestamp(
     int(os.environ.get("SOURCE_DATE_EPOCH", time.time())),
-    tz=datetime.timezone.utc,
+    tz=datetime.UTC,
 )
 
 
@@ -26,34 +27,12 @@ all_authors = [
     "The Celeritas Team",
 ]
 author = " and ".join(all_authors)
-copyright = "{:%Y}, UT–Battelle/ORNL and Celeritas team".format(build_date)
+copyright = f"{build_date:%Y}, UT–Battelle/ORNL and Celeritas team"
 
-try:
-    # NOTE: CMAKE_CURRENT_BINARY_DIR is set by celeritas_get_pyenv
-    build_dir = Path(os.environ["CMAKE_CURRENT_BINARY_DIR"])
-    with open(build_dir / "config.json", "r") as f:
-        celer_config = json.load(f)
-except (KeyError, IOError) as e:
-    print("Failed to load config data:", e)
-    build_dir = "."
-    furo = True
-    try:
-        import furo
-    except ImportError:
-        furo = False
-
-    celer_config = {
-        "version": "*unknown version*",
-        "release": "*unknown release*",
-        "options": {
-            "breathe": False,
-            "furo": furo,
-            "sphinxbib": False,
-        },
-        "executables": {},
-    }
-    # Note: 'tags' is available in `locals()` thanks to Sphinx
-    tags.add("noconfig")
+# NOTE: CMAKE_CURRENT_BINARY_DIR is set by celeritas_get_pyenv
+build_dir = Path(os.environ["CMAKE_CURRENT_BINARY_DIR"])
+with open(build_dir / "config.json", "r") as f:
+    celer_config = json.load(f)
 
 version = celer_config["version"]
 release = celer_config["release"]
@@ -68,7 +47,7 @@ for opt, val in celer_config["options"].items():
 def setup(app):
     """Register custom directives when Sphinx loads this config as an extension."""
     if celer_config["options"]["breathe"]:
-        from celerdirectives import CelerStructDirective
+        from celerdirectives import CelerStructDirective  # type: ignore
 
         app.add_directive("celerstruct", CelerStructDirective)
     return {
@@ -134,6 +113,7 @@ rst_prolog = f"""
 .. |build_date| replace:: {build_date:%Y-%m-%d}
 """
 
+# TODO: replace monkey-patching with standard sphinx hooks
 sys.path.insert(0, os.path.join(os.path.abspath("."), "_python"))
 import monkeysphinx
 
@@ -202,6 +182,10 @@ latex_elements = {
 \usepackage{threeparttable}
 \usepackage{tocloft}
 \usepackage{etoolbox}
+\fvset{fontsize=\fontsize{9pt}{11pt}\selectfont}
+% Escape unicode
+\usepackage{newunicodechar}
+\newunicodechar{🤖}{\texttt{:robot:}}
 % Reset styles changed by sphinx.sty
 \usepackage{ornltm-style}
 \usepackage{ornltm-extract}

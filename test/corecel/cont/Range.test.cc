@@ -47,7 +47,7 @@ enum Pokemon : int
     pikachu,
     size_
 };
-}
+}  // namespace pokemon
 
 namespace fake_geant
 {
@@ -58,7 +58,7 @@ enum G4MySillyIndex
     PostStepGetPhysicalInteractionLength,
     NumberOfGeantIndex
 };
-}
+}  // namespace fake_geant
 
 //---------------------------------------------------------------------------//
 // TESTS

@@ -36,6 +36,7 @@
 #include "celeritas/user/StepData.hh"
 
 #include "LevelTouchableUpdater.hh"
+#include "StepTransfer.t.hh"
 #include "../GeantStepPointView.hh"
 #include "../GeantStepView.hh"
 
@@ -98,8 +99,8 @@ G4StepStatus get_step_status(DetectorStepOutput const& out,
 /*!
  * Construct local navigator and step data.
  *
- * If a device is active, events for compacting and copying device hits are
- * also created.
+ * If a device is active, the transfer also creates the event for copying
+ * device hits.
  */
 HitProcessor::HitProcessor(SPConstVecLV detector_volumes,
                            VecParticle const& particles,
@@ -174,46 +175,7 @@ HitProcessor::HitProcessor(SPConstVecLV detector_volumes,
                        << StreamableLV{lv});
     }
 
-    if (celeritas::device())
-    {
-        // Create the event for copying hits
-        copied_ = DeviceEvent{celeritas::device()};
-    }
-
     CELER_ENSURE(!detectors_.empty());
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Wait for any pending device compaction or copy before releasing buffers.
- *
- * The count of selected steps and the compacted steps are asynchronously
- * copied into pinned memory owned by this class, so pending copies must
- * complete before that memory is freed (e.g., when an exception unwinds the
- * transporter mid-step).
- */
-HitProcessor::~HitProcessor()
-{
-    try
-    {
-        if (this->has_pending_steps())
-        {
-            num_selected_.sync();
-            copied_.sync();
-        }
-    }
-    catch (std::exception const& e)
-    {
-        CELER_LOG_LOCAL(error) << "Failed to wait for pending hit compaction "
-                                  "or copy while destroying hit processor: "
-                               << e.what();
-    }
-    catch (...)
-    {
-        CELER_LOG_LOCAL(error) << "Failed to wait for pending hit compaction "
-                                  "or copy while destroying hit processor: "
-                                  "unknown exception";
-    }
 }
 
 //---------------------------------------------------------------------------//
@@ -228,11 +190,7 @@ HitProcessor::~HitProcessor()
  */
 void HitProcessor::reserve(StepStateDeviceRef const& states)
 {
-    CELER_EXPECT(states);
-    CELER_EXPECT(!this->has_pending_steps());
-
-    reserve_compacted_steps(&steps_, states);
-    steps_reserved_ = true;
+    transfer_.reserve(states);
 }
 
 //---------------------------------------------------------------------------//
@@ -241,8 +199,7 @@ void HitProcessor::reserve(StepStateDeviceRef const& states)
  */
 void HitProcessor::operator()(StepStateHostRef const& states)
 {
-    copy_steps(&steps_, states);
-    this->process_local_steps();
+    this->process_local_steps(transfer_.copy(states));
 }
 
 //---------------------------------------------------------------------------//
@@ -250,9 +207,10 @@ void HitProcessor::operator()(StepStateHostRef const& states)
  * Enqueue compaction of device detector tallies without synchronizing.
  *
  * The selection and compaction into the state's scratch space are enqueued on
- * the state's stream, along with a copy of the selected count to pinned host
- * memory. Deferring the data copy keeps host-sensitive-detector reconstruction
- * and its stream synchronization out of the device action sequence.
+ * the state's stream by the transfer, along with a copy of the selected count
+ * to pinned host memory. Deferring the data copy keeps
+ * host-sensitive-detector reconstruction and its stream synchronization out
+ * of the device action sequence.
  *
  * The compaction waits on the device for any previous copy of the scratch
  * space, so the step that produces this data can be launched before that copy
@@ -260,16 +218,7 @@ void HitProcessor::operator()(StepStateHostRef const& states)
  */
 void HitProcessor::operator()(StepStateDeviceRef const& states)
 {
-    CELER_EXPECT(states);
-    CELER_EXPECT(this->scratch_state() == ScratchState::free);
-    CELER_EXPECT(copied_);
-    CELER_EXPECT(steps_reserved_);
-
-    auto& stream = celeritas::device().stream(states.stream_id);
-    // Don't overwrite the scratch space while it is being copied
-    stream.wait(copied_);
-    compact_steps_async(states, num_selected_);
-    pending_device_steps_ = states;
+    transfer_.compact_async(states);
 }
 
 //---------------------------------------------------------------------------//
@@ -279,41 +228,19 @@ void HitProcessor::operator()(StepStateDeviceRef const& states)
  * This waits for the compaction enqueued by the call operator, which has
  * already completed if the caller established device step completion. Any
  * previously copied steps are processed first since they share host storage.
- * The copy is enqueued on the memcpy stream without synchronizing.
+ * The copy is enqueued on the memcpy stream without synchronizing. This does
+ * nothing if no compacted steps are pending.
  */
 void HitProcessor::copy_pending_steps()
 {
-    if (this->scratch_state() == ScratchState::free)
+    if (!transfer_.has_compacted())
     {
         return;
     }
 
     // The copy overwrites the output, so finish processing it first
     this->process_copied_steps();
-    CELER_ASSERT(output_ == OutputState::empty);
-
-    // The count is loaded after the compaction, so the host-observed load
-    // also orders the copy after the compaction. Keep the steps pending until
-    // then so the destructor waits on failure.
-    num_selected_.sync();
-    auto states = std::exchange(pending_device_steps_, {});
-    auto& stream = celeritas::device().memcpy_stream(states.stream_id);
-    try
-    {
-        copy_compacted_steps_async(
-            &steps_, states, num_selected_.value(), stream);
-    }
-    catch (...)
-    {
-        // Don't leave partially enqueued copies writing into host buffers
-        CELER_LOG_LOCAL(critical)
-            << "Failed to enqueue copy of compacted hits: waiting for "
-               "already enqueued copies before propagating the error";
-        stream.sync();
-        throw;
-    }
-    copied_.record(stream);
-    output_ = OutputState::copied;
+    transfer_.copy_pending_async();
 }
 
 //---------------------------------------------------------------------------//
@@ -322,14 +249,10 @@ void HitProcessor::copy_pending_steps()
  */
 void HitProcessor::process_copied_steps()
 {
-    if (output_ == OutputState::empty)
+    if (transfer_.take())
     {
-        return;
+        this->process_local_steps(transfer_.output());
     }
-
-    copied_.sync();
-    output_ = OutputState::empty;
-    this->process_local_steps();
 }
 
 //---------------------------------------------------------------------------//
@@ -338,9 +261,9 @@ void HitProcessor::process_copied_steps()
  */
 void HitProcessor::process_copied_steps_if_ready()
 {
-    if (output_ == OutputState::copied && copied_.ready())
+    if (transfer_.try_take())
     {
-        this->process_copied_steps();
+        this->process_local_steps(transfer_.output());
     }
 }
 
@@ -348,9 +271,9 @@ void HitProcessor::process_copied_steps_if_ready()
 /*!
  * Generate and call hits from a detector output.
  *
- * In an application setting, this is always called with our local data \c
- * steps_ as an argument. For tests, we can call this function explicitly using
- * local test data.
+ * In an application setting, this is always called with the output of our
+ * local transfer as an argument. For tests, we can call this function
+ * explicitly using local test data.
  */
 void HitProcessor::operator()(DetectorStepOutput const& out) const
 {
@@ -366,12 +289,12 @@ void HitProcessor::operator()(DetectorStepOutput const& out) const
 /*!
  * Process hits already copied into temporary CPU storage.
  */
-void HitProcessor::process_local_steps()
+void HitProcessor::process_local_steps(DetectorStepOutput const& steps)
 {
-    if (steps_)
+    if (steps)
     {
-        num_hits_ += steps_.size();
-        (*this)(steps_);
+        num_hits_ += steps.size();
+        (*this)(steps);
     }
 }
 
@@ -481,6 +404,13 @@ void HitProcessor::operator()(DetectorStepOutput const& out, size_type i) const
     // Hit sensitive detector
     this->detector(out.detector_id[i])->Hit(step_.get());
 }
+
+//---------------------------------------------------------------------------//
+// EXPLICIT INSTANTIATION
+//---------------------------------------------------------------------------//
+template class StepTransfer<DetectorStepOutput,
+                            HostRef<StepStateData>,
+                            DeviceRef<StepStateData>>;
 
 //---------------------------------------------------------------------------//
 }  // namespace detail

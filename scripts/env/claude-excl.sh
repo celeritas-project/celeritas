@@ -14,7 +14,7 @@ else
 fi
 export CXX=/usr/bin/g++-13
 export CC=/usr/bin/gcc-13
-export CUDAARCHS="70;80;90;120"
+export CUDAARCHS="60;70;80;90;120"
 
 export USER="${USER:-$(id -un)}"
 export LC_ALL=C

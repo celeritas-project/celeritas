@@ -68,6 +68,10 @@ struct PDFullSimCelerConfig
         fhicl::Name{"OutputFile"},
         fhicl::Comment{R"(Celeritas output filename)"}};
 
+    fhicl::Atom<std::string> OffloadFile{
+        fhicl::Name{"OffloadFile"},
+        fhicl::Comment{R"(Celeritas primary offload filename)"}};
+
     fhicl::Atom<bool> ActionTimes{
         fhicl::Name{"ActionTimes"},
         fhicl::Comment{R"(Accumulate elapsed time in actions)"},

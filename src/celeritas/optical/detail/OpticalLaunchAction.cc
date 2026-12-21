@@ -201,6 +201,7 @@ void OpticalLaunchAction::begin_run_impl(CoreState<M>& core_state)
             optical::Transporter::Input inp;
             inp.params = data_.optical_params;
             inp.action_times = data_.action_times;
+            inp.sync_stream = data_.sync_stream;
             transport_ = std::make_shared<optical::Transporter>(std::move(inp));
         }
     }

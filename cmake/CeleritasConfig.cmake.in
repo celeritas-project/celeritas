@@ -90,14 +90,15 @@ if(CELERITAS_USE_CUDA)
     endif()
   endif()
 elseif(CELERITAS_USE_HIP)
-  if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-    enable_language(HIP)
-  endif()
+  # Set cache variable if needed *before* enabling HIP, which sets a default
   _celer_set_cache_default(
     CMAKE_HIP_ARCHITECTURES
     "${CELERITAS_CMAKE_HIP_ARCHITECTURES}"
     STRING "HIP architectures"
   )
+  if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    enable_language(HIP)
+  endif()
   find_dependency(hip REQUIRED QUIET)
   if(CELERITAS_USE_roctracer)
     find_dependency(roctracer REQUIRED QUIET)
@@ -120,7 +121,7 @@ if(CELERITAS_USE_Geant4)
   cmake_policy(VERSION 3.10...4.0)
 endif()
 
-if(CELERITAS_USE_G4VG AND NOT CELERITAS_BUILTIN_G4VG)
+if(CELERITAS_USE_G4VG)
   find_dependency(G4VG @G4VG_VERSION@ REQUIRED)
 endif()
 
@@ -169,12 +170,14 @@ endif()
 if(CELERITAS_USE_VecGeom)
   find_dependency(VecGeom @VecGeom_VERSION@ REQUIRED)
 
-  if(CELERITAS_USE_CUDA AND NOT VecGeom_CUDA_FOUND)
-    message(SEND_ERROR "CUDA mismatch between the VecGeom installation "
-      "at ${VECGEOM_INSTALL_DIR} (VecGeom_CUDA_FOUND=${VecGeom_CUDA_FOUND}) "
-      "and Celeritas (CELERITAS_USE_CUDA=${CELERITAS_USE_CUDA})"
-    )
-  endif()
+  foreach(_lang CUDA HIP)
+    if(CELERITAS_USE_${_lang} AND NOT VecGeom_${_lang}_FOUND)
+      message(SEND_ERROR "${_lang} mismatch between the VecGeom installation "
+        "at ${VecGeom_DIR} (VecGeom_${_lang}_FOUND=${VecGeom_${_lang}_FOUND}) "
+        "and Celeritas (CELERITAS_USE_${_lang}=${CELERITAS_USE_${_lang}})"
+      )
+    endif()
+  endforeach()
 endif()
 
 cmake_policy(POP)
@@ -187,7 +190,7 @@ if(NOT TARGET celeritas)
   # Load Celeritas-distributed RDC utils after potential older version
   # in dependencies
   # TODO: in the future, rely on its inclusion via upstream VecGeom, and only
-  # include here if VecGeom+CUDA are enabled.
+  # include here if VecGeom and CUDA/HIP are enabled.
   include("${CELERITAS_CMAKE_DIR}/CudaRdcUtils.cmake" OPTIONAL)
 
   # Load Celeritas library wrappers
