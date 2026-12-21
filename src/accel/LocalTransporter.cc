@@ -706,7 +706,7 @@ void LocalTransporter::flush_impl()
     {
         // Process hits from the final step
         hit_processor_->process_copied_steps();
-        auto num_hits = hit_processor_->exchange_hits();
+        auto num_hits = hit_processor_->exchange_steps();
         if (num_hits > 0)
         {
             CELER_LOG_LOCAL(debug) << "Reconstituted " << num_hits

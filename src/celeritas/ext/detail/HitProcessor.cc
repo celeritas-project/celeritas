@@ -34,7 +34,7 @@
 #include "celeritas/ext/GeantTrackReconstruction.hh"
 #include "celeritas/user/DetectorSteps.hh"
 #include "celeritas/user/StepData.hh"
-#include "celeritas/user/detail/StepTransfer.t.hh"
+#include "celeritas/user/StepProcessor.t.hh"
 
 #include "LevelTouchableUpdater.hh"
 #include "../GeantStepPointView.hh"
@@ -99,7 +99,7 @@ G4StepStatus get_step_status(DetectorStepOutput const& out,
 /*!
  * Construct local navigator and step data.
  *
- * If a device is active, the transfer also creates the event for copying
+ * If a device is active, the base class also creates the event for copying
  * device hits.
  */
 HitProcessor::HitProcessor(SPConstVecLV detector_volumes,
@@ -180,100 +180,11 @@ HitProcessor::HitProcessor(SPConstVecLV detector_volumes,
 
 //---------------------------------------------------------------------------//
 /*!
- * Allocate pinned host output for the largest possible device step.
- *
- * This \b must be called during setup, once the device step state exists and
- * before any device steps are processed, so that no pinned memory is
- * allocated while stepping: growing the output later would call
- * \c cudaHostAlloc and \c cudaFreeHost , which serialize CUDA API calls from
- * all host threads.
- */
-void HitProcessor::reserve(StepStateDeviceRef const& states)
-{
-    transfer_.reserve(states);
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Process detector tallies (CPU).
- */
-void HitProcessor::operator()(StepStateHostRef const& states)
-{
-    this->process_local_steps(transfer_.copy(states));
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Enqueue compaction of device detector tallies without synchronizing.
- *
- * The selection and compaction into the state's scratch space are enqueued on
- * the state's stream by the transfer, along with a copy of the selected count
- * to pinned host memory. Deferring the data copy keeps
- * host-sensitive-detector reconstruction and its stream synchronization out
- * of the device action sequence.
- *
- * The compaction waits on the device for any previous copy of the scratch
- * space, so the step that produces this data can be launched before that copy
- * completes. The pinned host output must have been allocated with \c reserve .
- */
-void HitProcessor::operator()(StepStateDeviceRef const& states)
-{
-    transfer_.compact_async(states);
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Enqueue the copy of compacted device tallies after their step completes.
- *
- * This waits for the compaction enqueued by the call operator, which has
- * already completed if the caller established device step completion. Any
- * previously copied steps are processed first since they share host storage.
- * The copy is enqueued on the memcpy stream without synchronizing. This does
- * nothing if no compacted steps are pending.
- */
-void HitProcessor::copy_pending_steps()
-{
-    if (!transfer_.has_compacted())
-    {
-        return;
-    }
-
-    // The copy overwrites the output, so finish processing it first
-    this->process_copied_steps();
-    transfer_.copy_pending_async();
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Wait for and process copied device tallies.
- */
-void HitProcessor::process_copied_steps()
-{
-    if (transfer_.take())
-    {
-        this->process_local_steps(transfer_.output());
-    }
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Process copied device tallies only if the copy has completed.
- */
-void HitProcessor::process_copied_steps_if_ready()
-{
-    if (transfer_.try_take())
-    {
-        this->process_local_steps(transfer_.output());
-    }
-}
-
-//---------------------------------------------------------------------------//
-/*!
  * Generate and call hits from a detector output.
  *
- * In an application setting, this is always called with the output of our
- * local transfer as an argument. For tests, we can call this function
- * explicitly using local test data.
+ * In an application setting, this is always called by the base class with the
+ * output of its transfer. For tests, we can call this function explicitly
+ * using local test data.
  */
 void HitProcessor::operator()(DetectorStepOutput const& out) const
 {
@@ -282,19 +193,6 @@ void HitProcessor::operator()(DetectorStepOutput const& out) const
     for (auto i : range(out.size()))
     {
         (*this)(out, i);
-    }
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Process hits already copied into temporary CPU storage.
- */
-void HitProcessor::process_local_steps(DetectorStepOutput const& steps)
-{
-    if (steps)
-    {
-        num_hits_ += steps.size();
-        (*this)(steps);
     }
 }
 
@@ -406,12 +304,14 @@ void HitProcessor::operator()(DetectorStepOutput const& out, size_type i) const
 }
 
 //---------------------------------------------------------------------------//
-// EXPLICIT INSTANTIATION
-//---------------------------------------------------------------------------//
-template class StepTransfer<DetectorStepOutput,
-                            HostRef<StepStateData>,
-                            DeviceRef<StepStateData>>;
+}  // namespace detail
 
 //---------------------------------------------------------------------------//
-}  // namespace detail
+// EXPLICIT INSTANTIATION
+//---------------------------------------------------------------------------//
+template class StepProcessor<DetectorStepOutput,
+                             HostRef<StepStateData>,
+                             DeviceRef<StepStateData>>;
+
+//---------------------------------------------------------------------------//
 }  // namespace celeritas

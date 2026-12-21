@@ -493,7 +493,7 @@ auto SimpleCmsTest::run_threads(int num_threads, int num_steps)
             }
             process_hits.process_copied_steps();
 
-            result.num_hits = process_hits.exchange_hits();
+            result.num_hits = process_hits.exchange_steps();
             // Detectors are sorted by name: em_calorimeter is first
             result.em_edep = detectors.front()->hits().energy_deposition;
         }
@@ -680,7 +680,7 @@ TEST_F(SimpleCmsTest, TEST_IF_CELER_DEVICE(deferred_device))
     HitProcessor process_hits = this->make_hit_processor();
     EXPECT_FALSE(process_hits.has_pending_steps());
     process_pending(process_hits);
-    EXPECT_EQ(0, process_hits.exchange_hits());
+    EXPECT_EQ(0, process_hits.exchange_steps());
     auto const dso = this->make_dso();
 
     HostVal<StepParamsData> params;
@@ -720,7 +720,7 @@ TEST_F(SimpleCmsTest, TEST_IF_CELER_DEVICE(deferred_device))
     if (CELERITAS_DEBUG)
     {
         EXPECT_THROW(process_hits(make_ref(device_states)), DebugError);
-        EXPECT_THROW(process_hits.exchange_hits(), DebugError);
+        EXPECT_THROW(process_hits.exchange_steps(), DebugError);
         // Reallocating could free memory that pending copies target
         EXPECT_THROW(process_hits.reserve(make_ref(device_states)), DebugError);
         EXPECT_TRUE(process_hits.has_pending_steps());
@@ -728,7 +728,7 @@ TEST_F(SimpleCmsTest, TEST_IF_CELER_DEVICE(deferred_device))
 
     process_pending(process_hits);
     EXPECT_FALSE(process_hits.has_pending_steps());
-    EXPECT_EQ(3, process_hits.exchange_hits());
+    EXPECT_EQ(3, process_hits.exchange_steps());
     EXPECT_EQ(1, this->get_hits("si_tracker").energy_deposition.size());
     EXPECT_EQ(1, this->get_hits("em_calorimeter").energy_deposition.size());
     EXPECT_EQ(1, this->get_hits("had_calorimeter").energy_deposition.size());
@@ -745,7 +745,7 @@ TEST_F(SimpleCmsTest, TEST_IF_CELER_DEVICE(deferred_device))
     EXPECT_EQ(1, this->get_hits("em_calorimeter").energy_deposition.size());
     process_pending(process_hits);
     EXPECT_FALSE(process_hits.has_pending_steps());
-    EXPECT_EQ(3, process_hits.exchange_hits());
+    EXPECT_EQ(3, process_hits.exchange_steps());
     {
         auto const& result = this->get_hits("si_tracker");
         SimpleHitsResult ref = result;
@@ -776,9 +776,9 @@ TEST_F(SimpleCmsTest, TEST_IF_CELER_DEVICE(deferred_device))
     EXPECT_TRUE(process_hits.has_pending_steps());
     process_pending(process_hits);
     EXPECT_FALSE(process_hits.has_pending_steps());
-    EXPECT_EQ(0, process_hits.exchange_hits());
+    EXPECT_EQ(0, process_hits.exchange_steps());
     process_pending(process_hits);
-    EXPECT_EQ(0, process_hits.exchange_hits());
+    EXPECT_EQ(0, process_hits.exchange_steps());
     EXPECT_EQ(2, this->get_hits("si_tracker").energy_deposition.size());
     EXPECT_EQ(2, this->get_hits("em_calorimeter").energy_deposition.size());
     EXPECT_EQ(2, this->get_hits("had_calorimeter").energy_deposition.size());
@@ -798,7 +798,7 @@ TEST_F(SimpleCmsTest, TEST_IF_CELER_DEVICE(deferred_device))
     }
     device_states.data = host_states.data;
     process_pending(process_hits);
-    EXPECT_EQ(3, process_hits.exchange_hits());
+    EXPECT_EQ(3, process_hits.exchange_steps());
     EXPECT_EQ(3, this->get_hits("si_tracker").energy_deposition.size());
     EXPECT_EQ(3, this->get_hits("em_calorimeter").energy_deposition.size());
     EXPECT_EQ(3, this->get_hits("had_calorimeter").energy_deposition.size());
@@ -835,7 +835,7 @@ TEST_F(SimpleCmsTest, TEST_IF_CELER_DEVICE(deferred_device))
     celeritas::device().memcpy_stream(StreamId{0}).sync();
     process_hits.process_copied_steps_if_ready();
     EXPECT_FALSE(process_hits.has_pending_steps());
-    EXPECT_EQ(6, process_hits.exchange_hits());
+    EXPECT_EQ(6, process_hits.exchange_steps());
     {
         auto const& result = this->get_hits("em_calorimeter");
         SimpleHitsResult ref = result;
@@ -850,7 +850,7 @@ TEST_F(SimpleCmsTest, TEST_IF_CELER_DEVICE(deferred_device))
     // Processing without a pending copy is a null-op
     process_hits.process_copied_steps();
     process_hits.process_copied_steps_if_ready();
-    EXPECT_EQ(0, process_hits.exchange_hits());
+    EXPECT_EQ(0, process_hits.exchange_steps());
 }
 
 //---------------------------------------------------------------------------//

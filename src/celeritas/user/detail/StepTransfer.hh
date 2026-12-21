@@ -20,10 +20,9 @@ namespace detail
  * Transfer Celeritas step-like data from the host or device to host storage.
  *
  * This holds the host-side output and the asynchronous device-to-host
- * pipeline that is shared by \c HitProcessor and \c OnloadProcessor . It
- * knows nothing about how the copied steps are consumed: a processor owns a
- * transfer, decides when to take the copied output, and processes the
- * result. The template parameters are:
+ * pipeline. It knows nothing about how the copied steps are consumed: a
+ * \c StepProcessor owns a transfer, decides when to take the copied output,
+ * and processes the result. The template parameters are:
  * - \c OutputT : host-side output container (e.g. \c DetectorStepOutput ). It
  *   must be default constructible, contextually convertible to \c bool (true
  *   if nonempty).
@@ -33,8 +32,8 @@ namespace detail
  *   \c copy_compacted_steps_async must be findable by argument-dependent
  *   lookup for these types.
  *
- * The template is explicitly instantiated in the source file of each
- * processor, which includes \c StepTransfer.t.hh .
+ * The template is instantiated along with \c StepProcessor , whose
+ * \c StepProcessor.t.hh includes \c StepTransfer.t.hh .
  *
  * Host step data is copied immediately by \c copy . Device step data goes
  * through three phases so that the device-to-host transfer and the host
