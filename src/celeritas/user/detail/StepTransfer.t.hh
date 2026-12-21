@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
 //! \file celeritas/user/detail/StepTransfer.t.hh
+//! \sa celeritas/user/StepProcessor.test.cc
 //---------------------------------------------------------------------------//
 #pragma once
 

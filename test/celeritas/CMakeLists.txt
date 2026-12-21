@@ -595,5 +595,6 @@ celeritas_add_test(user/StepCollector.test.cc
   GPU NT 1 ${_optional_geant4_env} ${_fixme_single}
   FILTER ${_step_filter}
 )
+celeritas_add_test(user/StepProcessor.test.cc GPU)
 
 #-----------------------------------------------------------------------------#
