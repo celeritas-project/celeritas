@@ -59,8 +59,6 @@ class OnloadProcessor final
     // Construct from particles
     OnloadProcessor(VecParticle const& particles);
 
-    // Default destructor
-    ~OnloadProcessor();
     CELER_DELETE_COPY_MOVE(OnloadProcessor);
 
     // Generate and call steps from an onloaded output

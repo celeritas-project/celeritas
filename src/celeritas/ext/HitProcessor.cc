@@ -175,10 +175,6 @@ HitProcessor::HitProcessor(SPConstVecLV detector_volumes,
 }
 
 //---------------------------------------------------------------------------//
-//! Default destructor
-HitProcessor::~HitProcessor() = default;
-
-//---------------------------------------------------------------------------//
 /*!
  * Generate and call hits from a detector output.
  *

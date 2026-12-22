@@ -46,10 +46,6 @@ OnloadProcessor::OnloadProcessor(VecParticle const& particles)
 }
 
 //---------------------------------------------------------------------------//
-//! Default destructor
-OnloadProcessor::~OnloadProcessor() = default;
-
-//---------------------------------------------------------------------------//
 /*!
  * Generate and call onloaded steps from a onloaded output.
  *

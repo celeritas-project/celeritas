@@ -82,8 +82,6 @@ class HitProcessor final
                  StepSelection const& selection,
                  StepPointBool const& locate_touchable);
 
-    // Default destructor
-    ~HitProcessor();
     CELER_DELETE_COPY_MOVE(HitProcessor);
 
     // Generate and call hits from a detector output
