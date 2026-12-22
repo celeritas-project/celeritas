@@ -130,9 +130,9 @@ auto GeantSd::make_local_processor(StreamId sid) -> SPProcessor
  * Geant4 thread-local SDs. They \b must also be deallocated on the same
  * thread they're created due to Geant4 thread-local allocators.
  */
-auto GeantSd::make_hit_processor() const -> SPHitProcessor
+auto GeantSd::make_hit_processor() const -> UPHitProcessor
 {
-    return std::make_shared<HitProcessor>(
+    return std::make_unique<HitProcessor>(
         geant_vols_, particles_, selection_, locate_touchable_);
 }
 

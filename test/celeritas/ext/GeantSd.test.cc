@@ -139,7 +139,7 @@ class SimpleCmsTest : public SensDetTestBase, public SimpleCmsTestBase
     ::celeritas::test::ScopedLogStorer scoped_log_{&celeritas::world_logger()};
     static G4LogicalVolume const* detached_lv;
     GeantSd::SPProcessor processor_;
-    GeantSd::SPHitProcessor hit_processor_;
+    GeantSd::UPHitProcessor hit_processor_;
 };
 
 G4LogicalVolume const* SimpleCmsTest::detached_lv{nullptr};

@@ -131,10 +131,21 @@ class LocalTransporter final : public TrackOffloadInterface
 {
   public:
     // Construct in an invalid state
-    LocalTransporter() = default;
+    LocalTransporter();
 
     // Initialized with shared (across threads) params
     LocalTransporter(SetupOptions const& options, SharedParams& params);
+
+    // Default destructor
+    ~LocalTransporter() final;
+
+    //!@{
+    //! Move only: hit processor is uniquely owned
+    LocalTransporter(LocalTransporter const&) = delete;
+    LocalTransporter& operator=(LocalTransporter const&) = delete;
+    LocalTransporter(LocalTransporter&&) noexcept;
+    LocalTransporter& operator=(LocalTransporter&&) noexcept;
+    //!@}
 
     //!@{
     //! \name LocalOffload interface
@@ -233,7 +244,7 @@ class LocalTransporter final : public TrackOffloadInterface
 
     // Thread-local Geant4 integration data
     std::shared_ptr<StepProcessor<DetectorStepOutput, StepStateData>> hit_steps_;
-    std::shared_ptr<HitProcessor> hit_processor_;
+    std::unique_ptr<HitProcessor> hit_processor_;
     std::shared_ptr<GeantTrackReconstruction> track_reconstruction_;
     std::shared_ptr<OpticalCollector const> optical_;
 

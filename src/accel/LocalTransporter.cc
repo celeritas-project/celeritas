@@ -149,6 +149,20 @@ void trace(StepperResult const& track_counts)
 }  // namespace
 
 //---------------------------------------------------------------------------//
+//! Construct in an invalid state
+LocalTransporter::LocalTransporter() = default;
+
+//! Default destructor
+LocalTransporter::~LocalTransporter() = default;
+
+//! Default move constructor
+LocalTransporter::LocalTransporter(LocalTransporter&&) noexcept = default;
+
+//! Default move assignment
+LocalTransporter& LocalTransporter::operator=(LocalTransporter&&) noexcept
+    = default;
+
+//---------------------------------------------------------------------------//
 /*!
  * Construct with shared (MT) params.
  */

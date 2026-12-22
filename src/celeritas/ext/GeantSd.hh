@@ -68,7 +68,7 @@ class GeantSd final : public StepInterface
         = std::shared_ptr<std::vector<G4LogicalVolume const*> const>;
     using Processor = StepProcessor<DetectorStepOutput, StepStateData>;
     using SPProcessor = std::shared_ptr<Processor>;
-    using SPHitProcessor = std::shared_ptr<HitProcessor>;
+    using UPHitProcessor = std::unique_ptr<HitProcessor>;
     using VecVolId = std::vector<VolumeId>;
     using VecParticle = std::vector<G4ParticleDefinition const*>;
     using StepPointBool = EnumArray<StepPoint, bool>;
@@ -90,7 +90,7 @@ class GeantSd final : public StepInterface
     SPProcessor make_local_processor(StreamId sid);
 
     // Create the consumer that hits thread-local sensitive detectors
-    SPHitProcessor make_hit_processor() const;
+    UPHitProcessor make_hit_processor() const;
 
     // Selection of data required for this interface
     Filters filters() const final;
@@ -157,7 +157,7 @@ inline GeantSd::SPProcessor GeantSd::make_local_processor(StreamId)
     CELER_ASSERT_UNREACHABLE();
 }
 
-inline GeantSd::SPHitProcessor GeantSd::make_hit_processor() const
+inline GeantSd::UPHitProcessor GeantSd::make_hit_processor() const
 {
     CELER_ASSERT_UNREACHABLE();
 }
