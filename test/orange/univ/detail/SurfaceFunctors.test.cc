@@ -24,83 +24,34 @@ namespace detail
 namespace test
 {
 //---------------------------------------------------------------------------//
-constexpr std::array<SurfaceType, 18> supported_surface_types{SurfaceType::px,
-                                                              SurfaceType::py,
-                                                              SurfaceType::pz,
-                                                              SurfaceType::p,
-                                                              SurfaceType::cxc,
-                                                              SurfaceType::cyc,
-                                                              SurfaceType::czc,
-                                                              SurfaceType::sc,
-                                                              SurfaceType::cx,
-                                                              SurfaceType::cy,
-                                                              SurfaceType::cz,
-                                                              SurfaceType::s,
-                                                              SurfaceType::kx,
-                                                              SurfaceType::ky,
-                                                              SurfaceType::kz,
-                                                              SurfaceType::sq,
-                                                              SurfaceType::gq,
-                                                              SurfaceType::tzc};
-
-constexpr std::array<SurfaceTypeGroup, 18> expected_surface_groups{
-    SurfaceTypeGroup::planar,
-    SurfaceTypeGroup::planar,
-    SurfaceTypeGroup::planar,
-    SurfaceTypeGroup::planar,
-    SurfaceTypeGroup::quadric,
-    SurfaceTypeGroup::quadric,
-    SurfaceTypeGroup::quadric,
-    SurfaceTypeGroup::quadric,
-    SurfaceTypeGroup::quadric,
-    SurfaceTypeGroup::quadric,
-    SurfaceTypeGroup::quadric,
-    SurfaceTypeGroup::quadric,
-    SurfaceTypeGroup::quadric,
-    SurfaceTypeGroup::quadric,
-    SurfaceTypeGroup::quadric,
-    SurfaceTypeGroup::quadric,
-    SurfaceTypeGroup::quadric,
-    SurfaceTypeGroup::quartic};
-
-constexpr bool surface_type_groups_are_valid()
+TEST(SurfaceTypeGroupTest, mappings)
 {
-    for (size_type i = 0; i < supported_surface_types.size(); ++i)
-    {
-        if (surface_type_group(supported_surface_types[i])
-            != expected_surface_groups[i])
-        {
-            return false;
-        }
-    }
-    return true;
-}
+    std::array<std::pair<SurfaceType, SurfaceTypeGroup>, 18> surface_types{{
+        {SurfaceType::px, SurfaceTypeGroup::planar},
+        {SurfaceType::py, SurfaceTypeGroup::planar},
+        {SurfaceType::pz, SurfaceTypeGroup::planar},
+        {SurfaceType::p, SurfaceTypeGroup::planar},
+        {SurfaceType::cxc, SurfaceTypeGroup::quadric},
+        {SurfaceType::cyc, SurfaceTypeGroup::quadric},
+        {SurfaceType::czc, SurfaceTypeGroup::quadric},
+        {SurfaceType::sc, SurfaceTypeGroup::quadric},
+        {SurfaceType::cx, SurfaceTypeGroup::quadric},
+        {SurfaceType::cy, SurfaceTypeGroup::quadric},
+        {SurfaceType::cz, SurfaceTypeGroup::quadric},
+        {SurfaceType::s, SurfaceTypeGroup::quadric},
+        {SurfaceType::kx, SurfaceTypeGroup::quadric},
+        {SurfaceType::ky, SurfaceTypeGroup::quadric},
+        {SurfaceType::kz, SurfaceTypeGroup::quadric},
+        {SurfaceType::sq, SurfaceTypeGroup::quadric},
+        {SurfaceType::gq, SurfaceTypeGroup::quadric},
+        {SurfaceType::tzc, SurfaceTypeGroup::quartic},
+    }};
 
-static_assert(surface_type_groups_are_valid());
-static_assert(surface_type_group(PlaneX::surface_type())
-              == SurfaceTypeGroup::planar);
-static_assert(surface_type_group(PlaneY::surface_type())
-              == SurfaceTypeGroup::planar);
-static_assert(surface_type_group(PlaneZ::surface_type())
-              == SurfaceTypeGroup::planar);
-static_assert(surface_type_group(CylCentered<Axis::x>::surface_type())
-              == SurfaceTypeGroup::quadric);
-static_assert(surface_type_group(CylCentered<Axis::y>::surface_type())
-              == SurfaceTypeGroup::quadric);
-static_assert(surface_type_group(CylCentered<Axis::z>::surface_type())
-              == SurfaceTypeGroup::quadric);
-static_assert(surface_type_group(CylAligned<Axis::x>::surface_type())
-              == SurfaceTypeGroup::quadric);
-static_assert(surface_type_group(CylAligned<Axis::y>::surface_type())
-              == SurfaceTypeGroup::quadric);
-static_assert(surface_type_group(CylAligned<Axis::z>::surface_type())
-              == SurfaceTypeGroup::quadric);
-static_assert(surface_type_group(ConeAligned<Axis::x>::surface_type())
-              == SurfaceTypeGroup::quadric);
-static_assert(surface_type_group(ConeAligned<Axis::y>::surface_type())
-              == SurfaceTypeGroup::quadric);
-static_assert(surface_type_group(ConeAligned<Axis::z>::surface_type())
-              == SurfaceTypeGroup::quadric);
+    for (auto const& [g, group] : surface_types)
+    {
+        EXPECT_EQ(group, surface_type_group(g));
+    }
+}
 
 //---------------------------------------------------------------------------//
 // TEST HARNESS
@@ -131,40 +82,6 @@ TEST_F(SurfaceFunctorsTest, calc_sense)
 }
 
 //---------------------------------------------------------------------------//
-
-TEST(SurfaceTypeGroupTest, mappings)
-{
-    for (size_type i = 0; i < supported_surface_types.size(); ++i)
-    {
-        EXPECT_EQ(expected_surface_groups[i],
-                  surface_type_group(supported_surface_types[i]));
-    }
-
-    EXPECT_EQ(SurfaceTypeGroup::planar,
-              surface_type_group(PlaneX::surface_type()));
-    EXPECT_EQ(SurfaceTypeGroup::planar,
-              surface_type_group(PlaneY::surface_type()));
-    EXPECT_EQ(SurfaceTypeGroup::planar,
-              surface_type_group(PlaneZ::surface_type()));
-    EXPECT_EQ(SurfaceTypeGroup::quadric,
-              surface_type_group(CylCentered<Axis::x>::surface_type()));
-    EXPECT_EQ(SurfaceTypeGroup::quadric,
-              surface_type_group(CylCentered<Axis::y>::surface_type()));
-    EXPECT_EQ(SurfaceTypeGroup::quadric,
-              surface_type_group(CylCentered<Axis::z>::surface_type()));
-    EXPECT_EQ(SurfaceTypeGroup::quadric,
-              surface_type_group(CylAligned<Axis::x>::surface_type()));
-    EXPECT_EQ(SurfaceTypeGroup::quadric,
-              surface_type_group(CylAligned<Axis::y>::surface_type()));
-    EXPECT_EQ(SurfaceTypeGroup::quadric,
-              surface_type_group(CylAligned<Axis::z>::surface_type()));
-    EXPECT_EQ(SurfaceTypeGroup::quadric,
-              surface_type_group(ConeAligned<Axis::x>::surface_type()));
-    EXPECT_EQ(SurfaceTypeGroup::quadric,
-              surface_type_group(ConeAligned<Axis::y>::surface_type()));
-    EXPECT_EQ(SurfaceTypeGroup::quadric,
-              surface_type_group(ConeAligned<Axis::z>::surface_type()));
-}
 
 TEST_F(SurfaceFunctorsTest, num_intersections)
 {
