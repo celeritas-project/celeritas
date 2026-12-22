@@ -211,11 +211,163 @@ G4WT0 > [W] debug@IntegrationTestBase.cc: Environment variables after setup: {
 debug: Generated 128 primaries for event 0
 debug: EventAction::BeginOfEventAction
 status: Executing the first Celeritas stepping loop
-debug: Reconstituted 26 hits for event 0
-debug: Reconstituted 44 hits for event 0
-debug: Reconstituted 40 hits for event 0
-debug: Reconstituted 52 hits for event 0
-debug: Reconstituted 34 hits for event 0
+debug: Processing 1 hits
+debug: Processing 2 hits
+debug: Processing 1 hits
+debug: Processing 2 hits
+debug: Processing 2 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 2 hits
+debug: Processing 1 hits
+debug: Processing 2 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 2 hits
+debug: Processing 1 hits
+debug: Processing 2 hits
+debug: Processing 2 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 2 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 2 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 2 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 2 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 2 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 3 hits
+debug: Processing 1 hits
+debug: Processing 2 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 2 hits
+debug: Processing 1 hits
+debug: Processing 2 hits
+debug: Processing 1 hits
+debug: Processing 2 hits
+debug: Processing 2 hits
+debug: Processing 1 hits
+debug: Processing 2 hits
+debug: Processing 2 hits
+debug: Processing 2 hits
+debug: Processing 2 hits
+debug: Processing 1 hits
+debug: Processing 2 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 2 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 2 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 2 hits
+debug: Processing 2 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 2 hits
+debug: Processing 1 hits
+debug: Processing 2 hits
+debug: Processing 1 hits
+debug: Processing 2 hits
+debug: Processing 1 hits
+debug: Processing 2 hits
+debug: Processing 2 hits
+debug: Processing 2 hits
+debug: Processing 1 hits
+debug: Processing 2 hits
+debug: Processing 2 hits
+debug: Processing 1 hits
+debug: Processing 3 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
+debug: Processing 1 hits
 debug: EventAction::EndOfEventAction
 debug: RunAction::EndOfRunAction
 G4WT0 > [W] debug@IntegrationSingleton.cc: Destroying local state
@@ -286,39 +438,795 @@ G4WT0 > [W] debug@IntegrationTestBase.cc: Environment variables after setup: {
 G4WT0 > [1/1] debug@PGPrimaryGeneratorAction.cc: Generated 128 primaries for event 0
 G4WT0 > [1/1] debug@IntegrationTestBase.cc: EventAction::BeginOfEventAction
 G4WT0 > [1/1] status@LocalTransporter.cc: Executing the first Celeritas stepping loop
-G4WT0 > [1/1] debug@LocalTransporter.cc: Reconstituted 26 hits for event 0
-G4WT0 > [1/1] debug@LocalTransporter.cc: Reconstituted 44 hits for event 0
-G4WT0 > [1/1] debug@LocalTransporter.cc: Reconstituted 40 hits for event 0
-G4WT0 > [1/1] debug@LocalTransporter.cc: Reconstituted 52 hits for event 0
-G4WT0 > [1/1] debug@LocalTransporter.cc: Reconstituted 34 hits for event 0
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 3 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 3 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
 G4WT0 > [1/1] debug@IntegrationTestBase.cc: EventAction::EndOfEventAction
 G4WT0 > [1/1] debug@PGPrimaryGeneratorAction.cc: Generated 128 primaries for event 1
 G4WT0 > [1/1] debug@IntegrationTestBase.cc: EventAction::BeginOfEventAction
-G4WT0 > [1/1] debug@LocalTransporter.cc: Reconstituted 70 hits for event 1
-G4WT0 > [1/1] debug@LocalTransporter.cc: Reconstituted 53 hits for event 1
-G4WT0 > [1/1] debug@LocalTransporter.cc: Reconstituted 44 hits for event 1
-G4WT0 > [1/1] debug@LocalTransporter.cc: Reconstituted 46 hits for event 1
-G4WT0 > [1/1] debug@LocalTransporter.cc: Reconstituted 28 hits for event 1
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 4 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
 G4WT0 > [1/1] debug@IntegrationTestBase.cc: EventAction::EndOfEventAction
 G4WT0 > [1/1] debug@PGPrimaryGeneratorAction.cc: Generated 128 primaries for event 2
 G4WT0 > [1/1] debug@IntegrationTestBase.cc: EventAction::BeginOfEventAction
-G4WT0 > [1/1] debug@LocalTransporter.cc: Reconstituted 97 hits for event 2
-G4WT0 > [1/1] debug@LocalTransporter.cc: Reconstituted 55 hits for event 2
-G4WT0 > [1/1] debug@LocalTransporter.cc: Reconstituted 9 hits for event 2
-G4WT0 > [1/1] debug@LocalTransporter.cc: Reconstituted 53 hits for event 2
-G4WT0 > [1/1] debug@LocalTransporter.cc: Reconstituted 69 hits for event 2
-G4WT0 > [1/1] debug@LocalTransporter.cc: Reconstituted 4 hits for event 2
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 3 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 3 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 3 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
 G4WT0 > [1/1] debug@IntegrationTestBase.cc: EventAction::EndOfEventAction
 G4WT0 > [1/1] debug@PGPrimaryGeneratorAction.cc: Generated 128 primaries for event 3
 G4WT0 > [1/1] debug@IntegrationTestBase.cc: EventAction::BeginOfEventAction
-G4WT0 > [1/1] debug@LocalTransporter.cc: Reconstituted 10 hits for event 3
-G4WT0 > [1/1] debug@LocalTransporter.cc: Reconstituted 20 hits for event 3
-G4WT0 > [1/1] debug@LocalTransporter.cc: Reconstituted 61 hits for event 3
-G4WT0 > [1/1] debug@LocalTransporter.cc: Reconstituted 24 hits for event 3
-G4WT0 > [1/1] debug@LocalTransporter.cc: Reconstituted 44 hits for event 3
-G4WT0 > [1/1] debug@LocalTransporter.cc: Reconstituted 18 hits for event 3
-G4WT0 > [1/1] debug@LocalTransporter.cc: Reconstituted 65 hits for event 3
-G4WT0 > [1/1] debug@LocalTransporter.cc: Reconstituted 4 hits for event 3
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 3 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 3 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 3 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 3 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 4 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 4 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 3 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 3 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 3 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 3 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 3 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 3 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 3 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 3 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 3 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 3 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
+G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
 G4WT0 > [1/1] debug@IntegrationTestBase.cc: EventAction::EndOfEventAction
 G4WT0 > [1/1] debug@IntegrationTestBase.cc: RunAction::EndOfRunAction
 G4WT0 > [W] debug@IntegrationSingleton.cc: Destroying local state

@@ -139,15 +139,121 @@ debug@IntegrationTestBase.cc: Environment variables after setup: {
 debug@PGPrimaryGeneratorAction.cc: Generated 10 primaries for event 0
 debug@IntegrationTestBase.cc: EventAction::BeginOfEventAction
 status@LocalTransporter.cc: Executing the first Celeritas stepping loop
-debug@LocalTransporter.cc: Reconstituted 96 hits for event 0
+debug@HitProcessor.cc: Processing 2 hits
+debug@HitProcessor.cc: Processing 8 hits
+debug@HitProcessor.cc: Processing 11 hits
+debug@HitProcessor.cc: Processing 14 hits
+debug@HitProcessor.cc: Processing 13 hits
+debug@HitProcessor.cc: Processing 10 hits
+debug@HitProcessor.cc: Processing 9 hits
+debug@HitProcessor.cc: Processing 8 hits
+debug@HitProcessor.cc: Processing 8 hits
+debug@HitProcessor.cc: Processing 6 hits
+debug@HitProcessor.cc: Processing 2 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 2 hits
+debug@HitProcessor.cc: Processing 1 hits
 debug@IntegrationTestBase.cc: EventAction::EndOfEventAction
 debug@PGPrimaryGeneratorAction.cc: Generated 10 primaries for event 1
 debug@IntegrationTestBase.cc: EventAction::BeginOfEventAction
-debug@LocalTransporter.cc: Reconstituted 160 hits for event 1
+debug@HitProcessor.cc: Processing 2 hits
+debug@HitProcessor.cc: Processing 6 hits
+debug@HitProcessor.cc: Processing 7 hits
+debug@HitProcessor.cc: Processing 8 hits
+debug@HitProcessor.cc: Processing 7 hits
+debug@HitProcessor.cc: Processing 8 hits
+debug@HitProcessor.cc: Processing 10 hits
+debug@HitProcessor.cc: Processing 9 hits
+debug@HitProcessor.cc: Processing 8 hits
+debug@HitProcessor.cc: Processing 7 hits
+debug@HitProcessor.cc: Processing 8 hits
+debug@HitProcessor.cc: Processing 6 hits
+debug@HitProcessor.cc: Processing 4 hits
+debug@HitProcessor.cc: Processing 2 hits
+debug@HitProcessor.cc: Processing 2 hits
+debug@HitProcessor.cc: Processing 2 hits
+debug@HitProcessor.cc: Processing 2 hits
+debug@HitProcessor.cc: Processing 2 hits
+debug@HitProcessor.cc: Processing 2 hits
+debug@HitProcessor.cc: Processing 2 hits
+debug@HitProcessor.cc: Processing 3 hits
+debug@HitProcessor.cc: Processing 3 hits
+debug@HitProcessor.cc: Processing 2 hits
+debug@HitProcessor.cc: Processing 2 hits
+debug@HitProcessor.cc: Processing 2 hits
+debug@HitProcessor.cc: Processing 2 hits
+debug@HitProcessor.cc: Processing 2 hits
+debug@HitProcessor.cc: Processing 3 hits
+debug@HitProcessor.cc: Processing 3 hits
+debug@HitProcessor.cc: Processing 2 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
 debug@IntegrationTestBase.cc: EventAction::EndOfEventAction
 debug@PGPrimaryGeneratorAction.cc: Generated 10 primaries for event 2
 debug@IntegrationTestBase.cc: EventAction::BeginOfEventAction
-debug@LocalTransporter.cc: Reconstituted 111 hits for event 2
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 2 hits
+debug@HitProcessor.cc: Processing 5 hits
+debug@HitProcessor.cc: Processing 7 hits
+debug@HitProcessor.cc: Processing 7 hits
+debug@HitProcessor.cc: Processing 8 hits
+debug@HitProcessor.cc: Processing 10 hits
+debug@HitProcessor.cc: Processing 10 hits
+debug@HitProcessor.cc: Processing 8 hits
+debug@HitProcessor.cc: Processing 6 hits
+debug@HitProcessor.cc: Processing 5 hits
+debug@HitProcessor.cc: Processing 6 hits
+debug@HitProcessor.cc: Processing 7 hits
+debug@HitProcessor.cc: Processing 5 hits
+debug@HitProcessor.cc: Processing 3 hits
+debug@HitProcessor.cc: Processing 4 hits
+debug@HitProcessor.cc: Processing 2 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
 debug@IntegrationTestBase.cc: EventAction::EndOfEventAction
 debug@IntegrationTestBase.cc: RunAction::EndOfRunAction
 debug@IntegrationSingleton.cc: Destroying local state
@@ -259,7 +365,21 @@ debug@IntegrationTestBase.cc: Environment variables after setup: {
 debug@PGPrimaryGeneratorAction.cc: Generated 10 primaries for event 0
 debug@IntegrationTestBase.cc: EventAction::BeginOfEventAction
 status@LocalTransporter.cc: Executing the first Celeritas stepping loop
-debug@LocalTransporter.cc: Reconstituted 96 hits for event 0
+debug@HitProcessor.cc: Processing 2 hits
+debug@HitProcessor.cc: Processing 8 hits
+debug@HitProcessor.cc: Processing 11 hits
+debug@HitProcessor.cc: Processing 14 hits
+debug@HitProcessor.cc: Processing 13 hits
+debug@HitProcessor.cc: Processing 10 hits
+debug@HitProcessor.cc: Processing 9 hits
+debug@HitProcessor.cc: Processing 8 hits
+debug@HitProcessor.cc: Processing 8 hits
+debug@HitProcessor.cc: Processing 6 hits
+debug@HitProcessor.cc: Processing 2 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 1 hits
+debug@HitProcessor.cc: Processing 2 hits
+debug@HitProcessor.cc: Processing 1 hits
 debug@IntegrationTestBase.cc: EventAction::EndOfEventAction
 debug@IntegrationTestBase.cc: RunAction::EndOfRunAction
 debug@IntegrationSingleton.cc: Destroying local state
