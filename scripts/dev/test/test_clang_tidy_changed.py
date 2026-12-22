@@ -107,7 +107,7 @@ def test_validate_selected_sources_reports_missing_files(build_tree, capsys):
     missing_sources, runnable_sources = validate_selected_sources(
         ["src/missing.cc"], build_dir, repo_root, compilation_database
     )
-    assert missing_sources == [str(missing)]
+    assert missing_sources == [missing.as_posix()]
     assert runnable_sources == []
     output = capsys.readouterr().err
     assert "::error file=src/missing.cc,line=" in output
@@ -526,7 +526,8 @@ def test_main_prints_runtime_error_and_exits(monkeypatch, capsys):
 
 def test_format_tidy_output_keeps_annotation_with_snippet(build_tree, capsys):
     repo_root, _ = build_tree
-    source = repo_root / "src" / "Foo.cc"
+    relative_source = Path("src") / "Foo.cc"
+    source = repo_root / relative_source
     lines = [
         "clang-tidy -p=/tmp/db src/Foo.cc\n",
         f"{source}:12:5: error: bad thing [check-name,-warnings-as-errors]\n",
@@ -545,9 +546,9 @@ def test_format_tidy_output_keeps_annotation_with_snippet(build_tree, capsys):
     err_lines = captured.err.splitlines()
     assert err_lines[0] == "clang-tidy -p=/tmp/db src/Foo.cc"
     assert err_lines[1].startswith("::error ")
-    assert "file=src/Foo.cc,line=12,col=5::bad thing" in err_lines[1]
+    assert f"file={relative_source},line=12,col=5::bad thing" in err_lines[1]
     assert err_lines[2] == (
-        "src/Foo.cc:12:5: error: bad thing [check-name,-warnings-as-errors]"
+        f"{relative_source}:12:5: error: bad thing [check-name,-warnings-as-errors]"
     )
     assert err_lines[3:5] == ["   12 |     do_bad();", "      |     ^"]
     assert err_lines[5] == "1 warning treated as error"
