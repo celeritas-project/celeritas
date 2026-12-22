@@ -202,8 +202,14 @@ install_precommit_if_git() {
   log debug "Checking for pre-commit hooks at '${git_hook_path}'"
 
   if [ ! -f "${git_hook_path}" ]; then
-    log info "Pre-commit hook not found, installing commit hooks"
-    ./scripts/dev/install-commit-hooks.sh
+    log info "Pre-commit hook not found"
+    pre_commit_path=$(find_command "pre-commit")
+    if [ -n "${pre_commit_path}" ]; then
+      log info "Installing commit hooks using ${pre_commit_path}"
+      "${pre_commit_path}" install --install-hooks
+    else
+      log warning "Pre-commit not found: install and add to your PATH"
+    fi
   fi
   return 0
 }

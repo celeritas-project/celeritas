@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-_SCRIPT_DIR = Path(__file__).parents[2] / "ci"
+_SCRIPT_DIR = Path(__file__).parents[1]
 sys.path.insert(0, str(_SCRIPT_DIR))
 _SPEC = importlib.util.spec_from_file_location(
     "clang_tidy_changed", _SCRIPT_DIR / "clang-tidy-changed.py"
