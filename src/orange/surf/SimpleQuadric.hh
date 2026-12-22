@@ -184,10 +184,7 @@ CELER_FUNCTION SignedSense SimpleQuadric::calc_sense(Real3 const& pos) const
  */
 CELER_FUNCTION real_type SimpleQuadric::calc_value(Real3 const& pos) const
 {
-    real_type const x = pos[to_int(Axis::x)];
-    real_type const y = pos[to_int(Axis::y)];
-    real_type const z = pos[to_int(Axis::z)];
-
+    auto [x, y, z] = pos;
     return (a_ * ipow<2>(x) + b_ * ipow<2>(y) + c_ * ipow<2>(z))
            + (d_ * x + e_ * y + f_ * z) + (g_);
 }
@@ -211,14 +208,8 @@ CELER_FUNCTION auto SimpleQuadric::calc_intersections(
 CELER_FUNCTION auto SimpleQuadric::calc_intersection_poly(
     Real3 const& pos, Real3 const& dir) const -> IntersectionPoly
 {
-    real_type const x = pos[to_int(Axis::x)];
-    real_type const y = pos[to_int(Axis::y)];
-    real_type const z = pos[to_int(Axis::z)];
-    real_type const u = dir[to_int(Axis::x)];
-    real_type const v = dir[to_int(Axis::y)];
-    real_type const w = dir[to_int(Axis::z)];
-
-    // Quadratic values
+    auto [x, y, z] = pos;
+    auto [u, v, w] = dir;
     return {this->calc_value(pos),
             (2 * a_ * x + d_) * u + (2 * b_ * y + e_) * v
                 + (2 * c_ * z + f_) * w,
@@ -241,10 +232,7 @@ CELER_FUNCTION Real3 SimpleQuadric::calc_normal(Real3 const& pos) const
 CELER_FUNCTION auto SimpleQuadric::calc_gradient(Real3 const& pos) const
     -> Gradient
 {
-    real_type const x = pos[to_int(Axis::x)];
-    real_type const y = pos[to_int(Axis::y)];
-    real_type const z = pos[to_int(Axis::z)];
-
+    auto [x, y, z] = pos;
     return Gradient{Real3{a_ * x + d_ / 2, b_ * y + e_ / 2, c_ * z + f_ / 2}};
 }
 
