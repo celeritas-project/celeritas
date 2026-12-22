@@ -114,20 +114,21 @@ class CalcIntersections
     template<class S>
     CELER_FUNCTION void operator()(S const& surf)
     {
-        using Surface = S;
-        if constexpr (Surface::surface_type() == SurfaceType::inv)
+        if constexpr (S::surface_type() != SurfaceType::inv)
         {
-            CELER_ASSERT_UNREACHABLE();
-            return;
+            this->intersect(surf.calc_intersection_input(pos_, dir_));
         }
-
-        this->solve_and_store(surf.calc_intersection_input(pos_, dir_));
-
-        // Increment to next face
+        else
+        {
+            // Involute not used by runtime: see \c visit_surface_type
+            CELER_ASSERT_UNREACHABLE();
+        }
         ++face_idx_;
     }
 
+    // Number of faces tested
     CELER_FUNCTION size_type face_idx() const { return face_idx_; }
+    // Number of faces intersected
     CELER_FUNCTION size_type isect_idx() const { return isect_idx_; }
 
   private:
@@ -146,24 +147,23 @@ class CalcIntersections
     //// HELPERS ////
 
     template<class T>
-    CELER_FUNCTION void solve_and_store(T const& input)
+    CELER_FUNCTION void intersect(T const& input)
     {
         static_assert(static_cast<bool>(SurfaceState::on) == true);
         auto on_surface = static_cast<SurfaceState>(on_face_idx_ == face_idx_);
-        return this->store_intersections(
-            detail::solve_intersections(input, on_surface));
+        return this->store(detail::solve_intersections(input, on_surface));
     }
 
-    template<size_type N>
-    CELER_FUNCTION void store_intersections(Array<real_type, N> const& all_dist)
+    template<std::size_t N>
+    CELER_FUNCTION void store(Array<real_type, N> const& all_dist)
     {
         for (real_type dist : all_dist)
         {
-            this->store_intersection(dist);
+            this->store(dist);
         }
     }
 
-    CELER_FUNCTION void store_intersection(real_type dist)
+    CELER_FUNCTION void store(real_type dist)
     {
         CELER_EXPECT(dist > 0);
         if (is_valid_isect_(dist))
