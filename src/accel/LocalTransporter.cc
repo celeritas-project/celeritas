@@ -374,7 +374,7 @@ auto LocalTransporter::complete_step() -> StepperResult
     {
         // On device, process hits from the previous step while this one runs;
         // on host, process hits from this step, which is already complete
-        num_hits_ += hit_steps_->process_copied_steps(*hit_processor_);
+        run_accum_.hits += hit_steps_->process_copied_steps(*hit_processor_);
     }
     auto result = step_->get();
     if (hit_steps_)
@@ -430,7 +430,8 @@ void LocalTransporter::advance_if_ready()
     if (hit_steps_)
     {
         // Process lagged hits whose copy to the host has completed
-        num_hits_ += hit_steps_->process_copied_steps_if_ready(*hit_processor_);
+        run_accum_.hits
+            += hit_steps_->process_copied_steps_if_ready(*hit_processor_);
     }
 
     if (!step_->has_outstanding_result())
@@ -720,18 +721,10 @@ void LocalTransporter::flush_impl()
         buffered_accum_ = {};
     }
 
-    // Record the number of hits processed during this flush
     if (hit_steps_)
     {
         // Process hits from the final step
-        num_hits_ += hit_steps_->process_copied_steps(*hit_processor_);
-        auto num_hits = std::exchange(num_hits_, 0);
-        if (num_hits > 0)
-        {
-            CELER_LOG_LOCAL(debug) << "Reconstituted " << num_hits
-                                   << " hits for event " << event_id_;
-            run_accum_.hits += num_hits;
-        }
+        run_accum_.hits += hit_steps_->process_copied_steps(*hit_processor_);
     }
 
     // Release reconstruction data now that all offloaded tracks are complete

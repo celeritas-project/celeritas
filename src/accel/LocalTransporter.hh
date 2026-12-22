@@ -252,9 +252,6 @@ class LocalTransporter final : public TrackOffloadInterface
     int event_id_{-1};
     G4EventManager* event_manager_{nullptr};
 
-    // Number of hits processed since the last flush
-    std::size_t num_hits_{0};
-
     // Run summary diagnostics
     RunAccum run_accum_;
 };
