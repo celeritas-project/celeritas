@@ -194,10 +194,10 @@ CELER_FUNCTION SignedSense Toroid::calc_sense(Real3 const& pos) const
  */
 CELER_FUNCTION real_type Toroid::calc_value(Real3 const& pos) const
 {
-    auto [x0, y0, z0] = pos - origin_;
+    auto [x, y, z] = pos - origin_;
 
-    return (sq(sq(x0) + sq(y0) + sq(z0 * a_ / b_) + (sq(r_) - sq(a_)))
-            - (4 * sq(r_)) * (sq(x0) + sq(y0)));
+    return (sq(sq(x) + sq(y) + sq(z * a_ / b_) + (sq(r_) - sq(a_)))
+            - (4 * sq(r_)) * (sq(x) + sq(y)));
 }
 
 //---------------------------------------------------------------------------//
@@ -255,13 +255,13 @@ CELER_FUNCTION auto Toroid::calc_normal(Real3 const& pos) const -> Real3
  */
 CELER_FUNCTION auto Toroid::calc_gradient(Real3 const& pos) const -> Gradient
 {
-    auto [x0, y0, z0] = pos - origin_;
+    auto [x, y, z] = pos - origin_;
 
-    real_type const rho_sq = sq(x0) + sq(y0);
+    real_type const rho_sq = sq(x) + sq(y);
     real_type const scale_z = sq(a_ / b_);
-    real_type const q = rho_sq + scale_z * sq(z0) + (sq(r_) - sq(a_));
+    real_type const q = rho_sq + scale_z * sq(z) + (sq(r_) - sq(a_));
     real_type const scale_xy = q - 2 * sq(r_);
-    return Gradient{Real3{scale_xy * x0, scale_xy * y0, scale_z * q * z0}};
+    return Gradient{Real3{scale_xy * x, scale_xy * y, scale_z * q * z}};
 }
 
 //---------------------------------------------------------------------------//
