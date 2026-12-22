@@ -2,9 +2,9 @@
 // Copyright Celeritas contributors: see top-level COPYRIGHT file for details
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
-//! \file celeritas/ext/detail/OnloadProcessor.test.cc
+//! \file celeritas/ext/OnloadProcessor.test.cc
 //---------------------------------------------------------------------------//
-#include "celeritas/ext/detail/OnloadProcessor.hh"
+#include "celeritas/ext/OnloadProcessor.hh"
 
 #include <memory>
 #include <vector>
@@ -24,8 +24,6 @@ using celeritas::units::MevEnergy;
 
 namespace celeritas
 {
-namespace detail
-{
 namespace test
 {
 namespace
@@ -43,7 +41,7 @@ void process_pending(
 }  // namespace
 
 //---------------------------------------------------------------------------//
-class OnloadProcessorTest : public ::celeritas::test::SimpleCmsTestBase
+class OnloadProcessorTest : public SimpleCmsTestBase
 {
   protected:
     using VecParticle = OnloadProcessor::VecParticle;
@@ -269,5 +267,4 @@ TEST_F(OnloadProcessorTest, TEST_IF_CELER_DEVICE(deferred_device))
 
 //---------------------------------------------------------------------------//
 }  // namespace test
-}  // namespace detail
 }  // namespace celeritas

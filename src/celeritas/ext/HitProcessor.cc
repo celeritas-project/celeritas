@@ -2,7 +2,7 @@
 // Copyright Celeritas contributors: see top-level COPYRIGHT file for details
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
-//! \file celeritas/ext/detail/HitProcessor.cc
+//! \file celeritas/ext/HitProcessor.cc
 //---------------------------------------------------------------------------//
 #include "HitProcessor.hh"
 
@@ -31,13 +31,14 @@
 #include "corecel/sys/TraceCounter.hh"
 #include "geocel/GeantGeoParams.hh"
 #include "celeritas/Types.hh"
-#include "celeritas/ext/GeantTrackReconstruction.hh"
 #include "celeritas/user/DetectorSteps.hh"
 #include "celeritas/user/StepData.hh"
 
-#include "LevelTouchableUpdater.hh"
-#include "../GeantStepPointView.hh"
-#include "../GeantStepView.hh"
+#include "GeantStepPointView.hh"
+#include "GeantStepView.hh"
+#include "GeantTrackReconstruction.hh"
+
+#include "detail/LevelTouchableUpdater.hh"
 
 #define HP_ASSIGN_TRANSFORMED(SELECTION, VIEW, VAR, DATA, TRANSFORM, IDX) \
     if (SELECTION.VAR) \
@@ -47,8 +48,6 @@
     }
 
 namespace celeritas
-{
-namespace detail
 {
 namespace
 {
@@ -65,9 +64,9 @@ namespace
 G4StepStatus get_step_status(DetectorStepOutput const& out,
                              size_type step_index)
 {
-    auto pre = LevelTouchableUpdater::volume_instances(
+    auto pre = detail::LevelTouchableUpdater::volume_instances(
         out, step_index, StepPoint::pre);
-    auto post = LevelTouchableUpdater::volume_instances(
+    auto post = detail::LevelTouchableUpdater::volume_instances(
         out, step_index, StepPoint::post);
     for (auto i : range(out.num_volume_levels))
     {
@@ -152,8 +151,9 @@ HitProcessor::HitProcessor(SPConstVecLV detector_volumes,
                     // FIXME: pass geant geo into this constructor
                     auto ggeo = ::celeritas::global_geant_geo().lock();
                     CELER_ASSERT(ggeo);
-                    update_touchable_ = std::make_unique<LevelTouchableUpdater>(
-                        std::move(ggeo));
+                    update_touchable_
+                        = std::make_unique<detail::LevelTouchableUpdater>(
+                            std::move(ggeo));
                 }
             }
         }
@@ -304,5 +304,4 @@ void HitProcessor::operator()(DetectorStepOutput const& out, size_type i) const
 }
 
 //---------------------------------------------------------------------------//
-}  // namespace detail
 }  // namespace celeritas

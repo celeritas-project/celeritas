@@ -2,9 +2,9 @@
 // Copyright Celeritas contributors: see top-level COPYRIGHT file for details
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
-//! \file celeritas/ext/detail/HitProcessor.test.cc
+//! \file celeritas/ext/HitProcessor.test.cc
 //---------------------------------------------------------------------------//
-#include "celeritas/ext/detail/HitProcessor.hh"
+#include "celeritas/ext/HitProcessor.hh"
 
 #include <chrono>
 #include <exception>
@@ -33,18 +33,13 @@
 #include "celeritas/user/DetectorSteps.hh"
 #include "celeritas/user/StepData.hh"
 
+#include "SensDetTestBase.hh"
+#include "SimpleSensitiveDetector.hh"
 #include "celeritas_test.hh"
-#include "../SensDetTestBase.hh"
-#include "../SimpleSensitiveDetector.hh"
 
-using celeritas::test::from_cm;
-using celeritas::test::SimpleHitsResult;
-using celeritas::test::SimpleSensitiveDetector;
 using celeritas::units::MevEnergy;
 
 namespace celeritas
-{
-namespace detail
 {
 namespace test
 {
@@ -85,8 +80,7 @@ class ScopedWorkerGeometry
 }  // namespace
 
 //---------------------------------------------------------------------------//
-class SimpleCmsTest : public ::celeritas::test::SensDetTestBase,
-                      public ::celeritas::test::SimpleCmsTestBase
+class SimpleCmsTest : public SensDetTestBase, public SimpleCmsTestBase
 {
   protected:
     using VecLV = std::vector<G4LogicalVolume const*>;
@@ -1088,5 +1082,4 @@ TEST_F(SimpleCmsTest, with_primary_id)
 
 //---------------------------------------------------------------------------//
 }  // namespace test
-}  // namespace detail
 }  // namespace celeritas

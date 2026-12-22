@@ -40,7 +40,7 @@ class StepProcessor;
  * sampled by Geant4, or \c TrackStatus::onload_tracking if Geant4 is to
  * continue transporting the track (e.g., on leaving a region). At the end of
  * each step this action gathers their post-step state into the stream's
- * auxiliary data and passes it to the stream's \c detail::OnloadProcessor ,
+ * auxiliary data and passes it to the stream's \c OnloadProcessor ,
  * which processes host steps immediately and enqueues the compaction of
  * device steps (to be copied and processed by the caller after the step
  * completes). The processor is not called during warm-up, which produces no

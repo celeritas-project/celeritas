@@ -21,8 +21,9 @@
 #include "celeritas/inp/Scoring.hh"
 #include "celeritas/phys/ParticleParams.hh"
 
+#include "HitProcessor.hh"
+
 #include "detail/GeantParticleUtils.hh"
-#include "detail/HitProcessor.hh"
 #include "detail/SensDetInserter.hh"
 
 using celeritas::detail::SensDetInserter;
@@ -123,7 +124,7 @@ auto GeantSd::make_local_processor(StreamId sid) -> SPProcessor
     CELER_EXPECT(sid < processors_.size());
 
     return processors_.make(sid, [this] {
-        return new Processor{std::make_unique<detail::HitProcessor>(
+        return new Processor{std::make_unique<HitProcessor>(
             geant_vols_, particles_, selection_, locate_touchable_)};
     });
 }
@@ -139,7 +140,7 @@ auto GeantSd::track_reconstruction(Processor const& processor)
     -> SPTrackReconstruction const&
 {
     auto const* process_hits
-        = dynamic_cast<detail::HitProcessor const*>(&processor.consumer());
+        = dynamic_cast<HitProcessor const*>(&processor.consumer());
     CELER_EXPECT(process_hits);
     return process_hits->track_reconstruction();
 }

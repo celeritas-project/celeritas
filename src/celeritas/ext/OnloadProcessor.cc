@@ -2,7 +2,7 @@
 // Copyright Celeritas contributors: see top-level COPYRIGHT file for details
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
-//! \file celeritas/ext/detail/OnloadProcessor.cc
+//! \file celeritas/ext/OnloadProcessor.cc
 //---------------------------------------------------------------------------//
 #include "OnloadProcessor.hh"
 
@@ -20,16 +20,14 @@
 #include "corecel/sys/ScopedProfiling.hh"
 #include "corecel/sys/TraceCounter.hh"
 #include "celeritas/Types.hh"
-#include "celeritas/ext/GeantTrackReconstruction.hh"
 #include "celeritas/user/OnloadData.hh"
 #include "celeritas/user/OnloadSteps.hh"
 
-#include "../GeantStepPointView.hh"
-#include "../GeantStepView.hh"
+#include "GeantStepPointView.hh"
+#include "GeantStepView.hh"
+#include "GeantTrackReconstruction.hh"
 
 namespace celeritas
-{
-namespace detail
 {
 //---------------------------------------------------------------------------//
 /*!
@@ -82,5 +80,4 @@ void OnloadProcessor::operator()(OnloadStepOutput const& out, size_type i) const
 }
 
 //---------------------------------------------------------------------------//
-}  // namespace detail
 }  // namespace celeritas

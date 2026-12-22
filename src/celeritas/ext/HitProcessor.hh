@@ -2,7 +2,7 @@
 // Copyright Celeritas contributors: see top-level COPYRIGHT file for details
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
-//! \file celeritas/ext/detail/HitProcessor.hh
+//! \file celeritas/ext/HitProcessor.hh
 //---------------------------------------------------------------------------//
 #pragma once
 
@@ -19,8 +19,9 @@
 #include "celeritas/user/StepData.hh"
 #include "celeritas/user/StepProcessor.hh"
 
-#include "TouchableUpdaterInterface.hh"
-#include "../GeantTrackReconstruction.hh"
+#include "GeantTrackReconstruction.hh"
+
+#include "detail/TouchableUpdaterInterface.hh"
 
 class G4LogicalVolume;
 class G4ParticleDefinition;
@@ -34,8 +35,6 @@ namespace celeritas
 struct StepSelection;
 struct DetectorStepOutput;
 
-namespace detail
-{
 //---------------------------------------------------------------------------//
 /*!
  * Transfer Celeritas sensitive detector hits to Geant4.
@@ -124,7 +123,7 @@ class HitProcessor final : public StepConsumerInterface<DetectorStepOutput>
     //! Geant4 reference-counted pointer to a G4VTouchable
     EnumArray<StepPoint, G4TouchableHandle> touch_handle_;
     //! Navigator for finding points
-    std::unique_ptr<TouchableUpdaterInterface> update_touchable_;
+    std::unique_ptr<detail::TouchableUpdaterInterface> update_touchable_;
     //! Whether geometry-related step status can be updated
     bool step_post_status_{false};
 };
@@ -152,5 +151,4 @@ G4VSensitiveDetector* HitProcessor::detector(DetectorId did) const
 }
 
 //---------------------------------------------------------------------------//
-}  // namespace detail
 }  // namespace celeritas

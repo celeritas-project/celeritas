@@ -18,8 +18,9 @@
 #include "celeritas/phys/ParticleParams.hh"
 #include "celeritas/user/detail/OnloadExecutor.hh"
 
+#include "OnloadProcessor.hh"
+
 #include "detail/GeantParticleUtils.hh"
-#include "detail/OnloadProcessor.hh"
 
 namespace celeritas
 {
@@ -189,7 +190,7 @@ auto GeantOnloadAction::create_state(
 
     auto make_processor = [this] {
         return std::make_unique<Processor>(
-            std::make_unique<detail::OnloadProcessor>(particles_));
+            std::make_unique<OnloadProcessor>(particles_));
     };
 
     if (m == MemSpace::host)

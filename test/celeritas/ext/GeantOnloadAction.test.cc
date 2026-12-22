@@ -20,7 +20,7 @@
 #include "corecel/sys/Device.hh"
 #include "geocel/UnitUtils.hh"
 #include "celeritas/SimpleCmsTestBase.hh"
-#include "celeritas/ext/detail/OnloadProcessor.hh"
+#include "celeritas/ext/OnloadProcessor.hh"
 #include "celeritas/global/ActionSequence.hh"
 #include "celeritas/global/CoreParams.hh"
 #include "celeritas/global/Stepper.hh"
@@ -235,7 +235,7 @@ TEST_F(GeantOnloadActionTest, local_processor)
     auto step = this->make_stepper<MemSpace::host>();
     auto& processor = action->processor(step.state().aux());
     auto* process_steps
-        = dynamic_cast<detail::OnloadProcessor const*>(&processor.consumer());
+        = dynamic_cast<OnloadProcessor const*>(&processor.consumer());
     ASSERT_TRUE(process_steps);
     EXPECT_TRUE(process_steps->track_reconstruction());
     EXPECT_FALSE(processor.has_pending_steps());

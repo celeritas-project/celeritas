@@ -2,7 +2,7 @@
 // Copyright Celeritas contributors: see top-level COPYRIGHT file for details
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
-//! \file celeritas/ext/detail/OnloadProcessor.hh
+//! \file celeritas/ext/OnloadProcessor.hh
 //---------------------------------------------------------------------------//
 #pragma once
 
@@ -19,7 +19,7 @@
 #include "celeritas/user/OnloadSteps.hh"
 #include "celeritas/user/StepProcessor.hh"
 
-#include "../GeantTrackReconstruction.hh"
+#include "GeantTrackReconstruction.hh"
 
 class G4ParticleDefinition;
 class G4Step;
@@ -30,8 +30,6 @@ namespace celeritas
 {
 struct OnloadStepOutput;
 
-namespace detail
-{
 //---------------------------------------------------------------------------//
 /*!
  * Transfer Celeritas onloaded steps to Geant4.
@@ -84,5 +82,4 @@ class OnloadProcessor final : public StepConsumerInterface<OnloadStepOutput>
 };
 
 //---------------------------------------------------------------------------//
-}  // namespace detail
 }  // namespace celeritas

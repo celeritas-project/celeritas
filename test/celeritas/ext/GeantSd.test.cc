@@ -23,7 +23,7 @@
 #include "geocel/VolumeParams.hh"
 #include "celeritas/SimpleCmsTestBase.hh"
 #include "celeritas/ext/GeantSdOutput.hh"
-#include "celeritas/ext/detail/HitProcessor.hh"
+#include "celeritas/ext/HitProcessor.hh"
 #include "celeritas/geo/CoreGeoParams.hh"
 #include "celeritas/global/Stepper.hh"
 #include "celeritas/inp/Scoring.hh"

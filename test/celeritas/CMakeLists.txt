@@ -242,10 +242,10 @@ if(CELERITAS_USE_Geant4)
   celeritas_add_test(ext/GeantSd.test.cc GPU
     LINK_LIBRARIES testcel_celeritas_g4
     ENVIRONMENT "${CELER_G4ENV}")
-  celeritas_add_test(ext/detail/HitProcessor.test.cc GPU
+  celeritas_add_test(ext/HitProcessor.test.cc GPU
     LINK_LIBRARIES testcel_celeritas_g4 ${_g4_run_lib}
     ENVIRONMENT "${CELER_G4ENV}")
-  celeritas_add_test(ext/detail/OnloadProcessor.test.cc GPU
+  celeritas_add_test(ext/OnloadProcessor.test.cc GPU
     LINK_LIBRARIES testcel_celeritas_g4
     ENVIRONMENT "${CELER_G4ENV}")
   celeritas_add_test(ext/GeantTrackReconstruction.test.cc
