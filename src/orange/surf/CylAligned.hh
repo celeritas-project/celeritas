@@ -260,12 +260,11 @@ template<Axis T>
 CELER_FUNCTION auto CylAligned<T>::calc_intersection_poly(
     Real3 const& pos, Real3 const& dir) const -> IntersectionPoly
 {
-    real_type const a = 1 - ipow<2>(dir[to_int(T)]);
     real_type const u = pos[to_int(U)] - origin_u_;
     real_type const v = pos[to_int(V)] - origin_v_;
-    real_type const half_b = dir[to_int(U)] * u + dir[to_int(V)] * v;
-    real_type const c = this->calc_value(pos);
-    return {c, 2 * half_b, a};
+    return {this->calc_value(pos),
+            2 * (dir[to_int(U)] * u + dir[to_int(V)] * v),
+            1 - ipow<2>(dir[to_int(T)])};
 }
 
 //---------------------------------------------------------------------------//

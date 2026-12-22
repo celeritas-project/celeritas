@@ -219,12 +219,10 @@ CELER_FUNCTION auto SimpleQuadric::calc_intersection_poly(
     real_type const w = dir[to_int(Axis::z)];
 
     // Quadratic values
-    real_type a = (a_ * u) * u + (b_ * v) * v + (c_ * w) * w;
-    real_type b = (2 * a_ * x + d_) * u + (2 * b_ * y + e_) * v
-                  + (2 * c_ * z + f_) * w;
-    real_type const c = this->calc_value(pos);
-
-    return {c, b, a};
+    return {this->calc_value(pos),
+            (2 * a_ * x + d_) * u + (2 * b_ * y + e_) * v
+                + (2 * c_ * z + f_) * w,
+            (a_ * u) * u + (b_ * v) * v + (c_ * w) * w};
 }
 
 //---------------------------------------------------------------------------//

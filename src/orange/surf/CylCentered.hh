@@ -232,9 +232,9 @@ CELER_FUNCTION auto CylCentered<T>::calc_intersection_poly(
     real_type const a = 1 - ipow<2>(dir[to_int(T)]);
     real_type const u = pos[to_int(U)];
     real_type const v = pos[to_int(V)];
-    real_type const half_b = dir[to_int(U)] * u + dir[to_int(V)] * v;
-    real_type const c = this->calc_value(pos);
-    return {c, 2 * half_b, a};
+    return {this->calc_value(pos),
+            2 * (dir[to_int(U)] * u + dir[to_int(V)] * v),
+            a};
 }
 
 //---------------------------------------------------------------------------//

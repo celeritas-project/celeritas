@@ -233,11 +233,9 @@ CELER_FUNCTION auto ConeAligned<T>::calc_intersection_poly(
     real_type const w = dir[to_int(V)];
 
     // Scaled direction
-    real_type a = (-tsq_ * ipow<2>(u)) + ipow<2>(v) + ipow<2>(w);
-    real_type half_b = (-tsq_ * x * u) + (y * v) + (z * w);
-    real_type const c = this->calc_value(pos);
-
-    return {c, 2 * half_b, a};
+    return {this->calc_value(pos),
+            2 * ((-tsq_ * x * u) + (y * v) + (z * w)),
+            (-tsq_ * ipow<2>(u)) + ipow<2>(v) + ipow<2>(w)};
 }
 
 //---------------------------------------------------------------------------//

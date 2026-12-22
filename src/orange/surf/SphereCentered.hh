@@ -174,9 +174,7 @@ CELER_FUNCTION auto SphereCentered::calc_intersections(
 CELER_FUNCTION auto SphereCentered::calc_intersection_poly(
     Real3 const& pos, Real3 const& dir) const -> IntersectionPoly
 {
-    real_type const half_b = dot_product(pos, dir);
-    real_type const c = this->calc_value(pos);
-    return {c, 2 * half_b, 1};
+    return {this->calc_value(pos), 2 * dot_product(pos, dir), 1};
 }
 
 //---------------------------------------------------------------------------//
