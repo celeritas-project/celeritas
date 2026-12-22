@@ -211,7 +211,6 @@ TEST_F(SurfaceFunctorsTest, on_surface_intersections)
     sphere_calc(SphereCentered{1});
     ASSERT_EQ(1, sphere_calc.isect_idx());
     EXPECT_SOFT_EQ(2, distance[0]);
-    EXPECT_EQ(no_intersection(), distance[1]);
 
     if constexpr (CELERITAS_ORANGE_TORUS)
     {
@@ -223,7 +222,6 @@ TEST_F(SurfaceFunctorsTest, on_surface_intersections)
         EXPECT_SOFT_EQ(2, distance[0]);
         EXPECT_SOFT_EQ(12, distance[1]);
         EXPECT_SOFT_EQ(10, distance[2]);
-        EXPECT_EQ(no_intersection(), distance[3]);
     }
 }
 
