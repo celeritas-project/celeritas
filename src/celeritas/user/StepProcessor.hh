@@ -164,7 +164,8 @@ class StepProcessor
  * Wait for and process copied steps.
  *
  * This does nothing if no copied steps are waiting. The consumer isn't called
- * if the batch is empty.
+ * if the batch is empty. If the consumer throws, the whole batch is still
+ * considered unprocessed.
  *
  * \return Number of steps given to the consumer
  */
@@ -178,12 +179,11 @@ size_type StepProcessor<OutputT, StateT>::process_copied_steps(F&& consume)
     }
 
     copied_.sync();
-    has_unprocessed_steps_ = false;
-    if (!steps_)
+    if (steps_)
     {
-        return 0;
+        consume(std::as_const(steps_));
     }
-    consume(std::as_const(steps_));
+    has_unprocessed_steps_ = false;
     return steps_.size();
 }
 

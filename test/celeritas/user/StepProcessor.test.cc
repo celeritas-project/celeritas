@@ -7,12 +7,16 @@
 #include "celeritas/user/StepProcessor.hh"
 
 #include <initializer_list>
+#include <optional>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
 #include "corecel/Macros.hh"
+#include "corecel/ScopedLogStorer.hh"
 #include "corecel/cont/Range.hh"
 #include "corecel/data/Ref.hh"
+#include "corecel/io/Logger.hh"
 #include "corecel/sys/Device.hh"
 #include "corecel/sys/Stream.hh"
 #include "celeritas/user/OnloadData.hh"
@@ -158,6 +162,75 @@ TEST_F(StepProcessorTest, host)
     EXPECT_EQ(0, process.process_copied_steps(record_));
     EXPECT_EQ(0, process.process_copied_steps_if_ready(record_));
     EXPECT_EQ(2, record_.batches().size());
+}
+
+//---------------------------------------------------------------------------//
+TEST_F(StepProcessorTest, host_consumer_error)
+{
+    Processor process;
+    auto states = this->make_host_states({3, 1, 4});
+    process.copy_steps(make_ref(states));
+
+    // Steps are still unprocessed if the consumer fails
+    auto fail = [](OnloadStepOutput const&) {
+        throw std::runtime_error("consumer failed");
+    };
+    EXPECT_THROW(process.process_copied_steps(fail), std::runtime_error);
+    EXPECT_TRUE(process.has_unprocessed_steps());
+    EXPECT_EQ(3, process.process_copied_steps(record_));
+    EXPECT_FALSE(process.has_unprocessed_steps());
+    EXPECT_EQ((VecBatch{{3, 1, 4}}), record_.batches());
+}
+
+//---------------------------------------------------------------------------//
+TEST_F(StepProcessorTest, host_lost_steps)
+{
+    ScopedLogStorer scoped_log{&self_logger(), LogLevel::error};
+    auto destroy_after_copy = [&](std::initializer_list<int> track_ids) {
+        std::optional<Processor> process{std::in_place};
+        auto states = this->make_host_states(track_ids);
+        process->copy_steps(make_ref(states));
+        process.reset();
+    };
+
+    // Nothing is lost if no steps were selected
+    destroy_after_copy({});
+    EXPECT_TRUE(scoped_log.empty()) << scoped_log;
+
+    destroy_after_copy({3, 1, 4});
+    static char const* const expected_messages[]
+        = {"Lost 3 unprocessed steps while destroying step processor"};
+    EXPECT_VEC_EQ(expected_messages, scoped_log.messages());
+    static char const* const expected_levels[] = {"error"};
+    EXPECT_VEC_EQ(expected_levels, scoped_log.levels());
+}
+
+//---------------------------------------------------------------------------//
+TEST_F(StepProcessorTest, TEST_IF_CELER_DEVICE(device_lost_steps))
+{
+    device().create_streams(1);
+
+    ScopedLogStorer scoped_log{&self_logger(), LogLevel::error};
+    {
+        DeviceStates states;
+        resize(&states, make_const_ref(params_), StreamId{0}, num_slots);
+        Processor process;
+        process.reserve(make_ref(states));
+        auto compact = [&](std::initializer_list<int> track_ids) {
+            auto host_states = this->make_host_states(track_ids);
+            states.data = host_states.data;
+            process.compact_steps(make_ref(states));
+            device().stream(StreamId{0}).sync();
+        };
+
+        // Leave one copied batch and one compacted batch
+        compact({3, 1, 4});
+        process.copy_pending_steps();
+        compact({5, 9});
+    }
+    static char const* const expected_messages[]
+        = {"Lost 5 unprocessed steps while destroying step processor"};
+    EXPECT_VEC_EQ(expected_messages, scoped_log.messages());
 }
 
 //---------------------------------------------------------------------------//

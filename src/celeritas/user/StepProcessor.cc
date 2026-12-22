@@ -39,7 +39,8 @@ StepProcessor<OutputT, StateT>::StepProcessor()
  * The count of selected steps and the compacted steps are asynchronously
  * copied into pinned memory owned by this class, so pending copies must
  * complete before that memory is freed (e.g., when an exception unwinds the
- * transporter mid-step).
+ * transporter mid-step). Any steps that haven't been processed are lost, which
+ * is reported as an error.
  */
 template<class OutputT, template<Ownership, MemSpace> class StateT>
 StepProcessor<OutputT, StateT>::~StepProcessor()
@@ -50,6 +51,22 @@ StepProcessor<OutputT, StateT>::~StepProcessor()
         {
             num_selected_.sync();
             copied_.sync();
+
+            size_type num_lost{0};
+            if (has_unprocessed_steps_)
+            {
+                num_lost += steps_.size();
+            }
+            if (pending_device_steps_)
+            {
+                num_lost += num_selected_.value();
+            }
+            if (num_lost > 0)
+            {
+                CELER_LOG_LOCAL(error)
+                    << "Lost " << num_lost
+                    << " unprocessed steps while destroying step processor";
+            }
         }
     }
     catch (std::exception const& e)
