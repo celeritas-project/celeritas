@@ -122,7 +122,7 @@ class Toroid
 
     // Prepare intersection inputs for the shared quartic solver
     inline CELER_FUNCTION IntersectionInput calc_intersection_input(
-        Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const;
+        Real3 const& pos, Real3 const& dir) const;
 
     // Calculate all possible straight-line intersections with this surface
     inline CELER_FUNCTION Intersections calc_intersections(
@@ -149,10 +149,6 @@ class Toroid
     real_type b_;
 
     //// HELPER FUNCTIONS ////
-
-    // Calculate the coefficients of the polynomial for ray intersection
-    inline CELER_FUNCTION Real5 calc_intersection_polynomial(
-        Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const;
 
     // Shorthand to square a number
     static CELER_CONSTEXPR_FUNCTION real_type sq(real_type val);
@@ -213,19 +209,8 @@ CELER_FUNCTION auto Toroid::calc_intersections(
     Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const
     -> Intersections
 {
-    return detail::solve_intersections(
-        this->calc_intersection_input(pos, dir, on_surface), on_surface);
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Prepare input values for the shared quartic intersection solver.
- */
-CELER_FUNCTION auto Toroid::calc_intersection_input(
-    Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const
-    -> IntersectionInput
-{
-    return {this->calc_intersection_polynomial(pos, dir, on_surface)};
+    return detail::solve_intersections(this->calc_intersection_input(pos, dir),
+                                       on_surface);
 }
 
 //---------------------------------------------------------------------------//
@@ -235,8 +220,8 @@ CELER_FUNCTION auto Toroid::calc_intersection_input(
  *
  * Written referencing Graphics Gems II\cite{arvo-graphicsgems-1995}.
  */
-CELER_FUNCTION auto Toroid::calc_intersection_polynomial(
-    Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const -> Real5
+CELER_FUNCTION auto Toroid::calc_intersection_input(
+    Real3 const& pos, Real3 const& dir) const -> IntersectionInput
 {
     auto [x0, y0, z0] = pos - origin_;
     auto [ax, ay, az] = make_unit_vector(dir);
@@ -257,7 +242,7 @@ CELER_FUNCTION auto Toroid::calc_intersection_polynomial(
     real_type c3 = 2 * m;
     real_type c2 = sq(m) + 2 * u - q * f;
     real_type c1 = 2 * m * u - q * h;
-    real_type c0 = on_surface == SurfaceState::on ? 0 : sq(u) - q * t;
+    real_type c0 = sq(u) - q * t;  // Forced to zero if on surface
     // Potential refinement of c0 if close to 0?
 
     return Real5{c4, c3, c2, c1, c0};

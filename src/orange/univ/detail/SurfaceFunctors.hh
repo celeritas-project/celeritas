@@ -7,7 +7,9 @@
 #pragma once
 
 #include "corecel/Assert.hh"
+#include "corecel/Macros.hh"
 #include "corecel/cont/Array.hh"
+#include "orange/OrangeTypes.hh"
 #include "orange/surf/detail/PlanarSolver.hh"
 #include "orange/surf/detail/QuadraticSolver.hh"
 #include "orange/surf/detail/QuarticSolver.hh"
@@ -101,41 +103,26 @@ class CalcIntersections
     {
         CELER_EXPECT(face_ && distance_);
     }
+    static CELER_CONSTEXPR_FUNCTION bool is_plane_on_surface(
+        SurfaceType type, SurfaceState state)
+    {
+        return (surface_type_group(type) == SurfaceTypeGroup::planar)
+               && (state == SurfaceState::on);
+    }
 
     //! Operate on a surface
     template<class S>
     CELER_FUNCTION void operator()(S const& surf)
     {
         using Surface = S;
-        auto on_surface = (on_face_idx_ == face_idx_) ? SurfaceState::on
-                                                      : SurfaceState::off;
         if constexpr (Surface::surface_type() == SurfaceType::inv)
         {
             CELER_ASSERT_UNREACHABLE();
             return;
         }
-        else if constexpr (surface_type_group(Surface::surface_type())
-                           == SurfaceTypeGroup::planar)
-        {
-            if (on_surface == SurfaceState::off)
-            {
-                // Can only intersect if not on the surface
-                this->solve_and_store(surf.calc_intersection_input(pos_, dir_),
-                                      on_surface);
-            }
-        }
-        else if constexpr (surface_type_group(Surface::surface_type())
-                           == SurfaceTypeGroup::quadric)
-        {
-            this->solve_and_store(surf.calc_intersection_input(pos_, dir_),
-                                  on_surface);
-        }
-        else
-        {
-            this->solve_and_store(
-                surf.calc_intersection_input(pos_, dir_, on_surface),
-                on_surface);
-        }
+
+        this->solve_and_store(surf.calc_intersection_input(pos_, dir_));
+
         // Increment to next face
         ++face_idx_;
     }
@@ -159,8 +146,10 @@ class CalcIntersections
     //// HELPERS ////
 
     template<class T>
-    CELER_FUNCTION void solve_and_store(T const& input, SurfaceState on_surface)
+    CELER_FUNCTION void solve_and_store(T const& input)
     {
+        static_assert(static_cast<bool>(SurfaceState::on) == true);
+        auto on_surface = static_cast<SurfaceState>(on_face_idx_ == face_idx_);
         return this->store_intersections(
             detail::solve_intersections(input, on_surface));
     }
