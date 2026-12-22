@@ -107,8 +107,10 @@ void copy_compacted_steps_async(OnloadStepOutput* output,
         &(output->FIELD), state.scratch.FIELD, num_valid, stream)
 
     DS_ASSIGN(track_id);
+    DS_ASSIGN(particle_id);
     DS_ASSIGN(energy);
     DS_ASSIGN(time);
+    DS_ASSIGN(weight);
     DS_ASSIGN(pos);
     DS_ASSIGN(dir);
 
@@ -140,8 +142,10 @@ void reserve_compacted_steps(OnloadStepOutput* output,
     detail::reserve_field(&(output->FIELD), state.scratch.FIELD)
 
     DS_RESERVE(track_id);
+    DS_RESERVE(particle_id);
     DS_RESERVE(energy);
     DS_RESERVE(time);
+    DS_RESERVE(weight);
     DS_RESERVE(pos);
     DS_RESERVE(dir);
 

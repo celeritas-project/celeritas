@@ -61,8 +61,10 @@ class OnloadProcessorTest : public SimpleCmsTestBase
     {
         OnloadStepOutput out;
         out.track_id = {TrackId{0}, TrackId{2}, TrackId{4}};
+        out.particle_id = {ParticleId{0}, ParticleId{1}, ParticleId{0}};
         out.energy = {MevEnergy{10}, MevEnergy{20}, MevEnergy{30}};
         out.time = {1, 2, 3};
+        out.weight = {1, 1, 1};
         out.pos = {Real3{100, 0, 0}, Real3{0, 150, 10}, Real3{0, 200, -20}};
         out.dir = {Real3{1, 0, 0}, Real3{0, 1, 0}, Real3{0, 0, -1}};
         return out;
