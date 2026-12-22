@@ -8,6 +8,7 @@
 
 #include <array>
 #include <cmath>
+#include <vector>
 
 #include "orange/surf/PlaneAligned.hh"
 #include "orange/surf/Sphere.hh"
@@ -244,47 +245,44 @@ TEST_F(SurfaceFunctorsTest, calc_intersections)
     Sphere tangent_sphere{Real3{0, 1, 0}, 1};
     Sphere no_hit_sphere{Real3{0, 3, 0}, 0.5};
 
-#if CELERITAS_ORANGE_TORUS
     Toroid torus{Real3{0, 0, 0}, 5, 1, 1};
-#endif
 
     CalcIntersections calc{13, pos, dir, FaceId{0}, false, next_face};
     calc(on_face_plane);
     calc(unit_sphere);
     calc(tangent_sphere);
-#if CELERITAS_ORANGE_TORUS
-    calc(torus);
-#endif
+    if constexpr (CELERITAS_ORANGE_TORUS)
+    {
+        calc(torus);
+    }
     calc(no_hit_sphere);
 
-#if CELERITAS_ORANGE_TORUS
-    EXPECT_EQ(5, calc.face_idx());
-    ASSERT_EQ(7, calc.isect_idx());
-    EXPECT_EQ(FaceId{1}, face[0]);
-    EXPECT_EQ(FaceId{1}, face[1]);
-    EXPECT_EQ(FaceId{2}, face[2]);
-    EXPECT_EQ(FaceId{3}, face[3]);
-    EXPECT_EQ(FaceId{3}, face[4]);
-    EXPECT_EQ(FaceId{3}, face[5]);
-    EXPECT_EQ(FaceId{3}, face[6]);
-    EXPECT_SOFT_EQ(6, distance[0]);
-    EXPECT_SOFT_EQ(8, distance[1]);
-    EXPECT_SOFT_EQ(7, distance[2]);
-    EXPECT_SOFT_EQ(13, distance[3]);
-    EXPECT_SOFT_EQ(1, distance[4]);
-    EXPECT_SOFT_EQ(11, distance[5]);
-    EXPECT_SOFT_EQ(3, distance[6]);
-    for (size_type i = 0; i < calc.isect_idx(); ++i)
+    std::vector<FaceId> expected_face;
+    std::vector<real_type> expected_distance;
+    std::vector<size_type> expected_isect;
+
+    using F = FaceId;
+    if constexpr (CELERITAS_ORANGE_TORUS)
     {
-        EXPECT_EQ(i, isect[i]);
+        EXPECT_EQ(5, calc.face_idx());
+        expected_face = {F{1}, F{1}, F{2}, F{3}, F{3}, F{3}, F{3}};
+        expected_distance = {6, 8, 7, 13, 1, 11, 3};
+        expected_isect = {0, 1, 2, 3, 4, 5, 6};
     }
-#else
-    EXPECT_EQ(4, calc.face_idx());
-    ASSERT_EQ(3, calc.isect_idx());
-    EXPECT_SOFT_EQ(6, distance[0]);
-    EXPECT_SOFT_EQ(8, distance[1]);
-    EXPECT_SOFT_EQ(7, distance[2]);
-#endif
+    else
+    {
+        EXPECT_EQ(4, calc.face_idx());
+        expected_face = {F{1}, F{1}, F{2}, F{3}};
+        expected_distance = {6, 8, 7};
+        expected_isect = {0, 1, 2};
+    }
+
+    auto subspan = [isect_idx = calc.isect_idx()](auto const& arr) {
+        return Span{arr}.subspan(0, isect_idx);
+    };
+    EXPECT_VEC_EQ(expected_face, subspan(face));
+    EXPECT_VEC_SOFT_EQ(expected_distance, subspan(distance));
+    EXPECT_VEC_EQ(expected_isect, subspan(isect));
 
     Array<size_type, 8> simple_isect;
     simple_isect.fill(99);
@@ -294,9 +292,10 @@ TEST_F(SurfaceFunctorsTest, calc_intersections)
     simple(on_face_plane);
     simple(unit_sphere);
     simple(tangent_sphere);
-#if CELERITAS_ORANGE_TORUS
-    simple(torus);
-#endif
+    if constexpr (CELERITAS_ORANGE_TORUS)
+    {
+        simple(torus);
+    }
     simple(no_hit_sphere);
     EXPECT_EQ(calc.isect_idx(), simple.isect_idx());
     for (size_type i = 0; i < simple_isect.size(); ++i)
@@ -322,46 +321,48 @@ TEST_F(SurfaceFunctorsTest, on_surface_intersections)
     EXPECT_SOFT_EQ(2, distance[0]);
     EXPECT_EQ(no_intersection(), distance[1]);
 
-#if CELERITAS_ORANGE_TORUS
-    Toroid torus{Real3{0, 0, 0}, 5, 1, 1};
-    CalcIntersections torus_calc{
-        20, Real3{6, 0, 0}, Real3{-1, 0, 0}, FaceId{0}, false, next_face};
-    torus_calc(torus);
-    ASSERT_EQ(3, torus_calc.isect_idx());
-    EXPECT_SOFT_EQ(2, distance[0]);
-    EXPECT_SOFT_EQ(12, distance[1]);
-    EXPECT_SOFT_EQ(10, distance[2]);
-    EXPECT_EQ(no_intersection(), distance[3]);
-#endif
+    if constexpr (CELERITAS_ORANGE_TORUS)
+    {
+        Toroid torus{Real3{0, 0, 0}, 5, 1, 1};
+        CalcIntersections torus_calc{
+            20, Real3{6, 0, 0}, Real3{-1, 0, 0}, FaceId{0}, false, next_face};
+        torus_calc(torus);
+        ASSERT_EQ(3, torus_calc.isect_idx());
+        EXPECT_SOFT_EQ(2, distance[0]);
+        EXPECT_SOFT_EQ(12, distance[1]);
+        EXPECT_SOFT_EQ(10, distance[2]);
+        EXPECT_EQ(no_intersection(), distance[3]);
+    }
 }
 
 //---------------------------------------------------------------------------//
 
 TEST_F(SurfaceFunctorsTest, max_distance)
 {
-#if CELERITAS_ORANGE_TORUS
-    Toroid torus{Real3{0, 0, 0}, 5, 1, 1};
-    Real3 const pos{-7, 0, 0};
-    Real3 const dir{1, 0, 0};
+    if constexpr (CELERITAS_ORANGE_TORUS)
+    {
+        Toroid torus{Real3{0, 0, 0}, 5, 1, 1};
+        Real3 const pos{-7, 0, 0};
+        Real3 const dir{1, 0, 0};
 
-    Array<FaceId, 4> face;
-    Array<real_type, 4> distance;
-    Array<size_type, 4> isect;
-    TempNextFace next_face{
-        face.data(), distance.data(), isect.data(), face.size()};
+        Array<FaceId, 4> face;
+        Array<real_type, 4> distance;
+        Array<size_type, 4> isect;
+        TempNextFace next_face{
+            face.data(), distance.data(), isect.data(), face.size()};
 
-    CalcIntersections equal_cutoff{3, pos, dir, FaceId{}, false, next_face};
-    equal_cutoff(torus);
-    ASSERT_EQ(2, equal_cutoff.isect_idx());
-    EXPECT_SOFT_EQ(1, distance[0]);
-    EXPECT_SOFT_EQ(3, distance[1]);
+        CalcIntersections equal_cutoff{3, pos, dir, FaceId{}, false, next_face};
+        equal_cutoff(torus);
+        ASSERT_EQ(2, equal_cutoff.isect_idx());
+        EXPECT_SOFT_EQ(1, distance[0]);
+        EXPECT_SOFT_EQ(3, distance[1]);
 
-    CalcIntersections below_cutoff{
-        std::nextafter(3.0, 0.0), pos, dir, FaceId{}, false, next_face};
-    below_cutoff(torus);
-    ASSERT_EQ(1, below_cutoff.isect_idx());
-    EXPECT_SOFT_EQ(1, distance[0]);
-#endif
+        CalcIntersections below_cutoff{
+            std::nextafter(3.0, 0.0), pos, dir, FaceId{}, false, next_face};
+        below_cutoff(torus);
+        ASSERT_EQ(1, below_cutoff.isect_idx());
+        EXPECT_SOFT_EQ(1, distance[0]);
+    }
 }
 
 //---------------------------------------------------------------------------//
