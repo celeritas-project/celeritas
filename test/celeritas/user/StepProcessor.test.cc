@@ -8,6 +8,7 @@
 
 #include <initializer_list>
 #include <memory>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -107,6 +108,11 @@ TEST_F(StepProcessorTest, host)
     EXPECT_FALSE(process.has_pending_steps());
     EXPECT_EQ(0, process.exchange_count());
 
+    // The consumer is mutable only through a mutable processor
+    EXPECT_TRUE(dynamic_cast<StepRecorder*>(&process.consumer()));
+    EXPECT_TRUE((std::is_same_v<decltype(std::as_const(process).consumer()),
+                                Processor::Consumer const&>));
+
     // Host steps are processed immediately
     auto states = this->make_host_states({3, 1, 4});
     process.process_steps(make_ref(states));
@@ -156,8 +162,26 @@ TEST_F(StepProcessorTest, TEST_IF_CELER_DEVICE(deferred_device))
     // Compacting and copying don't process steps
     step({3, 1, 4});
     EXPECT_TRUE(process.has_pending_steps());
+    auto check_preconditions = [&] {
+        // Pending steps can't be overwritten, reallocated, or left uncounted
+        auto host_states = this->make_host_states({2});
+        EXPECT_THROW(process.process_steps(make_ref(host_states)), DebugError);
+        EXPECT_THROW(process.reserve(make_ref(states)), DebugError);
+        EXPECT_THROW(process.exchange_count(), DebugError);
+        EXPECT_TRUE(process.has_pending_steps());
+    };
+    if (CELERITAS_DEBUG)
+    {
+        // Compacted steps must be copied before compacting again
+        EXPECT_THROW(process.compact_steps(make_ref(states)), DebugError);
+        check_preconditions();
+    }
     process.copy_pending_steps();
     EXPECT_TRUE(process.has_pending_steps());
+    if (CELERITAS_DEBUG)
+    {
+        check_preconditions();
+    }
     EXPECT_EQ(VecBatch{}, batches_);
 
     // Copying the next step processes the previous one first

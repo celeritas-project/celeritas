@@ -147,8 +147,11 @@ class StepProcessor
                || output_ != OutputState::empty;
     }
 
+    //!@{
     //! Access the consumer of the steps
+    Consumer& consumer() { return *consume_; }
     Consumer const& consumer() const { return *consume_; }
+    //!@}
 
   private:
     //! State of the device scratch space (see the class documentation)
