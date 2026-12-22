@@ -34,6 +34,7 @@ struct GeantImportDataSelection
         optical = 0x8,  //!< Optical particles and processes
         em = em_basic | em_ex,  //!< Any EM
         hadron = 0x10,  //!< Hadronic particles and processes
+        onload = 0x20,  //!< Host-only processes inside EM (gamma-nuclear)
     };
 
     Flags particles = em | optical;

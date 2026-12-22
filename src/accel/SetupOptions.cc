@@ -332,6 +332,12 @@ inp::FrameworkInput to_inp(SetupOptions const& so)
                            | (includes_muon() ? GIDS::em : GIDS::em_basic);
     result.physics_import.data_selection.particles = selection;
     result.physics_import.data_selection.processes = selection;
+    if (so.onload)
+    {
+        // Import host-only processes embedded in EM processes (gamma-nuclear
+        // in "gamma general") so their interactions can be returned to Geant4
+        result.physics_import.data_selection.processes |= GIDS::onload;
+    }
     if (so.optical
         && std::holds_alternative<inp::OpticalOffloadGenerator>(
             so.optical->generator))
