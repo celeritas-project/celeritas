@@ -184,6 +184,7 @@ list(APPEND SOURCES
   user/SimpleCaloData.cc
   user/StepCollector.cc
   user/StepDiagnosticBase.cc
+  user/StepProcessor.cc
   user/StepTimes.cc
   user/detail/StepParams.cc
 )
@@ -264,6 +265,8 @@ if(CELERITAS_USE_Geant4)
     ext/GeantStepView.cc
     ext/GeantTrackReconstruction.cc
     ext/HadronicInteractor.cc
+    ext/HitProcessor.cc
+    ext/OnloadProcessor.cc
     ext/detail/EmStandardPhysics.cc
     ext/detail/GeantMicroXsCalculator.cc
     ext/detail/GeantModelImporter.cc
@@ -272,9 +275,7 @@ if(CELERITAS_USE_Geant4)
     ext/detail/GeantProcessImporter.cc
     ext/detail/GeantScintillationLoader.cc
     ext/detail/GeantSurfacePhysicsLoader.cc
-    ext/detail/HitProcessor.cc
     ext/detail/LevelTouchableUpdater.cc
-    ext/detail/OnloadProcessor.cc
     ext/detail/NaviTouchableUpdater.cc
     ext/detail/NullGeantProcess.cc
     ext/detail/SensDetInserter.cc
