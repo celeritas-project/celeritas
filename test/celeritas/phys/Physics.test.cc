@@ -155,7 +155,7 @@ TEST_F(PhysicsParamsTest, output)
 
 TEST_F(PhysicsParamsTest, energy_max_xs)
 {
-    PhysicsOptions opts = this->build_physics_options();
+    auto opts = this->build_physics_options();
     PhysicsParams const& p = *this->physics();
     auto const& data = p.host_ref();
 

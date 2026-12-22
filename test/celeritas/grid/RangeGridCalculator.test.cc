@@ -23,7 +23,7 @@ namespace test
  * TeV.
  *
  * These values and the expected range are the imported values from Geant4 for
- * the electron ionization process taken from four-steel-slabs.root.
+ * the electron ionization process from the four-steel-slabs problem.
  */
 Span<real_type const> get_dedx()
 {

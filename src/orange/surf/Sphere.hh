@@ -6,6 +6,8 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <cmath>
+
 #include "corecel/Types.hh"
 #include "corecel/cont/Array.hh"
 #include "corecel/cont/Span.hh"
@@ -15,6 +17,7 @@
 #include "orange/SenseUtils.hh"
 
 #include "detail/IntersectionSolver.hh"
+#include "detail/Quantity.hh"
 
 namespace celeritas
 {
@@ -36,6 +39,7 @@ class Sphere
     //! Type aliases
     using Intersections = Array<real_type, 2>;
     using StorageSpan = Span<real_type const, 4>;
+    using Gradient = detail::ScaledReal3<detail::Quadratic>;
     //@}
 
     //// CLASS ATTRIBUTES ////
@@ -48,12 +52,6 @@ class Sphere
 
     //! Safety is intersection along surface normal
     static CELER_CONSTEXPR_FUNCTION bool simple_safety() { return true; }
-
-    //! Gradient does not have unit length
-    static CELER_CONSTEXPR_FUNCTION bool normalized_gradient()
-    {
-        return false;
-    }
 
   public:
     //// CONSTRUCTORS ////
@@ -103,7 +101,10 @@ class Sphere
     inline CELER_FUNCTION Real3 calc_normal(Real3 const& pos) const;
 
     // Evaluate the gradient at a point
-    inline CELER_FUNCTION Real3 calc_gradient(Real3 const& pos) const;
+    inline CELER_FUNCTION Gradient calc_gradient(Real3 const& pos) const;
+
+    // Calculate the distance to the nearest point on the surface
+    inline CELER_FUNCTION real_type calc_safety(Real3 const& pos) const;
 
   private:
     // Spatial position
@@ -192,18 +193,32 @@ CELER_FUNCTION auto Sphere::calc_intersection_quadratic(
  */
 CELER_FUNCTION Real3 Sphere::calc_normal(Real3 const& pos) const
 {
-    return make_unit_vector(this->calc_gradient(pos));
+    return make_unit_vector(this->calc_gradient(pos).value());
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Calculate the gradient at a point.
  */
-CELER_FUNCTION Real3 Sphere::calc_gradient(Real3 const& pos) const
+CELER_FUNCTION auto Sphere::calc_gradient(Real3 const& pos) const -> Gradient
 {
-    return {2 * (pos[0] - origin_[0]),
-            2 * (pos[1] - origin_[1]),
-            2 * (pos[2] - origin_[2])};
+    return Gradient{
+        Real3{pos[0] - origin_[0], pos[1] - origin_[1], pos[2] - origin_[2]}};
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Calculate the distance to the nearest point on the surface.
+ *
+ * This is the magnitude of the radial displacement from the surface:
+ * \f$ | |\mathbf{x} - \mathbf{x}_0| - R | \f$.
+ */
+CELER_FUNCTION real_type Sphere::calc_safety(Real3 const& pos) const
+{
+    Real3 tpos{pos[0] - origin_[0], pos[1] - origin_[1], pos[2] - origin_[2]};
+
+    return std::fabs(
+        std::sqrt(dot_product(tpos, tpos)) - std::sqrt(radius_sq_));
 }
 
 //---------------------------------------------------------------------------//

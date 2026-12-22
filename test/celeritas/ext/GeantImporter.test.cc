@@ -6,9 +6,13 @@
 //---------------------------------------------------------------------------//
 #include "celeritas/ext/GeantImporter.hh"
 
+#include <map>
+#include <vector>
+
 #include "corecel/Config.hh"
 
 #include "corecel/ScopedLogStorer.hh"
+#include "corecel/cont/Range.hh"
 #include "corecel/inp/Distributions.hh"
 #include "corecel/io/Logger.hh"
 #include "corecel/math/Quantity.hh"
@@ -262,6 +266,7 @@ class FourSteelSlabsEmStandard : public GeantImporterTest
     {
         GeantPhysicsOptions opts;
         opts.relaxation = RelaxationSelection::all;
+        opts.angle_limit_factor = 0.5;
         opts.muon = [] {
             GeantMuonPhysicsOptions m;
             m.ionization = true;
@@ -277,7 +282,7 @@ class FourSteelSlabsEmStandard : public GeantImporterTest
             nlohmann::json out = opts;
             out.erase("_version");
             EXPECT_JSON_EQ(
-                R"json({"_format":"geant-physics","_units":"cgs","angle_limit_factor":1.0,"annihilation":true,"apply_cuts":false,"brems":"all","compton_scattering":true,"coulomb_scattering":false,"default_cutoff":0.1,"electro_nuclear":false,"eloss_fluctuation":true,"em_bins_per_decade":7,"form_factor":"exponential","gamma_conversion":true,"gamma_general":false,"gamma_nuclear":false,"integral_approach":true,"ionization":true,"linear_loss_limit":0.01,"lowest_electron_energy":[0.001,"MeV"],"lowest_muhad_energy":[0.001,"MeV"],"lpm":true,"max_energy":[100000000.0,"MeV"],"min_energy":[0.0001,"MeV"],"msc":"urban","msc_displaced":true,"msc_lambda_limit":0.1,"msc_muhad_displaced":false,"msc_muhad_range_factor":0.2,"msc_muhad_step_algorithm":"minimal","msc_range_factor":0.04,"msc_safety_factor":0.6,"msc_step_algorithm":"safety","msc_theta_limit":3.141592653589793,"mucf_physics":false,"muon":{"bremsstrahlung":true,"coulomb":false,"decay":false,"ionization":true,"msc":"none","pair_production":true},"optical":null,"photoelectric":true,"rayleigh_scattering":true,"relaxation":"all","seltzer_berger_limit":[1000.0,"MeV"],"verbose":true})json",
+                R"json({"_format":"geant-physics","_units":"cgs","angle_limit_factor":0.5,"annihilation":true,"apply_cuts":false,"brems":"all","compton_scattering":true,"coulomb_scattering":false,"default_cutoff":0.1,"electro_nuclear":false,"eloss_fluctuation":true,"em_bins_per_decade":7,"form_factor":"exponential","gamma_conversion":true,"gamma_general":false,"gamma_nuclear":false,"integral_approach":true,"ionization":true,"linear_loss_limit":0.01,"lowest_electron_energy":[0.001,"MeV"],"lowest_muhad_energy":[0.001,"MeV"],"lpm":true,"max_energy":[100000000.0,"MeV"],"min_energy":[0.0001,"MeV"],"msc":"urban","msc_displaced":true,"msc_lambda_limit":0.1,"msc_muhad_displaced":false,"msc_muhad_range_factor":0.2,"msc_muhad_step_algorithm":"minimal","msc_range_factor":0.04,"msc_safety_factor":0.6,"msc_step_algorithm":"safety","msc_theta_limit":3.141592653589793,"mucf_physics":false,"muon":{"bremsstrahlung":true,"coulomb":false,"decay":false,"ionization":true,"msc":"none","pair_production":true},"optical":null,"photoelectric":true,"rayleigh_scattering":true,"relaxation":"all","seltzer_berger_limit":[1000.0,"MeV"],"verbose":true})json",
                 std::string(out.dump()));
         }
         return opts;
@@ -425,6 +430,27 @@ class LarSphereExtramat : public LarSphere
     std::string_view gdml_basename() const override
     {
         return "lar-sphere-extramat"sv;
+    }
+};
+
+//---------------------------------------------------------------------------//
+/*!
+ * Test materials whose elements are not in order of increasing index.
+ *
+ * The GDML file defines oxygen before hydrogen, but the water material lists
+ * hydrogen first.
+ */
+class OpNovice : public GeantImporterTest
+{
+  protected:
+    std::string_view gdml_basename() const override { return "op-novice"sv; }
+
+    GeantPhysicsOptions build_geant_options() const override
+    {
+        GeantPhysicsOptions opts;
+        opts.rayleigh_scattering = true;
+        opts.verbose = false;
+        return opts;
     }
 };
 
@@ -1092,22 +1118,23 @@ TEST_F(FourSteelSlabsEmStandard, em_parameters)
 {
     auto&& import_data = this->imported_data();
 
-    auto const& em_params = import_data.em_params;
-    EXPECT_EQ(true, em_params.energy_loss_fluct);
-    EXPECT_EQ(true, em_params.lpm);
-    EXPECT_EQ(true, em_params.integral_approach);
-    EXPECT_DOUBLE_EQ(0.01, em_params.linear_loss_limit);
-    EXPECT_DOUBLE_EQ(0.001, em_params.lowest_electron_energy);
-    EXPECT_EQ(true, em_params.auger);
-    EXPECT_EQ(MscStepLimitAlgorithm::safety, em_params.msc_step_algorithm);
-    EXPECT_DOUBLE_EQ(0.04, em_params.msc_range_factor);
-    EXPECT_DOUBLE_EQ(0.6, em_params.msc_safety_factor);
-    EXPECT_REAL_EQ(0.1, to_cm(em_params.msc_lambda_limit));
+    auto const& em = import_data.em_options;
+    EXPECT_EQ(true, em.eloss.fluctuations);
+    EXPECT_EQ(true, em.enable_lpm);
+    EXPECT_EQ(true, em.use_integral_xs);
+    EXPECT_DOUBLE_EQ(0.8, em.min_eprime_over_e);
+    EXPECT_DOUBLE_EQ(0.01, em.eloss.linear_loss_limit);
+    EXPECT_DOUBLE_EQ(0.001, em.eloss.light.tracking_cut.value());
+    EXPECT_EQ(RelaxationSelection::all, em.relaxation);
+    EXPECT_EQ(MscStepLimitAlgorithm::safety, em.msc.light.step_limit_algorithm);
+    EXPECT_DOUBLE_EQ(0.04, em.msc.light.range_factor);
+    EXPECT_DOUBLE_EQ(0.6, em.msc.safety_factor);
+    EXPECT_REAL_EQ(0.1, to_cm(em.msc.lambda_limit));
     EXPECT_DOUBLE_EQ(static_cast<double>(constants::pi),
-                     em_params.msc_theta_limit);
-    EXPECT_EQ(false, em_params.apply_cuts);
-    EXPECT_EQ(1, em_params.screening_factor);
-    EXPECT_EQ(1, em_params.angle_limit_factor);
+                     em.coulomb_scattering.polar_angle_limit);
+    EXPECT_EQ(false, em.apply_cuts);
+    EXPECT_EQ(1, em.coulomb_scattering.screening_factor);
+    EXPECT_DOUBLE_EQ(0.5, em.coulomb_scattering.angle_limit_factor);
 }
 
 //---------------------------------------------------------------------------//
@@ -1115,12 +1142,12 @@ TEST_F(FourSteelSlabsEmStandard, trans_parameters)
 {
     auto&& import_data = this->imported_data();
 
-    EXPECT_EQ(1000, import_data.trans_params.max_substeps);
-    EXPECT_EQ(5, import_data.trans_params.looping.size());
-    for (auto const& kv : import_data.trans_params.looping)
+    EXPECT_EQ(1000, import_data.looping.max_field_substeps);
+    EXPECT_EQ(5, import_data.looping.thresholds.size());
+    for (auto const& kv : import_data.looping.thresholds)
     {
-        EXPECT_EQ(10, kv.second.threshold_trials);
-        EXPECT_EQ(250, kv.second.important_energy);
+        EXPECT_EQ(10, kv.second.max_trials);
+        EXPECT_EQ(250, kv.second.threshold_energy.value());
     }
 }
 
@@ -1798,20 +1825,21 @@ TEST_F(LarSphere, optical)
         components.push_back(to_sec(comp.rise_time));
         components.push_back(to_sec(comp.fall_time));
     }
+    // Rise times are ignored since finite rise time is disabled by default
     static double const expected_components[] = {
         0.6,
         1.28e-05,
         1e-06,
-        1e-08,
+        0,
         6e-09,
         0.2,
         1.28e-05,
         1e-06,
-        1e-08,
+        0,
         1.5e-06,
         0.2,
         51,
-        1e-08,
+        0,
         3e-06,
     };
     EXPECT_VEC_NEAR(expected_components, components, tol);
@@ -1977,6 +2005,62 @@ TEST_F(LarSphereExtramat, optical)
     auto const& properties = optical.properties;
     EXPECT_TRUE(properties);
     EXPECT_EQ(2, properties.refractive_index.x.size());
+}
+
+//---------------------------------------------------------------------------//
+
+TEST_F(OpNovice, micro_xs_element_order)
+{
+    using VecInt = std::vector<int>;
+
+    selection_.particles = DataSelection::em_basic;
+    selection_.processes = DataSelection::em_basic;
+    selection_.reader_data = false;
+
+    auto const& imported = this->imported_data();
+    ImportProcess const& proc = this->find_process(
+        celeritas::pdg::gamma(), ImportProcessClass::rayleigh);
+    ASSERT_EQ(1, proc.models.size());
+    ImportModel const& model = proc.models.front();
+    EXPECT_EQ(ImportModelClass::livermore_rayleigh, model.model_class);
+    ASSERT_EQ(imported.phys_materials.size(), model.materials.size());
+
+    // Map atomic numbers of each material's components to its micro xs
+    std::map<VecInt, ImportModelMaterial const*> materials;
+    for (auto mat_idx : range(model.materials.size()))
+    {
+        auto geo_mat_idx = imported.phys_materials[mat_idx].geo_material_id;
+        ASSERT_LT(geo_mat_idx, imported.geo_materials.size());
+        VecInt atomic_numbers;
+        for (auto const& comp : imported.geo_materials[geo_mat_idx].elements)
+        {
+            ASSERT_LT(comp.element_id, imported.elements.size());
+            atomic_numbers.push_back(
+                imported.elements[comp.element_id].atomic_number);
+        }
+        ASSERT_EQ(atomic_numbers.size(),
+                  model.materials[mat_idx].micro_xs.size());
+        materials[atomic_numbers] = &model.materials[mat_idx];
+    }
+
+    // Components are sorted by element index: hydrogen is last in water
+    auto air = materials.find(VecInt{7, 8});
+    ASSERT_NE(air, materials.end());
+    auto water = materials.find(VecInt{8, 1});
+    ASSERT_NE(water, materials.end());
+
+    // The Rayleigh cross section of oxygen is independent of the material.
+    // Compare in barns since native values are below the absolute tolerance.
+    auto to_barns = [](inp::UniformGrid const& grid) {
+        std::vector<double> result;
+        for (double xs : grid.y)
+        {
+            result.push_back(xs / barn);
+        }
+        return result;
+    };
+    EXPECT_VEC_SOFT_EQ(to_barns(air->second->micro_xs[1]),
+                       to_barns(water->second->micro_xs[0]));
 }
 
 //---------------------------------------------------------------------------//

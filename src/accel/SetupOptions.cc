@@ -135,10 +135,7 @@ void ProblemSetup::operator()(inp::Problem& p) const
 
     if (celeritas::Device::num_devices())
     {
-        inp::DeviceDebug dd;
-        dd.sync_stream = so.action_times;
-
-        p.control.device_debug = std::move(dd);
+        p.control.device_debug = inp::DeviceDebug{};
     }
 
     p.control.seed = CLHEP::HepRandom::getTheSeed();

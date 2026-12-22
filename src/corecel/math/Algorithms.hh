@@ -81,10 +81,10 @@ CELER_FORCEINLINE_FUNCTION void trivial_swap(T& a, T& b) noexcept
  * This has a similar signature to atomic updates.
  */
 template<class T, class U = T>
-CELER_FORCEINLINE_FUNCTION T exchange(T& dst, U&& src)
+CELER_CONSTEXPR_FUNCTION T exchange(T& dst, U&& src)
 {
-    T orig = std::move(dst);
-    dst = std::forward<U>(src);
+    T orig = ::celeritas::move(dst);
+    dst = ::celeritas::forward<U>(src);
     return orig;
 }
 
@@ -127,7 +127,7 @@ struct Identity
     template<class T>
     CELER_CONSTEXPR_FUNCTION T&& operator()(T&& value) const noexcept
     {
-        return std::forward<T>(value);
+        return ::celeritas::forward<T>(value);
     }
 };
 
@@ -413,7 +413,8 @@ CELER_CONSTEXPR_FUNCTION T const& max(T const& a, T const& b) noexcept
 template<class T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 CELER_CONSTEXPR_FUNCTION T max(T a, T b) noexcept
 {
-    return std::fmax(a, b);
+    using std::fmax;
+    return fmax(a, b);
 }
 //!\endcond
 
@@ -435,7 +436,8 @@ CELER_CONSTEXPR_FUNCTION T const& min(T const& a, T const& b) noexcept
 template<class T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 CELER_CONSTEXPR_FUNCTION T min(T a, T b) noexcept
 {
-    return std::fmin(a, b);
+    using std::fmin;
+    return fmin(a, b);
 }
 //!\endcond
 
@@ -523,7 +525,9 @@ inline CELER_FUNCTION std::enable_if_t<std::is_floating_point_v<T>, T> fastpow(
     T a, T b)
 {
     CELER_EXPECT(a > 0 || (a == 0 && b != 0));
-    return std::exp(b * std::log(a));
+    using std::exp;
+    using std::log;
+    return exp(b * log(a));
 }
 
 //---------------------------------------------------------------------------//
@@ -542,7 +546,8 @@ inline CELER_FUNCTION std::enable_if_t<std::is_floating_point_v<T>, T> fastpow(
 template<class T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 CELER_FORCEINLINE_FUNCTION T fma(T a, T b, T y)
 {
-    return std::fma(a, b, y);
+    using std::fma;
+    return fma(a, b, y);
 }
 
 //! \cond (CELERITAS_DOC_DEV)
@@ -573,7 +578,8 @@ CELER_CONSTEXPR_FUNCTION T fma(T a, T b, T y)
 template<class T>
 CELER_CONSTEXPR_FUNCTION T hypot(T a, T b)
 {
-    return std::sqrt(fma(b, b, ipow<2>(a)));
+    using std::sqrt;
+    return sqrt(fma(b, b, ipow<2>(a)));
 }
 
 //---------------------------------------------------------------------------//
@@ -583,9 +589,10 @@ CELER_CONSTEXPR_FUNCTION T hypot(T a, T b)
 template<class T>
 CELER_CONSTEXPR_FUNCTION T hypot(T a, T b, T c)
 {
+    using std::sqrt;
     T result = fma(b, b, ipow<2>(a));
     result = fma(c, c, result);
-    return std::sqrt(result);
+    return sqrt(result);
 }
 
 //---------------------------------------------------------------------------//
@@ -666,7 +673,8 @@ CELER_CONSTEXPR_FUNCTION T diffsq(T a, T b)
 template<class T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
 CELER_CONSTEXPR_FUNCTION T eumod(T num, T denom)
 {
-    T r = std::fmod(num, denom);
+    using std::fmod;
+    T r = fmod(num, denom);
     if (r < 0)
     {
         if (denom >= 0)
@@ -719,7 +727,8 @@ CELER_FORCEINLINE_FUNCTION double rsqrt(double value)
 #ifdef __CUDACC__
     return ::rsqrt(value);
 #else
-    return 1.0 / std::sqrt(value);
+    using std::sqrt;
+    return 1.0 / sqrt(value);
 #endif
 }
 
@@ -739,7 +748,8 @@ CELER_FORCEINLINE_FUNCTION double floor(double value)
 #ifdef CELER_DEVICE_SOURCE
     return ::floor(value);
 #else
-    return std::floor(value);
+    using std::floor;
+    return floor(value);
 #endif
 }
 

@@ -40,11 +40,8 @@ OpticalTestBase::OpticalTestBase()
     particle_state_
         = StateStore<ParticleStateData>(particle_params_->host_ref(), 1);
 
-    sim_params_ = std::make_shared<SimParams>([this] {
-        SimParams::Input inp;
-        inp.particles = this->particle_params_;
-        return inp;
-    }());
+    sim_params_ = std::make_shared<SimParams>(
+        inp::LoopingOptions{}, inp::CoreTrackingLimits{}, *particle_params_);
     sim_state_ = StateStore<SimStateData>(sim_params_->host_ref(), 1);
 }
 

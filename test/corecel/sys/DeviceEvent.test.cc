@@ -62,6 +62,7 @@ TEST_F(DeviceEventTest, host)
 
     DeviceEvent event{nullptr};
     EXPECT_FALSE(event);
+    EXPECT_FALSE(event.use_timing());
 
     // Event should be ready immediately after construction
     EXPECT_TRUE(event.ready());
@@ -115,6 +116,54 @@ TEST_F(DeviceEventTest, TEST_IF_CELER_DEVICE(single_stream))
     DeviceEvent e2(std::move(e));
     EXPECT_TRUE(e2);
     EXPECT_FALSE(e);
+}
+
+TEST_F(DeviceEventTest, TEST_IF_CELER_DEVICE(timing))
+{
+    Stream s(device());
+    ASSERT_TRUE(s);
+    auto start = DeviceEvent::with_timing(device());
+    auto stop = DeviceEvent::with_timing(device());
+    ASSERT_TRUE(start);
+    ASSERT_TRUE(stop);
+    EXPECT_TRUE(start.use_timing());
+    EXPECT_TRUE(stop.use_timing());
+
+    static int const delay_ms = 50;
+    start.record(s);
+    s.launch_host_func(my_host_kernel, const_cast<int*>(&delay_ms));
+    stop.record(s);
+
+    // Elapsed time does not synchronize: a pending event is an error
+    EXPECT_FALSE(stop.ready());
+    if (CELERITAS_DEBUG)
+    {
+        EXPECT_THROW(query_elapsed_time(start, stop), DebugError);
+    }
+    else
+    {
+        EXPECT_THROW(query_elapsed_time(start, stop), RuntimeError);
+    }
+
+    stop.sync();
+    double elapsed = query_elapsed_time(start, stop);
+    // Allow for timer resolution
+    EXPECT_GE(elapsed, 0.9 * delay_ms * ms_to_s);
+    EXPECT_LT(elapsed, 100 * delay_ms * ms_to_s);
+
+    // Re-record with no work in between
+    start.record(s);
+    stop.record(s);
+    stop.sync();
+    elapsed = query_elapsed_time(start, stop);
+    EXPECT_GE(elapsed, 0);
+    EXPECT_LT(elapsed, delay_ms * ms_to_s);
+
+    // Default and null events do not have timing
+    DeviceEvent untimed(device());
+    EXPECT_TRUE(untimed);
+    EXPECT_FALSE(untimed.use_timing());
+    EXPECT_FALSE(DeviceEvent{nullptr}.use_timing());
 }
 
 TEST_F(DeviceEventTest, TEST_IF_CELER_DEVICE(multi_stream))

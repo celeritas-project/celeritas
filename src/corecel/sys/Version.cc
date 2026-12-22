@@ -11,8 +11,6 @@
 #include <regex>
 #include <string_view>
 
-#include "corecel/Version.hh"
-
 #include "corecel/Assert.hh"
 #include "corecel/io/Join.hh"
 #include "corecel/io/StringUtils.hh"
@@ -83,16 +81,4 @@ std::ostream& operator<<(std::ostream& os, Version const& v)
     return os;
 }
 
-//---------------------------------------------------------------------------//
-/*!
- * Get the Celeritas version.
- */
-Version celer_version()
-{
-    return {celeritas::version_major,
-            celeritas::version_minor,
-            celeritas::version_patch};
-}
-
-//---------------------------------------------------------------------------//
 }  // namespace celeritas
