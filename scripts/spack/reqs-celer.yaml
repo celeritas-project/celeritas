@@ -8,6 +8,10 @@ packages:
   covfie:
     require:
       - "@0.13:"
+  doxygen:
+    require:
+      # Some older versions have parsing bugs
+      - "@1.16.1:"
   dd4hep:
     require:
       - "@1.33:"

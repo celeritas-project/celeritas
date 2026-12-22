@@ -138,8 +138,6 @@ GeantTrackView(G4Track const&) -> GeantTrackView<Ownership::const_reference>;
 // Deduce reference from mutable G4Track&
 GeantTrackView(G4Track&) -> GeantTrackView<Ownership::reference>;
 
-// Doxygen fails to deduce correct templated class
-#if !defined(__DOXYGEN__) || __DOXYGEN__ > 0x011600
 //---------------------------------------------------------------------------//
 // INLINE ACCESSOR DEFINITIONS
 //---------------------------------------------------------------------------//
@@ -225,7 +223,5 @@ void GeantTrackView<Ownership::reference>::time(Time t)
 {
     this->track().SetGlobalTime(t.value());
 }
-#endif
-
 //---------------------------------------------------------------------------//
 }  // namespace celeritas

@@ -95,7 +95,6 @@ CELER_FORCEINLINE_FUNCTION LocalSurfaceVisitor::LocalSurfaceVisitor(
 {
 }
 
-#if !defined(__DOXYGEN__) || __DOXYGEN__ > 0x010908
 //---------------------------------------------------------------------------//
 /*!
  * Apply the function to the surface specified by the given ID.
@@ -115,8 +114,6 @@ CELER_FUNCTION decltype(auto) LocalSurfaceVisitor::operator()(
         },
         params_.surface_types[surfaces_.types[id]]);
 }
-#endif
-
 //---------------------------------------------------------------------------//
 // PRIVATE HELPER FUNCTIONS
 //---------------------------------------------------------------------------//

@@ -87,7 +87,6 @@ CELER_FUNCTION TransformVisitor::TransformVisitor(ParamsRef const& params)
 {
 }
 
-#if !defined(__DOXYGEN__) || __DOXYGEN__ > 0x010908
 //---------------------------------------------------------------------------//
 /*!
  * Apply the function to the transform specified by the given ID.
@@ -111,8 +110,6 @@ CELER_FUNCTION decltype(auto) TransformVisitor::operator()(F&& func,
         },
         tr.type);
 }
-#endif
-
 //---------------------------------------------------------------------------//
 /*!
  * Apply the function to the transform specified by the given ID.

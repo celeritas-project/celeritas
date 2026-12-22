@@ -59,7 +59,6 @@ CELER_FUNCTION TrackerVisitor::TrackerVisitor(ParamsRef const& params)
 {
 }
 
-#if !defined(__DOXYGEN__) || __DOXYGEN__ > 0x010908
 //---------------------------------------------------------------------------//
 /*!
  * Apply the function to the universe specified by the given ID.
@@ -80,7 +79,5 @@ CELER_FUNCTION decltype(auto) TrackerVisitor::operator()(F&& func, UnivId id)
         },
         params_.univ_types[id]);
 }
-#endif
-
 //---------------------------------------------------------------------------//
 }  // namespace celeritas
