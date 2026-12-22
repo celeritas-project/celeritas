@@ -72,8 +72,11 @@ def find_test(build_dir, test_name):
     )
     if result.returncode != 0:
         sys.exit(f"error: ctest failed:\n{result.stderr}")
-    data = json.loads(result.stdout)
-    matches = [t for t in data["tests"] if re.search(test_name, t["name"])]
+    tests = json.loads(result.stdout)["tests"]
+    for test in tests:
+        if test["name"] == test_name:
+            return test
+    matches = [t for t in tests if re.search(test_name, t["name"])]
     if not matches:
         sys.exit(f"error: no test matching {test_name!r}")
     if len(matches) > 1:
