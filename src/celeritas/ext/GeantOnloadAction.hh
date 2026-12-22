@@ -85,7 +85,8 @@ class StepProcessor;
  * device one step later (\c process_copied_steps in \c complete_step and
  * \c flush_impl , \c process_copied_steps_if_ready in \c advance_if_ready ),
  * so the transporter must process the copied onload steps of a step only after
- * the copied hits of the same step (see \c StepProcessor::has_copied_steps ).
+ * the copied hits of the same step (see \c
+ * StepProcessor::has_unprocessed_steps ).
  *
  * \note The Geant4 identity of a track (track and parent IDs, creator
  * process, and user information of the offloaded primary) is recorded by

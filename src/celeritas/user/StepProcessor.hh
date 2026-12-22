@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <optional>
 #include <utility>
 
 #include "corecel/Macros.hh"
@@ -129,52 +130,31 @@ class StepProcessor
     //! Whether any step data is waiting to be copied or processed
     bool has_pending_steps() const noexcept
     {
-        return this->scratch_state() != ScratchState::free
-               || this->has_copied_steps();
+        return pending_device_steps_ || has_unprocessed_steps_;
     }
 
     //! Whether copied steps are waiting to be processed
-    //! (the copy might still be in flight)
-    bool has_copied_steps() const noexcept
+    //! (the copy might still be in flight). Unlike \c has_pending_steps , this
+    //! excludes compacted device steps that haven't been copied.
+    bool has_unprocessed_steps() const noexcept
     {
-        return output_ != OutputState::empty;
+        return has_unprocessed_steps_;
     }
 
   private:
-    //! State of the device scratch space (see the class documentation)
-    enum class ScratchState
-    {
-        free,  //!< Available for the next compaction
-        compacted,  //!< Holds compacted steps awaiting a copy
-    };
-
-    //! State of the pinned host output (see the class documentation)
-    enum class OutputState
-    {
-        empty,  //!< Available for the next copy
-        copied,  //!< Holds copied steps awaiting processing
-    };
-
     //! Temporary CPU step information
     OutputT steps_;
 
     //! Device step data compacted in the scratch space, awaiting a copy
-    StepStateDeviceRef pending_device_steps_;
+    std::optional<StepStateDeviceRef> pending_device_steps_;
     //! Number of compacted device steps, whose load completes the compaction
     AsyncSnapshot<size_type> num_selected_;
     //! Completion of the copy of compacted steps to \c steps_
     DeviceEvent copied_{nullptr};
     //! Whether \c steps_ holds copied steps awaiting processing
-    OutputState output_{OutputState::empty};
+    bool has_unprocessed_steps_{false};
     //! Whether \c steps_ is reserved for the largest possible device step
     bool steps_reserved_{false};
-
-    //! State of the scratch space, derived from the pending step data
-    ScratchState scratch_state() const noexcept
-    {
-        return pending_device_steps_ ? ScratchState::compacted
-                                     : ScratchState::free;
-    }
 };
 
 //---------------------------------------------------------------------------//
@@ -192,13 +172,13 @@ template<class OutputT, template<Ownership, MemSpace> class StateT>
 template<class F>
 size_type StepProcessor<OutputT, StateT>::process_copied_steps(F&& consume)
 {
-    if (!this->has_copied_steps())
+    if (!has_unprocessed_steps_)
     {
         return 0;
     }
 
     copied_.sync();
-    output_ = OutputState::empty;
+    has_unprocessed_steps_ = false;
     if (!steps_)
     {
         return 0;
@@ -221,7 +201,7 @@ template<class F>
 size_type StepProcessor<OutputT, StateT>::process_copied_steps_if_ready(
     F&& consume)
 {
-    if (!this->has_copied_steps() || !copied_.ready())
+    if (!has_unprocessed_steps_ || !copied_.ready())
     {
         return 0;
     }

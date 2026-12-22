@@ -112,7 +112,7 @@ TEST_F(StepProcessorTest, host)
     auto states = this->make_host_states({3, 1, 4});
     process.copy_steps(make_ref(states));
     EXPECT_TRUE(process.has_pending_steps());
-    EXPECT_TRUE(process.has_copied_steps());
+    EXPECT_TRUE(process.has_unprocessed_steps());
     EXPECT_EQ(VecBatch{}, record_.batches());
     if (CELERITAS_DEBUG)
     {
@@ -132,7 +132,7 @@ TEST_F(StepProcessorTest, host)
 
     // An empty step isn't delivered and doesn't repeat the previous one
     process.copy_steps(make_ref(states));
-    EXPECT_TRUE(process.has_copied_steps());
+    EXPECT_TRUE(process.has_unprocessed_steps());
     EXPECT_EQ(0, process.process_copied_steps(record_));
     EXPECT_FALSE(process.has_pending_steps());
     EXPECT_EQ(1, record_.batches().size());
@@ -182,7 +182,7 @@ TEST_F(StepProcessorTest, TEST_IF_CELER_DEVICE(deferred_device))
     // Compacting and copying don't process steps
     step({3, 1, 4});
     EXPECT_TRUE(process.has_pending_steps());
-    EXPECT_FALSE(process.has_copied_steps());
+    EXPECT_FALSE(process.has_unprocessed_steps());
     EXPECT_EQ(0, process.process_copied_steps(record_));
     auto check_preconditions = [&] {
         // Pending steps can't be overwritten or reallocated
@@ -199,7 +199,7 @@ TEST_F(StepProcessorTest, TEST_IF_CELER_DEVICE(deferred_device))
     }
     process.copy_pending_steps();
     EXPECT_TRUE(process.has_pending_steps());
-    EXPECT_TRUE(process.has_copied_steps());
+    EXPECT_TRUE(process.has_unprocessed_steps());
     if (CELERITAS_DEBUG)
     {
         check_preconditions();
@@ -208,14 +208,14 @@ TEST_F(StepProcessorTest, TEST_IF_CELER_DEVICE(deferred_device))
 
     // The next step can be compacted before the previous one is processed
     step({5, 9});
-    EXPECT_TRUE(process.has_copied_steps());
+    EXPECT_TRUE(process.has_unprocessed_steps());
     if (CELERITAS_DEBUG)
     {
         // Unprocessed steps can't be overwritten by the next copy
         EXPECT_THROW(process.copy_pending_steps(), DebugError);
     }
     EXPECT_EQ(3, process.process_copied_steps(record_));
-    EXPECT_FALSE(process.has_copied_steps());
+    EXPECT_FALSE(process.has_unprocessed_steps());
     EXPECT_TRUE(process.has_pending_steps());
     EXPECT_EQ((VecBatch{{3, 1, 4}}), record_.batches());
 

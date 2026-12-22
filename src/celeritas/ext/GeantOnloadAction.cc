@@ -26,12 +26,15 @@ namespace celeritas
 namespace
 {
 //---------------------------------------------------------------------------//
+using Processor = StepProcessor<OnloadStepOutput, OnloadStateData>;
+
+//---------------------------------------------------------------------------//
 /*!
  * Access the local processor independently of the memory space.
  */
 struct OnloadStateBase : public AuxStateInterface
 {
-    virtual GeantOnloadAction::Processor& processor() = 0;
+    virtual Processor& processor() = 0;
 };
 
 //---------------------------------------------------------------------------//
@@ -46,9 +49,9 @@ template<MemSpace M>
 struct OnloadActionState final : public OnloadStateBase
 {
     StateDataStore<OnloadStateData, M> steps;
-    std::unique_ptr<GeantOnloadAction::Processor> local_processor;
+    std::unique_ptr<Processor> local_processor;
 
-    GeantOnloadAction::Processor& processor() final
+    Processor& processor() final
     {
         CELER_ASSERT(local_processor);
         return *local_processor;

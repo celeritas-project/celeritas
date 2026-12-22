@@ -7,6 +7,7 @@
 #include "StepProcessor.hh"
 
 #include <exception>
+#include <optional>
 #include <utility>
 
 #include "corecel/Assert.hh"
@@ -76,7 +77,7 @@ void StepProcessor<OutputT, StateT>::copy_steps(StepStateHostRef const& states)
 
     // The member function hides the free function
     celeritas::copy_steps(&steps_, states);
-    output_ = OutputState::copied;
+    has_unprocessed_steps_ = true;
 }
 
 //---------------------------------------------------------------------------//
@@ -117,7 +118,7 @@ void StepProcessor<OutputT, StateT>::compact_steps(
     StepStateDeviceRef const& states)
 {
     CELER_EXPECT(states);
-    CELER_EXPECT(this->scratch_state() == ScratchState::free);
+    CELER_EXPECT(!pending_device_steps_);
     CELER_EXPECT(copied_);
     CELER_EXPECT(steps_reserved_);
 
@@ -143,18 +144,18 @@ void StepProcessor<OutputT, StateT>::compact_steps(
 template<class OutputT, template<Ownership, MemSpace> class StateT>
 void StepProcessor<OutputT, StateT>::copy_pending_steps()
 {
-    if (this->scratch_state() == ScratchState::free)
+    if (!pending_device_steps_)
     {
         return;
     }
 
-    CELER_EXPECT(!this->has_copied_steps());
+    CELER_EXPECT(!has_unprocessed_steps_);
 
     // The count is loaded after the compaction, so the host-observed load
     // also orders the copy after the compaction. Keep the steps pending until
     // then so the destructor waits on failure.
     num_selected_.sync();
-    auto states = std::exchange(pending_device_steps_, {});
+    auto states = *std::exchange(pending_device_steps_, std::nullopt);
     auto& stream = celeritas::device().memcpy_stream(states.stream_id);
     try
     {
@@ -171,7 +172,7 @@ void StepProcessor<OutputT, StateT>::copy_pending_steps()
         throw;
     }
     copied_.record(stream);
-    output_ = OutputState::copied;
+    has_unprocessed_steps_ = true;
 }
 
 //---------------------------------------------------------------------------//
