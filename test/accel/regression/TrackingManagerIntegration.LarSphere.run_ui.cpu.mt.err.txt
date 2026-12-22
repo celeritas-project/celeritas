@@ -210,55 +210,9 @@ G4WT0 > [W] debug@IntegrationTestBase.cc: Environment variables after setup: {
 G4WT0 > [1/1] debug@PGPrimaryGeneratorAction.cc: Generated 10 primaries for event 0
 G4WT0 > [1/1] debug@IntegrationTestBase.cc: EventAction::BeginOfEventAction
 G4WT0 > [1/1] status@LocalTransporter.cc: Executing the first Celeritas stepping loop
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 6 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 5 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 4 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 4 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 9 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 8 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 8 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 5 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 3 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 3 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
 G4WT0 > [1/1] debug@IntegrationTestBase.cc: EventAction::EndOfEventAction
 G4WT0 > [1/1] debug@PGPrimaryGeneratorAction.cc: Generated 10 primaries for event 1
 G4WT0 > [1/1] debug@IntegrationTestBase.cc: EventAction::BeginOfEventAction
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 3 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 3 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 5 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 4 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 3 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 2 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
-G4WT0 > [1/1] debug@HitProcessor.cc: Processing 1 hits
 G4WT0 > [1/1] debug@IntegrationTestBase.cc: EventAction::EndOfEventAction
 G4WT0 > [1/1] debug@IntegrationTestBase.cc: RunAction::EndOfRunAction
 G4WT0 > [W] debug@IntegrationSingleton.cc: Destroying local state

@@ -186,7 +186,6 @@ void HitProcessor::operator()(DetectorStepOutput const& out) const
 {
     ScopedProfiling profile_this{"process-hits"};
     trace_counter("process-hits", out.size());
-    CELER_LOG_LOCAL(debug) << "Processing " << out.size() << " hits";
     for (auto i : range(out.size()))
     {
         (*this)(out, i);
