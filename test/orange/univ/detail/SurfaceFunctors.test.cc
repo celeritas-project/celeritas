@@ -155,7 +155,7 @@ TEST_F(SurfaceFunctorsTest, calc_intersections)
     }
     else
     {
-        expected_face = {F{1}, F{1}, F{2}, F{3}};
+        expected_face = {F{1}, F{1}, F{2}};
         expected_distance = {6, 8, 7};
     }
 
