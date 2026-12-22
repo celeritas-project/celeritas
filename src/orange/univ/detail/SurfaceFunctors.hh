@@ -8,10 +8,9 @@
 
 #include "corecel/Assert.hh"
 #include "corecel/cont/Array.hh"
-#include "corecel/math/Algorithms.hh"
-#include "corecel/math/ArraySoftUnit.hh"
-#include "corecel/math/NumericLimits.hh"
-#include "orange/surf/detail/IntersectionSolver.hh"
+#include "orange/surf/detail/PlanarSolver.hh"
+#include "orange/surf/detail/QuadraticSolver.hh"
+#include "orange/surf/detail/QuarticSolver.hh"
 
 #include "Types.hh"
 #include "Utils.hh"
@@ -121,20 +120,21 @@ class CalcIntersections
             if (on_surface == SurfaceState::off)
             {
                 // Can only intersect if not on the surface
-                this->solve_and_store(
-                    surf.calc_intersection_planar(pos_, dir_, on_surface));
+                this->solve_and_store(surf.calc_intersection_input(pos_, dir_),
+                                      on_surface);
             }
         }
         else if constexpr (surface_type_group(Surface::surface_type())
                            == SurfaceTypeGroup::quadric)
         {
-            this->solve_and_store(
-                surf.calc_intersection_quadratic(pos_, dir_, on_surface));
+            this->solve_and_store(surf.calc_intersection_input(pos_, dir_),
+                                  on_surface);
         }
         else
         {
             this->solve_and_store(
-                surf.calc_intersection_quartic(pos_, dir_, on_surface));
+                surf.calc_intersection_input(pos_, dir_, on_surface),
+                on_surface);
         }
         // Increment to next face
         ++face_idx_;
@@ -159,9 +159,10 @@ class CalcIntersections
     //// HELPERS ////
 
     template<class T>
-    CELER_FUNCTION void solve_and_store(T const& input)
+    CELER_FUNCTION void solve_and_store(T const& input, SurfaceState on_surface)
     {
-        return this->store_intersections(detail::solve_intersections(input));
+        return this->store_intersections(
+            detail::solve_intersections(input, on_surface));
     }
 
     template<size_type N>

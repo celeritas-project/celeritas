@@ -14,8 +14,8 @@
 #include "orange/OrangeTypes.hh"
 #include "orange/SenseUtils.hh"
 
-#include "detail/IntersectionSolver.hh"
 #include "detail/Quantity.hh"
+#include "detail/QuarticSolver.hh"
 
 namespace celeritas
 {
@@ -56,6 +56,7 @@ class Toroid
     //@{
     //! \name Type aliases
     using Intersections = Array<real_type, 4>;
+    using IntersectionInput = detail::QuarticIntersectionInput;
     using StorageSpan = Span<real_type const, 6>;
     using Real3 = Array<real_type, 3>;
     using Real4 = Array<real_type, 4>;
@@ -120,8 +121,7 @@ class Toroid
     inline CELER_FUNCTION real_type calc_value(Real3 const& pos) const;
 
     // Prepare intersection inputs for the shared quartic solver
-    inline CELER_FUNCTION detail::QuarticIntersectionInput
-    calc_intersection_quartic(
+    inline CELER_FUNCTION IntersectionInput calc_intersection_input(
         Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const;
 
     // Calculate all possible straight-line intersections with this surface
@@ -214,19 +214,18 @@ CELER_FUNCTION auto Toroid::calc_intersections(
     -> Intersections
 {
     return detail::solve_intersections(
-        this->calc_intersection_quartic(pos, dir, on_surface));
+        this->calc_intersection_input(pos, dir, on_surface), on_surface);
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Prepare input values for the shared quartic intersection solver.
  */
-CELER_FUNCTION auto Toroid::calc_intersection_quartic(
+CELER_FUNCTION auto Toroid::calc_intersection_input(
     Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const
-    -> detail::QuarticIntersectionInput
+    -> IntersectionInput
 {
-    return {this->calc_intersection_polynomial(pos, dir, on_surface),
-            on_surface};
+    return {this->calc_intersection_polynomial(pos, dir, on_surface)};
 }
 
 //---------------------------------------------------------------------------//

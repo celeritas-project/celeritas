@@ -15,7 +15,7 @@
 #include "corecel/math/ArrayUtils.hh"
 #include "orange/SenseUtils.hh"
 
-#include "detail/IntersectionSolver.hh"
+#include "detail/QuadraticSolver.hh"
 #include "detail/Quantity.hh"
 
 namespace celeritas
@@ -30,6 +30,7 @@ class SphereCentered
     //@{
     //! \name Type aliases
     using Intersections = Array<real_type, 2>;
+    using IntersectionInput = detail::QuadraticIntersectionInput;
     using StorageSpan = Span<real_type const, 1>;
     using Gradient = detail::ScaledReal3<detail::Quadratic>;
     //@}
@@ -76,9 +77,8 @@ class SphereCentered
     inline CELER_FUNCTION real_type calc_value(Real3 const& pos) const;
 
     // Prepare intersection inputs for the shared quadratic solver
-    inline CELER_FUNCTION detail::QuadraticIntersectionInput
-    calc_intersection_quadratic(
-        Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const;
+    inline CELER_FUNCTION IntersectionInput calc_intersection_input(
+        Real3 const& pos, Real3 const& dir) const;
 
     // Calculate all possible straight-line intersections with this surface
     inline CELER_FUNCTION Intersections calc_intersections(
@@ -163,21 +163,20 @@ CELER_FUNCTION auto SphereCentered::calc_intersections(
     Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const
     -> Intersections
 {
-    return detail::solve_intersections(
-        this->calc_intersection_quadratic(pos, dir, on_surface));
+    return detail::solve_intersections(this->calc_intersection_input(pos, dir),
+                                       on_surface);
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Prepare input values for the shared quadratic intersection solver.
  */
-CELER_FUNCTION auto SphereCentered::calc_intersection_quadratic(
-    Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const
-    -> detail::QuadraticIntersectionInput
+CELER_FUNCTION auto SphereCentered::calc_intersection_input(
+    Real3 const& pos, Real3 const& dir) const -> IntersectionInput
 {
     real_type const half_b = dot_product(pos, dir);
     real_type const c = dot_product(pos, pos) - radius_sq_;
-    return {1, half_b, c, on_surface};
+    return {1, half_b, c};
 }
 
 //---------------------------------------------------------------------------//

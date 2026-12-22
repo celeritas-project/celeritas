@@ -15,7 +15,7 @@
 #include "orange/OrangeTypes.hh"
 #include "orange/SenseUtils.hh"
 
-#include "detail/IntersectionSolver.hh"
+#include "detail/PlanarSolver.hh"
 #include "detail/Quantity.hh"
 
 namespace celeritas
@@ -31,6 +31,7 @@ class PlaneAligned
     //@{
     //! \name Type aliases
     using Intersections = Array<real_type, 1>;
+    using IntersectionInput = detail::PlanarIntersectionInput;
     using StorageSpan = Span<real_type const, 1>;
     using Gradient = detail::ScaledReal3<detail::Linear>;
     //@}
@@ -82,9 +83,8 @@ class PlaneAligned
     inline CELER_FUNCTION real_type calc_value(Real3 const& pos) const;
 
     // Prepare intersection inputs for the shared planar solver
-    inline CELER_FUNCTION detail::PlanarIntersectionInput
-    calc_intersection_planar(
-        Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const;
+    inline CELER_FUNCTION IntersectionInput calc_intersection_input(
+        Real3 const& pos, Real3 const& dir) const;
 
     // Calculate all possible straight-line intersections with this surface
     inline CELER_FUNCTION Intersections calc_intersections(
@@ -202,8 +202,8 @@ CELER_FUNCTION auto PlaneAligned<T>::calc_intersections(
     Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const
     -> Intersections
 {
-    return detail::solve_intersections(
-        this->calc_intersection_planar(pos, dir, on_surface));
+    return detail::solve_intersections(this->calc_intersection_input(pos, dir),
+                                       on_surface);
 }
 
 //---------------------------------------------------------------------------//
@@ -211,14 +211,10 @@ CELER_FUNCTION auto PlaneAligned<T>::calc_intersections(
  * Prepare input values for the shared planar intersection solver.
  */
 template<Axis T>
-CELER_FUNCTION auto PlaneAligned<T>::calc_intersection_planar(
-    Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const
-    -> detail::PlanarIntersectionInput
+CELER_FUNCTION auto PlaneAligned<T>::calc_intersection_input(
+    Real3 const& pos, Real3 const& dir) const -> IntersectionInput
 {
-    return {this->displacement(),
-            this->dot_normal(pos),
-            this->dot_normal(dir),
-            on_surface};
+    return {this->displacement(), this->dot_normal(pos), this->dot_normal(dir)};
 }
 
 //---------------------------------------------------------------------------//
