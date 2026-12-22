@@ -9,49 +9,60 @@ extract actual JSON values, and safely replaces the corresponding expected
 values in the source test files.
 """
 
-import itertools
-import sys
-import re
+import json
 import os
+import re
+import sys
+
+
+def reject_json_constant(value):
+    raise ValueError(f"Invalid JSON constant: {value}")
 
 
 def parse_gtest_output(output_text):
     """Parse googletest output to extract file paths, line numbers, and actual
     JSON values."""
+    file_pattern = re.compile(r"(?:(.+):(\d+)|.+\(\d+\)|unknown file): Failure\s*")
     failures = []
+    failure = None
+    actual_lines = None
 
-    # Pattern to match file path and line number
-    file_pattern = r"(.*\.cc):(\d+): Failure"
-
-    failures = []
-    lines_iter = iter(output_text.split("\n"))
-
-    for line in lines_iter:
-        # Check for file path and line number in failure message
-        file_match = re.search(file_pattern, line)
-        if not file_match:
+    for line in output_text.split("\n"):
+        file_match = file_pattern.fullmatch(line)
+        if file_match:
+            file_path = file_match[1]
+            failure = file_match if file_path and file_path.endswith(".cc") else None
+            actual_lines = None
+            continue
+        if failure is None:
+            continue
+        if re.fullmatch(r"/\*+\s*ACTUAL\s*\*+/\s*", line):
+            actual_lines = []
+            continue
+        if actual_lines is None:
+            continue
+        if not re.fullmatch(r"/\*+/\s*", line):
+            actual_lines.append(line)
             continue
 
-        # Found a new failure
-        file_path = file_match.group(1)
-        line_number = int(file_match.group(2))
-
-        # Skip lines until we find the actual JSON section
-        for line in lines_iter:
-            if re.match(r"/\*+\s*ACTUAL\s*\*+/", line):
-                break
-
-        # Collect actual JSON until the end marker
-        actual_section = "".join(
-            itertools.takewhile(lambda l: not re.match(r"/\*+/", l), lines_iter)
+        file_path, line_number = failure.groups()
+        failure = None
+        raw_string = re.fullmatch(
+            r'\s*R"json\((.*)\)json"\s*', "\n".join(actual_lines), flags=re.DOTALL
         )
-
-        # Add the collected failure
+        if raw_string is None:
+            continue
+        try:
+            json.loads(
+                raw_string[1], parse_int=str, parse_constant=reject_json_constant
+            )
+        except (ValueError, RecursionError):
+            continue
         failures.append(
             {
                 "file_path": file_path,
-                "line_number": line_number,
-                "actual_json": actual_section,
+                "line_number": int(line_number),
+                "actual_json": "".join(actual_lines),
             }
         )
 
