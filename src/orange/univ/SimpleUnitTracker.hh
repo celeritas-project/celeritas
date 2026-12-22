@@ -340,7 +340,6 @@ CELER_FUNCTION auto SimpleUnitTracker::intersect(
         state.pos,
         state.dir,
         state.surface ? vol.find_face(state.surface.id()) : FaceId{},
-        vol.simple_intersection(),
         state.temp_next};
     LocalSurfaceVisitor visit_surface(params_, unit_record_.surfaces);
     for (LocalSurfaceId surface : vol.faces())
@@ -365,14 +364,6 @@ CELER_FUNCTION auto SimpleUnitTracker::intersect(
     }
     else if (vol.internal_surfaces())
     {
-        // Internal surfaces: sort valid intersection distances in ascending
-        // order and find the closest surface that puts us outside.
-        celeritas::sort(state.temp_next.isect,
-                        state.temp_next.isect + num_isect,
-                        [&state](size_type a, size_type b) {
-                            return state.temp_next.distance[a]
-                                   < state.temp_next.distance[b];
-                        });
         // Call with a target sense of "inside," because we are seeking a
         // surface for which crossing will result leaving the volume
         return this->complex_intersect(state,
@@ -534,9 +525,6 @@ CELER_FUNCTION auto SimpleUnitTracker::simple_intersect(
  *
  * The target_sense argument denotes whether a valid intersection is one that
  * puts us inside or outside the volume.
- *
- * \pre The `state.temp_next.isect` array must be sorted by the caller by
- * ascending distance.
  */
 CELER_FUNCTION auto SimpleUnitTracker::complex_intersect(
     LocalState const& state,
@@ -546,6 +534,20 @@ CELER_FUNCTION auto SimpleUnitTracker::complex_intersect(
     real_type max_distance) const -> Intersection
 {
     CELER_ASSERT(num_isect > 0);
+
+    // Sort valid intersection distances in ascending
+    // order and find the closest surface that puts us outside
+    for (auto i : range(num_isect))
+    {
+        state.temp_next.isect[i] = i;
+    }
+
+    celeritas::sort(state.temp_next.isect,
+                    state.temp_next.isect + num_isect,
+                    [&state](size_type a, size_type b) {
+                        return state.temp_next.distance[a]
+                               < state.temp_next.distance[b];
+                    });
 
     // Position and face state of the test point as we move across progressive
     // surfaces.
@@ -668,15 +670,11 @@ CELER_FUNCTION auto SimpleUnitTracker::background_intersect(
         = [this, &state](LocalVolumeId vol_id,
                          real_type cur_max_dist) -> Intersection {
         VolumeView vol = this->make_local_volume(vol_id);
-
-        // No volume is "simple" because we are starting from the outside
-        constexpr bool is_simple = false;
         detail::CalcIntersections calc_intersections{
             cur_max_dist,
             state.pos,
             state.dir,
             state.surface ? vol.find_face(state.surface.id()) : FaceId{},
-            is_simple,
             state.temp_next};
 
         LocalSurfaceVisitor visit_surface(params_, unit_record_.surfaces);
@@ -691,14 +689,6 @@ CELER_FUNCTION auto SimpleUnitTracker::background_intersect(
             // No intersection in this unit
             return {};
         }
-
-        // Sort valid intersection distances in ascending order
-        celeritas::sort(state.temp_next.isect,
-                        state.temp_next.isect + num_isect,
-                        [&state](size_type a, size_type b) {
-                            return state.temp_next.distance[a]
-                                   < state.temp_next.distance[b];
-                        });
 
         // Call complex_intersect with a target sense of "inside," because we
         // are seeking a surface for which crossing will result in entering the

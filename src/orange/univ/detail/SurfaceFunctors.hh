@@ -91,7 +91,6 @@ class CalcIntersections
                                      Real3 const& pos,
                                      Real3 const& dir,
                                      FaceId on_face,
-                                     bool is_simple,
                                      TempNextFace const& next_face)
         : is_valid_isect_(max_dist)
         , pos_(pos)
@@ -99,7 +98,6 @@ class CalcIntersections
         , on_face_idx_(on_face.unchecked_get())
         , face_(next_face.face)
         , distance_(next_face.distance)
-        , isect_(!is_simple ? next_face.isect : nullptr)
     {
         CELER_EXPECT(face_ && distance_);
     }
@@ -123,6 +121,8 @@ class CalcIntersections
             // Involute not used by runtime: see \c visit_surface_type
             CELER_ASSERT_UNREACHABLE();
         }
+
+        // Increment to next face
         ++face_idx_;
     }
 
@@ -140,7 +140,6 @@ class CalcIntersections
     size_type const on_face_idx_;
     FaceId* const face_;
     real_type* const distance_;
-    size_type* const isect_;
     FaceId::size_type face_idx_{0};
     size_type isect_idx_{0};
 
@@ -170,10 +169,6 @@ class CalcIntersections
         {
             face_[isect_idx_] = FaceId{face_idx_};
             distance_[isect_idx_] = dist;
-            if (isect_)
-            {
-                isect_[isect_idx_] = isect_idx_;
-            }
             ++isect_idx_;
         }
     }
