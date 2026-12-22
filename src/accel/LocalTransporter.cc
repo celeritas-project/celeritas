@@ -39,6 +39,7 @@
 #include "celeritas/ext/GeantSd.hh"  // IWYU pragma: keep
 #include "celeritas/ext/GeantTrackReconstruction.hh"
 #include "celeritas/ext/GeantTrackView.hh"
+#include "celeritas/ext/HitProcessor.hh"
 #include "celeritas/global/ActionSequence.hh"
 #include "celeritas/global/CoreParams.hh"  // IWYU pragma: keep
 #include "celeritas/global/Stepper.hh"
@@ -173,12 +174,13 @@ LocalTransporter::LocalTransporter(SetupOptions const& options,
     validate_geant_threading(params.Params()->sizes().streams);
 
     // Create hit processor on the local thread so that it's deallocated when
-    // this object is destroyed
+    // this object is destroyed: it uses thread-local Geant4 objects
     auto stream_id = id_cast<StreamId>(get_geant_thread_id());
     if (auto const& hit_manager = params.hit_manager())
     {
-        hit_processor_ = hit_manager->make_local_processor(stream_id);
-        track_reconstruction_ = GeantSd::track_reconstruction(*hit_processor_);
+        hit_steps_ = hit_manager->make_local_processor(stream_id);
+        hit_processor_ = hit_manager->make_hit_processor();
+        track_reconstruction_ = hit_processor_->track_reconstruction();
     }
     if (!track_reconstruction_)
     {
@@ -198,12 +200,12 @@ LocalTransporter::LocalTransporter(SetupOptions const& options,
     if (celeritas::device())
     {
         step_ = std::make_shared<Stepper<MemSpace::device>>(std::move(inp));
-        if (hit_processor_)
+        if (hit_steps_)
         {
             // Allocate pinned hit output now rather than while stepping
             auto const& step_collector = params.problem_loaded().step_collector;
             CELER_ASSERT(step_collector);
-            hit_processor_->reserve(
+            hit_steps_->reserve(
                 step_collector->step_state<MemSpace::device>(step_->state()));
         }
     }
@@ -354,17 +356,18 @@ auto LocalTransporter::complete_step() -> StepperResult
     CELER_EXPECT(*this);
     CELER_EXPECT(step_->has_outstanding_result());
 
-    if (hit_processor_)
+    if (hit_steps_)
     {
-        // Process hits from the previous step while this one runs
-        hit_processor_->process_copied_steps();
+        // On device, process hits from the previous step while this one runs;
+        // on host, process hits from this step, which is already complete
+        num_hits_ += hit_steps_->process_copied_steps(*hit_processor_);
     }
     auto result = step_->get();
-    if (hit_processor_)
+    if (hit_steps_)
     {
         // Hits were compacted on device during the step: enqueue their copy
         // to the host, which the next step's compaction waits for
-        hit_processor_->copy_pending_steps();
+        hit_steps_->copy_pending_steps();
     }
     ++step_iters_;
     transport_active_ = static_cast<bool>(result);
@@ -410,10 +413,10 @@ void LocalTransporter::advance_if_ready()
 {
     CELER_EXPECT(*this);
 
-    if (hit_processor_)
+    if (hit_steps_)
     {
         // Process lagged hits whose copy to the host has completed
-        hit_processor_->process_copied_steps_if_ready();
+        num_hits_ += hit_steps_->process_copied_steps_if_ready(*hit_processor_);
     }
 
     if (!step_->has_outstanding_result())
@@ -668,7 +671,7 @@ void LocalTransporter::flush_impl()
 
     bool const has_buffered = step_->num_buffered_primaries() > 0;
     bool const has_staged = !step_->staged_primaries().empty();
-    bool const has_hits = hit_processor_ && hit_processor_->has_pending_steps();
+    bool const has_hits = hit_steps_ && hit_steps_->has_pending_steps();
 
     // Rejected primaries have no Stepper state but still need loss accounting,
     // and hits from a completed step may still need processing.
@@ -704,11 +707,11 @@ void LocalTransporter::flush_impl()
     }
 
     // Record the number of hits processed during this flush
-    if (hit_processor_)
+    if (hit_steps_)
     {
         // Process hits from the final step
-        hit_processor_->process_copied_steps();
-        auto num_hits = hit_processor_->exchange_count();
+        num_hits_ += hit_steps_->process_copied_steps(*hit_processor_);
+        auto num_hits = std::exchange(num_hits_, 0);
         if (num_hits > 0)
         {
             CELER_LOG_LOCAL(debug) << "Reconstituted " << num_hits

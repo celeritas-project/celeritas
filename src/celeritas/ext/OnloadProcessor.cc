@@ -53,11 +53,11 @@ OnloadProcessor::~OnloadProcessor() = default;
 /*!
  * Generate and call onloaded steps from a onloaded output.
  *
- * In an application setting, this is always called by a \c StepProcessor with
- * the output of its transfer. For tests, we can call this function explicitly
- * using local test data.
+ * In an application setting, this is called by a \c StepProcessor with its
+ * copied steps. For tests, we can call this function explicitly using local
+ * test data.
  */
-void OnloadProcessor::operator()(OnloadStepOutput const& out)
+void OnloadProcessor::operator()(OnloadStepOutput const& out) const
 {
     ScopedProfiling profile_this{"process-onloaded-steps"};
     trace_counter("process-onloaded-steps", out.size());

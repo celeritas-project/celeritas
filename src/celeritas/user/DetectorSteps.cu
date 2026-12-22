@@ -58,7 +58,7 @@ using StepStateDeviceRef
  * can only order its compaction after its \em own copies. Only one callback
  * per collector may therefore compact step data with this function if any
  * caller defers its copy (currently only \c GeantSd , through
- * \c HitProcessor ).
+ * \c StepProcessor ).
  */
 void compact_steps_async(StepStateDeviceRef const& state,
                          AsyncSnapshot<size_type>& num_selected)

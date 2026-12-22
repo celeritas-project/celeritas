@@ -20,6 +20,7 @@
 #include "celeritas/Types.hh"
 #include "celeritas/inp/Scoring.hh"
 #include "celeritas/phys/ParticleParams.hh"
+#include "celeritas/user/StepProcessor.hh"
 
 #include "HitProcessor.hh"
 
@@ -109,40 +110,30 @@ GeantSd::GeantSd(ParticleParams const& par,
 
 //---------------------------------------------------------------------------//
 /*!
- * Create local hit processor.
+ * Create local step processor.
  *
- * Due to Geant4 multithread semantics, this \b must be done on the same CPU
- * thread on which the resulting processor used. It must be done once per
- * thread and can be done separately.
- *
- * Hit processors \b must be allocated on the thread they're used because of
- * Geant4 thread-local SDs. They \b must also be deallocated on the same
- * thread they're created due to Geant4 thread-local allocators.
+ * This must be done once per stream before stepping, and the caller must keep
+ * the result alive while stepping: this class refers to it weakly.
  */
 auto GeantSd::make_local_processor(StreamId sid) -> SPProcessor
 {
     CELER_EXPECT(sid < processors_.size());
 
-    return processors_.make(sid, [this] {
-        return new Processor{std::make_unique<HitProcessor>(
-            geant_vols_, particles_, selection_, locate_touchable_)};
-    });
+    return processors_.make(sid, [] { return new Processor{}; });
 }
 
 //---------------------------------------------------------------------------//
 /*!
- * Access the track reconstruction used by a local hit processor.
+ * Create the consumer that hits thread-local sensitive detectors.
  *
- * The processor must have been created by \c make_local_processor . The result
- * is null if tracks are not reconstructed.
+ * Hit processors \b must be allocated on the thread they're used because of
+ * Geant4 thread-local SDs. They \b must also be deallocated on the same
+ * thread they're created due to Geant4 thread-local allocators.
  */
-auto GeantSd::track_reconstruction(Processor const& processor)
-    -> SPTrackReconstruction const&
+auto GeantSd::make_hit_processor() const -> SPHitProcessor
 {
-    auto const* process_hits
-        = dynamic_cast<HitProcessor const*>(&processor.consumer());
-    CELER_EXPECT(process_hits);
-    return process_hits->track_reconstruction();
+    return std::make_shared<HitProcessor>(
+        geant_vols_, particles_, selection_, locate_touchable_);
 }
 
 //---------------------------------------------------------------------------//
@@ -169,25 +160,25 @@ auto GeantSd::filters() const -> Filters
 
 //---------------------------------------------------------------------------//
 /*!
- * Process detector tallies (CPU).
+ * Copy detector tallies for processing after the step (CPU).
  */
 void GeantSd::process_steps(HostStepState state)
 {
-    auto& processor = this->get_local_hit_processor(state.stream_id);
-    processor.process_steps(state.steps);
+    auto& processor = this->get_local_processor(state.stream_id);
+    processor.copy_steps(state.steps);
 }
 
 //---------------------------------------------------------------------------//
 /*!
- * Defer device detector tallies to the thread-local hit processor.
+ * Defer device detector tallies to the local step processor.
  *
- * The hit processor enqueues compaction of the step data on device.
+ * The step processor enqueues compaction of the step data on device.
  * LocalTransporter completes the transfer and invokes the host sensitive
  * detectors after the asynchronous step result is ready.
  */
 void GeantSd::process_steps(DeviceStepState state)
 {
-    auto& processor = this->get_local_hit_processor(state.stream_id);
+    auto& processor = this->get_local_processor(state.stream_id);
     processor.compact_steps(state.steps);
 }
 
@@ -264,9 +255,9 @@ void GeantSd::setup_particles(ParticleParams const& par)
 
 //---------------------------------------------------------------------------//
 /*!
- * Return the local hit processor.
+ * Return the local step processor.
  */
-auto GeantSd::get_local_hit_processor(StreamId sid) -> Processor&
+auto GeantSd::get_local_processor(StreamId sid) -> Processor&
 {
     return processors_.get(sid);
 }

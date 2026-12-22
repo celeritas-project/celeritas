@@ -29,7 +29,7 @@ struct GeantSd;
 }
 
 class ParticleParams;
-class GeantTrackReconstruction;
+class HitProcessor;
 struct DetectorStepOutput;
 template<class OutputT, template<Ownership, MemSpace> class StateT>
 class StepProcessor;
@@ -44,9 +44,17 @@ class StepProcessor;
  * - Finds all logical volumes that have SDs attached
  * - Maps those volumes to Celeritas geometry
  *
+ * Execution:
+ * - During a step, this class only copies the hits of host states or enqueues
+ *   the compaction of device states with the stream's \c StepProcessor .
+ * - After each step, the owner of the stepper (\c LocalTransporter ) \b must
+ *   process those hits by passing a \c HitProcessor to the \c StepProcessor .
+ *   Sensitive detectors are therefore never called while the step actions are
+ *   executing.
+ *
  * Because of low-level use of Geant4 allocators through the associated Geant4
  * objects, the hit processors \em must be allocated and deallocated on the
- * same thread in which they're used, so \c make_local_processor is deferred
+ * same thread in which they're used, so \c make_hit_processor is deferred
  * until after construction and called in the \c LocalTransporter constructor.
  */
 class GeantSd final : public StepInterface
@@ -60,7 +68,7 @@ class GeantSd final : public StepInterface
         = std::shared_ptr<std::vector<G4LogicalVolume const*> const>;
     using Processor = StepProcessor<DetectorStepOutput, StepStateData>;
     using SPProcessor = std::shared_ptr<Processor>;
-    using SPTrackReconstruction = std::shared_ptr<GeantTrackReconstruction>;
+    using SPHitProcessor = std::shared_ptr<HitProcessor>;
     using VecVolId = std::vector<VolumeId>;
     using VecParticle = std::vector<G4ParticleDefinition const*>;
     using StepPointBool = EnumArray<StepPoint, bool>;
@@ -78,11 +86,11 @@ class GeantSd final : public StepInterface
     // Default destructor
     ~GeantSd();
 
-    // Create local hit processor
+    // Create local step processor
     SPProcessor make_local_processor(StreamId sid);
 
-    // Access the track reconstruction used by a local hit processor
-    static SPTrackReconstruction const& track_reconstruction(Processor const&);
+    // Create the consumer that hits thread-local sensitive detectors
+    SPHitProcessor make_hit_processor() const;
 
     // Selection of data required for this interface
     Filters filters() const final;
@@ -90,10 +98,10 @@ class GeantSd final : public StepInterface
     // Selection of data required for this interface
     StepSelection selection() const final { return selection_; }
 
-    // Process CPU-generated hits
+    // Copy CPU-generated hits for later processing
     void process_steps(HostStepState) final;
 
-    // Process device-generated hits
+    // Enqueue compaction of device-generated hits for later processing
     void process_steps(DeviceStepState) final;
 
     //// ACCESSORS ////
@@ -122,7 +130,7 @@ class GeantSd final : public StepInterface
     StepSelection selection_;
     StepPointBool locate_touchable_{};
 
-    // Thread-local hit processors
+    // Stream-local step processors
     detail::LocalProcessorSlots<Processor> processors_;
 
     // Construct vecgeom/geant volumes
@@ -130,8 +138,8 @@ class GeantSd final : public StepInterface
     // Construct celeritas/geant particles
     void setup_particles(ParticleParams const& par);
 
-    // Ensure thread-local hit processor exists and return it
-    Processor& get_local_hit_processor(StreamId);
+    // Ensure local step processor exists and return it
+    Processor& get_local_processor(StreamId);
 };
 
 #if !CELERITAS_USE_GEANT4
@@ -149,8 +157,7 @@ inline GeantSd::SPProcessor GeantSd::make_local_processor(StreamId)
     CELER_ASSERT_UNREACHABLE();
 }
 
-inline auto GeantSd::track_reconstruction(Processor const&)
-    -> SPTrackReconstruction const&
+inline GeantSd::SPHitProcessor GeantSd::make_hit_processor() const
 {
     CELER_ASSERT_UNREACHABLE();
 }

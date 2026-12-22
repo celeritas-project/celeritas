@@ -182,11 +182,11 @@ HitProcessor::~HitProcessor() = default;
 /*!
  * Generate and call hits from a detector output.
  *
- * In an application setting, this is always called by a \c StepProcessor with
- * the output of its transfer. For tests, we can call this function explicitly
- * using local test data.
+ * In an application setting, this is called by a \c StepProcessor with its
+ * copied steps. For tests, we can call this function explicitly using local
+ * test data.
  */
-void HitProcessor::operator()(DetectorStepOutput const& out)
+void HitProcessor::operator()(DetectorStepOutput const& out) const
 {
     ScopedProfiling profile_this{"process-hits"};
     trace_counter("process-hits", out.size());

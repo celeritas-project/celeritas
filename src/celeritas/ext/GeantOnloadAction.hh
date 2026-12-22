@@ -32,7 +32,7 @@ class StepProcessor;
 
 //---------------------------------------------------------------------------//
 /*!
- * Gather onloaded steps and hand them to a thread-local Geant4 processor.
+ * Gather onloaded steps to be processed by Geant4 after each step.
  *
  * Tracks that leave Celeritas for Geant4 are marked with an onload status
  * (see \c is_onloaded ): \c TrackStatus::onload_interaction if the final
@@ -40,11 +40,12 @@ class StepProcessor;
  * sampled by Geant4, or \c TrackStatus::onload_tracking if Geant4 is to
  * continue transporting the track (e.g., on leaving a region). At the end of
  * each step this action gathers their post-step state into the stream's
- * auxiliary data and passes it to the stream's \c OnloadProcessor ,
- * which processes host steps immediately and enqueues the compaction of
- * device steps (to be copied and processed by the caller after the step
- * completes). The processor is not called during warm-up, which produces no
- * step result.
+ * auxiliary data and passes it to the stream's \c StepProcessor , which
+ * copies host steps immediately and enqueues the compaction of device steps.
+ * After the step completes, the caller \b must process them by passing an
+ * \c OnloadProcessor (constructed with \c geant_particles ) to the stream's
+ * \c processor . No steps are stored during warm-up, which produces no step
+ * result.
  *
  * Onloading and step collection are independent: neither action reads the
  * other's data. Every track with an onload status is gathered, whatever
@@ -80,25 +81,22 @@ class StepProcessor;
  * if the step is in a sensitive detector, it must be scored on the host.
  *
  * \todo The order above is between kernels in a step. When connected to
- * \c LocalTransporter on device, hits are processed on the host one step
- * later (\c process_copied_steps in \c complete_step and \c flush_impl ,
- * \c process_copied_steps_if_ready in \c advance_if_ready ), so the
- * transporter must process the copied onload steps of a step only after the
- * copied hits of the same step.
+ * \c LocalTransporter , hits are processed on the host after the step, or on
+ * device one step later (\c process_copied_steps in \c complete_step and
+ * \c flush_impl , \c process_copied_steps_if_ready in \c advance_if_ready ),
+ * so the transporter must process the copied onload steps of a step only after
+ * the copied hits of the same step (see \c StepProcessor::has_copied_steps ).
  *
  * \note The Geant4 identity of a track (track and parent IDs, creator
  * process, and user information of the offloaded primary) is recorded by
  * \c GeantTrackReconstruction::acquire on the reconstruction owned by the
- * local transporter. The reconstruction created by each onload processor is
+ * local transporter. The reconstruction created by each \c OnloadProcessor is
  * not filled with that data, so it can rebuild only the particle type and
  * kinematics; it will be replaced by a view of the transporter's
  * reconstruction when the processor is connected to the transporter.
  *
  * The action is also the auxiliary params: each stream's auxiliary state
- * owns both the onload step data and the processor. Because the processor
- * owns Geant4 objects with thread-local allocators, a core state that uses
- * this action \b must be constructed and destroyed on the thread that
- * processes its steps (as \c LocalTransporter does). On device, the pinned
+ * owns both the onload step data and the step processor. On device, the pinned
  * host output for the largest possible step is allocated when the state is
  * created, so that no pinned memory is allocated while stepping.
  *

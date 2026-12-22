@@ -24,6 +24,7 @@ namespace celeritas
 {
 //---------------------------------------------------------------------------//
 struct DetectorStepOutput;
+class HitProcessor;
 struct SetupOptions;
 template<Ownership W, MemSpace M>
 struct StepStateData;
@@ -98,7 +99,8 @@ struct StepperResult;
  *
  * Host mode has the same buffering interface but no asynchronous overlap: a
  * full producer buffer calls \c Flush and is transported to completion before
- * \c Push returns.
+ * \c Push returns. Each step's hits are copied by the step actions and
+ * reconstructed immediately after them, before the next step.
  *
  * \internal
  *
@@ -230,14 +232,17 @@ class LocalTransporter final : public TrackOffloadInterface
     bool transport_active_{false};
 
     // Thread-local Geant4 integration data
-    std::shared_ptr<StepProcessor<DetectorStepOutput, StepStateData>>
-        hit_processor_;
+    std::shared_ptr<StepProcessor<DetectorStepOutput, StepStateData>> hit_steps_;
+    std::shared_ptr<HitProcessor> hit_processor_;
     std::shared_ptr<GeantTrackReconstruction> track_reconstruction_;
     std::shared_ptr<OpticalCollector const> optical_;
 
     // Last seen event ID and manager for obtaining it
     int event_id_{-1};
     G4EventManager* event_manager_{nullptr};
+
+    // Number of hits processed since the last flush
+    std::size_t num_hits_{0};
 
     // Run summary diagnostics
     RunAccum run_accum_;

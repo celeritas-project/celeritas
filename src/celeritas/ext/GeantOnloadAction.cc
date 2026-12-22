@@ -16,9 +16,8 @@
 #include "celeritas/global/CoreParams.hh"
 #include "celeritas/global/CoreState.hh"
 #include "celeritas/phys/ParticleParams.hh"
+#include "celeritas/user/StepProcessor.hh"
 #include "celeritas/user/detail/OnloadExecutor.hh"
-
-#include "OnloadProcessor.hh"
 
 #include "detail/GeantParticleUtils.hh"
 
@@ -86,7 +85,7 @@ void step_impl(GeantOnloadAction const& action,
         auto& processor = onload_state.processor();
         if constexpr (M == MemSpace::host)
         {
-            processor.process_steps(steps);
+            processor.copy_steps(steps);
         }
         else
         {
@@ -153,7 +152,9 @@ GeantOnloadAction::GeantOnloadAction(
 
 //---------------------------------------------------------------------------//
 /*!
- * Gather onloaded host steps and process them with the local processor.
+ * Gather and copy onloaded host steps.
+ *
+ * The caller processes the copied steps with \c processor after the step.
  */
 void GeantOnloadAction::step(CoreParams const& params,
                              CoreStateHost& state) const
@@ -178,9 +179,8 @@ void GeantOnloadAction::step(CoreParams const& params,
 /*!
  * Build the step data and the local processor for a stream.
  *
- * This is called when the core state is constructed, i.e. on the worker
- * thread that will use the processor. On device, the pinned host output is
- * allocated here, after the device step data exist and before any step.
+ * On device, the pinned host output is allocated here, after the device step
+ * data exist and before any step.
  */
 auto GeantOnloadAction::create_state(
     MemSpace m, StreamId sid, size_type size) const -> UPState
@@ -188,17 +188,12 @@ auto GeantOnloadAction::create_state(
     CELER_EXPECT(sid);
     CELER_EXPECT(size > 0);
 
-    auto make_processor = [this] {
-        return std::make_unique<Processor>(
-            std::make_unique<OnloadProcessor>(particles_));
-    };
-
     if (m == MemSpace::host)
     {
         auto result = std::make_unique<OnloadActionState<MemSpace::host>>();
         result->steps = StateDataStore<OnloadStateData, MemSpace::host>{
             this->host_ref(), sid, size};
-        result->local_processor = make_processor();
+        result->local_processor = std::make_unique<Processor>();
         return result;
     }
     else if (m == MemSpace::device)
@@ -206,7 +201,7 @@ auto GeantOnloadAction::create_state(
         auto result = std::make_unique<OnloadActionState<MemSpace::device>>();
         result->steps = StateDataStore<OnloadStateData, MemSpace::device>{
             this->host_ref(), sid, size};
-        result->local_processor = make_processor();
+        result->local_processor = std::make_unique<Processor>();
         result->local_processor->reserve(result->steps.ref());
         return result;
     }

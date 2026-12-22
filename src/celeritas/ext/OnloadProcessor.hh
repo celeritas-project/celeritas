@@ -17,7 +17,6 @@
 #include "celeritas/Types.hh"
 #include "celeritas/user/OnloadData.hh"
 #include "celeritas/user/OnloadSteps.hh"
-#include "celeritas/user/StepProcessor.hh"
 
 #include "GeantTrackReconstruction.hh"
 
@@ -35,9 +34,11 @@ struct OnloadStepOutput;
  * Transfer Celeritas onloaded steps to Geant4.
  *
  * This serves a similar purpose to the \c HitProcessor class for hit objects.
- * It is the consumer of a \c StepProcessor , which transfers steps from host
- * or device states and calls this class with each nonempty batch: see its
- * documentation.
+ * It is used as the consumer of a \c StepProcessor , which transfers steps
+ * from host or device states: see its documentation.
+ *
+ * \warning This class \b must be created, used, and destroyed on the same
+ * thread because it owns Geant4 objects with thread-local allocators.
  *
  * \todo The track reconstruction created here is never passed to
  * \c GeantTrackReconstruction::acquire , so it has no Geant4 identity (track
@@ -46,7 +47,7 @@ struct OnloadStepOutput;
  * processed, use a view of that shared per-thread data instead of this
  * instance, keeping only the \c G4Step and tracks local to this processor.
  */
-class OnloadProcessor final : public StepConsumerInterface<OnloadStepOutput>
+class OnloadProcessor final
 {
   public:
     //!@{
@@ -58,11 +59,12 @@ class OnloadProcessor final : public StepConsumerInterface<OnloadStepOutput>
     // Construct from particles
     OnloadProcessor(VecParticle const& particles);
 
-    ~OnloadProcessor() final;
+    // Default destructor
+    ~OnloadProcessor();
     CELER_DELETE_COPY_MOVE(OnloadProcessor);
 
     // Generate and call steps from an onloaded output
-    void operator()(OnloadStepOutput const& out) final;
+    void operator()(OnloadStepOutput const& out) const;
 
     // Generate and call steps from a single onloaded step
     void operator()(OnloadStepOutput const& out, size_type i) const;

@@ -17,7 +17,6 @@
 #include "celeritas/Types.hh"
 #include "celeritas/user/DetectorSteps.hh"
 #include "celeritas/user/StepData.hh"
-#include "celeritas/user/StepProcessor.hh"
 
 #include "GeantTrackReconstruction.hh"
 
@@ -47,10 +46,9 @@ struct DetectorStepOutput;
  * thread-local object allocators for the navigation state and tracks mean this
  * class \b must be destroyed on the same thread on which it was created.
  *
- * This is the consumer of a \c StepProcessor , which transfers steps from host
- * or device states and calls this class with each nonempty batch: see its
- * documentation for the phases that let device steps overlap with hit
- * processing.
+ * This is used as the consumer of a \c StepProcessor , which transfers steps
+ * from host or device states: see its documentation for the phases that let
+ * device steps overlap with hit processing.
  *
  * Processing a step:
  * - loops over detector steps;
@@ -66,7 +64,7 @@ struct DetectorStepOutput;
  * - \c G4SteppingManager::ProcessSecondariesFromParticleChange
  * - \c G4Step::UpdateTrack
  */
-class HitProcessor final : public StepConsumerInterface<DetectorStepOutput>
+class HitProcessor final
 {
   public:
     //!@{
@@ -84,11 +82,12 @@ class HitProcessor final : public StepConsumerInterface<DetectorStepOutput>
                  StepSelection const& selection,
                  StepPointBool const& locate_touchable);
 
-    ~HitProcessor() final;
+    // Default destructor
+    ~HitProcessor();
     CELER_DELETE_COPY_MOVE(HitProcessor);
 
     // Generate and call hits from a detector output
-    void operator()(DetectorStepOutput const& out) final;
+    void operator()(DetectorStepOutput const& out) const;
 
     // Generate and call hits from a single detector hit
     void operator()(DetectorStepOutput const& out, size_type i) const;

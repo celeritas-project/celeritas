@@ -107,6 +107,8 @@ class SimpleCmsTest : public SensDetTestBase, public SimpleCmsTestBase
         {
             processor_ = result.make_local_processor(StreamId{0});
             EXPECT_TRUE(processor_);
+            hit_processor_ = result.make_hit_processor();
+            EXPECT_TRUE(hit_processor_);
         }
 
         return result;
@@ -137,6 +139,7 @@ class SimpleCmsTest : public SensDetTestBase, public SimpleCmsTestBase
     ::celeritas::test::ScopedLogStorer scoped_log_{&celeritas::world_logger()};
     static G4LogicalVolume const* detached_lv;
     GeantSd::SPProcessor processor_;
+    GeantSd::SPHitProcessor hit_processor_;
 };
 
 G4LogicalVolume const* SimpleCmsTest::detached_lv{nullptr};
@@ -173,38 +176,28 @@ void SimpleCmsTest::test_step_lifecycle()
         EXPECT_FALSE(step.has_outstanding_result());
         ASSERT_FALSE(processor_->has_pending_steps());
         EXPECT_EQ(0, this->num_hits());
-        EXPECT_EQ(0, processor_->exchange_count());
     }
 
     size_type consumed_hits{};
     auto complete_step = [&] {
         step.wait();
         EXPECT_TRUE(step.ready());
-        EXPECT_EQ(M == MemSpace::device, processor_->has_pending_steps());
-        if constexpr (M == MemSpace::device)
-        {
-            // Neither executing the actions nor waiting delivers device hits.
-            EXPECT_EQ(consumed_hits, this->num_hits());
-        }
-
-        auto const hits_before_get = this->num_hits();
         auto result = step.get();
         EXPECT_FALSE(step.has_outstanding_result());
-        EXPECT_EQ(M == MemSpace::device, processor_->has_pending_steps());
-        EXPECT_EQ(hits_before_get, this->num_hits());
+        // Executing the actions, waiting, and getting never deliver hits.
+        EXPECT_TRUE(processor_->has_pending_steps());
+        EXPECT_EQ(consumed_hits, this->num_hits());
 
         processor_->copy_pending_steps();
-        processor_->process_copied_steps();
+        auto num_processed = processor_->process_copied_steps(*hit_processor_);
         EXPECT_FALSE(processor_->has_pending_steps());
-        EXPECT_EQ(this->num_hits() - consumed_hits,
-                  processor_->exchange_count());
+        EXPECT_EQ(this->num_hits() - consumed_hits, num_processed);
         consumed_hits = this->num_hits();
 
         // Processing again must not deliver the same batch twice.
         processor_->copy_pending_steps();
-        processor_->process_copied_steps();
+        EXPECT_EQ(0, processor_->process_copied_steps(*hit_processor_));
         EXPECT_EQ(consumed_hits, this->num_hits());
-        EXPECT_EQ(0, processor_->exchange_count());
         return result;
     };
 
