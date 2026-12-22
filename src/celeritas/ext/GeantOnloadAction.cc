@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #include "GeantOnloadAction.hh"
 
+#include <memory>
 #include <utility>
 
 #include "corecel/data/AuxParamsRegistry.hh"
@@ -15,22 +16,25 @@
 #include "celeritas/global/CoreParams.hh"
 #include "celeritas/global/CoreState.hh"
 #include "celeritas/phys/ParticleParams.hh"
+#include "celeritas/user/StepProcessor.hh"
 #include "celeritas/user/detail/OnloadExecutor.hh"
 
 #include "detail/GeantParticleUtils.hh"
-#include "detail/OnloadProcessor.hh"
 
 namespace celeritas
 {
 namespace
 {
 //---------------------------------------------------------------------------//
+using Processor = StepProcessor<OnloadStepOutput, OnloadStateData>;
+
+//---------------------------------------------------------------------------//
 /*!
  * Access the local processor independently of the memory space.
  */
 struct OnloadStateBase : public AuxStateInterface
 {
-    virtual detail::OnloadProcessor& processor() = 0;
+    virtual Processor& processor() = 0;
 };
 
 //---------------------------------------------------------------------------//
@@ -45,9 +49,9 @@ template<MemSpace M>
 struct OnloadActionState final : public OnloadStateBase
 {
     StateDataStore<OnloadStateData, M> steps;
-    std::unique_ptr<detail::OnloadProcessor> local_processor;
+    std::unique_ptr<Processor> local_processor;
 
-    detail::OnloadProcessor& processor() final
+    Processor& processor() final
     {
         CELER_ASSERT(local_processor);
         return *local_processor;
@@ -81,7 +85,15 @@ void step_impl(GeantOnloadAction const& action,
     // Warmup produces no step result: don't retain data that won't be used
     if (!state.warming_up())
     {
-        onload_state.processor()(steps);
+        auto& processor = onload_state.processor();
+        if constexpr (M == MemSpace::host)
+        {
+            processor.copy_steps(steps);
+        }
+        else
+        {
+            processor.compact_steps(steps);
+        }
     }
 }
 
@@ -143,7 +155,9 @@ GeantOnloadAction::GeantOnloadAction(
 
 //---------------------------------------------------------------------------//
 /*!
- * Gather onloaded host steps and process them with the local processor.
+ * Gather and copy onloaded host steps.
+ *
+ * The caller processes the copied steps with \c processor after the step.
  */
 void GeantOnloadAction::step(CoreParams const& params,
                              CoreStateHost& state) const
@@ -168,9 +182,8 @@ void GeantOnloadAction::step(CoreParams const& params,
 /*!
  * Build the step data and the local processor for a stream.
  *
- * This is called when the core state is constructed, i.e. on the worker
- * thread that will use the processor. On device, the pinned host output is
- * allocated here, after the device step data exist and before any step.
+ * On device, the pinned host output is allocated here, after the device step
+ * data exist and before any step.
  */
 auto GeantOnloadAction::create_state(
     MemSpace m, StreamId sid, size_type size) const -> UPState
@@ -178,15 +191,12 @@ auto GeantOnloadAction::create_state(
     CELER_EXPECT(sid);
     CELER_EXPECT(size > 0);
 
-    auto make_processor
-        = [this] { return std::make_unique<OnloadProcessor>(particles_); };
-
     if (m == MemSpace::host)
     {
         auto result = std::make_unique<OnloadActionState<MemSpace::host>>();
         result->steps = StateDataStore<OnloadStateData, MemSpace::host>{
             this->host_ref(), sid, size};
-        result->local_processor = make_processor();
+        result->local_processor = std::make_unique<Processor>();
         return result;
     }
     else if (m == MemSpace::device)
@@ -194,7 +204,7 @@ auto GeantOnloadAction::create_state(
         auto result = std::make_unique<OnloadActionState<MemSpace::device>>();
         result->steps = StateDataStore<OnloadStateData, MemSpace::device>{
             this->host_ref(), sid, size};
-        result->local_processor = make_processor();
+        result->local_processor = std::make_unique<Processor>();
         result->local_processor->reserve(result->steps.ref());
         return result;
     }
@@ -208,7 +218,7 @@ auto GeantOnloadAction::create_state(
  * This is used by the caller to complete the transfer of device steps after
  * the step result is ready.
  */
-auto GeantOnloadAction::processor(AuxStateVec& aux) const -> OnloadProcessor&
+auto GeantOnloadAction::processor(AuxStateVec& aux) const -> Processor&
 {
     auto* state = dynamic_cast<OnloadStateBase*>(&aux.at(aux_id_));
     CELER_ASSERT(state);
