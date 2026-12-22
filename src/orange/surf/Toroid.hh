@@ -223,29 +223,21 @@ CELER_FUNCTION auto Toroid::calc_intersections(
 CELER_FUNCTION auto Toroid::calc_intersection_poly(
     Real3 const& pos, Real3 const& dir) const -> IntersectionPoly
 {
-    auto [x0, y0, z0] = pos - origin_;
-    auto [ax, ay, az] = make_unit_vector(dir);
+    auto [x, y, z] = pos - origin_;
+    auto [u, v, w] = dir;
 
     // Intermediate terms
     real_type p = sq(a_) / sq(b_);
 
-    real_type f = 1 - sq(az);
-    real_type g = f + p * sq(az);
-    real_type h = 2 * (x0 * ax + y0 * ay);
-    real_type t = sq(x0) + sq(y0);
+    real_type f = 1 - sq(w);
+    real_type g = f + p * sq(w);
+    real_type h = 2 * (x * u + y * v);
+    real_type t = sq(x) + sq(y);
     real_type q = 4 * sq(r_) / sq(g);
-    real_type m = (h + 2 * p * z0 * az) / g;
-    real_type u = (t + p * sq(z0) + sq(r_) - sq(a_)) / g;
+    real_type m = (h + 2 * p * z * w) / g;
+    real_type n = (t + p * sq(z) + sq(r_) - sq(a_)) / g;
 
-    // Polynomial coefficients, i.e. cn*x^n
-    real_type c4 = 1;
-    real_type c3 = 2 * m;
-    real_type c2 = sq(m) + 2 * u - q * f;
-    real_type c1 = 2 * m * u - q * h;
-    real_type c0 = sq(u) - q * t;  // Forced to zero if on surface
-    // Potential refinement of c0 if close to 0?
-
-    return Real5{c0, c1, c2, c3, c4};
+    return {sq(n) - q * t, 2 * m * n - q * h, sq(m) + 2 * n - q * f, 2 * m, 1};
 }
 
 //---------------------------------------------------------------------------//
