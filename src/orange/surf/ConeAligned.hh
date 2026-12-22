@@ -55,7 +55,7 @@ class ConeAligned
     //@{
     //! \name Type aliases
     using Intersections = Array<real_type, 2>;
-    using IntersectionInput = detail::QuadraticIntersectionInput;
+    using IntersectionPoly = Array<real_type, 3>;
     using StorageSpan = Span<real_type const, 4>;
     using Gradient = detail::ScaledReal3<detail::Quadratic>;
     //@}
@@ -113,7 +113,7 @@ class ConeAligned
     inline CELER_FUNCTION real_type calc_value(Real3 const& pos) const;
 
     // Prepare intersection inputs for the shared quadratic solver
-    inline CELER_FUNCTION IntersectionInput calc_intersection_input(
+    inline CELER_FUNCTION IntersectionPoly calc_intersection_poly(
         Real3 const& pos, Real3 const& dir) const;
 
     // Calculate all possible straight-line intersections with this surface
@@ -211,7 +211,7 @@ CELER_FUNCTION auto ConeAligned<T>::calc_intersections(
     Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const
     -> Intersections
 {
-    return detail::solve_intersections(this->calc_intersection_input(pos, dir),
+    return detail::solve_intersections(this->calc_intersection_poly(pos, dir),
                                        on_surface);
 }
 
@@ -220,8 +220,8 @@ CELER_FUNCTION auto ConeAligned<T>::calc_intersections(
  * Prepare input values for the shared quadratic intersection solver.
  */
 template<Axis T>
-CELER_FUNCTION auto ConeAligned<T>::calc_intersection_input(
-    Real3 const& pos, Real3 const& dir) const -> IntersectionInput
+CELER_FUNCTION auto ConeAligned<T>::calc_intersection_poly(
+    Real3 const& pos, Real3 const& dir) const -> IntersectionPoly
 {
     // Expand translated positions into 'xyz' coordinate system
     real_type const x = pos[to_int(T)] - origin_[to_int(T)];
@@ -237,7 +237,7 @@ CELER_FUNCTION auto ConeAligned<T>::calc_intersection_input(
     real_type half_b = (-tsq_ * x * u) + (y * v) + (z * w);
     real_type c = (-tsq_ * ipow<2>(x)) + ipow<2>(y) + ipow<2>(z);
 
-    return {a, half_b, c};
+    return {c, 2 * half_b, a};
 }
 
 //---------------------------------------------------------------------------//

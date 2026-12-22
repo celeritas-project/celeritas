@@ -108,7 +108,7 @@ class CalcIntersections
     {
         if constexpr (S::surface_type() != SurfaceType::inv)
         {
-            this->intersect(surf.calc_intersection_input(pos_, dir_));
+            this->intersect(surf.calc_intersection_poly(pos_, dir_));
         }
         else
         {

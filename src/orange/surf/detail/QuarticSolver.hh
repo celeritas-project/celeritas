@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include "corecel/cont/Array.hh"
 #include "corecel/math/FerrariSolver.hh"
 #include "orange/OrangeTypes.hh"
 
@@ -15,21 +16,19 @@ namespace detail
 {
 //---------------------------------------------------------------------------//
 
-//! Input data for solving a quartic intersection
-using QuarticIntersectionInput = FerrariSolver::Real5;
-
 //! Solve a quartic intersection
 inline CELER_FUNCTION auto solve_intersections(
-    QuarticIntersectionInput const& input, SurfaceState on_surface)
+    Array<real_type, 5> const& input, SurfaceState on_surface)
     -> Array<real_type, 4>
 {
     FerrariSolver solve{};
     if (on_surface == SurfaceState::on)
     {
-        auto [a, b, c, d, e] = input;
-        return solve(FerrariSolver::Real4{a, b, c, d});
+        return solve(
+            FerrariSolver::Real4{input[4], input[3], input[2], input[1]});
     }
-    return solve(input);
+    return solve(FerrariSolver::Real5{
+        input[4], input[3], input[2], input[1], input[0]});
 }
 
 //---------------------------------------------------------------------------//

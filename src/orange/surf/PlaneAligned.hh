@@ -31,7 +31,7 @@ class PlaneAligned
     //@{
     //! \name Type aliases
     using Intersections = Array<real_type, 1>;
-    using IntersectionInput = detail::PlanarIntersectionInput;
+    using IntersectionPoly = Array<real_type, 2>;
     using StorageSpan = Span<real_type const, 1>;
     using Gradient = detail::ScaledReal3<detail::Linear>;
     //@}
@@ -83,7 +83,7 @@ class PlaneAligned
     inline CELER_FUNCTION real_type calc_value(Real3 const& pos) const;
 
     // Prepare intersection inputs for the shared planar solver
-    inline CELER_FUNCTION IntersectionInput calc_intersection_input(
+    inline CELER_FUNCTION IntersectionPoly calc_intersection_poly(
         Real3 const& pos, Real3 const& dir) const;
 
     // Calculate all possible straight-line intersections with this surface
@@ -202,7 +202,7 @@ CELER_FUNCTION auto PlaneAligned<T>::calc_intersections(
     Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const
     -> Intersections
 {
-    return detail::solve_intersections(this->calc_intersection_input(pos, dir),
+    return detail::solve_intersections(this->calc_intersection_poly(pos, dir),
                                        on_surface);
 }
 
@@ -211,10 +211,11 @@ CELER_FUNCTION auto PlaneAligned<T>::calc_intersections(
  * Prepare input values for the shared planar intersection solver.
  */
 template<Axis T>
-CELER_FUNCTION auto PlaneAligned<T>::calc_intersection_input(
-    Real3 const& pos, Real3 const& dir) const -> IntersectionInput
+CELER_FUNCTION auto PlaneAligned<T>::calc_intersection_poly(
+    Real3 const& pos, Real3 const& dir) const -> IntersectionPoly
 {
-    return {this->displacement(), this->dot_normal(pos), this->dot_normal(dir)};
+    return {this->dot_normal(pos) - this->displacement(),
+            this->dot_normal(dir)};
 }
 
 //---------------------------------------------------------------------------//
