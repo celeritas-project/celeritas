@@ -39,7 +39,6 @@ using celeritas::inp::NormalDistribution;
 using celeritas::inp::SpectrumArgument;
 using celeritas::test::from_cm;
 using celeritas::test::to_cm;
-using TimeSecond = celeritas::RealQuantity<celeritas::units::Second>;
 
 //---------------------------------------------------------------------------//
 // TEST HARNESS
@@ -87,8 +86,9 @@ class MaterialScintillationGaussianTest : public ScintillationTestBase
     //! Create scintillation params
     SPParams build_scintillation_params() override
     {
-        static constexpr real_type nm{units::meter * 1e-9};
-        static constexpr real_type ns{units::nanosecond};
+        // Input wavelengths [cm] and times [s]
+        static constexpr double nm{1e-7};
+        static constexpr double ns{1e-9};
 
         // Build optical material params with minimal refractive index
         optical::MaterialParams::Input mat_input;
@@ -110,24 +110,24 @@ class MaterialScintillationGaussianTest : public ScintillationTestBase
 
         inp::ScintillationSpectrum comp1;
         comp1.yield = 2.5;  // 50% of total (was yield_frac=0.5 with total=5)
-        comp1.rise_time = 10 * ns;
-        comp1.fall_time = 6 * ns;
+        comp1.rise_time = inp::Time{10 * ns};
+        comp1.fall_time = inp::Time{6 * ns};
         comp1.spectrum_distribution = NormalDistribution{100 * nm, 5 * nm};
         comp1.spectrum_argument = SpectrumArgument::wavelength;
         scint_mat.components.push_back(comp1);
 
         inp::ScintillationSpectrum comp2;
         comp2.yield = 1.5;  // 30% of total (was yield_frac=0.3 with total=5)
-        comp2.rise_time = 0;
-        comp2.fall_time = 1500 * ns;
+        comp2.rise_time = zero_quantity();
+        comp2.fall_time = inp::Time{1500 * ns};
         comp2.spectrum_distribution = NormalDistribution{200 * nm, 10 * nm};
         comp2.spectrum_argument = SpectrumArgument::wavelength;
         scint_mat.components.push_back(comp2);
 
         inp::ScintillationSpectrum comp3;
         comp3.yield = 1.0;  // 20% of total (was yield_frac=0.2 with total=5)
-        comp3.rise_time = 10 * ns;
-        comp3.fall_time = 3000 * ns;
+        comp3.rise_time = inp::Time{10 * ns};
+        comp3.fall_time = inp::Time{3000 * ns};
         comp3.spectrum_distribution = NormalDistribution{400 * nm, 20 * nm};
         comp3.spectrum_argument = SpectrumArgument::wavelength;
         scint_mat.components.push_back(comp3);
@@ -144,7 +144,7 @@ class MaterialScintillationTabularTest : public ScintillationTestBase
     //! Create scintillation params
     SPParams build_scintillation_params() override
     {
-        static constexpr real_type ns{units::nanosecond};
+        static constexpr double ns{1e-9};  // [s]
 
         // Build optical material params with minimal refractive index
         optical::MaterialParams::Input mat_input;
@@ -166,8 +166,8 @@ class MaterialScintillationTabularTest : public ScintillationTestBase
         inp::ScintillationSpectrum comp;
         comp.yield = 1.0;  // Total 1.0 photons/MeV (was yield_frac=0.2 with
                            // total=5)
-        comp.rise_time = 10 * ns;
-        comp.fall_time = 1500 * ns;
+        comp.rise_time = inp::Time{10 * ns};
+        comp.fall_time = inp::Time{1500 * ns};
         comp.spectrum_distribution = Grid{{1.0, 2.0, 3.0}, {0.5, 0.3, 0.2}};
         comp.spectrum_argument = SpectrumArgument::energy;
         scint_mat.components.push_back(comp);

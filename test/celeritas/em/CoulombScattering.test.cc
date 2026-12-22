@@ -34,31 +34,20 @@ class CoulombScatteringTest : public InteractorHostTestBase
     void SetUp() override
     {
         using namespace celeritas::units;
-        using constants::stable_decay_constant;
 
         // Need to include protons
         constexpr units::MevMass emass{0.5109989461};
         ParticleParams::Input par_inp = {
-            {"electron",
-             pdg::electron(),
-             emass,
-             ElementaryCharge{-1},
-             stable_decay_constant},
-            {"positron",
-             pdg::positron(),
-             emass,
-             ElementaryCharge{1},
-             stable_decay_constant},
+            {"electron", pdg::electron(), emass, ElementaryCharge{-1}},
+            {"positron", pdg::positron(), emass, ElementaryCharge{1}},
             {"proton",
              pdg::proton(),
              units::MevMass{938.28},
-             ElementaryCharge{1},
-             stable_decay_constant},
+             ElementaryCharge{1}},
             {"anti_proton",
              pdg::anti_proton(),
              units::MevMass{938.28},
-             ElementaryCharge{-1},
-             stable_decay_constant},
+             ElementaryCharge{-1}},
         };
         this->set_particle_params(std::move(par_inp));
 

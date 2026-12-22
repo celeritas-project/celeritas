@@ -24,7 +24,6 @@ ImportDataConverter::ImportDataConverter(UnitSystem usys)
     : usys_{usys}
     , len_(native_value_from(usys_, ImportUnits::len))
     , numdens_(native_value_from(usys_, ImportUnits::inv_len_cb))
-    , time_(native_value_from(usys_, ImportUnits::time))
     , xs_(native_value_from(usys_, ImportModelMaterial::xs_units))
 {
 }
@@ -32,11 +31,6 @@ ImportDataConverter::ImportDataConverter(UnitSystem usys)
 //---------------------------------------------------------------------------//
 void ImportDataConverter::operator()(ImportData* data)
 {
-    for (auto& p : data->particles)
-    {
-        (*this)(&p);
-    }
-
     for (auto& m : data->geo_materials)
     {
         (*this)(&m);
@@ -62,8 +56,6 @@ void ImportDataConverter::operator()(ImportData* data)
         (*this)(&m);
     }
 
-    (*this)(&data->em_options);
-
     // NOTE: optical data is not currently stored into ROOT so no
     // conversion needs to be done
 
@@ -74,15 +66,6 @@ void ImportDataConverter::operator()(ImportData* data)
 void ImportDataConverter::operator()(ImportElement* data)
 {
     CELER_EXPECT(data);
-}
-
-//---------------------------------------------------------------------------//
-void ImportDataConverter::operator()(inp::EmPhysicsOptions* data)
-{
-    CELER_EXPECT(data);
-    data->eloss.light.min_range *= len_;
-    data->eloss.heavy.min_range *= len_;
-    data->msc.lambda_limit *= len_;
 }
 
 //---------------------------------------------------------------------------//
@@ -143,14 +126,6 @@ void ImportDataConverter::operator()(ImportMscModel* data)
     CELER_EXPECT(data);
 
     (*this)(&data->xs_table);
-}
-
-//---------------------------------------------------------------------------//
-void ImportDataConverter::operator()(inp::Particle* data)
-{
-    CELER_EXPECT(data);
-
-    data->decay_constant /= time_;
 }
 
 //---------------------------------------------------------------------------//

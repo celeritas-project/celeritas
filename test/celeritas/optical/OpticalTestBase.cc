@@ -25,16 +25,10 @@ OpticalTestBase::OpticalTestBase()
     units::MevMass e_mass(0.5109989461);
 
     ParticleParams::Input inp;
-    inp.push_back({"electron",
-                   pdg::electron(),
-                   e_mass,
-                   units::ElementaryCharge{-1},
-                   constants::stable_decay_constant});
-    inp.push_back({"positron",
-                   pdg::positron(),
-                   e_mass,
-                   units::ElementaryCharge{1},
-                   constants::stable_decay_constant});
+    inp.push_back(
+        {"electron", pdg::electron(), e_mass, units::ElementaryCharge{-1}});
+    inp.push_back(
+        {"positron", pdg::positron(), e_mass, units::ElementaryCharge{1}});
     particle_params_ = std::make_shared<ParticleParams>(std::move(inp));
 
     particle_state_

@@ -22,7 +22,6 @@ namespace test
 //---------------------------------------------------------------------------//
 // UNITS
 //---------------------------------------------------------------------------//
-using TimeSecond = celeritas::RealQuantity<celeritas::units::Second>;
 
 struct Kelvin
 {
@@ -161,9 +160,12 @@ void OpticalMockTestBase::build_import_data(ImportData& data) const
         return (obm.materials[OptMatId(opt_mat_idx)]);
     };
 
+    // MFP grids [MeV -> cm]
     auto mfp = [&](std::vector<double> x, std::vector<double> y) {
-        return native_grid_from<units::Mev, units::Centimeter>(std::move(x),
-                                                               std::move(y));
+        inp::MfpGrid result;
+        result.grid.x = std::move(x);
+        result.grid.y = std::move(y);
+        return result;
     };
 
     bulk.wls.time_profile = WlsDistribution::delta;
@@ -175,12 +177,12 @@ void OpticalMockTestBase::build_import_data(ImportData& data) const
             {1.098177, 1.256172, 1.484130},
             {1.3235601610672, 1.3256740639273, 1.3280120256415});
     model(0, bulk.wls).mean_num_photons = 2;
-    model(0, bulk.wls).time_constant = native_value_from(TimeSecond(1e-9));
+    model(0, bulk.wls).time_constant = inp::Time{1e-9};
     model(0, bulk.wls).component.x = {1.65e-6, 2e-6, 2.4e-6, 2.8e-6, 3.26e-6};
     model(0, bulk.wls).component.y = {0.15, 0.25, 0.50, 0.40, 0.02};
     model(0, bulk.wls).mfp = mfp({1e-3, 2e-3, 5e-1}, {1.3, 4.9, 9.4});
     model(0, bulk.wls2).mean_num_photons = 1;
-    model(0, bulk.wls2).time_constant = native_value_from(TimeSecond(21.7e-9));
+    model(0, bulk.wls2).time_constant = inp::Time{21.7e-9};
     model(0, bulk.wls2).component.x = {
         1.771e-6, 1.850e-6, 1.901e-6, 2.003e-6, 2.073e-6, 2.141e-6, 2.171e-6};
     model(0, bulk.wls2).component.y
@@ -237,17 +239,30 @@ void OpticalMockTestBase::build_import_data(ImportData& data) const
 
 //---------------------------------------------------------------------------//
 /*!
- * Get the imported optical model corresponding to the given \c
- * ImportModelClass.
+ * Get the imported MFP tables of the given optical model in native units.
  */
 auto OpticalMockTestBase::get_mfp_table(ImportModelClass imc) const -> VecGrid
 {
     VecGrid result;
+    // Round to the precision of the stored grids for exact comparison
+    auto push_native = [&result](inp::MfpGrid const& mfp) {
+        inp::Grid grid = mfp.grid;
+        for (double& x : grid.x)
+        {
+            x = static_cast<real_type>(x);
+        }
+        for (double& y : grid.y)
+        {
+            y = static_cast<real_type>(native_value_from(inp::Length{y}));
+        }
+        result.push_back(std::move(grid));
+    };
+
     auto const& bulk = this->imported_data().optical_physics.bulk;
     auto make_table = [&](auto const& omb) {
         for (auto&& [id, omm] : omb.materials)
         {
-            result.push_back(omm.mfp);
+            push_native(omm.mfp);
         }
     };
     switch (imc)
@@ -258,8 +273,8 @@ auto OpticalMockTestBase::get_mfp_table(ImportModelClass imc) const -> VecGrid
         case ImportModelClass::rayleigh: {
             for (auto&& [id, omm] : bulk.rayleigh.materials)
             {
-                CELER_ASSERT(std::holds_alternative<inp::Grid>(omm.mfp));
-                result.push_back(std::get<inp::Grid>(omm.mfp));
+                CELER_ASSERT(std::holds_alternative<inp::MfpGrid>(omm.mfp));
+                push_native(std::get<inp::MfpGrid>(omm.mfp));
             }
             break;
         }

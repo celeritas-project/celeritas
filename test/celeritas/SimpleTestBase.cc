@@ -64,16 +64,9 @@ auto SimpleTestBase::build_particle() -> SPConstParticle
     using namespace constants;
     using namespace ::celeritas::units;
     ParticleParams::Input defs;
-    defs.push_back({"gamma",
-                    pdg::gamma(),
-                    zero_quantity(),
-                    zero_quantity(),
-                    stable_decay_constant});
-    defs.push_back({"electron",
-                    pdg::electron(),
-                    MevMass{0.5},
-                    ElementaryCharge{-1},
-                    stable_decay_constant});
+    defs.push_back({"gamma", pdg::gamma(), zero_quantity(), zero_quantity()});
+    defs.push_back(
+        {"electron", pdg::electron(), MevMass{0.5}, ElementaryCharge{-1}});
     return std::make_shared<ParticleParams>(std::move(defs));
 }
 

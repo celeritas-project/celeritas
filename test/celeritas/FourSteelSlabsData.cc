@@ -23,9 +23,6 @@ namespace
 //---------------------------------------------------------------------------//
 // HELPER FUNCTIONS
 //---------------------------------------------------------------------------//
-using MevMass = inp::Particle::MevMass;
-using Charge = inp::Particle::Charge;
-
 inp::UniformGrid ugrid(double lo, double hi, std::vector<double> y)
 {
     inp::UniformGrid result;
@@ -1671,26 +1668,25 @@ std::vector<ImportVolume> volumes()
 std::vector<inp::Particle> particles()
 {
     return {
-        {"e+", PDGNumber{-11}, MevMass{0.51099891}, Charge{1}, 0},
-        {"e-", PDGNumber{11}, MevMass{0.51099891}, Charge{-1}, 0},
-        {"gamma", PDGNumber{22}, MevMass{0}, Charge{0}, 0},
-        {"mu+", PDGNumber{-13}, MevMass{105.6583715}, Charge{1}, 455170.27920144924},
-        {"mu-", PDGNumber{13}, MevMass{105.6583715}, Charge{-1}, 455170.27920144924}
+        {"e+", PDGNumber{-11}, inp::Mass{0.51099891}, inp::Charge{1}},
+        {"e-", PDGNumber{11}, inp::Mass{0.51099891}, inp::Charge{-1}},
+        {"gamma", PDGNumber{22}, inp::Mass{0}, inp::Charge{0}},
+        {"mu+", PDGNumber{-13}, inp::Mass{105.6583715}, inp::Charge{1}, inp::InvTime{455170.27920144924}},
+        {"mu-", PDGNumber{13}, inp::Mass{105.6583715}, inp::Charge{-1}, inp::InvTime{455170.27920144924}}
     };
 }
 
 inp::EmPhysicsOptions em_options()
 {
-    using Energy = inp::EnergyLossOptions::Energy;
     inp::EmPhysicsOptions p;
     p.eloss.fluctuations = true;
     p.eloss.linear_loss_limit = 0.01;
-    p.eloss.light.tracking_cut = Energy{0.001};
-    p.eloss.heavy.tracking_cut = Energy{0.001};
+    p.eloss.light.tracking_cut = inp::Energy{0.001};
+    p.eloss.heavy.tracking_cut = inp::Energy{0.001};
     p.msc.light = {MscStepLimitAlgorithm::safety, true, 0.04};
     p.msc.heavy = {MscStepLimitAlgorithm::minimal, false, 0.2};
     p.msc.safety_factor = 0.6;
-    p.msc.lambda_limit = 0.1;
+    p.msc.lambda_limit = inp::Length{0.1};
     p.coulomb_scattering.polar_angle_limit = 3.141592653589793;
     p.coulomb_scattering.screening_factor = 1;
     p.coulomb_scattering.angle_limit_factor = 1;
@@ -1706,11 +1702,10 @@ inp::EmPhysicsOptions em_options()
 
 inp::LoopingOptions looping()
 {
-    using Energy = inp::LoopingThreshold::Energy;
     inp::LoopingOptions p;
     for (int pdg : {-13, -11, 11, 13, 22})
     {
-        p.thresholds[PDGNumber{pdg}] = {10, Energy{250}};
+        p.thresholds[PDGNumber{pdg}] = {10, inp::Energy{250}};
     }
     p.max_field_substeps = 1000;
     return p;

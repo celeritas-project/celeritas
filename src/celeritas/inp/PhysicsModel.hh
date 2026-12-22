@@ -75,7 +75,7 @@ struct BetheHeitlerProductionModel
  * number using 5 equally spaced points in \f$ \log Z \f$; the x grid stores
  * the logarithm of the incident muon energy \f$ T \f$ using equal spacing
  * in \f$ \log T \f$; the y grid stores the ratio \f$ \log \epsilon_p / T \f$.
- * The values are the unnormalized CDF.
+ * The values are the unnormalized CDF in cm^2.
  *
  * \todo move directly into MuPairProductionModel?
  */
@@ -83,7 +83,7 @@ struct MuPairProductionEnergyTransferTable
 {
     //! Z grid for sampling table
     std::vector<AtomicNumber> atomic_number;
-    //! Sampling tables for energy transfer at Z [(log MeV, ratio) -> cdf]
+    //! Sampling tables for energy transfer at Z [(log MeV, ratio) -> cm^2]
     std::vector<inp::TwodGrid> grids;
 
     //! True if data is assigned
