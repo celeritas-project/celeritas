@@ -166,7 +166,7 @@ _bind "$CLAUDE_INSTALL:/work/install"
 _bind_ro /auto/projects/celeritas/data
 _bind_ro /auto/projects/celeritas/opt
 _bind_ro /auto/projects/celeritas/view
-_bind_ro /auto/projects/celeritas/environments/scripts
+_bind_ro /auto/projects/celeritas/environments
 _bind_ro /auto/software/swtree
 
 # Provide SLURM access
