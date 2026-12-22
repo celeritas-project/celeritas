@@ -198,8 +198,7 @@ CELER_FUNCTION auto Plane::calc_intersections(
 CELER_FUNCTION auto Plane::calc_intersection_poly(
     Real3 const& pos, Real3 const& dir) const -> IntersectionPoly
 {
-    return {this->dot_normal(pos) - this->displacement(),
-            this->dot_normal(dir)};
+    return {this->calc_value(pos), this->dot_normal(dir)};
 }
 
 //---------------------------------------------------------------------------//

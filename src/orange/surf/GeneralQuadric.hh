@@ -242,8 +242,7 @@ CELER_FUNCTION auto GeneralQuadric::calc_intersection_poly(
     real_type b = (2 * a_ * x + d_ * y + f_ * z + g_) * u
                   + (2 * b_ * y + d_ * x + e_ * z + h_) * v
                   + (2 * c_ * z + e_ * y + f_ * x + i_) * w;
-    real_type c = ((a_ * x + d_ * y + g_) * x + (b_ * y + e_ * z + h_) * y
-                   + (c_ * z + f_ * x + i_) * z + j_);
+    real_type const c = this->calc_value(pos);
 
     return {c, b, a};
 }

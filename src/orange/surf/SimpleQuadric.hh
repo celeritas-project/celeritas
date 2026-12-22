@@ -222,8 +222,7 @@ CELER_FUNCTION auto SimpleQuadric::calc_intersection_poly(
     real_type a = (a_ * u) * u + (b_ * v) * v + (c_ * w) * w;
     real_type b = (2 * a_ * x + d_) * u + (2 * b_ * y + e_) * v
                   + (2 * c_ * z + f_) * w;
-    real_type c = (a_ * x + d_) * x + (b_ * y + e_) * y + (c_ * z + f_) * z
-                  + g_;
+    real_type const c = this->calc_value(pos);
 
     return {c, b, a};
 }

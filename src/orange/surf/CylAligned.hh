@@ -264,7 +264,7 @@ CELER_FUNCTION auto CylAligned<T>::calc_intersection_poly(
     real_type const u = pos[to_int(U)] - origin_u_;
     real_type const v = pos[to_int(V)] - origin_v_;
     real_type const half_b = dir[to_int(U)] * u + dir[to_int(V)] * v;
-    real_type const c = ipow<2>(u) + ipow<2>(v) - radius_sq_;
+    real_type const c = this->calc_value(pos);
     return {c, 2 * half_b, a};
 }
 
