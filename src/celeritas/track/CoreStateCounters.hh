@@ -55,6 +55,7 @@ struct CoreStateCounters
     //! \name Atomically incremented during stepping
     size_type num_cut{0};  //!< Number of tracks killed by tracking cuts
     size_type num_errored{0};  //!< Number of tracks killed due to errors
+    size_type num_onloaded{0};  //!< Number of tracks returned to the host
     //!@}
 };
 

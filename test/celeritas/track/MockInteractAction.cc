@@ -31,16 +31,31 @@ MockInteractAction::MockInteractAction(
     ActionId id,
     std::vector<size_type> const& num_secondaries,
     std::vector<bool> const& alive)
+    : MockInteractAction(
+          id, num_secondaries, std::vector<char>(alive.begin(), alive.end()))
+{
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Construct with number of secondaries and post-interact track fate.
+ *
+ * The fate is 0 (killed), 1 (alive), or \c mock_interact_onloaded .
+ */
+MockInteractAction::MockInteractAction(
+    ActionId id,
+    std::vector<size_type> const& num_secondaries,
+    std::vector<char> const& fate)
     : id_(id)
 {
     CELER_EXPECT(id_);
     CELER_EXPECT(!num_secondaries.empty());
-    CELER_EXPECT(num_secondaries.size() == alive.size());
+    CELER_EXPECT(num_secondaries.size() == fate.size());
 
     HostVal<MockInteractData> data;
     make_builder(&data.num_secondaries)
         .insert_back(num_secondaries.begin(), num_secondaries.end());
-    make_builder(&data.alive).insert_back(alive.begin(), alive.end());
+    make_builder(&data.alive).insert_back(fate.begin(), fate.end());
     CELER_ASSERT(data);
 
     data_ = ParamsDataStore<MockInteractData>{std::move(data)};

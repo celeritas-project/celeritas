@@ -99,6 +99,12 @@ CELER_CTAD_FUNCTION InteractionApplier(F&&) -> InteractionApplier<F>;
  *
  * The given track *must* be an active track with the correct step limit action
  * ID.
+ *
+ * An interaction whose final state is sampled on the host
+ * (\c Interaction::Action::onloaded ) leaves the track state unchanged and
+ * marks the track \c TrackStatus::onload_interaction : the onload action then
+ * hands its post-step state, i.e. the interaction point with the
+ * pre-interaction energy and direction, to Geant4.
  */
 template<class F>
 CELER_FUNCTION void InteractionApplierBaseImpl<F>::operator()(
@@ -115,6 +121,15 @@ CELER_FUNCTION void InteractionApplierBaseImpl<F>::operator()(
         // but for now use the "failure" action in the physics and set the step
         // limit to zero since it needs to interact again at this location.
         sim.step_limit({0, phys.scalars().failure_action()});
+        return;
+    }
+    else if (result.action == Interaction::Action::onloaded)
+    {
+        // Final state is sampled on the host: keep the track state as is
+        sim.status(TrackStatus::onload_interaction);
+        using namespace celeritas::literals;
+        atomic_add(&const_cast<CoreTrackView&>(track).counters().num_onloaded,
+                   1_sz);
         return;
     }
     else if (!result.changed())

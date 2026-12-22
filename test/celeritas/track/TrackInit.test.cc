@@ -408,6 +408,43 @@ TYPED_TEST(TrackInitTest, run)
     }
 }
 
+//! Onloaded tracks leave transport like killed tracks
+TYPED_TEST(TrackInitTest, onloaded)
+{
+    size_type const num_tracks = 6;
+    this->build_states(num_tracks);
+
+    auto primaries = this->make_primaries(num_tracks);
+    this->extend_from_primaries(make_span(primaries));
+    this->init_tracks();
+
+    // Slots 0, 3: alive; 1, 4: onloaded; 2: killed; 5: onloaded with a
+    // secondary (which is initialized in the parent's slot)
+    char const o = mock_interact_onloaded;
+    MockInteractAction interact{ActionId{1},
+                                std::vector<size_type>{0, 0, 0, 0, 0, 1},
+                                std::vector<char>{1, o, 0, 1, o, o}};
+    interact.step(*this->core(), this->state());
+    ExtendFromSecondariesAction{ActionId{2}}.step(*this->core(), this->state());
+
+    auto result = RunResult::from_state(this->state());
+    static int const expected_vacancies[] = {1, 2, 4};
+    EXPECT_VEC_EQ(expected_vacancies, result.vacancies);
+    EXPECT_EQ(0, this->state().sync_get_counters().num_initializers);
+
+    // No slot keeps an onload status after the end of the step
+    HostVal<SimStateData> sim;
+    sim = this->state().ref().sim;
+    std::vector<std::string> status;
+    for (auto tid : range(TrackSlotId{num_tracks}))
+    {
+        status.push_back(to_cstring(sim.status[tid]));
+    }
+    static char const* const expected_status[] = {
+        "alive", "inactive", "inactive", "alive", "inactive", "initializing"};
+    EXPECT_VEC_EQ(expected_status, status);
+}
+
 TYPED_TEST(TrackInitTest, primaries)
 {
     size_type num_sets = 4;

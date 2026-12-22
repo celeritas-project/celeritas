@@ -164,12 +164,15 @@ CELER_FUNCTION void ProcessSecondariesExecutor::operator()(
         }
     }
 
-    if (sim.track_id() == track_id && sim.status() == TrackStatus::killed)
+    if (sim.track_id() == track_id
+        && (sim.status() == TrackStatus::killed || is_onloaded(sim.status())))
     {
-        // Track is no longer used as part of transport
+        // Track is no longer used as part of transport: it was killed, or it
+        // was handed to the host by the onload action earlier in this step
         sim.status(TrackStatus::inactive);
     }
-    CELER_ENSURE(sim.status() != TrackStatus::killed);
+    CELER_ENSURE(sim.status() != TrackStatus::killed
+                 && !is_onloaded(sim.status()));
 }
 
 //---------------------------------------------------------------------------//

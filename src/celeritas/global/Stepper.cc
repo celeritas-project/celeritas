@@ -42,6 +42,7 @@ StepperResult make_stepper_result(CoreStateCounters const& counters)
     result.queued = counters.num_initializers;
     result.cut = counters.num_cut;
     result.errored = counters.num_errored;
+    result.onloaded = counters.num_onloaded;
     return result;
 }
 
