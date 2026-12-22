@@ -24,36 +24,6 @@ namespace detail
 namespace test
 {
 //---------------------------------------------------------------------------//
-TEST(SurfaceTypeGroupTest, mappings)
-{
-    std::array<std::pair<SurfaceType, SurfaceTypeGroup>, 18> surface_types{{
-        {SurfaceType::px, SurfaceTypeGroup::planar},
-        {SurfaceType::py, SurfaceTypeGroup::planar},
-        {SurfaceType::pz, SurfaceTypeGroup::planar},
-        {SurfaceType::p, SurfaceTypeGroup::planar},
-        {SurfaceType::cxc, SurfaceTypeGroup::quadric},
-        {SurfaceType::cyc, SurfaceTypeGroup::quadric},
-        {SurfaceType::czc, SurfaceTypeGroup::quadric},
-        {SurfaceType::sc, SurfaceTypeGroup::quadric},
-        {SurfaceType::cx, SurfaceTypeGroup::quadric},
-        {SurfaceType::cy, SurfaceTypeGroup::quadric},
-        {SurfaceType::cz, SurfaceTypeGroup::quadric},
-        {SurfaceType::s, SurfaceTypeGroup::quadric},
-        {SurfaceType::kx, SurfaceTypeGroup::quadric},
-        {SurfaceType::ky, SurfaceTypeGroup::quadric},
-        {SurfaceType::kz, SurfaceTypeGroup::quadric},
-        {SurfaceType::sq, SurfaceTypeGroup::quadric},
-        {SurfaceType::gq, SurfaceTypeGroup::quadric},
-        {SurfaceType::tzc, SurfaceTypeGroup::quartic},
-    }};
-
-    for (auto const& [g, group] : surface_types)
-    {
-        EXPECT_EQ(group, surface_type_group(g));
-    }
-}
-
-//---------------------------------------------------------------------------//
 // TEST HARNESS
 //---------------------------------------------------------------------------//
 

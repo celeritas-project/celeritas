@@ -101,12 +101,6 @@ class CalcIntersections
     {
         CELER_EXPECT(face_ && distance_);
     }
-    static CELER_CONSTEXPR_FUNCTION bool is_plane_on_surface(
-        SurfaceType type, SurfaceState state)
-    {
-        return (surface_type_group(type) == SurfaceTypeGroup::planar)
-               && (state == SurfaceState::on);
-    }
 
     //! Operate on a surface
     template<class S>

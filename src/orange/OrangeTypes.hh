@@ -134,14 +134,11 @@ enum class Sense : bool
  */
 enum class SurfaceType : unsigned char
 {
-    begin_planar_,
-    px = begin_planar_,  //!< Plane aligned with X axis
+    px,  //!< Plane aligned with X axis
     py,  //!< Plane aligned with Y axis
     pz,  //!< Plane aligned with Z axis
     p,  //!< General plane
-    end_planar_,
-    begin_quadric_ = end_planar_,
-    cxc = begin_quadric_,  //!< Cylinder centered on X axis
+    cxc,  //!< Cylinder centered on X axis
     cyc,  //!< Cylinder centered on Y axis
     czc,  //!< Cylinder centered on Z axis
     sc,  //!< Sphere centered at the origin
@@ -154,39 +151,10 @@ enum class SurfaceType : unsigned char
     kz,  //!< Cone parallel to Z axis
     sq,  //!< Simple quadric
     gq,  //!< General quadric
-    end_quadric_,
-    begin_other_ = end_quadric_,
-    tzc = begin_other_,  //!< Toroid centered on Z
+    tzc,  //!< Toroid centered on Z
     inv,  //!< Involute
-    end_other_,
-    size_ = end_other_
+    size_
 };
-
-//! Groups of surfaces with shared intersection solvers
-enum class SurfaceTypeGroup
-{
-    planar,
-    quadric,
-    quartic
-};
-
-//! Get the intersection solver group for a surface type
-CELER_CONSTEXPR_FUNCTION SurfaceTypeGroup surface_type_group(SurfaceType st)
-{
-    if (st >= SurfaceType::begin_planar_ && st < SurfaceType::end_planar_)
-    {
-        return SurfaceTypeGroup::planar;
-    }
-    if (st >= SurfaceType::begin_quadric_ && st < SurfaceType::end_quadric_)
-    {
-        return SurfaceTypeGroup::quadric;
-    }
-    if (st == SurfaceType::tzc)
-    {
-        return SurfaceTypeGroup::quartic;
-    }
-    CELER_ASSERT_UNREACHABLE();
-}
 
 //---------------------------------------------------------------------------//
 /*!
