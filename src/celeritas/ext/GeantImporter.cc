@@ -741,9 +741,9 @@ auto import_processes(GeantImporter::DataSelection selected,
                         legacy_import_process(particle, *subprocess));
                 }
             }
-#    if G4VERSION_NUMBER >= 1110
-            // Hadronic process embedded inside "gamma general", whose
-            // interactions are sampled by Geant4 (onloaded) in Celeritas
+#    if G4VERSION_NUMBER >= 1120
+            // Hadronic process embedded inside "gamma general" (accessor added
+            // in Geant4 11.2), whose interactions are onloaded in Celeritas
             if (selected.processes & GeantImporter::DataSelection::onload)
             {
                 if (G4HadronicProcess const* gnuc_process

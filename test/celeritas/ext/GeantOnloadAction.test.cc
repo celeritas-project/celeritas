@@ -272,7 +272,7 @@ TEST_F(GeantOnloadActionTest, gathered_data)
     {
         auto& p = primaries[i];
         p.particle_id = this->particle()->find(pdg::gamma());
-        p.energy = units::MevEnergy{10.0 * (i + 1)};
+        p.energy = units::MevEnergy{static_cast<real_type>(10 * (i + 1))};
         p.position = from_cm(Real3{0, 150, 10.0 * i});
         p.direction = {0, 0, 1};
         p.time = 2.0 * i;
