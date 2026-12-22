@@ -144,7 +144,14 @@ class StepProcessor
     bool has_pending_steps() const noexcept
     {
         return this->scratch_state() != ScratchState::free
-               || output_ != OutputState::empty;
+               || this->has_copied_steps();
+    }
+
+    //! Whether copied device steps are waiting to be processed
+    //! (the copy might still be in flight)
+    bool has_copied_steps() const noexcept
+    {
+        return output_ != OutputState::empty;
     }
 
     //!@{

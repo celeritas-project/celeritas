@@ -136,6 +136,7 @@ TEST_F(StepProcessorTest, host)
     process.copy_pending_steps();
     process.process_copied_steps();
     process.process_copied_steps_if_ready();
+    EXPECT_FALSE(process.has_copied_steps());
     EXPECT_EQ(2, batches_.size());
     EXPECT_EQ(0, process.exchange_count());
 }
@@ -162,6 +163,7 @@ TEST_F(StepProcessorTest, TEST_IF_CELER_DEVICE(deferred_device))
     // Compacting and copying don't process steps
     step({3, 1, 4});
     EXPECT_TRUE(process.has_pending_steps());
+    EXPECT_FALSE(process.has_copied_steps());
     auto check_preconditions = [&] {
         // Pending steps can't be overwritten, reallocated, or left uncounted
         auto host_states = this->make_host_states({2});
@@ -178,6 +180,7 @@ TEST_F(StepProcessorTest, TEST_IF_CELER_DEVICE(deferred_device))
     }
     process.copy_pending_steps();
     EXPECT_TRUE(process.has_pending_steps());
+    EXPECT_TRUE(process.has_copied_steps());
     if (CELERITAS_DEBUG)
     {
         check_preconditions();
@@ -195,15 +198,30 @@ TEST_F(StepProcessorTest, TEST_IF_CELER_DEVICE(deferred_device))
     device().memcpy_stream(StreamId{0}).sync();
     process.process_copied_steps_if_ready();
     EXPECT_FALSE(process.has_pending_steps());
+    EXPECT_FALSE(process.has_copied_steps());
     EXPECT_EQ((VecBatch{{3, 1, 4}, {5, 9}}), batches_);
     EXPECT_EQ(5, process.exchange_count());
+
+    // The previous step can be processed while the next one is compacted
+    step({2});
+    process.copy_pending_steps();
+    step({6});
+    EXPECT_TRUE(process.has_copied_steps());
+    process.process_copied_steps();
+    EXPECT_FALSE(process.has_copied_steps());
+    EXPECT_TRUE(process.has_pending_steps());
+    process.copy_pending_steps();
+    process.process_copied_steps();
+    EXPECT_FALSE(process.has_pending_steps());
+    EXPECT_EQ((VecBatch{{3, 1, 4}, {5, 9}, {2}, {6}}), batches_);
+    EXPECT_EQ(2, process.exchange_count());
 
     // An empty step isn't delivered
     step({});
     process.copy_pending_steps();
     process.process_copied_steps();
     EXPECT_FALSE(process.has_pending_steps());
-    EXPECT_EQ(2, batches_.size());
+    EXPECT_EQ(4, batches_.size());
     EXPECT_EQ(0, process.exchange_count());
 }
 
