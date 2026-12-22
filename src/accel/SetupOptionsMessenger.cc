@@ -200,6 +200,9 @@ SetupOptionsMessenger::SetupOptionsMessenger(SetupOptions* options)
     add_cmd(&options->slot_diagnostic_prefix,
             "slotDiagnosticPrefix",
             "Filename base for slot diagnostics");
+    add_cmd(&options->onload,
+            "onload",
+            "Return host-only interactions to Geant4 (EXPERIMENTAL)");
 
     directories_.emplace_back(new CelerDirectory(
         "/celer/detector/", "Celeritas sensitive detector setup options"));

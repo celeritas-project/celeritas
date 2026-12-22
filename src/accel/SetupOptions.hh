@@ -249,6 +249,9 @@ struct SetupOptions
 
     //! Do not use Celeritas physics for the given Geant4 process names
     VecString ignore_processes;
+    //! Return host-only interactions (gamma-nuclear) to Geant4 (EXPERIMENTAL:
+    //! onloaded tracks are not yet processed by Geant4)
+    bool onload{false};
     //! Only offload a subset of particles
     std::optional<VecG4PD> offload_particles;
     //! Physics grid interpolation options

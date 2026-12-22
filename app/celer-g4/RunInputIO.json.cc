@@ -119,6 +119,7 @@ void from_json(nlohmann::json const& j, RunInput& v)
     RI_LOAD_OPTION(physics_options);
     RI_LOAD_OPTION(interpolation);
     RI_LOAD_OPTION(poly_spline_order);
+    RI_LOAD_OPTION(onload);
 
     RI_LOAD_OPTION(field_type);
     RI_LOAD_OPTION(field_file);
@@ -222,6 +223,7 @@ void to_json(nlohmann::json& j, RunInput const& v)
     }
     RI_SAVE(interpolation);
     RI_SAVE(poly_spline_order);
+    RI_SAVE_OPTION(onload);
 
     RI_SAVE(field_type);
     if (v.field_type == "rzmap")

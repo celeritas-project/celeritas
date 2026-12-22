@@ -163,6 +163,7 @@ void GlobalSetup::ReadInput(std::string const& filename)
     options_->interpolation.order = input_.poly_spline_order;
 
     options_->sd.enabled = input_.sd_type != SensitiveDetectorType::none;
+    options_->onload = input_.onload;
     options_->slot_diagnostic_prefix = input_.slot_diagnostic_prefix;
 
     options_->action_times = input_.action_times;

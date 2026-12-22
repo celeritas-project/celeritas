@@ -36,6 +36,7 @@
 #include "celeritas/decay/DecayProcess.hh"
 #include "celeritas/em/params/UrbanMscParams.hh"
 #include "celeritas/em/params/WentzelOKVIParams.hh"
+#include "celeritas/ext/GeantOnloadAction.hh"
 #include "celeritas/ext/GeantPhysicsOptions.hh"
 #include "celeritas/ext/GeantSd.hh"
 #include "celeritas/ext/GeantSetup.hh"
@@ -247,6 +248,35 @@ auto build_along_step(inp::Field const& var_field,
             },
         }),
         var_field);
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Construct the action that returns host-only interactions to Geant4.
+ *
+ * A warning is logged if no process whose final state is sampled on the host
+ * (gamma- or electro-nuclear) is defined, since then no track is onloaded.
+ *
+ * \todo Onloaded tracks are gathered and handed to the onload processor, but
+ * the host process is not yet invoked: until it is, onloaded tracks (and
+ * their energy) leave the simulation, which is also logged.
+ */
+auto build_onload_action(CoreParams const& core)
+{
+    auto const& ids = core.physics()->host_ref().hardwired.ids;
+    if (!ids.gamma_nuclear && !ids.electro_nuclear)
+    {
+        CELER_LOG(warning) << "Onloading is enabled but no host-only process "
+                              "(gamma- or electro-nuclear) is defined: no "
+                              "track will be onloaded";
+    }
+    else
+    {
+        CELER_LOG(warning) << "Onloading is experimental: onloaded tracks are "
+                              "returned to the host but not yet processed by "
+                              "Geant4, so their energy is not deposited";
+    }
+    return GeantOnloadAction::make_and_insert(core);
 }
 
 //---------------------------------------------------------------------------//
@@ -684,6 +714,12 @@ ProblemLoaded problem(inp::Problem const& p, ImportData const& imported)
         // NOTE: step collector primarily *builds* the actions
         result.step_collector = StepCollector::make_and_insert(
             *core_params, std::move(step_interfaces));
+    }
+
+    if (p.physics.onload)
+    {
+        // Return interactions of host-only processes to Geant4
+        result.onload_action = build_onload_action(*core_params);
     }
 
     if (p.control.optical_capacity)
