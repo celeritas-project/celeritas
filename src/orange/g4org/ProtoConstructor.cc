@@ -148,7 +148,7 @@ auto ProtoConstructor::operator()(LogicalVolume const& lv) -> SPUnitProto
 
     // Heuristic: if LV has fewer than N daughters in the input, use an
     // explicit background cell
-    if (lv.children.size() <= fill_daughter_threshold())
+    if (lv.children.size() <= opts_.explicit_interior_threshold)
     {
         // Create explicit "fill" impl volume for this logical volume. The
         // special "empty volume instance" label indicates to the
@@ -382,7 +382,8 @@ void ProtoConstructor::place_pv(VariantTransform const& parent_transform,
     }
     else if (
         !align
-        && ((pv.lv.use_count() == 1 && this->can_inline_transform(pv.transform))
+        && ((pv.lv.use_count() == 1 && this->can_inline_transform(pv.transform)
+             && pv.lv->children.size() <= opts_.explicit_interior_threshold)
             || (opts_.inline_unions && is_union(pv.lv->solid))))
     {
         // Child can be inlined into the parent because it's used only once
