@@ -28,6 +28,10 @@ LANG_MAP = {
 }
 
 
+class ClocNotFoundError(RuntimeError):
+    """The requested cloc executable could not be found."""
+
+
 class RunCloc:
     """Class to execute cloc with configured language mappings and base options."""
 
@@ -43,12 +47,13 @@ class RunCloc:
         self.commit = commit
 
         # Validate cloc path
-        if isinstance(cloc_path, str):
-            cloc_path = shutil.which(cloc_path)
-        self.cloc_path = Path(cloc_path)
-        if not self.cloc_path.exists():
+        resolved_path = (
+            shutil.which(cloc_path) if isinstance(cloc_path, str) else cloc_path
+        )
+        if resolved_path is None or not Path(resolved_path).exists():
             sys.stderr.write("This script requires https://github.com/AlDanial/cloc\n")
-            raise RuntimeError(f"Cloc executable not found at: {self.cloc_path}")
+            raise ClocNotFoundError(f"Cloc executable not found at: {cloc_path}")
+        self.cloc_path = Path(resolved_path)
 
         self.cwd = cwd
 
@@ -139,7 +144,10 @@ def main():
             sys.exit(1)
 
     # Create the cloc runner
-    run_cloc = RunCloc(args.commit, args.cloc_path, args.source_dir)
+    try:
+        run_cloc = RunCloc(args.commit, args.cloc_path, args.source_dir)
+    except ClocNotFoundError as e:
+        parser.exit(1, f"{e}\n")
 
     # Define each section with its label and specific cloc options.
     EXCLUDE_DOC = "--exclude-ext=rst,md,tex"
