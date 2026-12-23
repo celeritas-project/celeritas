@@ -51,6 +51,7 @@ celeritas_add_test(data/AsyncSnapshot.test.cc GPU)
 celeritas_add_device_test(data/Collection)
 celeritas_add_test(data/Copier.test.cc GPU)
 celeritas_add_test(data/DeviceAllocation.test.cc GPU)
+celeritas_add_test(data/DeviceValue.test.cc GPU)
 celeritas_add_test(data/DeviceVector.test.cc GPU)
 celeritas_add_test(data/Filler.test.cc GPU)
 celeritas_add_device_test(data/ObserverPtr

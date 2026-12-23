@@ -149,29 +149,11 @@ auto build_physics(inp::Problem const& p,
     input.action_registry = params.action_reg.get();
 
     // Set physics options
-    input.options.fixed_step_limiter = p.tracking.force_step_limit;
-    input.options.secondary_stack_factor
+    input.options = imported.em_options;
+    input.fixed_step_limiter = p.tracking.force_step_limit;
+    input.secondary_stack_factor
         = static_cast<real_type>(params.sizes.secondaries)
           / static_cast<real_type>(params.sizes.tracks);
-    input.options.linear_loss_limit = imported.em_params.linear_loss_limit;
-    input.options.disable_integral_xs = !imported.em_params.integral_approach;
-    input.options.light.lowest_energy
-        = ParticleOptions::Energy(imported.em_params.lowest_electron_energy);
-    input.options.heavy.lowest_energy
-        = ParticleOptions::Energy(imported.em_params.lowest_muhad_energy);
-
-    // Set multiple scattering options
-    input.options.light.range_factor = imported.em_params.msc_range_factor;
-    input.options.heavy.range_factor
-        = imported.em_params.msc_muhad_range_factor;
-    input.options.safety_factor = imported.em_params.msc_safety_factor;
-    input.options.lambda_limit = imported.em_params.msc_lambda_limit;
-    input.options.light.displaced = imported.em_params.msc_displaced;
-    input.options.heavy.displaced = imported.em_params.msc_muhad_displaced;
-    input.options.light.step_limit_algorithm
-        = imported.em_params.msc_step_algorithm;
-    input.options.heavy.step_limit_algorithm
-        = imported.em_params.msc_muhad_step_algorithm;
 
     // Build processes
     input.processes = build_physics_processes(p.physics.em, params, imported);
@@ -213,7 +195,7 @@ auto build_along_step(inp::Field const& var_field,
                       CoreParams::Input const& params,
                       ImportData const& imported)
 {
-    bool const eloss = imported.em_params.energy_loss_fluct;
+    bool const eloss = imported.em_options.eloss.fluctuations;
     auto msc = UrbanMscParams::from_import(
         *params.particle, *params.material, imported);
 
@@ -431,17 +413,9 @@ auto build_optical_offload(
     oc_inp.num_track_slots = ceil_div(sizes.tracks, sizes.streams);
     oc_inp.buffer_capacity = ceil_div(sizes.generators, sizes.streams);
     oc_inp.auto_flush = ceil_div(sizes.primaries, sizes.streams);
-    oc_inp.action_times = [&p] {
-        if (!celeritas::device())
-        {
-            return true;
-        }
-        if (p.control.device_debug)
-        {
-            return p.control.device_debug->sync_stream;
-        }
-        return false;
-    }();
+    oc_inp.action_times = !celeritas::device() || p.diagnostics.timers.action;
+    oc_inp.sync_stream = p.control.device_debug
+                         && p.control.device_debug->sync_stream;
 
     CELER_ENSURE(oc_inp);
 
@@ -550,11 +524,8 @@ ProblemLoaded problem(inp::Problem const& p, ImportData const& imported)
     params.rng = std::make_shared<RngParams>(p.control.seed);
 
     // Construct simulation params
-    params.sim = std::make_shared<SimParams>([&] {
-        auto input = SimParams::Input::from_import(
-            imported, params.particle, p.tracking.limits);
-        return input;
-    }());
+    params.sim = std::make_shared<SimParams>(
+        imported.looping, p.tracking.limits, *params.particle);
 
     // Construct track initialization params
     params.init = build_track_init(p.control, params);
@@ -743,8 +714,7 @@ ProblemLoaded problem(inp::Problem const& p, ImportData const& imported)
     result.actions = [&] {
         ActionSequence::Options opt;
         auto const& action_reg = core_params->action_reg();
-        if (!celeritas::device() || p.diagnostics.timers.action
-            || (p.control.device_debug && p.control.device_debug->sync_stream))
+        if (!celeritas::device() || p.diagnostics.timers.action)
         {
             // Create aux data to accumulate action times
             opt.action_times = ActionTimes::make_and_insert(
@@ -755,6 +725,10 @@ ProblemLoaded problem(inp::Problem const& p, ImportData const& imported)
             // Create aux data to record step times
             opt.step_times = StepTimes::make_and_insert(core_params->aux_reg(),
                                                         "step-times");
+        }
+        if (p.control.device_debug)
+        {
+            opt.sync_stream = p.control.device_debug->sync_stream;
         }
         return std::make_shared<ActionSequence>(*action_reg, std::move(opt));
     }();

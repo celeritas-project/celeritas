@@ -24,7 +24,10 @@ celeritas_add_test_library(testcel_harness ${_harness_sources})
 target_compile_features(testcel_harness PUBLIC cxx_std_17)
 celeritas_target_link_libraries(testcel_harness
   PUBLIC Celeritas::corecel GTest::gtest
-  PRIVATE nlohmann_json::nlohmann_json Celeritas::ExtMPI
+  PRIVATE
+    nlohmann_json::nlohmann_json
+    Celeritas::ExtMPI
+    Celeritas::ExtStdFilesystem
 )
 celeritas_target_include_directories(testcel_harness
   PUBLIC

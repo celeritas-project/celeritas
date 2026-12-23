@@ -319,6 +319,18 @@ TEST_F(LArSphereGeneratorTest, offload)
         "tracking-cut",
     };
     EXPECT_VEC_EQ(expected_labels, labels);
+
+    // Run again with the same runner: times are reset by each call, and the
+    // timers keep working across calls
+    run.insert(make_span(host_data));
+    result = run();
+    labels.clear();
+    for (auto const& [label, time] : result.action_times)
+    {
+        labels.insert(label);
+        EXPECT_GT(time, 0);
+    }
+    EXPECT_VEC_EQ(expected_labels, labels);
 }
 
 // Scintillation with identical pre- and post-step times (delta distribution)

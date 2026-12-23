@@ -28,8 +28,9 @@ namespace celeritas
  * This chooses between sampling scattering off an electron or nucleus based on
  * the relative cross sections. Electron scattering imposes a maximum
  * scattering angle. As in \c G4WentzelOKandVIxSection::SampleSingleScattering,
- * both electron and nuclear scattering reject an angular change based on the
- * Mott cross section (see \c MottRatioCalculator). Nuclear scattering
+ * both electron and nuclear scattering reject an angular change based on a
+ * spin correction to the Rutherford cross section (the Mott cross section for
+ * electrons and positrons, see \c MottRatioCalculator). Nuclear scattering
  * additionally depends on nuclear form factors (see \c ExpNuclearFormFactor,
  * \c GaussianNuclearFormFactor, and \c UUNuclearFormFactor ) that describe an
  * approximate spatial charge distribution of the nucleus. The electronic and
@@ -114,6 +115,9 @@ class WentzelDistribution
     inline CELER_FUNCTION real_type calculate_form_factor(
         real_type cos_t) const;
 
+    // Calculate the spin (e.g., Mott) correction to the Rutherford xs
+    inline CELER_FUNCTION real_type calc_spin_correction(real_type cos_t) const;
+
     // Calculate the nuclear form momentum scale
     inline CELER_FUNCTION real_type nuclear_form_momentum_scale() const;
 
@@ -193,15 +197,83 @@ CELER_FUNCTION real_type WentzelDistribution::operator()(Engine& rng) const
     }
 
     // Reject "false" scattering due to the form factor and spin effects
-    MottRatioCalculator calc_mott_ratio(mott_coeffs_,
-                                        std::sqrt(particle_.beta_sq()));
-    real_type xs = calc_mott_ratio(cos_theta) * form_factor_sq;
+    real_type xs = this->calc_spin_correction(cos_theta) * form_factor_sq;
+    if (particle_.is_heavy())
+    {
+        // The heavy-particle correction can exceed the maximum, in which
+        // case Geant4 always accepts
+        xs = min(xs, helper_.mott_factor());
+    }
     if (RejectionSampler<real_type>{helper_.mott_factor()}(xs, rng))
     {
         // Reject scattering event: no change in direction
         cos_theta = 1;
     }
     return cos_theta;
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Calculate the ratio of the spin-corrected to the Rutherford cross section.
+ *
+ * For electrons and positrons this is the Mott ratio (see \c
+ * MottRatioCalculator). For heavier particles, this is the McKinley-Feshbach
+ * approximation (Eq. 7 of \citet{mckinley-mott-1948,
+ * https://doi.org/10.1103/PhysRev.74.1759}) with a target recoil factor:
+ * \f[
+   \frac{1 - \beta^2 \sin^2(\theta/2) - \pi \alpha z Z \beta \sin(\theta/2)
+   [1 - \sin(\theta/2)]}{1 + (1 - \cos\theta) p / M} \,.
+ * \f]
+ * Here \f$ \alpha \f$ is the fine-structure constant, \f$ \theta \f$ is the
+ * lab-frame scattering angle, \f$ z \f$ is the signed projectile charge
+ * number, \f$ Z \f$ is the target atomic number, \f$ p \f$ is the projectile
+ * momentum, and \f$ M \f$ is the target nuclear mass (in natural units).
+ *
+ * The numerator assumes a pointlike spin-1/2 projectile and is derived for
+ * relativistic electrons with \f$ Z \alpha \lesssim 0.2 \f$. Unlike Geant4's
+ * implementation in \c G4WentzelOKandVIxSection::SampleSingleScattering, it
+ * uses the angular dependence of McKinley and Feshbach rather than Mott's
+ * original approximation and accounts for the projectile charge sign.
+ *
+ * The recoil factor inherited from Geant4 corresponds to the lab-frame
+ * correction in Eq. 36 of \citet{hofstadter-electron-1956,
+ * https://doi.org/10.1103/RevModPhys.28.214} in the ultrarelativistic limit.
+ * Applying this correction to nonrelativistic projectiles is an additional
+ * approximation, particularly when the projectile and target masses are
+ * comparable.
+ *
+ * \todo The particle spin isn't available, so this assumes spin 1/2 (muons,
+ * protons), which is wrong for spin-0 hadrons such as pions.
+ */
+CELER_FUNCTION real_type WentzelDistribution::calc_spin_correction(
+    real_type cos_t) const
+{
+    using namespace celeritas::literals;
+
+    if (!particle_.is_heavy())
+    {
+        return MottRatioCalculator(mott_coeffs_,
+                                   std::sqrt(particle_.beta_sq()))(cos_t);
+    }
+
+    constexpr real_type pi_alpha = static_cast<real_type>(
+        constants::pi * constants::alpha_fine_structure);
+
+    real_type const sin_half_sq = 0.5_r * (1 - cos_t);
+    real_type const spin_term = particle_.beta_sq() * sin_half_sq;
+
+    // Higher-order Coulomb correction (positive for negative projectiles)
+    real_type const coulomb_term
+        = -pi_alpha * value_as<units::ElementaryCharge>(particle_.charge())
+          * helper_.atomic_number().get() * std::sqrt(spin_term)
+          * (1 - std::sqrt(sin_half_sq));
+
+    // Approximate target recoil correction
+    real_type const recoil
+        = (1 - cos_t) * value_as<units::MevMomentum>(particle_.momentum())
+          / value_as<Mass>(target_.nuclear_mass());
+
+    return (1 - spin_term + coulomb_term) / (1 + recoil);
 }
 
 //---------------------------------------------------------------------------//

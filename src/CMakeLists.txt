@@ -155,8 +155,8 @@ endmacro()
 celer_add_ext_library(MPI MPI::MPI_CXX)
 celer_add_ext_library(OpenMP OpenMP::OpenMP_CXX)
 celer_add_ext_library(VecGeom VecGeom::vecgeom)
-if(CELERITAS_USE_CUDA)
-  # VecGeom headers propagate CUDA includes into host compiler code
+if(CELERITAS_USE_CUDA OR CELERITAS_USE_HIP)
+  # VecGeom headers propagate CUDA/HIP includes into host compiler code
   # see https://gitlab.cern.ch/VecGeom/VecGeom/-/merge_requests/1289
   target_link_libraries(ExtVecGeom INTERFACE Celeritas::ExtDeviceApi)
 endif()
@@ -172,6 +172,14 @@ if(CELERITAS_USE_CUDA)
   # the CUDA compiler. Thrust and CUB annotate their algorithms with NVTX,
   # which uses dlopen and requires `-ldl` before glibc 2.34
   target_link_libraries(ExtThrust INTERFACE ${CMAKE_DL_LIBS})
+endif()
+
+# GCC 8's libstdc++ needs an explicit -lstdc++fs to link std::filesystem
+# (GCC 9 and later include it in libstdc++); otherwise this target is a no-op
+celeritas_add_interface_library(ExtStdFilesystem)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU"
+    AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 9)
+  target_link_libraries(ExtStdFilesystem INTERFACE stdc++fs)
 endif()
 
 celeritas_add_interface_library(ExtGeant4Geo)

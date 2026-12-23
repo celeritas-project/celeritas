@@ -9,6 +9,7 @@
 #include <optional>
 
 #include "celeritas/Quantities.hh"
+#include "celeritas/Types.hh"
 
 #include "GeantOpticalPhysicsOptions.hh"
 
@@ -33,16 +34,6 @@ enum class MscModelSelection
     urban,  //!< Urban for all energies
     wentzelvi,  //!< Wentzel VI for all energies
     urban_wentzelvi,  //!< Urban below 100 MeV, Wentzel VI above
-    size_
-};
-
-//---------------------------------------------------------------------------//
-//! Atomic relaxation options
-enum class RelaxationSelection
-{
-    none,
-    radiative,
-    all,
     size_
 };
 
@@ -148,9 +139,12 @@ struct GeantPhysicsOptions
     bool eloss_fluctuation{true};
     //! Apply relativistic corrections for select models
     bool lpm{true};
-    //! See \c PhysicsParamsOptions::disable_integral_xs
+    //! See \c inp::EmPhysicsOptions::use_integral_xs
     bool integral_approach{true};
     //!@}
+
+    //! Reduce number of grid points for micro xs: see GeantModelImporter
+    static constexpr double micro_xs_bin_coarseness{6.0};
 
     //!@{
     //! \name Cutoff options
@@ -159,7 +153,7 @@ struct GeantPhysicsOptions
     MevEnergy min_energy{0.1 * 1e-3};  // 0.1 keV
     //! Highest energy of any EM physics process
     MevEnergy max_energy{100 * 1e6};  // 100 TeV
-    //! See \c PhysicsParamsOptions::linear_loss_limit
+    //! See \c inp::EnergyLossOptions::linear_loss_limit
     double linear_loss_limit{0.01};
     //! Tracking cutoff kinetic energy for e-/e+
     MevEnergy lowest_electron_energy{0.001};  // 1 keV
@@ -314,7 +308,6 @@ struct GeantPhysicsOptions
 
 char const* to_cstring(BremsModelSelection value);
 char const* to_cstring(MscModelSelection value);
-char const* to_cstring(RelaxationSelection value);
 
 //---------------------------------------------------------------------------//
 }  // namespace celeritas

@@ -71,6 +71,9 @@ struct Grid
 //---------------------------------------------------------------------------//
 /*!
  * A uniform grid of increasing, sorted 1D data.
+ *
+ * The \c x bounds are the first and last grid points, and the \c y values are
+ * evenly spaced between them.
  */
 struct UniformGrid
 {
@@ -91,7 +94,8 @@ struct UniformGrid
 /*!
  * Uniform grids for storing macroscopic cross sections.
  *
- * The upper grid values are expected to be pre-scaled by a factor of 1 / E.
+ * Both grids are uniform in log energy, with \c x bounds in log(E/MeV). The
+ * upper grid values are expected to be pre-scaled by a factor of 1 / E.
  */
 struct XsGrid
 {

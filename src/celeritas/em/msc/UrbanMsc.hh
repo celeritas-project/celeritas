@@ -83,11 +83,16 @@ CELER_FUNCTION bool UrbanMsc::is_applicable(CoreTrackView const& track,
         return false;
 
     auto par = track.particle();
-    if (!shared_.pid_to_xs[par.particle_id()].get())
+    MscParticleId msc_id = shared_.pid_to_xs[par.particle_id()].get();
+    if (!msc_id)
+    {
+        // No Urban MSC data for this particle type
         return false;
+    }
 
-    return par.energy() > shared_.params.low_energy_limit
-           && par.energy() < shared_.params.high_energy_limit;
+    // Apply only within the model energy limits for this particle
+    auto const& limits = shared_.energy_limits[msc_id];
+    return par.energy() > limits[Bound::lo] && par.energy() < limits[Bound::hi];
 }
 
 //---------------------------------------------------------------------------//

@@ -6,8 +6,6 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
-#include <VecGeom/base/Version.h>
-
 #include "corecel/Config.hh"
 
 #include "corecel/Macros.hh"
@@ -18,16 +16,7 @@
 
 #include "VecgeomTypes.hh"
 
-#if CELERITAS_VECGEOM_VERSION >= 0x020000 && defined(VECGEOM_ENABLE_CUDA)
-// IWYU errors from navindex/tuple
-#    include <VecGeom/base/Cuda.h>
-#    include <VecGeom/base/Global.h>
-#    include <VecGeom/management/CudaManager.h>
-#endif
-
-#if CELER_VGNAV == CELER_VGNAV_PATH
-#    include "detail/VecgeomNavCollection.hh"
-#elif CELER_VGNAV == CELER_VGNAV_TUPLE
+#if CELER_VGNAV == CELER_VGNAV_TUPLE
 #    include <VecGeom/navigation/NavStateTuple.h>
 #else
 #    include <VecGeom/navigation/NavStateIndex.h>
@@ -127,11 +116,7 @@ struct VecgeomStateData
 
     template<class T>
     using StateItems = StateCollection<T, W, M>;
-#if CELER_VGNAV == CELER_VGNAV_PATH
-    using VgStateItems = detail::VecgeomNavCollection<W, M>;
-#else
     using VgStateItems = StateItems<VgNavState>;
-#endif
 
     //// DATA ////
 

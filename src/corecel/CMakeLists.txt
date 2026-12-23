@@ -83,7 +83,7 @@ elseif(CELERITAS_USE_HIP)
   set(_gpu_arch "${CMAKE_HIP_ARCHITECTURES}")
 endif()
 # Arch variable may be ;-separated list; replace with plus as in vecgeom below
-string(REPLACE ";" "+" _gpu_arch "${_gpu_arch}")
+string(REPLACE ";" "," _gpu_arch "${_gpu_arch}")
 celeritas_append_cmake_string("gpu_architectures" "${_gpu_arch}")
 
 list(APPEND CELERITAS_CMAKE_STRINGS "")
@@ -173,11 +173,18 @@ foreach(_opt NAV BACKEND)
     list(APPEND _vecgeom_opts "${VecGeom_${_opt}}")
   endif()
 endforeach()
-if(VecGeom_CUDA_ARCHITECTURES)
-  string(REPLACE ";" "+" _cuda_arch "${VecGeom_CUDA_ARCHITECTURES}")
-  list(APPEND _vecgeom_opts "cuda=${_cuda_arch}")
-  unset(_cuda_arch)
-endif()
+foreach(_lang CUDA HIP)
+  if(VecGeom_${_lang}_ARCHITECTURES)
+    set(_gpu_arch "${VecGeom_${_lang}_ARCHITECTURES}")
+    if(_gpu_arch MATCHES ";")
+      # Write multiple arch as bracket-enclosed list
+      string(REPLACE ";" "," _gpu_arch "[${_gpu_arch}]")
+    endif()
+    string(TOLOWER "${_lang}" _lower_lang)
+    list(APPEND _vecgeom_opts "${_lower_lang}:${_gpu_arch}")
+    unset(_gpu_arch)
+  endif()
+endforeach()
 if(NOT VecGeom_VECTOR STREQUAL "empty")
   list(APPEND _vecgeom_opts "${VecGeom_VECTOR}")
 endif()
@@ -364,10 +371,6 @@ if(CELERITAS_USE_CUDA OR CELERITAS_USE_HIP)
 endif()
 
 if(CELERITAS_USE_CUDA)
-  list(APPEND SOURCES
-    sys/ScopedLimitSaver.cuda.cc
-  )
-
   # NVTX is header-only and only used by these sources: add its include
   # directory privately so that downstream projects don't need to find it
   celeritas_add_object_library(corecel_nvtx_obj

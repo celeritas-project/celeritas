@@ -50,7 +50,7 @@ celeritas_target_include_directories(celer_app_utils
 
 # Configuration output
 celeritas_add_executable(celer-config celer-config.cc)
-celeritas_target_link_libraries(celer-config
+celeritas_target_link_libraries(celer-config PRIVATE
   Celeritas::corecel
   nlohmann_json::nlohmann_json
   CLI11::CLI11
@@ -66,7 +66,7 @@ add_custom_target(print-config
 
 # Orange JSON updater script
 celeritas_add_executable(orange-update orange-update.cc)
-celeritas_target_link_libraries(orange-update
+celeritas_target_link_libraries(orange-update PRIVATE
   Celeritas::orange
   nlohmann_json::nlohmann_json
   CLI11::CLI11
@@ -75,7 +75,7 @@ celeritas_target_link_libraries(orange-update
 
 # Exporter
 celeritas_add_executable(celer-export-geant celer-export-geant.cc)
-celeritas_target_link_libraries(celer-export-geant
+celeritas_target_link_libraries(celer-export-geant PRIVATE
   Celeritas::celeritas
   CLI11::CLI11
   celer_app_utils

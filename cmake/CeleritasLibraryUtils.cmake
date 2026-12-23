@@ -82,7 +82,7 @@ endif()
 #-----------------------------------------------------------------------------#
 
 function(celeritas_get_cuda_source_args var ${ARGN})
-  # NOTE: this is the only function that uses CudaRdcUtils if VecGeom+CUDA is
+  # NOTE: this is the only function that uses CudaRdcUtils if VecGeom is
   # disabled: it's only needed when building with HIP
   cuda_rdc_get_sources_and_options(_sources _cmake_options _options ${ARGN})
   cuda_rdc_sources_contains_cuda(_cuda_sources ${_sources})

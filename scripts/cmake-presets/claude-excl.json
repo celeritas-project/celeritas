@@ -71,7 +71,7 @@
           "type": "BOOL",
           "value": "OFF"
         },
-        "CMAKE_CUDA_ARCHITECTURES": "70;80;90;120"
+        "CMAKE_CUDA_ARCHITECTURES": "60;70;80;90;120"
       }
     },
     {
@@ -121,10 +121,73 @@
       }
     },
     {
+      "name": ".celer-hip-static-amdclang",
+      "hidden": true,
+      "description": "HIP against the celer-hip view with static libs (required by HIP+VecGeom) and the AMD LLVM C++ compiler: no ROOT (needs shared libs), no googletest, view rpath, capped device-link concurrency",
+      "cacheVariables": {
+        "BUILD_SHARED_LIBS": {
+          "type": "BOOL",
+          "value": "OFF"
+        },
+        "CELERITAS_BUILD_TESTS": {
+          "type": "BOOL",
+          "value": "OFF"
+        },
+        "CELERITAS_USE_ROOT": {
+          "type": "BOOL",
+          "value": "OFF"
+        },
+        "CELERITAS_USE_LArSoft": {
+          "type": "BOOL",
+          "value": "OFF"
+        },
+        "CMAKE_EXE_LINKER_FLAGS": "",
+        "CMAKE_SHARED_LINKER_FLAGS": "",
+        "CMAKE_MODULE_PATH": "/auto/projects/celeritas/view/hip/share/root/cmake/modules",
+        "CMAKE_HIP_ARCHITECTURES": "gfx90a;gfx942",
+        "CMAKE_CXX_COMPILER": "/auto/projects/celeritas/view/hip/bin/amdclang++",
+        "CMAKE_BUILD_RPATH": "/auto/projects/celeritas/view/hip/lib",
+        "CMAKE_CXX_FLAGS": "-Wall -Wextra -pedantic -fdiagnostics-color -ffile-prefix-map=${sourceDir}/..=/work",
+        "CMAKE_JOB_POOLS": "link_pool=8",
+        "CMAKE_JOB_POOL_LINK": "link_pool"
+      }
+    },
+    {
+      "name": "release-vecgeom-hip",
+      "displayName": "Build with full optimizations (VecGeom, HIP, static libraries)",
+      "inherits": [".celer-hip-static-amdclang", "release-orange-hip"],
+      "cacheVariables": {
+        "CELERITAS_USE_VecGeom": {
+          "type": "BOOL",
+          "value": "ON"
+        }
+      }
+    },
+    {
+      "name": "reldeb-vecgeom-hip",
+      "displayName": "Build with debug info and optimizations (VecGeom, HIP, static libraries)",
+      "description": "Order matters: static settings override .reldeb's shared libs, which overrides the release build type",
+      "inherits": [
+        ".celer-hip-static-amdclang",
+        ".reldeb",
+        "release-vecgeom-hip"
+      ]
+    },
+    {
+      "name": "release-orange-hip-static",
+      "displayName": "Build with full optimizations (ORANGE, HIP, static libraries)",
+      "inherits": [".celer-hip-static-amdclang", "release-orange-hip"]
+    },
+    {
       "name": "release-orange-nodevice",
       "displayName": "Build with full optimizations (ORANGE, no device, no OpenMP)",
       "inherits": [".orange", ".base", ".release"],
       "cacheVariables": {
+        "CELERITAS_USE_LArSoft": {
+          "type": "BOOL",
+          "value": "OFF"
+        },
+        "CMAKE_MODULE_PATH": "/auto/projects/celeritas/view/nodevice/share/root/cmake/modules",
         "CELERITAS_USE_OpenMP": {
           "type": "BOOL",
           "value": "OFF"
@@ -134,6 +197,38 @@
           "value": "OFF"
         },
         "CELERITAS_USE_HIP": {
+          "type": "BOOL",
+          "value": "OFF"
+        }
+      }
+    },
+    {
+      "name": ".celer-cuda",
+      "hidden": true,
+      "cacheVariables": {
+        "CELERITAS_USE_LArSoft": {
+          "type": "BOOL",
+          "value": "OFF"
+        },
+        "CMAKE_MODULE_PATH": "/auto/projects/celeritas/view/cuda/share/root/cmake/modules",
+        "CMAKE_CUDA_ARCHITECTURES": "60"
+      }
+    },
+    {
+      "name": "release-orange-celer-cuda",
+      "displayName": "Build with full optimizations for sm_60 against the celer-cuda view (ORANGE, CUDA)",
+      "inherits": [".celer-cuda", "release-orange-cuda"]
+    },
+    {
+      "name": "release-orange-nodevice-minimal",
+      "displayName": "Minimal build without Geant4 or ROOT (ORANGE, no device)",
+      "inherits": ["release-orange-nodevice"],
+      "cacheVariables": {
+        "CELERITAS_USE_Geant4": {
+          "type": "BOOL",
+          "value": "OFF"
+        },
+        "CELERITAS_USE_ROOT": {
           "type": "BOOL",
           "value": "OFF"
         }
@@ -200,6 +295,11 @@
       "nativeToolOptions": ["-k0"]
     },
     {
+      "name": "release-orange-celer-cuda",
+      "configurePreset": "release-orange-celer-cuda",
+      "inherits": ".base"
+    },
+    {
       "name": "release-orange-cuda",
       "configurePreset": "release-orange-cuda",
       "inherits": ".base"
@@ -212,6 +312,11 @@
     {
       "name": "release-orange-nodevice",
       "configurePreset": "release-orange-nodevice",
+      "inherits": ".base"
+    },
+    {
+      "name": "release-orange-nodevice-minimal",
+      "configurePreset": "release-orange-nodevice-minimal",
       "inherits": ".base"
     },
     {
@@ -237,6 +342,21 @@
     {
       "name": "debug-orange-float",
       "configurePreset": "debug-orange-float",
+      "inherits": ".base"
+    },
+    {
+      "name": "release-orange-hip-static",
+      "configurePreset": "release-orange-hip-static",
+      "inherits": ".base"
+    },
+    {
+      "name": "release-vecgeom-hip",
+      "configurePreset": "release-vecgeom-hip",
+      "inherits": ".base"
+    },
+    {
+      "name": "reldeb-vecgeom-hip",
+      "configurePreset": "reldeb-vecgeom-hip",
       "inherits": ".base"
     }
   ],
@@ -254,6 +374,11 @@
       }
     },
     {
+      "name": "release-orange-celer-cuda",
+      "configurePreset": "release-orange-celer-cuda",
+      "inherits": ".base"
+    },
+    {
       "name": "release-orange-cuda",
       "configurePreset": "release-orange-cuda",
       "inherits": ".base"
@@ -286,6 +411,21 @@
     {
       "name": "debug-orange-float",
       "configurePreset": "debug-orange-float",
+      "inherits": ".base"
+    },
+    {
+      "name": "release-orange-hip-static",
+      "configurePreset": "release-orange-hip-static",
+      "inherits": ".base"
+    },
+    {
+      "name": "release-vecgeom-hip",
+      "configurePreset": "release-vecgeom-hip",
+      "inherits": ".base"
+    },
+    {
+      "name": "reldeb-vecgeom-hip",
+      "configurePreset": "reldeb-vecgeom-hip",
       "inherits": ".base"
     }
   ],

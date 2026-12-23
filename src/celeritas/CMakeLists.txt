@@ -15,6 +15,7 @@ set(PUBLIC_DEPS
   Celeritas::BuildFlags
   Celeritas::corecel
   Celeritas::geocel
+  Celeritas::ExtStdFilesystem
 )
 
 # Core data has transient includes
@@ -36,6 +37,7 @@ list(APPEND PUBLIC_DEPS ${_core_geo_deps})
 list(APPEND SOURCES
   Types.cc
   TypesIO.json.cc
+  action/ActionTimesState.cc
   decay/DecayProcess.cc
   em/detail/Utils.cc
   em/params/AtomicRelaxationParams.cc
@@ -175,12 +177,14 @@ list(APPEND SOURCES
   track/TrackInitParams.cc
   user/ActionTimes.cc
   user/DetectorSteps.cc
+  user/OnloadSteps.cc
   user/ParticleTallyData.cc
   user/RootStepWriterIO.json.cc
   user/SimpleCalo.cc
   user/SimpleCaloData.cc
   user/StepCollector.cc
   user/StepDiagnosticBase.cc
+  user/StepProcessor.cc
   user/StepTimes.cc
   user/detail/StepParams.cc
 )
@@ -253,6 +257,7 @@ if(CELERITAS_USE_Geant4)
     ext/EmPhysicsList.cc
     ext/FtfpBertPhysicsList.cc
     ext/GeantImporter.cc
+    ext/GeantOnloadAction.cc
     ext/GeantSd.cc
     ext/GeantSdOutput.cc
     ext/GeantSetup.cc
@@ -260,6 +265,8 @@ if(CELERITAS_USE_Geant4)
     ext/GeantStepView.cc
     ext/GeantTrackReconstruction.cc
     ext/HadronicInteractor.cc
+    ext/HitProcessor.cc
+    ext/OnloadProcessor.cc
     ext/detail/EmStandardPhysics.cc
     ext/detail/GeantMicroXsCalculator.cc
     ext/detail/GeantModelImporter.cc
@@ -268,7 +275,6 @@ if(CELERITAS_USE_Geant4)
     ext/detail/GeantProcessImporter.cc
     ext/detail/GeantScintillationLoader.cc
     ext/detail/GeantSurfacePhysicsLoader.cc
-    ext/detail/HitProcessor.cc
     ext/detail/LevelTouchableUpdater.cc
     ext/detail/NaviTouchableUpdater.cc
     ext/detail/NullGeantProcess.cc
@@ -292,6 +298,7 @@ if(CELERITAS_USE_Geant4)
     PRIVATE
       Celeritas::BuildFlags
       Celeritas::geocel
+      Celeritas::ExtStdFilesystem
       ${_core_geo_deps} # needed by GeantSd and related
       XercesC::XercesC
       nlohmann_json::nlohmann_json
@@ -459,8 +466,10 @@ celeritas_polysource(track/InitializeTracksAction)
 celeritas_polysource(track/StatusChecker)
 celeritas_polysource(user/ActionDiagnostic)
 celeritas_polysource(user/DetectorSteps)
+celeritas_polysource(user/OnloadSteps)
 celeritas_polysource(user/SlotDiagnostic)
 celeritas_polysource(user/StepDiagnostic)
+celeritas_polysource(user/detail/OnloadExecutor)
 celeritas_polysource(user/detail/SimpleCaloImpl)
 celeritas_polysource(user/detail/StepGatherAction)
 

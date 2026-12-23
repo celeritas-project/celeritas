@@ -31,14 +31,14 @@ class MscParamsHelper
   public:
     //!@{
     //! \name Type aliases
-    using Energy = units::MevEnergy;
-    using EnergyBounds = Array<Energy, 2>;
     using VecImportMscModel = std::vector<ImportMscModel>;
     using IndexValues
         = Collection<MscParticleId, Ownership::value, MemSpace::host, ParticleId>;
     using XsValues
         = Collection<UniformGridRecord, Ownership::value, MemSpace::host>;
     using Values = Collection<real_type, Ownership::value, MemSpace::host>;
+    using EnergyLimitValues
+        = Collection<MscEnergyLimits, Ownership::value, MemSpace::host, MscParticleId>;
     //!@}
 
     MscParamsHelper(
@@ -46,7 +46,7 @@ class MscParamsHelper
 
     void build_ids(CoulombIds*, IndexValues*) const;
     void build_xs(XsValues*, Values*) const;
-    EnergyBounds energy_grid_bounds() const;
+    void build_energy_limits(EnergyLimitValues&) const;
     std::vector<ParticleId> const& particle_ids() const { return par_ids_; }
 
   private:

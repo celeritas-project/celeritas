@@ -44,12 +44,6 @@ set(_optical_args "RMTYPE" "serial")
 if(NOT (CELERITAS_CORE_GEO STREQUAL "Geant4"))
   list(APPEND _optical_args "mt")
 endif()
-if(CELERITAS_CORE_GEO STREQUAL "VecGeom" AND VecGeom_VERSION VERSION_LESS 2)
-  # VecGeom < 2.2 does not provide surface normals: required for optical
-  # (hack the run manager
-  list(APPEND _optical_args "DISABLE")
-endif()
-
 
 # When CELERITASTEST_ACCEL_WRAPPER is enabled (see the
 # "ndebug-vecgeom-regression" preset in ci-ubuntu-github.json,
@@ -116,7 +110,7 @@ function(add_integration_tests basename suite test)
     set_target_properties("${_target}" PROPERTIES
       OUTPUT_NAME "${basename}"
     )
-    celeritas_target_link_libraries(${_target}
+    celeritas_target_link_libraries(${_target} PRIVATE
       ${CELERITASTEST_LINK_LIBRARIES}
       ${_g4_libs}
       testcel_harness

@@ -136,7 +136,6 @@ TEST(Details, UrbanPositronCorrector)
 // TEST HARNESS
 //---------------------------------------------------------------------------//
 
-#define UrbanMscTest TEST_IF_CELERITAS_USE_ROOT(UrbanMscTest)
 class UrbanMscTest : public ::celeritas::test::MscTestBase
 {
   protected:
@@ -236,8 +235,12 @@ TEST_F(UrbanMscTest, coeff_data)
 {
     auto const& params = msc_params_->host_ref();
 
-    EXPECT_SOFT_EQ(1e-4, value_as<MevEnergy>(params.params.low_energy_limit));
-    EXPECT_SOFT_EQ(1e2, value_as<MevEnergy>(params.params.high_energy_limit));
+    ASSERT_EQ(2, params.energy_limits.size());
+    for (auto const& limits : params.energy_limits[AllItems<MscEnergyLimits>{}])
+    {
+        EXPECT_SOFT_EQ(1e-4, value_as<MevEnergy>(limits[Bound::lo]));
+        EXPECT_SOFT_EQ(1e2, value_as<MevEnergy>(limits[Bound::hi]));
+    }
     {
         // Check steel material data
         auto mid = this->material()->find_material("G4_STAINLESS-STEEL");
@@ -580,11 +583,8 @@ TEST_F(UrbanMscTest, long_step)
                                   / (lambda - lambda_end);
             ASSERT_GT(tau, msc_params.params.tau_big);
         }
-        MscStepToGeo calc_geom_path(msc_params,
-                                    helper,
-                                    par.energy(),
-                                    helper.msc_mfp(),
-                                    phys.dedx_range());
+        MscStepToGeo calc_geom_path(
+            msc_params, helper, par, helper.msc_mfp(), phys.dedx_range());
         auto gp = calc_geom_path(true_path);
         MscStep step;
         step.true_path = true_path;
