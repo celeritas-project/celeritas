@@ -766,39 +766,54 @@ TEST_F(Testem3Test, default)
     auto global_proto = this->load("testem3");
     ProtoMap protos{*global_proto};
 
-    static std::string const expected_proto_names[] = {"world", "layer"};
+    static std::string const expected_proto_names[]
+        = {"world", "calorimeter", "layer"};
     EXPECT_VEC_EQ(expected_proto_names, get_proto_names(protos));
 
-    ASSERT_EQ(2, protos.size());
+    ASSERT_EQ(3, protos.size());
     {
         SCOPED_TRACE("global");
         auto u = this->build_unit(protos, UnivId{0});
 
-        // NOTE: 51 layer X surfaces, 4 surrounding, 6 world, plus whatever
-        // "unused" surfaces from deduplication
         auto surfaces = surface_strings(u);
-        EXPECT_LE(51 + 4 + 6, surfaces.size()) << repr(surfaces);
+        EXPECT_EQ(12, surfaces.size()) << repr(surfaces);
 
         auto transforms = transform_strings(u);
-        EXPECT_EQ(55, transforms.size()) << repr(transforms);
-        EXPECT_EQ("40: t=4 -> {{-17.2,0,0}}", transforms[4]);
+        EXPECT_EQ(4, transforms.size()) << repr(transforms);
+        EXPECT_EQ("28: t=0", transforms[2]);
 
         auto bounds = bound_strings(u);
         ASSERT_EQ(transforms.size(), bounds.size());
         EXPECT_EQ(
-            R"(40: {{{-17.6,-20,-20}, {-16.8,20,20}}, {{-17.6,-20,-20}, {-16.8,20,20}}})",
-            bounds[4]);
+            R"(28: {{{-20,-20,-20}, {20,20,20}}, {{-20,-20,-20}, {20,20,20}}})",
+            bounds[2]);
 
         auto vols = volume_strings(u);
-        ASSERT_EQ(53, vols.size());  // slabs, zero-size 'calo', world, ext
-        EXPECT_EQ(
-            R"(all(+0, -1, +2, -3, +4, -5, any(-6, -8, +9, -10, +11, +60)))",
-            vols.back());
+        ASSERT_EQ(3, vols.size());
+        EXPECT_EQ("all(+6, -7, +8, -9, +10, -11)", vols[1]);
         EXPECT_EQ(GeoMatId{}, u.background);
     }
     {
-        SCOPED_TRACE("daughter");
+        SCOPED_TRACE("calorimeter");
         auto u = this->build_unit(protos, UnivId{1});
+
+        auto surfaces = surface_strings(u);
+        EXPECT_EQ(49, surfaces.size()) << repr(surfaces);
+
+        auto transforms = transform_strings(u);
+        EXPECT_EQ(52, transforms.size()) << repr(transforms);
+
+        auto bounds = bound_strings(u);
+        ASSERT_EQ(transforms.size(), bounds.size());
+
+        auto vols = volume_strings(u);
+        ASSERT_EQ(51, vols.size());
+        EXPECT_EQ("+54", vols.back());
+        EXPECT_EQ(GeoMatId{0}, u.background);
+    }
+    {
+        SCOPED_TRACE("layer");
+        auto u = this->build_unit(protos, UnivId{2});
 
         static char const* const expected_surface_strings[] = {
             "Plane: x=-0.17",
@@ -928,22 +943,25 @@ TEST_F(Testem3Test, aligned_layer)
     auto global_proto = this->load("testem3");
     ProtoMap protos{*global_proto};
 
-    // Calorimeter is inlined, so we have 2 protos like "default", not three
-    // as was the case with "aliged_calorimeter"
-    ASSERT_EQ(2, protos.size());
+    ASSERT_EQ(3, protos.size());
 
     // Check that a placement is done with inverse transformation applied
     auto const& daughters = global_proto->input().daughters;
-    ASSERT_EQ(50, daughters.size());
-    EXPECT_EQ("{{{0,1,0},{-1,0,0},{0,0,1}}, {-17.2,0,0}}",
-              transform_string(daughters[3].transform));
+    ASSERT_EQ(1, daughters.size());
 
-    // The universe is built with x and y swapped
-    auto u = this->build_unit(protos, UnivId{1});
-    static char const* const expected_surface_strings[] = {
-        "Plane: y=-0.17",
-    };
-    EXPECT_VEC_EQ(expected_surface_strings, surface_strings(u));
+    {
+        SCOPED_TRACE("calorimeter");
+        auto u = this->build_unit(protos, UnivId{1});
+        EXPECT_EQ(49, surface_strings(u).size());
+    }
+    {
+        SCOPED_TRACE("layer");
+        auto u = this->build_unit(protos, UnivId{2});
+        static char const* const expected_surface_strings[] = {
+            "Plane: y=-0.17",
+        };
+        EXPECT_VEC_EQ(expected_surface_strings, surface_strings(u));
+    }
 }
 
 TEST_F(Testem3Test, alignment_errors)
