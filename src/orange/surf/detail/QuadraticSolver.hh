@@ -140,7 +140,7 @@ CELER_FUNCTION auto QuadraticSolver::solve_along_surface(
     {
         // On and along surface: no intersections
         result[0] = -c / (2 * half_b);
-        if (result[0] < 0)
+        if (result[0] <= 0)
         {
             result[0] = no_intersection();
         }
