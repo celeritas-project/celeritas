@@ -6,7 +6,6 @@
 //---------------------------------------------------------------------------//
 #include "orange/univ/detail/SurfaceFunctors.hh"
 
-#include <array>
 #include <cmath>
 #include <vector>
 
