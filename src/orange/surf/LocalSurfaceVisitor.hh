@@ -63,19 +63,19 @@ class LocalSurfaceVisitor
 
     //// DATA ////
 
-    // Data pointers (native memspace)
-    SurfaceType const* surface_types_{nullptr};
-    SurfacesRecord::RealId const* real_ids_{nullptr};
-    real_type const* reals_{nullptr};
+    // Reference to the params (in kernel parameter/constant memory): the data
+    // base pointers are reloaded on demand rather than kept live in registers,
+    // which causes local memory spills in register-limited kernels
+    ParamsRef const& params_;
 
-    // Data offsets
-    size_type surface_types_offset_{0};
-    size_type real_ids_offset_{0};
+    // Offsets into the surface data for the local unit
+    size_type surface_types_offset_;
+    size_type real_ids_offset_;
 
-    // Data sizes for bounds checking
-    size_type surface_types_size_;
-    size_type real_ids_size_;
-    size_type reals_size_;
+#if CELERITAS_DEBUG
+    // Size of local surfaces for bounds checking
+    size_type surfaces_size_{0};
+#endif
 
     //// HELPER FUNCTIONS ////
 
@@ -94,18 +94,13 @@ class LocalSurfaceVisitor
  */
 CELER_FORCEINLINE_FUNCTION LocalSurfaceVisitor::LocalSurfaceVisitor(
     ParamsRef const& params, SurfacesRecord const& local_surfaces)
-    : surface_types_{params.surface_types.data()}
-    , real_ids_{params.real_ids.data()}
-    , reals_{params.reals.data()}
+    : params_{params}
     , surface_types_offset_{local_surfaces.types.offset()}
     , real_ids_offset_{local_surfaces.data_offsets.offset()}
 {
-    if constexpr (CELERITAS_DEBUG)
-    {
-        surface_types_size_ = local_surfaces.size();
-        real_ids_size_ = params.real_ids.size();
-        reals_size_ = params.reals.size();
-    }
+#if CELERITAS_DEBUG
+    surfaces_size_ = local_surfaces.size();
+#endif
 }
 
 //---------------------------------------------------------------------------//
@@ -127,7 +122,9 @@ template<class F>
 CELER_FUNCTION decltype(auto) LocalSurfaceVisitor::operator()(
     F&& func, LocalSurfaceId id)
 {
-    CELER_EXPECT(id < surface_types_size_);
+#    if CELERITAS_DEBUG
+    CELER_EXPECT(id < surfaces_size_);
+#    endif
 
     // Apply type-deleted functor based on type
     return visit_surface_type(
@@ -136,7 +133,8 @@ CELER_FUNCTION decltype(auto) LocalSurfaceVisitor::operator()(
             using S = typename decltype(s_traits)::type;
             return func(this->make_surface<S>(id));
         },
-        ldg(surface_types_ + surface_types_offset_ + id.unchecked_get()));
+        ldg(params_.surface_types.data().get() + surface_types_offset_
+            + id.unchecked_get()));
 }
 #endif
 
@@ -150,11 +148,14 @@ template<class T>
 CELER_FUNCTION T LocalSurfaceVisitor::make_surface(LocalSurfaceId id) const
 {
     using RealIdT = Reals::ItemIdT;
-    CELER_ASSERT(real_ids_offset_ + id.unchecked_get() < real_ids_size_);
-    RealIdT offset = ldg(real_ids_ + real_ids_offset_ + id.unchecked_get());
+    CELER_ASSERT(real_ids_offset_ + id.unchecked_get()
+                 < params_.real_ids.size());
+    RealIdT offset = ldg(
+        params_.real_ids.data().get() + real_ids_offset_ + id.unchecked_get());
     constexpr size_type size{T::StorageSpan::extent};
-    CELER_ASSERT(offset + size <= reals_size_);
-    auto storage_span = typename Reals::SpanConstT{reals_ + *offset, size};
+    CELER_ASSERT(offset + size <= params_.reals.size());
+    auto storage_span =
+        typename Reals::SpanConstT{params_.reals.data().get() + *offset, size};
     // Convert to a statically sized span using the first() member template
     // function, then construct a surface, for LdgSpan to work correctly.
     return T{storage_span.template first<size>()};
