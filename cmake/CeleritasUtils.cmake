@@ -53,8 +53,9 @@ Miscellaneous utility functions.
 
 .. command:: celeritas_get_disable_device
 
-  Set a variable based on the CELER_DISABLE_DEVICE environment, which
-  can be used to disable GPU tests::
+  Disable GPU tests when the current ``CELER_DISABLE_DEVICE`` environment
+  variable is set. Warn on the first configure when it is set, and on later
+  configures when its value has changed since the previous configure::
 
     celeritas_get_disable_device(<var>)
 
@@ -211,23 +212,29 @@ endfunction()
 #-----------------------------------------------------------------------------#
 
 function(celeritas_get_disable_device var)
-  if(NOT DEFINED CELERITAS_DISABLE_DEVICE)
-    if(CELERITAS_USE_CUDA OR CELERITAS_USE_HIP)
-      if("$ENV{CELER_DISABLE_DEVICE}")
-        message(WARNING
-          "Disabling GPU testing because CELER_DISABLE_DEVICE is set"
-        )
-        set(_DISABLE TRUE)
-      else()
-        set(_DISABLE FALSE)
-      endif()
-    else()
-      # No device support
-      set(_DISABLE TRUE)
+  set(_disable FALSE)
+  if(NOT (CELERITAS_USE_CUDA OR CELERITAS_USE_HIP))
+    # No device support
+    set(_disable "TRUE")
+  elseif("$ENV{CELER_DISABLE_DEVICE}")
+    # User environment says to disable
+    set(_disable TRUE)
+    if(NOT CELERITAS_DISABLE_DEVICE_OLD)
+      message(WARNING
+        "Disabling GPU testing because CELER_DISABLE_DEVICE is set"
+      )
     endif()
-    set(CELERITAS_DISABLE_DEVICE "${_DISABLE}" CACHE INTERNAL "Whether to disable GPU when testing")
+  elseif(CELERITAS_DISABLE_DEVICE_OLD)
+    message(WARNING
+      "GPU testing is no longer disabled because CELER_DISABLE_DEVICE "
+      "is no longer set"
+    )
   endif()
-  set(${var} "${CELERITAS_DISABLE_DEVICE}" PARENT_SCOPE)
+
+  set(CELERITAS_DISABLE_DEVICE_OLD "${_disable}" CACHE INTERNAL
+    "Previous CELER_DISABLE_DEVICE environment state" FORCE
+  )
+  set(${var} "${_disable}" PARENT_SCOPE)
 endfunction()
 
 #-----------------------------------------------------------------------------#
