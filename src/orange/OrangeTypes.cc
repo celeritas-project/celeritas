@@ -169,7 +169,7 @@ char const* to_cstring(SurfaceType value)
         "kz",
         "sq",
         "gq",
-        "tzc",
+        "tz",
         "inv",
         // clang-format on
     };
