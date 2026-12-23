@@ -23,8 +23,9 @@ namespace optical
 /*!
  * Sample state change and number of secondaries from a WLS interaction.
  *
- * The number of photons is sampled from a Poisson distribution. The secondary
- * photons are sampled later by the \c WavelengthShiftGenerator.
+ * Sample the photon count from a Poisson distribution when a mean is
+ * specified. Otherwise emit one photon when the incident energy allows it. The
+ * secondary photons are sampled later by the \c WavelengthShiftGenerator.
  *
  * \todo See if initializing the first photon directly in this track slot
  * improves performance
@@ -63,6 +64,7 @@ class WavelengthShiftInteractor
     DistId distribution_id_;
     units::MevEnergy emission_threshold_;
     WlsDistributionData distribution_;
+    bool emit_one_{false};
 };
 
 //---------------------------------------------------------------------------//
@@ -98,6 +100,7 @@ CELER_FUNCTION WavelengthShiftInteractor::WavelengthShiftInteractor(
     }
     else
     {
+        emit_one_ = shared.wls_record[mat_id].emit_one;
         distribution_.type = shared.type;
         distribution_.energy = particle.energy();
         distribution_.time = sim.time();
@@ -119,7 +122,7 @@ CELER_FUNCTION Interaction WavelengthShiftInteractor::operator()(Engine& rng)
     Interaction result = Interaction::from_absorption();
 
     // Sample the number of photons generated from WLS
-    distribution_.num_photons = sample_num_photons_(rng);
+    distribution_.num_photons = emit_one_ ? 1 : sample_num_photons_(rng);
     data_.distributions[distribution_id_] = distribution_;
     CELER_ENSURE(distribution_ || distribution_.num_photons == 0);
     return result;

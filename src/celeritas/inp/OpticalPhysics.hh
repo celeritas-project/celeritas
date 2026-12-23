@@ -215,10 +215,13 @@ struct WavelengthShiftMaterial
     //! Mean free path grid [MeV, len]
     inp::Grid mfp;
 
+    //! Match Geant4's single-secondary default when the WLS mean is absent.
+    bool emit_one{false};
     //! Whether all data are assigned and valid
+
     explicit operator bool() const
     {
-        return mean_num_photons > 0 && time_constant > 0 && component && mfp;
+        return mean_num_photons >= 0 && time_constant > 0 && component && mfp;
     }
 };
 
