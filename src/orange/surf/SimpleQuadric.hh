@@ -62,7 +62,7 @@ class SimpleQuadric
     //@{
     //! \name Type aliases
     using Intersections = Array<real_type, 2>;
-    using IntersectionPoly = Array<real_type, 3>;
+    using IntersectionInput = detail::QuadraticIntersectionInput;
     using StorageSpan = Span<real_type const, 7>;
     using SpanConstReal3 = Span<real_type const, 3>;
     using Gradient = detail::ScaledReal3<detail::Quadratic>;
@@ -126,7 +126,7 @@ class SimpleQuadric
     inline CELER_FUNCTION real_type calc_value(Real3 const& pos) const;
 
     // Prepare intersection inputs for the shared quadratic solver
-    inline CELER_FUNCTION IntersectionPoly calc_intersection_poly(
+    inline CELER_FUNCTION IntersectionInput calc_intersection_input(
         Real3 const& pos, Real3 const& dir) const;
 
     // Calculate all possible straight-line intersections with this surface
@@ -197,7 +197,7 @@ CELER_FUNCTION auto SimpleQuadric::calc_intersections(
     Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const
     -> Intersections
 {
-    return detail::solve_intersections(this->calc_intersection_poly(pos, dir),
+    return detail::solve_intersections(this->calc_intersection_input(pos, dir),
                                        on_surface);
 }
 
@@ -205,15 +205,24 @@ CELER_FUNCTION auto SimpleQuadric::calc_intersections(
 /*!
  * Prepare input values for the shared quadratic intersection solver.
  */
-CELER_FUNCTION auto SimpleQuadric::calc_intersection_poly(
-    Real3 const& pos, Real3 const& dir) const -> IntersectionPoly
+CELER_FUNCTION auto SimpleQuadric::calc_intersection_input(
+    Real3 const& pos, Real3 const& dir) const -> IntersectionInput
 {
-    auto [x, y, z] = pos;
-    auto [u, v, w] = dir;
-    return {this->calc_value(pos),
-            (2 * a_ * x + d_) * u + (2 * b_ * y + e_) * v
-                + (2 * c_ * z + f_) * w,
-            (a_ * u) * u + (b_ * v) * v + (c_ * w) * w};
+    real_type const x = pos[to_int(Axis::x)];
+    real_type const y = pos[to_int(Axis::y)];
+    real_type const z = pos[to_int(Axis::z)];
+    real_type const u = dir[to_int(Axis::x)];
+    real_type const v = dir[to_int(Axis::y)];
+    real_type const w = dir[to_int(Axis::z)];
+
+    // Quadratic values
+    real_type a = (a_ * u) * u + (b_ * v) * v + (c_ * w) * w;
+    real_type b = (2 * a_ * x + d_) * u + (2 * b_ * y + e_) * v
+                  + (2 * c_ * z + f_) * w;
+    real_type c = (a_ * x + d_) * x + (b_ * y + e_) * y + (c_ * z + f_) * z
+                  + g_;
+
+    return {a, b / 2, c};
 }
 
 //---------------------------------------------------------------------------//

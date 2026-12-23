@@ -242,12 +242,14 @@ TEST_F(SurfaceFunctorsTest, cylinder_near_axis)
 
     real_type const threshold = ipow<2>(Tolerance<>::sqrt_quadratic());
     auto at_threshold = detail::solve_intersections(
-        Array<real_type, 3>{0, -2e-5, threshold}, SurfaceState::on);
+        detail::QuadraticIntersectionInput{threshold, -1e-5, 0},
+        SurfaceState::on);
     EXPECT_SOFT_EQ(2e5, at_threshold[0]);
     EXPECT_EQ(no_intersection(), at_threshold[1]);
 
     auto below_threshold = detail::solve_intersections(
-        Array<real_type, 3>{0, -2e-5, std::nextafter(threshold, 0.0)},
+        detail::QuadraticIntersectionInput{
+            std::nextafter(threshold, 0.0), -1e-5, 0},
         SurfaceState::on);
     EXPECT_EQ(no_intersection(), below_threshold[0]);
     EXPECT_EQ(no_intersection(), below_threshold[1]);

@@ -19,6 +19,16 @@ namespace detail
 {
 //---------------------------------------------------------------------------//
 
+//! Input data for solving a quadratic intersection
+struct QuadraticIntersectionInput
+{
+    real_type a;
+    real_type half_b;
+    real_type c;
+};
+
+//---------------------------------------------------------------------------//
+
 /*!
  * Find positive, real, nonzero roots for quadratic functions.
  *
@@ -77,11 +87,11 @@ class QuadraticSolver
 
 //! Solve a quadratic intersection (overloaded with other types)
 inline CELER_FUNCTION auto solve_intersections(
-    Array<real_type, 3> const& input, SurfaceState on_surface)
+    QuadraticIntersectionInput const& input, SurfaceState on_surface)
     -> Array<real_type, 2>
 {
     return QuadraticSolver::solve_general(
-        input[2], input[1] / 2, input[0], on_surface);
+        input.a, input.half_b, input.c, on_surface);
 }
 
 //---------------------------------------------------------------------------//

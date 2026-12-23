@@ -56,7 +56,7 @@ class Toroid
     //@{
     //! \name Type aliases
     using Intersections = Array<real_type, 4>;
-    using IntersectionPoly = Array<real_type, 5>;
+    using IntersectionInput = detail::QuarticIntersectionInput;
     using StorageSpan = Span<real_type const, 6>;
     using Real3 = Array<real_type, 3>;
     using Real4 = Array<real_type, 4>;
@@ -121,7 +121,7 @@ class Toroid
     inline CELER_FUNCTION real_type calc_value(Real3 const& pos) const;
 
     // Prepare intersection inputs for the shared quartic solver
-    inline CELER_FUNCTION IntersectionPoly calc_intersection_poly(
+    inline CELER_FUNCTION IntersectionInput calc_intersection_input(
         Real3 const& pos, Real3 const& dir) const;
 
     // Calculate all possible straight-line intersections with this surface
@@ -209,7 +209,7 @@ CELER_FUNCTION auto Toroid::calc_intersections(
     Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const
     -> Intersections
 {
-    return detail::solve_intersections(this->calc_intersection_poly(pos, dir),
+    return detail::solve_intersections(this->calc_intersection_input(pos, dir),
                                        on_surface);
 }
 
@@ -220,8 +220,8 @@ CELER_FUNCTION auto Toroid::calc_intersections(
  *
  * Written referencing Graphics Gems II\cite{arvo-graphicsgems-1995}.
  */
-CELER_FUNCTION auto Toroid::calc_intersection_poly(
-    Real3 const& pos, Real3 const& dir) const -> IntersectionPoly
+CELER_FUNCTION auto Toroid::calc_intersection_input(
+    Real3 const& pos, Real3 const& dir) const -> IntersectionInput
 {
     auto [x, y, z] = pos - origin_;
     auto [u, v, w] = dir;
@@ -237,7 +237,15 @@ CELER_FUNCTION auto Toroid::calc_intersection_poly(
     real_type m = (h + 2 * p * z * w) / g;
     real_type n = (t + p * sq(z) + sq(r_) - sq(a_)) / g;
 
-    return {sq(n) - q * t, 2 * m * n - q * h, sq(m) + 2 * n - q * f, 2 * m, 1};
+    // Polynomial coefficients, i.e. cn*x^n
+    real_type c4 = 1;
+    real_type c3 = 2 * m;
+    real_type c2 = sq(m) + 2 * n - q * f;
+    real_type c1 = 2 * m * n - q * h;
+    real_type c0 = sq(n) - q * t;  // Forced to zero if on surface
+    // Potential refinement of c0 if close to 0?
+
+    return Real5{c4, c3, c2, c1, c0};
 }
 
 //---------------------------------------------------------------------------//
