@@ -21,7 +21,7 @@ namespace celeritas
 {
 //---------------------------------------------------------------------------//
 /*!
- * Z-centered elliptical toroid.
+ * Z-aligned elliptical toroid.
  *
  * An elliptical toroid is a shape created by revolving an axis-aligned ellipse
  * around a central axis. This shape can be used in everything from pipe bends
@@ -43,8 +43,9 @@ namespace celeritas
  *
  * This torus is defined by the following quartic equation:
  * \f[
- *   \left( x^2 + y^2 + \frac{a^2}{b^2} z^2 + r^2 - a^2 \right)^2
-     - 4 r^2 (x^2 + y^2) = 0 \,.
+ *   \left( ((x - x_0)^2 + (y - y_0)^2
+            + \frac{a^2}{b^2} (z - z_0)^2 + r^2 - a^2 \right)^2
+     - 4 r^2 ((x - x_0)^2 + (y - y_0)^2) = 0 \,.
  * \f]
  *
  * The intersection is calculated using an algorithm from
@@ -70,7 +71,7 @@ class Toroid
     // Surface type identifier
     static CELER_CONSTEXPR_FUNCTION SurfaceType surface_type()
     {
-        return SurfaceType::tzc;
+        return SurfaceType::tz;
     }
 
     //! Safety distance is calculable w/xy of normal and ellipse safety

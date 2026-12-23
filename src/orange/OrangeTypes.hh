@@ -123,7 +123,7 @@ enum class Sense : bool
  * - 1 for `p.|sc|c.c`,
  * - 3 for `c.`,
  * - 4 for `[ps]|k.`,
- * - 6 for `t.c|inv`
+ * - 6 for `t.|inv`
  * - 7 for `sq`, and
  * - 10 for `gq`.
  *
@@ -151,7 +151,7 @@ enum class SurfaceType : unsigned char
     kz,  //!< Cone parallel to Z axis
     sq,  //!< Simple quadric
     gq,  //!< General quadric
-    tzc,  //!< Toroid centered on Z
+    tz,  //!< Toroid parallel to Z axis
     inv,  //!< Involute
     size_
 };

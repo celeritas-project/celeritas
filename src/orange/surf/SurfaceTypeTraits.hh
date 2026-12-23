@@ -52,7 +52,7 @@ ORANGE_SURFACE_TRAITS(ky,  ConeAligned<Axis::y>);
 ORANGE_SURFACE_TRAITS(kz,  ConeAligned<Axis::z>);
 ORANGE_SURFACE_TRAITS(sq,  SimpleQuadric);
 ORANGE_SURFACE_TRAITS(gq,  GeneralQuadric);
-ORANGE_SURFACE_TRAITS(tzc, Toroid);
+ORANGE_SURFACE_TRAITS(tz, Toroid);
 ORANGE_SURFACE_TRAITS(inv, Involute);
 // clang-format on
 
@@ -94,9 +94,9 @@ CELER_CONSTEXPR_FUNCTION decltype(auto) visit_surface_type(F&& func,
         ORANGE_ST_VISIT_CASE(sq);
         ORANGE_ST_VISIT_CASE(gq);
 #if CELERITAS_ORANGE_TORUS
-        ORANGE_ST_VISIT_CASE(tzc);
+        ORANGE_ST_VISIT_CASE(tz);
 #else
-        case SurfaceType::tzc:
+        case SurfaceType::tz:
             CELER_ASSERT_UNREACHABLE();
 #endif
         case SurfaceType::inv:
