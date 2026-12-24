@@ -22,9 +22,9 @@ namespace detail
 //! Input data for solving a quadratic intersection
 struct QuadraticIntersectionInput
 {
-    real_type a;
-    real_type half_b;
-    real_type c;
+    real_type a;  // Second-order coefficient
+    real_type half_b;  // 1/2 of first-order
+    real_type c;  // Zeroth-order constant
 };
 
 //---------------------------------------------------------------------------//

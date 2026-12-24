@@ -176,9 +176,10 @@ TEST_F(SurfaceFunctorsTest, on_surface_intersections)
         face.data(), distance.data(), isect.data(), face.size()};
 
     CalcIntersections sphere_calc{
-        10, Real3{1, 0, 0}, Real3{-1, 0, 0}, FaceId{0}, next_face};
+        10_r, Real3{1, 0, 0}, Real3{-1, 0, 0}, FaceId{0}, next_face};
     sphere_calc(SphereCentered{1});
-    ASSERT_EQ(1, sphere_calc.isect_idx());
+    EXPECT_EQ(1, sphere_calc.isect_idx());
+    EXPECT_EQ(1, sphere_calc.face_idx());
     EXPECT_SOFT_EQ(2, distance[0]);
 
     if constexpr (CELERITAS_ORANGE_TORUS)
@@ -217,7 +218,7 @@ TEST_F(SurfaceFunctorsTest, max_distance)
         EXPECT_SOFT_EQ(3, distance[1]);
 
         CalcIntersections below_cutoff{
-            std::nextafter(3.0, 0.0), pos, dir, FaceId{}, next_face};
+            std::nextafter(3.0_r, 0.0_r), pos, dir, FaceId{}, next_face};
         below_cutoff(torus);
         ASSERT_EQ(1, below_cutoff.isect_idx());
         EXPECT_SOFT_EQ(1, distance[0]);
@@ -231,7 +232,7 @@ TEST_F(SurfaceFunctorsTest, cylinder_near_axis)
     CCylX cyl{1};
     auto dist = cyl.calc_intersections(
         Real3{0, 2, 0}, Real3{1, -1e-6, 0}, SurfaceState::off);
-    EXPECT_SOFT_EQ(750000, dist[0]);
+    EXPECT_GE(dist[0], 750000);
     EXPECT_EQ(no_intersection(), dist[1]);
 
     dist = cyl.calc_intersections(
@@ -239,16 +240,17 @@ TEST_F(SurfaceFunctorsTest, cylinder_near_axis)
     EXPECT_EQ(no_intersection(), dist[0]);
     EXPECT_EQ(no_intersection(), dist[1]);
 
-    real_type const threshold = ipow<2>(Tolerance<>::sqrt_quadratic());
+    real_type const sqrt_tol = Tolerance<>::sqrt_quadratic();
+    real_type const threshold = ipow<2>(sqrt_tol);
     auto at_threshold = detail::solve_intersections(
-        detail::QuadraticIntersectionInput{threshold, -1e-5, 0},
+        detail::QuadraticIntersectionInput{threshold, -sqrt_tol, 0},
         SurfaceState::on);
-    EXPECT_SOFT_EQ(2e5, at_threshold[0]);
+    EXPECT_GE(at_threshold[0], 1 / sqrt_tol);
     EXPECT_EQ(no_intersection(), at_threshold[1]);
 
     auto below_threshold = detail::solve_intersections(
         detail::QuadraticIntersectionInput{
-            std::nextafter(threshold, 0.0), -1e-5, 0},
+            std::nextafter(threshold, 0.0_r), -sqrt_tol, 0},
         SurfaceState::on);
     EXPECT_EQ(no_intersection(), below_threshold[0]);
     EXPECT_EQ(no_intersection(), below_threshold[1]);

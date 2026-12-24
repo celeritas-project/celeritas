@@ -131,7 +131,7 @@ class CalcIntersections
     IsNotFurtherThan is_valid_isect_;
     Real3 const& pos_;
     Real3 const& dir_;
-    size_type const on_face_idx_;
+    FaceId::size_type const on_face_idx_;
     FaceId* const face_;
     real_type* const distance_;
     FaceId::size_type face_idx_{0};
