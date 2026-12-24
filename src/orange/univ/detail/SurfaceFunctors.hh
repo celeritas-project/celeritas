@@ -126,17 +126,31 @@ class CalcIntersections
         for (real_type dist : all_dist)
         {
             CELER_ASSERT(dist > 0);
-            if (is_valid_isect_(dist))
+            if (!is_valid_isect_(dist))
+            {
+                continue;
+            }
+            if (!fill_isect_)
+            {
+                // Simple volume: only the nearest intersection is used, so
+                // keep a running minimum instead of storing the list. The
+                // strict comparison keeps the first smallest distance, like
+                // min_element.
+                if (isect_idx_ == 0 || dist < min_distance_)
+                {
+                    min_distance_ = dist;
+                    min_face_ = FaceId{face_idx_};
+                    min_sense_ = this->cheap_sense(surf);
+                }
+            }
+            else
             {
                 // Save intersection in the list
                 face_[isect_idx_] = FaceId{face_idx_};
                 distance_[isect_idx_] = dist;
-                if (fill_isect_)
-                {
-                    isect_[isect_idx_] = isect_idx_;
-                }
-                ++isect_idx_;
+                isect_[isect_idx_] = isect_idx_;
             }
+            ++isect_idx_;
         }
         // Increment to next face
         ++face_idx_;
@@ -144,6 +158,12 @@ class CalcIntersections
 
     CELER_FUNCTION size_type face_idx() const { return face_idx_; }
     CELER_FUNCTION size_type isect_idx() const { return isect_idx_; }
+    //! Nearest valid intersection distance (simple volumes only)
+    CELER_FUNCTION real_type min_distance() const { return min_distance_; }
+    //! Face of the nearest valid intersection (simple volumes only)
+    CELER_FUNCTION FaceId min_face() const { return min_face_; }
+    //! Start sense for the nearest face if an aligned plane, else "on"
+    CELER_FUNCTION SignedSense min_sense() const { return min_sense_; }
 
   private:
     //// DATA ////
@@ -158,6 +178,33 @@ class CalcIntersections
     size_type* const isect_;
     FaceId::size_type face_idx_{0};
     size_type isect_idx_{0};
+    real_type min_distance_{0};
+    FaceId min_face_{};
+    SignedSense min_sense_{SignedSense::on};
+
+    //// HELPER FUNCTIONS ////
+
+    /*!
+     * Sense of the start point for an axis-aligned plane, else "on".
+     *
+     * This saves \c SimpleUnitTracker::simple_intersect from reloading the
+     * surface to calculate the sense of the nearest face.
+     */
+    template<class S>
+    CELER_FUNCTION SignedSense cheap_sense(S const& surf) const
+    {
+        constexpr SurfaceType st = S::surface_type();
+        if constexpr (st == SurfaceType::px || st == SurfaceType::py
+                      || st == SurfaceType::pz)
+        {
+            return surf.calc_sense(pos_);
+        }
+        else
+        {
+            CELER_DISCARD(surf);
+            return SignedSense::on;
+        }
+    }
 };
 
 //---------------------------------------------------------------------------//

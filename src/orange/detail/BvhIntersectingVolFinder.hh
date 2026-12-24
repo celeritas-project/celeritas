@@ -160,7 +160,17 @@ CELER_FUNCTION auto BvhIntersectingVolFinder::operator()(
         FastBBox second_bbox = node.bbox(Side::right);
         BvhNodeId second_child = node.child(Side::right);
 
-        if (ray.pos[ax] > node.bbox(Side::right).lower()[ax])
+        // Select rather than index with a runtime axis, which would force
+        // the position into local memory
+        real_type const pos_ax = ax == 0   ? ray.pos[0]
+                                 : ax == 1 ? ray.pos[1]
+                                           : ray.pos[2];
+        // Reuse the right box already loaded into second_bbox
+        auto const& right_lo = second_bbox.lower();
+        auto const right_lo_ax = ax == 0   ? right_lo[0]
+                                 : ax == 1 ? right_lo[1]
+                                           : right_lo[2];
+        if (pos_ax > right_lo_ax)
         {
             trivial_swap(first_bbox, second_bbox);
             trivial_swap(first_child, second_child);
