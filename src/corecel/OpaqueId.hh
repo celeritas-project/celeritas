@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
 //! \file corecel/OpaqueId.hh
+//! \sa doc/implementation/data-model/opaque-id-records.rst
 //---------------------------------------------------------------------------//
 #pragma once
 
@@ -119,6 +120,8 @@ inline constexpr nullid_t nullid{0};
  * \code
   using FooId = OpaqueId<struct Foo_>;
  * \endcode
+ *
+ * \internal See \rstref{the opaque ID documentation,api_opaque_id_records}.
  */
 template<class TagT, class IndexT = ::celeritas::size_type>
 class OpaqueId
