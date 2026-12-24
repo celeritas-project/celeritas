@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
 //! \file corecel/data/Collection.hh
+//! \sa doc/implementation/data-model/collections.rst
 //---------------------------------------------------------------------------//
 #pragma once
 
@@ -17,95 +18,6 @@
 
 namespace celeritas
 {
-/*!
- * \page collections Collection: a data portability class
-
-The \c Collection manages data allocation and transfer between CPU and GPU.
-Its primary design goal is facilitating construction of deeply hierarchical
-data on host at setup time and seamlessly copying to device.
-The templated \c T must be trivially copyable and destructable: either a
-fundamental data type or a struct of such types.  (Some classes in external
-libraries, such as rocrand's state types and VecGeom's NavTuple types, are
-\em essentially trivial, but implement null-op destructors or optimized copy
-constructors, so we allow specialization through the
-\c celeritas::IsTriviallyCopyable class (used in the \c
-is_trivially_copyable_v static assertion below).
-
-An individual item in a \c Collection<T> can be accessed with \c ItemId<T>,
-a contiguous subset of items are accessed with \c ItemRange<T>, and the
-entirety of the data are accessed with \c all_items. All three of these
-classes are trivially copyable, so they can be embedded in structs that can
-be managed by a Collection. A group of Collections, one for each data type,
-can therefore be trivially copied to the GPU to enable arbitrarily deep and
-complex data hierarchies.
-
-By convention, groups of Collections comprising the data for a single class
-or subsystem (such as RayleighInteractor or Physics) are stored in a helper
-struct suffixed with \c Data . For cases where there is both persistent data
-(problem-specific parameters) and transient data (track-specific states),
-the collections must be grouped into two separate classes. \c StateData are
-meant to be mutable and never directly copied between host and device; its
-data collections are typically accessed by thread ID. \c ParamsData are
-immutable and always "mirrored" on both host and device. Sometimes it's
-sensible to partition \c ParamsData into discrete helper structs (stored by
-value), each with a group of collections, and perhaps another struct that
-has non-templated scalars (since the default assignment operator is less
-work than manually copying scalars in a templated assignment operator.
-
-A <em>collection group</em> has the following requirements to be compatible
-with the \c ParamsDataStore (for "params" collection groups), \c
-StateDataStore (for "state" collection groups), and other such helper
-classes:
-- Be a struct templated with <code>template<Ownership W, MemSpace M></code>
-- Contain only Collection objects and trivially copyable structs
-- Define an operator bool that is true if and only if the class data is
-  assigned and consistent
-- Define a \em templated assignment operator on "other" Ownership and
-  MemSpace which assigns every member to the right-hand-side's member
-
-Additionally, a \c StateData collection group must define
-- A member function \c size() returning the number of entries (i.e. number
-  of threads)
-- A free function \c resize with one of three signatures:
-\code
-void resize(
-    StateData<Ownership::value, M>* data,
-    HostCRef<ParamsData> const&     params,
-    StreamId                        stream,
-    size_type                       size);
-// or...
-void resize(
-    StateData<Ownership::value, M>* data,
-    const HostCRef<ParamsData>&     params,
-    size_type                       size);
-// or...
-void resize(
-    StateData<Ownership::value, M>* data,
-    size_type                       size);
-\endcode
-
-By convention, related groups of collections are stored in a header file
-named \c *Data.hh .
-
-See \c ParticleParamsData and \c ParticleStateData for minimal examples of
-using collections. The \c MaterialParamsData demonstrates additional
-complexity by having a multi-level data hierarchy, and \c MaterialStateData
-has a resize function that uses params data. \c PhysicsParamsData is a very
-complex example, and \c VecgeomParamsData demonstrates how to use template
-specialization to adapt Collections to another codebase with a different
-convention for host-device portability.
-
-A common paradigm for managing host-device data is to have a small
-fixed-size POD struct called a \em record that contains attributes about an
-item. These often need to reference a variable-sized range of data and do so
-by storing an \c ItemRange or \c ItemMap . These two types are offsets into
-"backend" data stored by a collection group.
-
-Finally, note that the templated type aliases \c HostVal, \c HostCRef,
-\c DeviceRef, etc. are useful for functions that are specialized on
-\c MemSpace.
-*/
-
 //---------------------------------------------------------------------------//
 
 // Forward declarations
@@ -151,6 +63,8 @@ using ItemId = OpaqueId<T, U>;
        Collection<MyMaterial, W, M> materials;
    };
  * \endcode
+ *
+ * \internal See \rstref{the collections documentation,api_collections}.
  */
 template<class T, class Size = size_type>
 using ItemRange = Range<OpaqueId<T, Size>>;
@@ -200,6 +114,8 @@ using StateCollection = Collection<T, W, M, TrackSlotId>;
  * \endcode
  * Note that this access requires only two indirections, as \c ItemMap is
  * merely performing integer arithmetic.
+ *
+ * \internal See \rstref{the collections documentation,api_collections}.
  */
 template<class T1, class T2>
 class ItemMap
@@ -289,7 +205,40 @@ inline constexpr detail::AllItems_t<T, M> all_items;
  * we always want to build host code in C++ files for development ease and to
  * allow testing when CUDA is disabled.)
  *
- * A \c MemSpace::Mapped collection will be accessible on both host and
+ * \par Construction for shared usage (const_reference)
+ *
+ * Collections that hold "params" data are first created with "value" ownership
+ * using the \c CollectionBuilder  and \c DedupeCollectionBuilder classes .
+ * They are typically part of a collection group constructed on host.
+ * Then, usually in a \c Params class constructor, they are copied to device
+ * memory using a \c ParamsDataStore, which retains ownership of the host and
+ * device.
+ * The host-to-device copy happens automatically as part of a templated
+ * \c operator= assignment.
+ *
+ * \par Construction for state (reference)
+ *
+ * See \c StateDataStore : usually the collection is resized directly on
+ * device/host rather than constructed and copied.
+ *
+ * \par Const reference optimization
+ *
+ * Accessing a \c const_reference collection in \c device memory will return a
+ * wrapper container that accesses the low-level data through the
+ * \c celeritas::ldg wrapper function, which can accelerate random access
+ * on GPU by telling the compiler
+ * <em>the memory will not be changed during the lifetime of the kernel</em>.
+ * Therefore it is important to \em only use const Collections for shared,
+ * immutable-after-creation "params" data.
+ *
+ * \par Mutable ownership
+ *
+ * Accessing a \c reference collection returns \em mutable pointers, even when
+ * given the collection as a const reference.
+ *
+ * \par Mapped memory
+ *
+ * A \c MemSpace::mapped collection will be accessible on both host and
  * device. Unified addressing must be supported by the current device, or an
  * exception will be thrown when initializing the collection. Memory pages will
  * reside on in "pinned" memory on host, and each access from device code to a
@@ -304,20 +253,12 @@ inline constexpr detail::AllItems_t<T, M> all_items;
  * - a [single coalesced read or write from device code](
  https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html#zero-copy).
  *
- * Accessing a \c const_reference collection in \c device memory will return a
- * wrapper container that accesses the low-level data through the
- * \c celeritas::ldg wrapper function, which can accelerate random access
- * on GPU by telling the compiler
- * <em>the memory will not be changed during the lifetime of the kernel</em>.
- * Therefore it is important to \em only use const Collections for shared,
- * immutable-after-creation "params" data.
- *
- * Accessing a \c reference collection returns \em mutable pointers, even when
- * given the collection as a const reference.
- *
  * \internal Since the behavior of this class does \em not depend on the item
  * ID (only the types do), the implementation of each function directly
  * forwards to a less-templated function to reduce object size.
+ *
+ * See \rstref{the collections documentation,api_collections} for an overview
+ * of the data model.
  */
 template<class T, Ownership W, MemSpace M, class I = ItemId<T>>
 class Collection

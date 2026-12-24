@@ -75,7 +75,8 @@ Use inserter classes to populate Collections with deduplication
   `@src/celeritas/mat/MaterialData.hh`)
 - `ItemMap<K, V>`: Offset-based mapping (not hash map)
 
-See `\page collections` documentation in `@src/corecel/data/Collection.hh` .
+See `@doc/implementation/data-model/collections.rst` and the other pages in
+`@doc/implementation/data-model/` for the data model documentation.
 
 ### Class groups
 1. Separate data from behavior: `FooData`, `FooParams`, `FooView`
