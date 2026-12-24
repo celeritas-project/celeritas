@@ -7,7 +7,6 @@
 #include "DavisTableBuilder.hh"
 
 #include <algorithm>
-#include <cmath>
 #include <utility>
 #include <vector>
 
@@ -133,10 +132,13 @@ DirectionBin reflection_block(Span<float const> block_data, size_type block)
  *
  * Some files have an empty transmission block next to a reflectivity just
  * below one. Such a bin takes the directions of the nearest lower bin that
- * has some. This is a known property of four RealSurface 2.2 files (one bin
- * each; the largest transmission is 0.6 percent, a reflectivity of 0.994072
- * in \c PolishedESR ), not a user error, so each filled bin is
- * logged at debug level; a bin with no lower bin to take from is an error.
+ * has some: the bin lies just below the critical angle, so the bins above it
+ * transmit nothing and the nearest lower bin is the closest incidence angle
+ * with transmitted directions. This is a known property of four
+ * RealSurface 2.2 files (one bin each; the largest transmission is 0.6
+ * percent, a reflectivity of 0.994072 in \c PolishedESR ), not a user error,
+ * so each filled bin is logged at debug level; a bin with no lower bin to take
+ * from is an error.
  */
 void fill_transmission(std::vector<DirectionBin>& trans,
                        std::vector<double> const& reflectivity)
@@ -190,7 +192,9 @@ size_type validate_sizes(
 /*!
  * Get the offset from reflectivity entry to angular data block.
  *
- * See the class documentation for the evidence.
+ * The offset is a fixed table, not estimated from the data on load, because
+ * the data fix it clearly for only five of the nine files. See the class
+ * documentation for the evidence.
  */
 size_type DavisTableBuilder::block_shift(G4OpticalSurfaceFinish finish)
 {

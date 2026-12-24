@@ -6,11 +6,9 @@
 //---------------------------------------------------------------------------//
 #include "celeritas/ext/detail/DavisTableBuilder.hh"
 
-#include <cmath>
 #include <vector>
 
 #include "corecel/Constants.hh"
-#include "corecel/math/Algorithms.hh"
 #include "corecel/math/Turn.hh"
 
 #include "celeritas_test.hh"

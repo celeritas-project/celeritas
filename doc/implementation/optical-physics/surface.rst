@@ -64,19 +64,6 @@ roughness and interaction models without the need to specify dummy values.
 .. doxygenclass:: celeritas::optical::GridReflectivityModel
 .. doxygenclass:: celeritas::optical::FresnelReflectivityModel
 
-.. _optical_lookup_table_model:
-
-Look-up tables
---------------
-
-Geant4's Davis tables come from light tracked on the measured topography of a
-crystal surface :cite:`roncali-simulationlight-2013`. The grid, the sign
-conventions and the stored precision are documented with the input,
-:cpp:struct:`celeritas::inp::SurfaceLookupTable`.
-
-The tables of Geant4's Davis model are imported into this form, see
-:ref:`optical_davis_properties`.
-
 .. _surface_interaction:
 
 Interaction

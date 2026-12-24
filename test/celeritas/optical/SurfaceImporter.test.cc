@@ -10,9 +10,11 @@
 #include <iostream>
 #include <map>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
+#include "corecel/Assert.hh"
 #include "corecel/ScopedLogStorer.hh"
 #include "corecel/cont/Range.hh"
 #include "corecel/io/Logger.hh"
@@ -475,23 +477,38 @@ TEST_F(DavisSurfaceImporterTest, import)
     // The geometry and data are loaded once per process, by this first call
     auto const& surfaces = this->imported_data().optical_physics.surfaces;
     auto const& interaction = surfaces.interaction;
-    ASSERT_EQ(2, interaction.lookup_table.size());
+    ASSERT_EQ(3, interaction.lookup_table.size());
 
-    // Each Davis surface is also polished, and only the default surface has a
-    // reflectivity model: the Davis reflectivity is input of the table
+    // No roughness is sampled on a Davis surface (the table includes it), and
+    // only the default surface has a reflectivity model: the Davis
+    // reflectivity is input of the table
     EXPECT_EQ(interaction.lookup_table.size() + 1,
               surfaces.roughness.polished.size());
     EXPECT_EQ(1, surfaces.reflectivity.fresnel.size());
     EXPECT_EQ(0, surfaces.reflectivity.grid.size());
     EXPECT_EQ(1, interaction.dielectric.size());
 
-    // Both surfaces share the one table of their finish
-    ASSERT_EQ(1, interaction.lookup_tables.size());
+    // The two polished surfaces share the one table of their finish
+    ASSERT_EQ(2, interaction.lookup_tables.size());
+    auto find_table = [&](std::string_view label) {
+        auto iter = std::find_if(
+            interaction.lookup_tables.begin(),
+            interaction.lookup_tables.end(),
+            [label](auto const& table) { return table.label == label; });
+        CELER_ASSERT(iter != interaction.lookup_tables.end());
+        return iter;
+    };
+    auto const polished_iter = find_table("Polished_LUT");
+    auto const detector_iter = find_table("Detector_LUT");
+    auto const polished_id = static_cast<size_type>(
+        polished_iter - interaction.lookup_tables.begin());
+    size_type num_polished{0};
     for (auto const& [surf, lut] : interaction.lookup_table)
     {
         EXPECT_TRUE(lut);
-        EXPECT_EQ(0, lut.table.get());
+        num_polished += (lut.table.get() == polished_id);
     }
+    EXPECT_EQ(2, num_polished);
 
     bool const exact = this->is_data_2_2();
     if (!exact)
@@ -500,7 +517,7 @@ TEST_F(DavisSurfaceImporterTest, import)
                      "named RealSurface2.2\n";
     }
 
-    auto const& polished = interaction.lookup_tables.front();
+    auto const& polished = *polished_iter;
     ASSERT_TRUE(polished);
     ASSERT_EQ(90, polished.reflectivity.size());
     if (exact)
@@ -597,72 +614,18 @@ TEST_F(DavisSurfaceImporterTest, import)
     {
         EXPECT_GT(dir.polar.value(), 0.25f);
     }
-}
-
-//---------------------------------------------------------------------------//
-// A second finish, in its own geometry: Geant4 takes seconds to read the table
-// files of each optical surface
-class DavisDetectorSurfaceImporterTest : public DavisSurfaceImporterTest
-{
-  public:
-    std::string_view gdml_basename() const override
-    {
-        return "optical-davis-detector";
-    }
-};
-
-TEST_F(DavisDetectorSurfaceImporterTest, import)
-{
-    auto const& surfaces = this->imported_data().optical_physics.surfaces;
-    auto const& interaction = surfaces.interaction;
-    ASSERT_EQ(2, interaction.lookup_table.size());
-    ASSERT_EQ(2, interaction.lookup_tables.size());
-
-    // Each surface has the table and the reflectivity of its own finish
-    size_type num_detector{0};
-    size_type num_polished{0};
-    for (auto const& [surf, lut] : interaction.lookup_table)
-    {
-        EXPECT_TRUE(lut);
-        ASSERT_LT(lut.table.get(), interaction.lookup_tables.size());
-        auto const& table = interaction.lookup_tables[lut.table.get()];
-        ASSERT_TRUE(table);
-        auto const& refl = table.reflectivity;
-        ASSERT_EQ(90, refl.size());
-        if (table.label == "Detector_LUT")
-        {
-            ++num_detector;
-            EXPECT_EQ(90, table.reflection.size());
-            EXPECT_TRUE(table.transmission.empty());
-            if (this->is_data_2_2())
-            {
-                EXPECT_EQ(double{0.0075f}, refl[0]);
-                EXPECT_EQ(double{0.006582f}, refl[1]);
-            }
-        }
-        else
-        {
-            EXPECT_EQ("Polished_LUT", table.label);
-            ++num_polished;
-            EXPECT_EQ(90, table.transmission.size());
-            if (this->is_data_2_2())
-            {
-                EXPECT_EQ(double{0.087875f}, refl[0]);
-                EXPECT_EQ(double{0.082768f}, refl[1]);
-            }
-        }
-    }
-    EXPECT_EQ(1, num_detector);
-    EXPECT_EQ(1, num_polished);
-
-    auto const& detector = *std::find_if(
-        interaction.lookup_tables.begin(),
-        interaction.lookup_tables.end(),
-        [](auto const& t) { return t.label == "Detector_LUT"; });
+    // Detector: no transmission, and its own reflectivity
+    auto const& detector = *detector_iter;
+    ASSERT_TRUE(detector);
     EXPECT_EQ(91, detector.incident_polar_grid.num);
-
-    if (this->is_data_2_2())
+    EXPECT_EQ(90, detector.reflection.size());
+    EXPECT_TRUE(detector.transmission.empty());
+    ASSERT_EQ(90, detector.reflectivity.size());
+    if (exact)
     {
+        EXPECT_EQ(double{0.0075f}, detector.reflectivity[0]);
+        EXPECT_EQ(double{0.006582f}, detector.reflectivity[1]);
+
         // Detector has offset zero: bin i reads block i, so bin 0 has the
         // normal-incidence block 0 (identical to block 1) and bin 41 reads
         // block 41. Counts of nonzero pairs and mean polar angles of the

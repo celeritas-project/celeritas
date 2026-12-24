@@ -503,23 +503,23 @@ struct DielectricInteraction
  * angles in \f$ [\theta_i, \theta_{i+1}) \f$ , except that the last bin also
  * includes \f$ \theta = \pi/2 \f$ . An entry holds equally likely samples of
  * the outgoing direction. Entry \f$ i \f$ of \c reflectivity is the
- * probability of reflection in the same bin, as imported; no surface model
- * reads it yet. The table does not depend on the wavelength.
+ * probability of reflection in the same bin. The table does not depend on the
+ * wavelength.
  *
  * Directions are \c Direction values (azimuth and polar angle, both as turns
  * in single precision): azimuth is measured from the forward in-plane
- * direction, and the polar angle from the surface normal pointing into the
- * incident medium. Reflected directions have a polar angle below a quarter
- * turn and transmitted directions above it. The angle, not its cosine, is
- * stored because the single-precision cosine of an angle within 0.014 degrees
- * of the normal is exactly one.
- * The Davis import leaves a transmission bin empty where the reflectivity is
- * one, and the whole \c transmission empty for a table without transmitted
- * directions.
- * Values are single precision, as in the Geant4 data files: a table holds
- * millions of samples. Surfaces may share a table. Geant4 Davis surfaces are
- * imported into this form. References are in
- * \rstref{Look-up tables,optical_lookup_table_model} .
+ * direction, the incident direction's component in the surface plane,
+ * normalized (at normal incidence, where that component vanishes, from the
+ * photon's polarization), and the polar angle from the surface normal
+ * pointing into the incident medium. Reflected directions have a polar angle
+ * below a quarter turn and transmitted directions above it. The angle, not its
+ * cosine, is stored because the single-precision cosine of an angle within 0.014
+ * degrees of the normal is exactly one. The Davis import leaves a transmission
+ * bin empty where the reflectivity is one, and the whole \c transmission empty
+ * for a table without transmitted directions. Directions are single precision,
+ * as in the Geant4 data files: a table holds millions of samples. Surfaces may
+ * share a table. Geant4 Davis surfaces are imported into this form, see
+ * \rstref{Davis properties,optical_davis_properties} .
  */
 struct SurfaceLookupTable
 {
@@ -544,7 +544,7 @@ struct SurfaceLookupTable
     std::vector<DirectionBin> reflection;
     //! Angular distribution of transmitted photons (empty: no transmission)
     std::vector<DirectionBin> transmission;
-    //! Probability of reflection for each bin (input only: no model uses it)
+    //! Probability of reflection for each bin
     std::vector<double> reflectivity;
 
     // Whether the data are assigned

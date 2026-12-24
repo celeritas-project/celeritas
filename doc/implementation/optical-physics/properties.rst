@@ -204,17 +204,26 @@ type with another model, which may have no tables.
 The angular table has two sections (reflection and transmission) of equally
 many blocks, and the bin for incidence angle :math:`\lfloor\theta\rfloor = i`
 degrees draws its reflected and transmitted directions from block
-:math:`i + S` of both sections; this differs from Geant4's pairing. The offset
-:math:`S` per finish, the evidence and the rules for padding, empty
-transmission bins and repeated blocks are in the documentation of
-``celeritas::detail::DavisTableBuilder`` (``DavisTableBuilder.hh``), the one
-place that gives them. Each pair is stored as the azimuth and the polar angle
-in turns.
+:math:`i + S` of both sections; this differs from Geant4's pairing, which
+reads reflection block :math:`i - 1` and transmission block :math:`i`.
+
+.. table:: Offset :math:`S` from reflectivity entry to angular block.
+
+   +------------------------------------------------------------+-----------+
+   | Finish (``*_LUT``)                                         | :math:`S` |
+   +============================================================+===========+
+   | ``Polished``, ``PolishedTeflon``, ``PolishedESR``,         | 1         |
+   | ``PolishedESRGrease``, ``RoughESR``, ``RoughESRGrease``    |           |
+   +------------------------------------------------------------+-----------+
+   | ``Rough``, ``RoughTeflon``, ``Detector``                   | 0         |
+   +------------------------------------------------------------+-----------+
+
+The evidence and the rules for padding, empty transmission bins and repeated
+blocks are in the documentation of ``celeritas::detail::DavisTableBuilder``.
+Each pair is stored as the azimuth and the polar angle in turns.
 
 The reflectivity and the directions of the table are imported together as a
-``SurfaceLookupTable`` (see :ref:`optical_lookup_table_model`). No surface
-model runs the table yet: setup with a Davis surface stops with "not
-implemented".
+``SurfaceLookupTable``.
 Geant4 reads the reflectivity at the truncated incidence angle in degrees
 without interpolation, so the values are constant in bins of one degree from
 0 to a quarter turn.
@@ -228,7 +237,8 @@ from its table and does not model efficiency.
    | Geant4                                 | Celeritas                                                   |
    +========================================+=============================================================+
    | ``dielectric_LUTDAVIS`` type           | :code:`LookupTableInteraction` (reflectivity and outgoing   |
-   |                                        | directions), on a polished surface                          |
+   |                                        | directions), with no sampled roughness: the table already   |
+   |                                        | includes the roughness of the finish                        |
    +----------------------------------------+-------------------------------------------------------------+
    | ``*_LUT`` finish                       | :code:`LookupTableInteraction::table`: one shared           |
    |                                        | :code:`SurfaceLookupTable` per finish                       |

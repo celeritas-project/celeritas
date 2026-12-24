@@ -25,8 +25,8 @@ namespace detail
  * <code>lut[section][block][pair][azimuth, polar angle]</code> , where
  * - a \em section is reflection or transmission, and the two have equally
  *   many blocks;
- * - a \em block holds the outgoing directions for one incidence angle of one
- *   degree, numbered from zero;
+ * - a \em block holds the outgoing directions for one incidence angle,
+ *   numbered from zero; consecutive blocks are one degree apart;
  * - a \em pair is one outgoing direction (azimuth, polar angle) in radians,
  *   and each block has \c num_pairs of them.
  *
@@ -48,32 +48,14 @@ namespace detail
  * - for \em S = 0: a reflection block one too low and the right transmission
  *   block.
  *
- * This is the one place that gives the evidence, which is of three kinds:
- * - Specular law: polished and \c Detector reflection block \em k has its
- *   specular peak at \em k - 0.87 degrees (polished) or \em k + 0.01 degrees
- *   (\c Detector , so \em S = 0), within 0.21 degrees for blocks 2 to 86.
- * - Snell's law: polished transmission block \em k obeys Snell's law at the
- *   same angle \em k - 0.87 degrees, for the index ratio 1.82 (\c Polished ,
- *   \c PolishedTeflon and \c PolishedESR , blocks 2 to 31 or more) and 1.24
- *   (\c PolishedESRGrease , blocks 2 to 52).
- * - Photon count: the number of distinct directions in a block divided by the
- *   probability of the entry it pairs with varies smoothly from block to
- *   block only for this pairing. Two limits: the generator thins some blocks
- *   by a power of two (\c Rough drops 4.0 times between entries 32 and 33),
- *   which the test removes, and a capped block (20000 pairs) carries no
- *   information (81 of the 91 \c RoughESR reflection blocks are capped). The
- *   estimate also jumps near the critical angle (\c Polished entry 34,
- *   \c PolishedESRGrease entry 54), where few transmitted photons are left.
- *
- * The data do not fix every offset. Blocks 0 and 1 are normal incidence, and
- * the files repeat blocks above about 82 degrees for \c Rough and 86 degrees
- * for the polished finishes. The reflection blocks of \c RoughESR are capped
- * (above) and those of \c RoughTeflon are diffuse, so the reflection data fix
- * neither offset. Their transmission blocks do: by the photon count,
- * \c RoughESR takes \em S = 1 (1.7 times better than the next shift, over 69
- * block pairs) and \c RoughTeflon takes \em S = 0 (1.9 times better, over 66
- * pairs). Only \c RoughESRGrease is not fixed by the data: its transmission
- * count favours \em S = 1 only 1.1 times over the next shift, so it takes
+ * Evidence: for the polished finishes and \c Detector , only with this
+ * pairing does the specular peak (the most frequent outgoing polar angle) of
+ * the reflection block an entry reads lie inside that entry's one-degree
+ * incidence bin, and do the polished transmission blocks obey Snell's law at
+ * that angle. For the rough finishes, the number of
+ * distinct directions in a block, divided by the reflection or transmission
+ * probability of the entry it pairs with, varies smoothly from block to block
+ * only for this offset. The data do not fix \c RoughESRGrease , which takes
  * the offset of \c RoughESR by analogy.
  *
  * Bin zero reads block <em>S</em> : block 1 for the finishes with
