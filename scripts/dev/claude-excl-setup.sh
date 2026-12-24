@@ -19,6 +19,11 @@ if ! [ -d "$CLAUDE_HOME" ]; then
   mkdir -p "$CLAUDE_HOME"
 fi
 
+# Workspace (/work: .claude, skills) and worktrees (/work/wt)
+for _d in "${CLAUDE_EXCL_ROOT:-$HOME/claude}/work" "${CLAUDE_EXCL_ROOT:-$HOME/claude}/wt"; do
+  [ -d "$_d" ] || mkdir -p "$_d"
+done
+
 # Login shells reset PATH from /etc/profile: restore the user-install dir
 if ! [ -e "$CLAUDE_HOME/.profile" ]; then
   printf '%s\n' 'export PATH="$HOME/.local/bin:$PATH"' > "$CLAUDE_HOME/.profile"

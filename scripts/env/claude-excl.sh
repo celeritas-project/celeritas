@@ -41,6 +41,19 @@ mkdir -p "${CCACHE_TEMPDIR}"
 export CCACHE_BASEDIR="$(git rev-parse --show-toplevel 2>/dev/null || $HOME)"
 export CCACHE_NOHASHDIR=1
 
+# Build/install roots and worktree name used by scripts/cmake-presets/
+# claude-excl.json: builds go to
+#   $CELER_BUILD_ROOT/celeritas/<worktree>-<preset>
+# (the main checkout at /work/src is named "main"). Presets cannot set
+# defaults for environment variables, so they are defined here.
+: "${CELER_BUILD_ROOT:=/work/build}"
+: "${CELER_INSTALL_ROOT:=/work/install}"
+if [ -z "${CELER_WT_NAME}" ]; then
+  CELER_WT_NAME=$(basename "$(git rev-parse --show-toplevel 2>/dev/null || pwd)")
+  [ "${CELER_WT_NAME}" = src ] && CELER_WT_NAME=main
+fi
+export CELER_BUILD_ROOT CELER_INSTALL_ROOT CELER_WT_NAME
+
 # Require that the user has already sourced one of the view environment
 # scripts (/auto/projects/celeritas/environments/scripts/dunesw-{cuda,hip}-env.sh).
 # They set SPACK_ENV_VIEW and put the view on PATH, CMAKE_PREFIX_PATH,
