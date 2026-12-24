@@ -37,28 +37,8 @@ host or device.
 This methodology allows complex nested data structures to be built up quickly
 at setup time without knowing the size requirements beforehand.
 
-Items, ranges, and maps
------------------------
-
-A common paradigm for managing host-device data is to have a small fixed-size
-struct called a :ref:`record <api_records>` that contains attributes about an
-item.
-These often need to reference a variable-sized range of data and do so by
-storing an :cpp:type:`~celeritas::ItemRange` or :cpp:class:`~celeritas::ItemMap`.
-These two types are offsets into "backend" data stored by a collection group.
-
-.. doxygentypedef:: celeritas::ItemId
-.. doxygentypedef:: celeritas::ItemRange
-.. doxygenclass:: celeritas::ItemMap
-
-.. doxygenvariable:: celeritas::all_items
-
-Collection
-----------
-
 Host-device functions and classes should use :cpp:class:`~celeritas::Collection` with a ``reference``
-or ``const_reference`` ownership, and the ``MemSpace::native`` type.
-See :ref:`api_params_state_view` for a description of the memory spaces and
-ownership enumerations.
+or ``const_reference`` :cpp:enum:`~celeritas::Ownership`, and the ``native``
+:cpp:enum:`~celeritas::MemSpace`.
 
 .. doxygenclass:: celeritas::Collection

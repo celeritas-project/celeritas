@@ -208,6 +208,7 @@ class OpaqueId
 
     //!@{
     //! \name Pointer-like arithmetic
+
     //! Get the distance between two opaque IDs
     CELER_FUNCTION friend difference_type operator-(OpaqueId self,
                                                     OpaqueId other)
@@ -251,7 +252,7 @@ class OpaqueId
 
     //!@{
     //! \name Deprecated access
-    //! \deprecated Remove in v1.0
+    // Remove in v1.0
 
     //! Get the ID's value: use \c value() instead
     CELER_CEF value_type get() const noexcept(ndebug) { return this->value(); }
@@ -317,7 +318,7 @@ class OpaqueId
 
     //!@{
     //! \name Compare with unsigned int
-    //! This allows size checking for containers
+    // (This allows size checking for containers)
     CELER_DEFINE_OPAQUEID_CMP(<)
     CELER_DEFINE_OPAQUEID_CMP(<=)
     //!@}

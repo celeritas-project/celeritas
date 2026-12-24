@@ -205,7 +205,40 @@ inline constexpr detail::AllItems_t<T, M> all_items;
  * we always want to build host code in C++ files for development ease and to
  * allow testing when CUDA is disabled.)
  *
- * A \c MemSpace::Mapped collection will be accessible on both host and
+ * \par Construction for shared usage (const_reference)
+ *
+ * Collections that hold "params" data are first created with "value" ownership
+ * using the \c CollectionBuilder  and \c DedupeCollectionBuilder classes .
+ * They are typically part of a collection group constructed on host.
+ * Then, usually in a \c Params class constructor, they are copied to device
+ * memory using a \c ParamsDataStore, which retains ownership of the host and
+ * device.
+ * The host-to-device copy happens automatically as part of a templated
+ * \c operator= assignment.
+ *
+ * \par Construction for state (reference)
+ *
+ * See \c StateDataStore : usually the collection is resized directly on
+ * device/host rather than constructed and copied.
+ *
+ * \par Const reference optimization
+ *
+ * Accessing a \c const_reference collection in \c device memory will return a
+ * wrapper container that accesses the low-level data through the
+ * \c celeritas::ldg wrapper function, which can accelerate random access
+ * on GPU by telling the compiler
+ * <em>the memory will not be changed during the lifetime of the kernel</em>.
+ * Therefore it is important to \em only use const Collections for shared,
+ * immutable-after-creation "params" data.
+ *
+ * \par Mutable ownership
+ *
+ * Accessing a \c reference collection returns \em mutable pointers, even when
+ * given the collection as a const reference.
+ *
+ * \par Mapped memory
+ *
+ * A \c MemSpace::mapped collection will be accessible on both host and
  * device. Unified addressing must be supported by the current device, or an
  * exception will be thrown when initializing the collection. Memory pages will
  * reside on in "pinned" memory on host, and each access from device code to a
@@ -219,17 +252,6 @@ inline constexpr detail::AllItems_t<T, M> all_items;
  * - on integrated GPU architecture, or
  * - a [single coalesced read or write from device code](
  https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html#zero-copy).
- *
- * Accessing a \c const_reference collection in \c device memory will return a
- * wrapper container that accesses the low-level data through the
- * \c celeritas::ldg wrapper function, which can accelerate random access
- * on GPU by telling the compiler
- * <em>the memory will not be changed during the lifetime of the kernel</em>.
- * Therefore it is important to \em only use const Collections for shared,
- * immutable-after-creation "params" data.
- *
- * Accessing a \c reference collection returns \em mutable pointers, even when
- * given the collection as a const reference.
  *
  * \internal Since the behavior of this class does \em not depend on the item
  * ID (only the types do), the implementation of each function directly
