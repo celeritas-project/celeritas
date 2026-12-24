@@ -18,6 +18,10 @@ celeritas_setup_tests(SERIAL
   LINK_LIBRARIES testcel_core Celeritas::corecel
 )
 
+if(CELER_DISABLE_DEVICE)
+  set(_needs_device DISABLE)
+endif()
+
 #-----------------------------------------------------------------------------#
 # TESTS
 #-----------------------------------------------------------------------------#
@@ -47,6 +51,7 @@ celeritas_add_test(data/AsyncSnapshot.test.cc GPU)
 celeritas_add_device_test(data/Collection)
 celeritas_add_test(data/Copier.test.cc GPU)
 celeritas_add_test(data/DeviceAllocation.test.cc GPU)
+celeritas_add_test(data/DeviceValue.test.cc GPU)
 celeritas_add_test(data/DeviceVector.test.cc GPU)
 celeritas_add_test(data/Filler.test.cc GPU)
 celeritas_add_device_test(data/ObserverPtr
@@ -154,6 +159,7 @@ celeritas_add_test(sys/ScopedSignalHandler.test.cc)
 celeritas_add_test(sys/ScopeExit.test.cc)
 celeritas_add_test(sys/Stopwatch.test.cc ADDED_TESTS _stopwatch)
 set_tests_properties(${_stopwatch} PROPERTIES LABELS "nomemcheck")
+celeritas_add_test(sys/StreamTimer.test.cc GPU ${_needs_device})
 celeritas_add_test(sys/Version.test.cc)
 
 

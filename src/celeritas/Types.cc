@@ -37,6 +37,8 @@ char const* to_cstring(TrackStatus value)
         "alive",
         "errored",
         "killed",
+        "onload_interaction",
+        "onload_tracking",
     };
     return to_cstring_impl(value);
 }
@@ -86,6 +88,20 @@ char const* to_cstring(NuclearFormFactorType value)
         "flat",
         "exponential",
         "gaussian",
+    };
+    return to_cstring_impl(value);
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Get a string corresponding to the atomic relaxation option.
+ */
+char const* to_cstring(RelaxationSelection value)
+{
+    static EnumStringMapper<RelaxationSelection> const to_cstring_impl{
+        "none",
+        "radiative",
+        "all",
     };
     return to_cstring_impl(value);
 }

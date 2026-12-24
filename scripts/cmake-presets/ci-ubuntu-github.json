@@ -169,11 +169,6 @@
       }
     },
     {
-      "name": "vecgeom1",
-      "description": "FINAL: release, assertions, VecGeom 1.x compatibility",
-      "inherits": [".vecgeom", "tool-spack"]
-    },
-    {
       "name": "orange-static",
       "description": "FINAL: static libraries and perfetto, no tests",
       "inherits": [".nogtest", "tool-spack"],

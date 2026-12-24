@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #include "GammaNuclearXsReader.hh"
 
+#include <filesystem>
 #include <fstream>
 
 #include "corecel/Assert.hh"
@@ -28,7 +29,7 @@ GammaNuclearXsReader::GammaNuclearXsReader()
     CELER_VALIDATE(!dir.empty(),
                    << "environment variable G4PARTICLEXSDATA is not defined "
                       "(needed to locate gamma-nuclear cross section data)");
-    path_ = dir + "/gamma";
+    path_ = std::filesystem::path(dir) / "gamma";
 }
 
 //---------------------------------------------------------------------------//
@@ -38,10 +39,6 @@ GammaNuclearXsReader::GammaNuclearXsReader()
 GammaNuclearXsReader::GammaNuclearXsReader(char const* path) : path_(path)
 {
     CELER_EXPECT(!path_.empty());
-    if (path_.back() == '/')
-    {
-        path_.pop_back();
-    }
 }
 
 //---------------------------------------------------------------------------//
@@ -60,10 +57,10 @@ GammaNuclearXsReader::result_type GammaNuclearXsReader::operator()(
 
     // Read gamma-nuclear cross section data for the given atomic_number
     {
-        std::string filename = path_ + "/inel" + z_str;
+        auto filename = path_ / ("inel" + z_str);
         std::ifstream infile(filename);
         CELER_VALIDATE(infile,
-                       << "failed to open '" << filename
+                       << "failed to open '" << filename.string()
                        << "' (should contain cross section data)");
 
         // Read tabulated energies and cross sections

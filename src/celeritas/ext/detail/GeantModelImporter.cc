@@ -22,6 +22,7 @@
 #include "corecel/grid/VectorUtils.hh"
 #include "corecel/io/Logger.hh"
 #include "corecel/sys/TypeDemangler.hh"
+#include "celeritas/ext/GeantPhysicsOptions.hh"
 
 #include "GeantMicroXsCalculator.hh"
 
@@ -105,16 +106,15 @@ GeantModelImporter::GeantModelImporter(
     CELER_EXPECT(particle_);
     g4particle_ = &get_g4particle(particle);
     CELER_ENSURE(g4particle_);
+
+    // Set grid coarseness
+    micro_bins_per_decade_ = G4EmParameters::Instance()->NumberOfBinsPerDecade()
+                             / GeantPhysicsOptions::micro_xs_bin_coarseness;
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Convert a model.
- *
- * - Model energy limits are set based on model, particle, and cutoff values
- * - If the model class requires elemental cross sections, a reduced-resolution
- *   energy grid is calculated and cross sections are evaluated for those grid
- *   points.
  */
 ImportModel GeantModelImporter::operator()(G4VEmModel const& model) const
 {
@@ -131,11 +131,12 @@ ImportModel GeantModelImporter::operator()(G4VEmModel const& model) const
     }
 
     // Get the model energy limits
-    result.low_energy_limit = model.LowEnergyLimit();
-    result.high_energy_limit = model.HighEnergyLimit();
+    result.low_energy_limit = model.LowEnergyLimit() / CLHEP::MeV;
+    result.high_energy_limit = model.HighEnergyLimit() / CLHEP::MeV;
 
     // Calculate lower cutoff energy for the model in each material
     result.materials.resize(materials_.size());
+    GeantMicroXsCalculator calc_micro_xs(model, *g4particle_);
 
     for (auto mat_idx : celeritas::range(materials_.size()))
     {
@@ -144,12 +145,12 @@ ImportModel GeantModelImporter::operator()(G4VEmModel const& model) const
         // Calculate lower and upper energy bounds
         double cutoff = this->get_cutoff(mat_idx);
         double min_energy
-            = std::max(model.LowEnergyLimit(),
+            = std::max(result.low_energy_limit,
                        const_cast<G4VEmModel&>(model).MinPrimaryEnergy(
-                           &g4mat, g4particle_, cutoff))
-              / CLHEP::MeV;
-        double max_energy = model.HighEnergyLimit() / CLHEP::MeV;
+                           &g4mat, g4particle_, cutoff)
+                           / CLHEP::MeV);
         CELER_ASSERT(0 <= min_energy);
+        double const max_energy = result.high_energy_limit;
 
         auto& model_mat = result.materials[mat_idx];
         bool export_micros = needs_micro_xs(result.model_class);
@@ -170,19 +171,15 @@ ImportModel GeantModelImporter::operator()(G4VEmModel const& model) const
         {
             // Calculate microscopic cross section grid with a reduced number
             // of bins compared to to regular cross sections
-            // (See G4VEmModel::InitialiseElementSelectors)
-            static double const bins_per_decade
-                = G4EmParameters::Instance()->NumberOfBinsPerDecade() / 6.0;
             double const num_bins = std::round(
-                bins_per_decade * std::log10(max_energy / min_energy));
+                micro_bins_per_decade_ * std::log10(max_energy / min_energy));
 
             // Interpolate energy in log space with at least 3 bins
             auto energy = geomspace(
                 min_energy, max_energy, std::max<size_type>(3, num_bins));
 
             // Calculate cross sections
-            GeantMicroXsCalculator calc_xs(model, *g4particle_, g4mat, cutoff);
-            calc_xs(energy, &model_mat.micro_xs);
+            model_mat.micro_xs = calc_micro_xs(g4mat, cutoff, energy);
         }
         model_mat.energy = {min_energy, max_energy};
     }

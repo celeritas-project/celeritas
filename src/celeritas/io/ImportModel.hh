@@ -68,6 +68,9 @@ enum class ImportModelClass
  * needs_micro_xs function indicates which models should store the cross
  * section data.
  *
+ * The cross section grids have the same order as the corresponding
+ * \c ImportGeoMaterial::elements .
+ *
  * The energy grid's boundaries determine the model's energy bounds and will
  * always be set.
  */
@@ -100,8 +103,8 @@ struct ImportModel
 {
     ImportModelClass model_class{ImportModelClass::size_};
     std::vector<ImportModelMaterial> materials;
-    double low_energy_limit{0};
-    double high_energy_limit{0};
+    double low_energy_limit{0};  // [MeV]
+    double high_energy_limit{0};  // [MeV]
 
     explicit operator bool() const
     {

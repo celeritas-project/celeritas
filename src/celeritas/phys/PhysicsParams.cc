@@ -73,6 +73,40 @@ bool ignore_particle(PDGNumber pdg)
 }
 
 //---------------------------------------------------------------------------//
+/*!
+ * Construct on-device particle-dependent physics options.
+ */
+void build_particle_scalars(inp::EnergyLossParticleOptions const& eloss,
+                            inp::MscParticleOptions const& msc,
+                            ParticleScalars* scalars)
+{
+    CELER_VALIDATE(eloss.min_range > 0,
+                   << "invalid min_range=" << eloss.min_range
+                   << " (should be positive)");
+    CELER_VALIDATE(eloss.max_step_over_range > 0,
+                   << "invalid max_step_over_range="
+                   << eloss.max_step_over_range << " (should be positive)");
+    CELER_VALIDATE(eloss.tracking_cut > zero_quantity(),
+                   << "invalid tracking_cut=" << eloss.tracking_cut.value()
+                   << " (should be positive)");
+    CELER_VALIDATE(msc.range_factor > 0 && msc.range_factor < 1,
+                   << "invalid range_factor=" << msc.range_factor
+                   << " (should be within 0 < limit < 1)");
+    CELER_VALIDATE(
+        msc.step_limit_algorithm != MscStepLimitAlgorithm::distance_to_boundary,
+        << "Unsupported MSC step limit algorithm '" << msc.step_limit_algorithm
+        << "': use '" << MscStepLimitAlgorithm::minimal << "', "
+        << MscStepLimitAlgorithm::safety << "', or "
+        << MscStepLimitAlgorithm::safety_plus << "'");
+    scalars->min_range = eloss.min_range;
+    scalars->max_step_over_range = eloss.max_step_over_range;
+    scalars->lowest_energy = eloss.tracking_cut;
+    scalars->displaced = msc.lateral_displacement;
+    scalars->range_factor = msc.range_factor;
+    scalars->step_limit_algorithm = msc.step_limit_algorithm;
+}
+
+//---------------------------------------------------------------------------//
 }  // namespace
 
 //---------------------------------------------------------------------------//
@@ -81,6 +115,7 @@ bool ignore_particle(PDGNumber pdg)
  */
 PhysicsParams::PhysicsParams(Input inp)
     : processes_(std::move(inp.processes))
+    , decay_(std::move(inp.decay))
     , relaxation_(std::move(inp.relaxation))
 {
     CELER_EXPECT(!processes_.empty());
@@ -135,17 +170,21 @@ PhysicsParams::PhysicsParams(Input inp)
             "mark a track that failed to sample an interaction");
         inp.action_registry->insert(failure_action);
         failure_action_ = std::move(failure_action);
+
+        // Emit decay channels after the failure action (which is offset
+        // from the first model action)
+        channels_ = this->build_channels(inp.action_registry);
     }
 
     // Construct data
     HostValue host_data;
-    this->build_options(inp.options, &host_data);
+    this->build_options(inp, &host_data);
     this->build_ids(*inp.particles, &host_data);
     this->build_tables(inp.options, *inp.materials, &host_data);
     this->build_model_tables(*inp.materials, &host_data);
 
     // Add step limiter if being used (TODO: remove this hack from physics)
-    if (inp.options.fixed_step_limiter > 0)
+    if (inp.fixed_step_limiter > 0)
     {
         using std::make_shared;
         auto& action_reg = *inp.action_registry;
@@ -155,7 +194,7 @@ PhysicsParams::PhysicsParams(Input inp)
             "physics-fixed-step",
             "fixed step limiter for charged particles");
         inp.action_registry->insert(fixed_step_action);
-        host_data.scalars.fixed_step_limiter = inp.options.fixed_step_limiter;
+        host_data.scalars.fixed_step_limiter = inp.fixed_step_limiter;
         host_data.scalars.fixed_step_action = fixed_step_action->action_id();
         fixed_step_action_ = std::move(fixed_step_action);
     }
@@ -226,67 +265,61 @@ auto PhysicsParams::build_models(ActionRegistry* mgr) const -> VecModel
 
 //---------------------------------------------------------------------------//
 /*!
- * Construct on-device particle-dependent physics options.
+ * Construct decay channels and add them to the action registry.
  */
-void PhysicsParams::build_particle_options(ParticleOptions const& opts,
-                                           ParticleScalars* data) const
+auto PhysicsParams::build_channels(ActionRegistry* mgr) const -> VecChannel
 {
-    CELER_VALIDATE(opts.min_range > 0,
-                   << "invalid min_range=" << opts.min_range
-                   << " (should be positive)");
-    CELER_VALIDATE(opts.max_step_over_range > 0,
-                   << "invalid max_step_over_range="
-                   << opts.max_step_over_range << " (should be positive)");
-    CELER_VALIDATE(opts.lowest_energy.value() > 0,
-                   << "invalid lowest_energy=" << opts.lowest_energy.value()
-                   << " (should be positive)");
-    CELER_VALIDATE(opts.range_factor > 0 && opts.range_factor < 1,
-                   << "invalid range_factor=" << opts.range_factor
-                   << " (should be within 0 < limit < 1)");
-    CELER_VALIDATE(opts.step_limit_algorithm
-                       != MscStepLimitAlgorithm::distance_to_boundary,
-                   << "Unsupported MSC step limit algorithm '"
-                   << opts.step_limit_algorithm << "': use '"
-                   << MscStepLimitAlgorithm::minimal << "', "
-                   << MscStepLimitAlgorithm::safety << "', or "
-                   << MscStepLimitAlgorithm::safety_plus << "'");
-    data->min_range = opts.min_range;
-    data->max_step_over_range = opts.max_step_over_range;
-    data->lowest_energy = opts.lowest_energy;
-    data->displaced = opts.displaced;
-    data->range_factor = opts.range_factor;
-    data->step_limit_algorithm = opts.step_limit_algorithm;
+    if (!decay_)
+    {
+        return {};
+    }
+
+    auto id_iter = Process::ActionIdIter{mgr->next_id()};
+    auto result = decay_->build_channels(id_iter);
+    CELER_ASSERT(!result.empty());
+    for (auto const& channel : result)
+    {
+        CELER_ASSERT(channel);
+        CELER_ASSERT(channel->action_id() == *id_iter++);
+        mgr->insert(channel);
+    }
+    return result;
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Construct on-device physics options.
  */
-void PhysicsParams::build_options(Options const& opts, HostValue* data) const
+void PhysicsParams::build_options(Input const& input, HostValue* data) const
 {
+    auto const& opts = input.options;
     CELER_VALIDATE(opts.min_eprime_over_e > 0 && opts.min_eprime_over_e < 1,
                    << "invalid min_eprime_over_e=" << opts.min_eprime_over_e
                    << " (should be be within 0 < limit < 1)");
-    CELER_VALIDATE(opts.linear_loss_limit >= 0 && opts.linear_loss_limit <= 1,
-                   << "invalid linear_loss_limit=" << opts.linear_loss_limit
-                   << " (should be within 0 <= limit <= 1)");
-    CELER_VALIDATE(opts.secondary_stack_factor > 0,
+    CELER_VALIDATE(
+        opts.eloss.linear_loss_limit >= 0 && opts.eloss.linear_loss_limit <= 1,
+        << "invalid linear_loss_limit=" << opts.eloss.linear_loss_limit
+        << " (should be within 0 <= limit <= 1)");
+    CELER_VALIDATE(input.secondary_stack_factor > 0,
                    << "invalid secondary_stack_factor="
-                   << opts.secondary_stack_factor << " (should be positive)");
-    CELER_VALIDATE(opts.lambda_limit > 0,
-                   << "invalid lambda_limit=" << opts.lambda_limit
+                   << input.secondary_stack_factor << " (should be positive)");
+    CELER_VALIDATE(opts.msc.lambda_limit > 0,
+                   << "invalid lambda_limit=" << opts.msc.lambda_limit
                    << " (should be positive)");
-    CELER_VALIDATE(opts.safety_factor >= 0.1,
-                   << "invalid safety_factor=" << opts.safety_factor
+    CELER_VALIDATE(opts.msc.safety_factor >= 0.1,
+                   << "invalid safety_factor=" << opts.msc.safety_factor
                    << " (should be >= 0.1)");
     data->scalars.min_eprime_over_e = opts.min_eprime_over_e;
-    data->scalars.linear_loss_limit = opts.linear_loss_limit;
-    data->scalars.secondary_stack_factor = opts.secondary_stack_factor;
-    data->scalars.lambda_limit = opts.lambda_limit;
-    data->scalars.safety_factor = opts.safety_factor;
+    data->scalars.linear_loss_limit = opts.eloss.linear_loss_limit;
+    data->scalars.secondary_stack_factor = input.secondary_stack_factor;
+    data->scalars.lambda_limit = opts.msc.lambda_limit;
+    data->scalars.safety_factor = opts.msc.safety_factor;
 
-    this->build_particle_options(opts.light, &data->scalars.light);
-    this->build_particle_options(opts.heavy, &data->scalars.heavy);
+    // Construct particle-dependent options
+    build_particle_scalars(
+        opts.eloss.light, opts.msc.light, &data->scalars.light);
+    build_particle_scalars(
+        opts.eloss.heavy, opts.msc.heavy, &data->scalars.heavy);
 }
 
 //---------------------------------------------------------------------------//
@@ -340,6 +373,27 @@ void PhysicsParams::build_ids(ParticleParams const& particles,
     make_builder(&data->model_ids)
         .insert_back(temp_model_ids.begin(), temp_model_ids.end());
 
+    // Add the decay process (which has no models) for decaying particles
+    std::vector<ActionId> decay_actions(particles.size());
+    if (decay_)
+    {
+        data->scalars.decay = ProcessId(this->num_processes());
+        for (auto const& channel : channels_)
+        {
+            for (ParticleId pid : channel->parents())
+            {
+                CELER_ASSERT(pid < particles.size());
+                CELER_VALIDATE(!decay_actions[pid.get()],
+                               << "particle '" << particles.id_to_label(pid)
+                               << "' has more than one decay channel");
+                decay_actions[pid.get()] = channel->action_id();
+
+                // Register decay as a process with no models
+                particle_models[pid.get()][data->scalars.decay];
+            }
+        }
+    }
+
     CollectionBuilder process_groups(&data->process_groups);
     CollectionBuilder process_ids(&data->process_ids);
     CollectionBuilder model_groups(&data->model_groups);
@@ -372,6 +426,13 @@ void PhysicsParams::build_ids(ParticleParams const& particles,
             temp_processes.push_back(pid_models.first);
 
             std::vector<ModelRange>& models = pid_models.second;
+            if (pid_models.first == data->scalars.decay)
+            {
+                // Decay has no models
+                CELER_ASSERT(models.empty());
+                temp_model_groups.push_back({});
+                continue;
+            }
             CELER_ASSERT(!models.empty());
 
             // Construct model data
@@ -412,6 +473,7 @@ void PhysicsParams::build_ids(ParticleParams const& particles,
                                                   temp_processes.end());
         pdata.models = model_groups.insert_back(temp_model_groups.begin(),
                                                 temp_model_groups.end());
+        pdata.decay_action = decay_actions[par_id.get()];
 
         // It's ok to have particles defined in the problem that do not have
         // any processes (if they are ever created, they will just be
@@ -510,8 +572,9 @@ void PhysicsParams::build_hardwired()
 /*!
  * Construct cross section data.
  */
-void PhysicsParams::build_tables(
-    Options const& opts, MaterialParams const& mats, HostValue* data) const
+void PhysicsParams::build_tables(inp::EmPhysicsOptions const& opts,
+                                 MaterialParams const& mats,
+                                 HostValue* data) const
 {
     CELER_EXPECT(*data);
 
@@ -545,8 +608,16 @@ void PhysicsParams::build_tables(
         std::vector<IntegralXsProcess> temp_integral_xs(process_ids.size());
 
         // Loop over per-particle processes
+        ParticleProcessId decay_ppid;
         for (auto pp_idx : range(process_ids.size()))
         {
+            if (process_ids[pp_idx] == data->scalars.decay)
+            {
+                // Decay rates are calculated on the fly: no tables
+                decay_ppid = ParticleProcessId(pp_idx);
+                continue;
+            }
+
             // Get energy bounds for this process
             auto energy_grid = data->reals[model_groups[pp_idx].energy];
             applic.lower = Energy{energy_grid.front()};
@@ -572,11 +643,15 @@ void PhysicsParams::build_tables(
 
             if (proc.applies_at_rest())
             {
-                /* \todo For now assume only one process per particle applies
-                 * at rest. If a particle has multiple at-rest processes, we
-                 * will need to check which process has the shortest time to
-                 * interaction and choose that process in \c
-                 * select_discrete_interaction.
+                /* At-rest interaction processes are selected immediately
+                 * when the particle stops, with no sampled time to
+                 * interaction, so only one per particle is allowed and it
+                 * takes priority over decay at rest.
+                 *
+                 * \todo If at-rest processes with exponentially distributed
+                 * time to interaction are added, sample one with probability
+                 * proportional to its rate (1 / mean time) in \c
+                 * select_discrete_interaction
                  */
                 CELER_VALIDATE(!process_group.at_rest,
                                << "particle ID " << particle_id.get()
@@ -672,6 +747,14 @@ void PhysicsParams::build_tables(
             temp_integral_xs[pp_idx].energy_max_xs = reals.insert_back(
                 energy_max_xs.begin(), energy_max_xs.end());
         }
+
+        if (decay_ppid && !process_group.at_rest)
+        {
+            // Decay at rest only if no other process applies at rest
+            CELER_ASSERT(decay_->applies_at_rest());
+            process_group.at_rest = decay_ppid;
+        }
+
         // Construct energy loss process data
         process_group.integral_xs = integral_xs.insert_back(
             temp_integral_xs.begin(), temp_integral_xs.end());

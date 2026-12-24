@@ -9,9 +9,13 @@
 #include <utility>
 
 #include "corecel/io/Logger.hh"
+#include "corecel/sys/Device.hh"
 #include "corecel/sys/ScopedProfiling.hh"
 #include "corecel/sys/Stopwatch.hh"
+#include "corecel/sys/Stream.hh"
+#include "celeritas/action/ActionLoop.hh"
 #include "celeritas/phys/GeneratorRegistry.hh"  // IWYU pragma: keep
+#include "celeritas/user/ActionTimes.hh"
 
 #include "CoreParams.hh"
 #include "CoreState.hh"
@@ -56,7 +60,11 @@ void Transporter::operator()(CoreStateBase& state) const
  * As in the core \c Stepper , the counters at the end of each step are loaded
  * asynchronously into the state's host snapshot, which the host waits on to
  * decide whether to start the next step. The actions within a step do not
- * synchronize. When this returns, the snapshot matches the state's counters.
+ * synchronize, even when action timers are enabled: on device, timing events
+ * are recorded asynchronously and read at the start of the next step (see
+ * \c ActionTimesState ). The \c sync_stream debugging option synchronizes
+ * after every action. When this returns, the snapshot matches the state's
+ * counters.
  */
 template<MemSpace M>
 void Transporter::transport_impl(CoreState<M>& state) const
@@ -73,12 +81,14 @@ void Transporter::transport_impl(CoreState<M>& state) const
     auto& aux = *state.aux();
     auto const& gen_reg = *this->params()->gen_reg();
 
-    // Store a pointer to aux data for timing results
-    std::vector<double>* accum_time = nullptr;
-    if (input_.action_times)
-    {
-        accum_time = &input_.action_times->state(*state.aux()).accum_time;
-    }
+    // Synchronize after each action if debugging
+    bool const sync_stream = M == MemSpace::device && input_.sync_stream;
+    auto const sync = [&](auto const&) {
+        if (CELER_UNLIKELY(sync_stream))
+        {
+            device().stream(state.stream_id()).sync();
+        }
+    };
 
     // Reset the counts that are accumulated during the loop
     state.clear_tallies();
@@ -97,21 +107,15 @@ void Transporter::transport_impl(CoreState<M>& state) const
         ScopedProfiling profile_this{"step"};
         Stopwatch get_step_time;
 
-        // Loop through actions
-        for (auto const& action : actions_->step())
+        // Loop through actions, timing them asynchronously if requested
+        ActionTimesStatePtr<M> times;
+        if (input_.action_times)
         {
-            ScopedProfiling profile_this{action->label()};
-            Stopwatch get_action_time;
-            action->step(*this->params(), state);
-            if (accum_time)
-            {
-                if (M == MemSpace::device)
-                {
-                    device().stream(state.stream_id()).sync();
-                }
-                (*accum_time)[action->action_id().get()] += get_action_time();
-            }
+            times = ActionTimesStatePtr<M>{&input_.action_times->state<M>(aux)};
+            times->begin_step();
         }
+        execute_step_actions(
+            *actions_, *this->params(), state, times, NeverSkipAction{}, sync);
 
         // Copy the counters at the end of the step and wait for them
         state.async_copy_counters();
@@ -128,11 +132,7 @@ void Transporter::transport_impl(CoreState<M>& state) const
     }
 
     // Complete deferred work such as processing detector hits
-    for (auto const& action : actions_->end_transport())
-    {
-        ScopedProfiling profile_this{action->label()};
-        action->end_transport(*this->params(), state);
-    }
+    execute_end_transport_actions(*actions_, *this->params(), state);
 
     if (CELER_UNLIKELY(!is_complete()))
     {
@@ -183,7 +183,7 @@ void Transporter::transport_impl(CoreState<M>& state) const
 /*!
  * Get the accumulated action times.
  */
-auto Transporter::get_action_times(AuxStateVec const& aux) const -> MapStrDbl
+auto Transporter::get_action_times(AuxStateVec& aux) const -> MapStrDbl
 {
     if (input_.action_times)
     {
@@ -194,16 +194,15 @@ auto Transporter::get_action_times(AuxStateVec const& aux) const -> MapStrDbl
 
 //---------------------------------------------------------------------------//
 /*!
- * Clear the accumulated action times.
+ * Get the accumulated action times and reset them.
  */
 auto Transporter::exchange_action_times(AuxStateVec& aux) const -> MapStrDbl
 {
-    auto result = this->get_action_times(aux);
     if (input_.action_times)
     {
-        input_.action_times->clear_action_times(aux);
+        return input_.action_times->exchange_action_times(aux);
     }
-    return result;
+    return {};
 }
 
 //---------------------------------------------------------------------------//

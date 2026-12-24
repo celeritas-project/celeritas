@@ -36,7 +36,7 @@ OpticalDistributionWriter::OpticalDistributionWriter(
     CELER_LOG(info) << "Creating JSON event file at " << filename;
 
     // Write metadata as the first record in the file
-    nlohmann::json j = {"_version", stream_to_string(celer_version())};
+    nlohmann::json j = {"_version", stream_to_string(json_celer_version())};
     outfile_ << j.dump() << '\n';
 }
 

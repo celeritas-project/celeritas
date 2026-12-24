@@ -82,7 +82,6 @@
 #include "detail/GeantProcessImporter.hh"
 
 inline constexpr double mev_scale = 1 / CLHEP::MeV;
-inline constexpr celeritas::PDGNumber g4_optical_pdg{-22};
 
 namespace celeritas
 {
@@ -116,6 +115,9 @@ struct ParticleFilter
 
     bool operator()(PDGNumber pdgnum)
     {
+        // Geant4 internal PDG number for optical photons
+        constexpr PDGNumber optical_photon{-22};
+
         if (!pdgnum)
         {
             return (which & DataSelection::dummy);
@@ -128,7 +130,7 @@ struct ParticleFilter
         {
             return (which & DataSelection::em_ex);
         }
-        else if (pdgnum == g4_optical_pdg)
+        else if (pdgnum == optical_photon)
         {
             return (which & DataSelection::optical);
         }
@@ -174,6 +176,8 @@ struct ProcessFilter
                 return (which & DataSelection::optical);
             case G4ProcessType::fHadronic:
                 return (which & DataSelection::hadron);
+            case G4ProcessType::fDecay:
+                return (which & DataSelection::em);
             default:
                 return false;
         }
@@ -284,15 +288,7 @@ std::vector<inp::Particle> import_particles(
     while (particle_iterator())
     {
         GeantParticleView particle_view{*(particle_iterator.value())};
-
-        PDGNumber pdg = [&] {
-            if (G4VERSION_NUMBER < 1070 && particle_view.is_optical_photon())
-            {
-                // Before 10.7, geant4 uses PDG 0 plus a unique string name
-                return g4_optical_pdg;
-            }
-            return particle_view.pdg();
-        }();
+        PDGNumber pdg = particle_view.pdg();
 
         if (!include_particle(pdg))
         {
@@ -513,38 +509,35 @@ std::vector<ImportGeoMaterial> import_geo_materials()
     // Loop over material data
     for (auto i : range(materials.size()))
     {
-        auto const* g4material = mt[i];
-        CELER_ASSERT(g4material);
-        CELER_ASSERT(i == static_cast<std::size_t>(g4material->GetIndex()));
-        auto const* g4elements = g4material->GetElementVector();
-        CELER_ASSERT(g4elements);
+        auto const* g4mat = mt[i];
+        CELER_ASSERT(g4mat);
+        CELER_ASSERT(i == static_cast<std::size_t>(g4mat->GetIndex()));
+        double const g4num_dens = g4mat->GetTotNbOfAtomsPerVolume();
 
         // Populate material information
         ImportGeoMaterial material;
-        material.name = g4material->GetName();
-        material.state = to_material_state(g4material->GetState());
-        material.temperature = g4material->GetTemperature();  // [K]
-        material.number_density = g4material->GetTotNbOfAtomsPerVolume()
-                                  * numdens_scale;
+        material.name = g4mat->GetName();
+        material.state = to_material_state(g4mat->GetState());
+        material.temperature = g4mat->GetTemperature();  // [K]
+        material.number_density = g4num_dens * numdens_scale;
 
         // Populate element information for this material
-        for (int j : range(g4elements->size()))
+        for (int j : range<int>(g4mat->GetNumberOfElements()))
         {
-            auto const& g4element = g4elements->at(j);
-            CELER_ASSERT(g4element);
-
             ImportMatElemComponent elem_comp;
+
+            auto const& g4element = g4mat->GetElement(j);
+            CELER_ASSERT(g4element);
             elem_comp.element_id = g4element->GetIndex();
-            double elem_num_density = g4material->GetVecNbOfAtomsPerVolume()[j]
-                                      * numdens_scale;
-            elem_comp.number_fraction = elem_num_density
-                                        / material.number_density;
+            elem_comp.number_fraction = g4mat->GetVecNbOfAtomsPerVolume()[j]
+                                        / g4num_dens;
 
             // Add material's element information
             material.elements.push_back(elem_comp);
         }
 
         // Sort element components by increasing element ID
+        // (see GeantMicroXsCalculator, ElementCdfCalculator)
         std::sort(material.elements.begin(),
                   material.elements.end(),
                   [](ImportMatElemComponent const& lhs,
@@ -726,7 +719,8 @@ auto import_processes(GeantImporter::DataSelection selected,
         // Load per-particle data (runs alongside process-level loader)
         // TODO: should call legacy_import_process if needed, and return early
         // if data is imported
-        load_physics(GeantParticleView{particle}, process);
+        bool const loaded_particle
+            = load_physics(GeantParticleView{particle}, process);
 
         // TODO: move implementation to GeantPhysicsLoader
         if (auto const* gg_process
@@ -770,7 +764,7 @@ auto import_processes(GeantImporter::DataSelection selected,
                               std::make_move_iterator(new_msc_models.begin()),
                               std::make_move_iterator(new_msc_models.end()));
         }
-        else
+        else if (!loaded_particle)
         {
             CELER_LOG(error)
                 << "Cannot load unknown process '" << process.GetProcessName()
@@ -780,27 +774,17 @@ auto import_processes(GeantImporter::DataSelection selected,
 
     for (auto const& p : particles)
     {
-        G4ParticleDefinition* g4_particle_def;
-        if (G4VERSION_NUMBER < 1070 && p.pdg == g4_optical_pdg)
-        {
-            // Optical photon PDG in Geant4 is 0 before version 10.7
-            g4_particle_def = G4OpticalPhoton::OpticalPhoton();
-        }
-        else
-        {
-            g4_particle_def = G4ParticleTable::GetParticleTable()->FindParticle(
-                p.pdg.get());
-        }
-        CELER_ASSERT(g4_particle_def);
+        auto const& g4_particle_def
+            = GeantParticleView::from_pdg(p.pdg).definition();
 
         if (!include_particle(p.pdg))
         {
             CELER_LOG(debug) << "Filtered all processes from particle '"
-                             << g4_particle_def->GetParticleName() << "'";
+                             << g4_particle_def.GetParticleName() << "'";
             continue;
         }
 
-        auto const& process_vec = get_process_vec(*g4_particle_def);
+        auto const& process_vec = get_process_vec(g4_particle_def);
 
         for (auto j : range(process_vec.size()))
         {
@@ -811,7 +795,7 @@ auto import_processes(GeantImporter::DataSelection selected,
                 continue;
             }
 
-            append_process(*g4_particle_def, process);
+            append_process(g4_particle_def, process);
         }
     }
 
@@ -839,12 +823,12 @@ G4Transportation const& find_transportation(G4ParticleDefinition const& p)
 
 //---------------------------------------------------------------------------//
 /*!
- * Store particle-dependent transportation parameters.
+ * Store particle-dependent parameters for killing looping tracks.
  */
-ImportTransParameters import_trans_parameters(
+inp::LoopingOptions import_looping(
     GeantImporter::DataSelection::Flags particle_flags)
 {
-    ImportTransParameters result;
+    inp::LoopingOptions result;
 
     G4ParticleTable::G4PTblDicIterator& particle_iterator
         = *(G4ParticleTable::GetParticleTable()->GetIterator());
@@ -852,15 +836,7 @@ ImportTransParameters import_trans_parameters(
     ParticleFilter include_particle{particle_flags};
     while (particle_iterator())
     {
-        PDGNumber pdg = [&particle_iterator] {
-            GeantParticleView particle{*(particle_iterator.value())};
-            if (G4VERSION_NUMBER < 1070 && particle.is_optical_photon())
-            {
-                // Before 10.7, geant4 uses PDG 0 plus a unique string name
-                return g4_optical_pdg;
-            }
-            return particle.pdg();
-        }();
+        PDGNumber pdg = GeantParticleView{*particle_iterator.value()}.pdg();
 
         if (!include_particle(pdg))
         {
@@ -872,16 +848,16 @@ ImportTransParameters import_trans_parameters(
         if (auto const* fp
             = const_cast<G4Transportation&>(trans).GetPropagatorInField())
         {
-            result.max_substeps = fp->GetMaxLoopCount();
+            result.max_field_substeps = fp->GetMaxLoopCount();
         }
 
         // Get the threshold values for killing looping tracks
-        ImportLoopingThreshold looping;
-        looping.threshold_trials = trans.GetThresholdTrials();
-        looping.important_energy = trans.GetThresholdImportantEnergy()
-                                   * mev_scale;
-        CELER_ASSERT(looping);
-        result.looping.insert({pdg.get(), looping});
+        inp::LoopingThreshold threshold;
+        threshold.max_trials = trans.GetThresholdTrials();
+        threshold.threshold_energy = inp::LoopingThreshold::Energy{
+            trans.GetThresholdImportantEnergy() * mev_scale};
+        CELER_ASSERT(threshold);
+        result.thresholds.insert({pdg, threshold});
     }
 
     CELER_ENSURE(result);
@@ -890,44 +866,82 @@ ImportTransParameters import_trans_parameters(
 
 //---------------------------------------------------------------------------//
 /*!
- * Return a \c ImportData::ImportEmParamsMap .
+ * Import EM physics options from \c G4EmParameters .
+ *
+ * \note Geant4 models take their defaults from \c G4EmParameters, but a
+ * physics list can override them per model (e.g., \c
+ * G4VMscModel::SetRangeFactor). Such overrides cannot be read back from the
+ * model, so the imported options may not match what Geant4 actually uses.
  */
-ImportEmParameters import_em_parameters()
+inp::EmPhysicsOptions import_em_options()
 {
-    ImportEmParameters import;
-
     auto const& g4 = *G4EmParameters::Instance();
-    double const len_scale = native_value_from_clhep(ImportUnits::len);
 
-    import.energy_loss_fluct = g4.LossFluctuation();
-    import.lpm = g4.LPM();
-    import.integral_approach = g4.Integral();
-    import.linear_loss_limit = g4.LinearLossLimit();
-    import.lowest_electron_energy = g4.LowestElectronEnergy() * mev_scale;
-    import.lowest_muhad_energy = g4.LowestMuHadEnergy() * mev_scale;
-    import.fluorescence = g4.Fluo();
-    import.auger = g4.Auger();
-    import.msc_step_algorithm = to_msc_step_algorithm(g4.MscStepLimitType());
-    import.msc_muhad_step_algorithm
-        = to_msc_step_algorithm(g4.MscMuHadStepLimitType());
-    import.msc_displaced = g4.LateralDisplacement();
-    import.msc_muhad_displaced = g4.MuHadLateralDisplacement();
-    import.msc_range_factor = g4.MscRangeFactor();
-    import.msc_muhad_range_factor = g4.MscMuHadRangeFactor();
+    inp::EmPhysicsOptions result;
+
+    result.eloss = [&g4] {
+        using Energy = inp::EnergyLossOptions::Energy;
+
+        inp::EnergyLossOptions eloss;
+        eloss.fluctuations = g4.LossFluctuation();
+        eloss.linear_loss_limit = g4.LinearLossLimit();
+        eloss.light.tracking_cut
+            = Energy{g4.LowestElectronEnergy() * mev_scale};
+        eloss.heavy.tracking_cut = Energy{g4.LowestMuHadEnergy() * mev_scale};
+        return eloss;
+    }();
+
+    result.msc = [&g4] {
+        inp::MscOptions msc;
+        msc.light = [&g4] {
+            inp::MscParticleOptions light;
+            light.step_limit_algorithm
+                = to_msc_step_algorithm(g4.MscStepLimitType());
+            light.lateral_displacement = g4.LateralDisplacement();
+            light.range_factor = g4.MscRangeFactor();
+            return light;
+        }();
+        msc.heavy = [&g4] {
+            inp::MscParticleOptions heavy;
+            heavy.step_limit_algorithm
+                = to_msc_step_algorithm(g4.MscMuHadStepLimitType());
+            heavy.lateral_displacement = g4.MuHadLateralDisplacement();
+            heavy.range_factor = g4.MscMuHadRangeFactor();
+            return heavy;
+        }();
 #if G4VERSION_NUMBER >= 1060
-    import.msc_safety_factor = g4.MscSafetyFactor();
-    import.msc_lambda_limit = g4.MscLambdaLimit() * len_scale;
-#else
-    CELER_DISCARD(len_scale);
+        msc.safety_factor = g4.MscSafetyFactor();
+        msc.lambda_limit = g4.MscLambdaLimit()
+                           * native_value_from_clhep(ImportUnits::len);
 #endif
-    import.msc_theta_limit = g4.MscThetaLimit();
-    import.angle_limit_factor = g4.FactorForAngleLimit();
-    import.apply_cuts = g4.ApplyCuts();
-    import.screening_factor = g4.ScreeningFactor();
-    import.form_factor = to_form_factor_type(g4.NuclearFormfactorType());
+        return msc;
+    }();
 
-    CELER_ENSURE(import);
-    return import;
+    result.coulomb_scattering = [&g4] {
+        inp::CoulombScatteringOptions coulomb;
+        coulomb.polar_angle_limit = g4.MscThetaLimit();
+        coulomb.screening_factor = g4.ScreeningFactor();
+        coulomb.angle_limit_factor = g4.FactorForAngleLimit();
+        coulomb.nuclear_form_factor
+            = to_form_factor_type(g4.NuclearFormfactorType());
+        return coulomb;
+    }();
+
+    result.enable_lpm = g4.LPM();
+    result.use_integral_xs = g4.Integral();
+    result.min_eprime_over_e = g4.LambdaFactor();
+    result.apply_cuts = g4.ApplyCuts();
+    result.relaxation = [&g4] {
+        if (!g4.Fluo())
+        {
+            return RelaxationSelection::none;
+        }
+        return g4.Auger() ? RelaxationSelection::all
+                          : RelaxationSelection::radiative;
+    }();
+
+    CELER_ENSURE(result);
+    return result;
 }
 
 //---------------------------------------------------------------------------//
@@ -1044,12 +1058,12 @@ ImportData GeantImporter::operator()(DataSelection const& selected)
         imported.volumes = import_volumes();
         if (selected.particles != DataSelection::none)
         {
-            imported.trans_params = import_trans_parameters(selected.particles);
+            imported.looping = import_looping(selected.particles);
         }
         if (selected.processes & DataSelection::em)
         {
-            imported.em_params = import_em_parameters();
-            imported.em_params.interpolation = selected.interpolation;
+            imported.em_options = import_em_options();
+            imported.em_options.interpolation = selected.interpolation;
         }
     }
 

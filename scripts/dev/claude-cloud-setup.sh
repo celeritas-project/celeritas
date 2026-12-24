@@ -230,7 +230,7 @@ if python3 -m pip install -q --root-user-action=ignore pre-commit \
     || python3 -m pip install -q --root-user-action=ignore \
          --break-system-packages pre-commit; then
   if ! (cd "${CELER_SOURCE_DIR}" \
-          && scripts/dev/install-commit-hooks.sh >"${logdir}/pre-commit.log" 2>&1); then
+          && pre-commit install --install-hooks >"${logdir}/pre-commit.log" 2>&1); then
     log warning "failed to install pre-commit hooks: see ${logdir}/pre-commit.log"
   fi
 else

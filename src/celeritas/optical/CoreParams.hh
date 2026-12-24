@@ -7,7 +7,7 @@
 #pragma once
 
 #include "corecel/Assert.hh"
-#include "corecel/data/DeviceVector.hh"
+#include "corecel/data/DeviceValue.hh"
 #include "corecel/data/ObserverPtr.hh"
 #include "corecel/data/ParamsDataInterface.hh"
 #include "corecel/random/params/RngParamsFwd.hh"
@@ -162,7 +162,7 @@ class CoreParams final : public ParamsDataInterface<CoreParamsData>
     DeviceRef device_ref_;
 
     // Copy of DeviceRef in device memory
-    DeviceVector<DeviceRef> device_ref_vec_;
+    DeviceValue<DeviceRef> device_ref_value_;
 };
 
 //---------------------------------------------------------------------------//
@@ -181,8 +181,8 @@ auto CoreParams::ptr() const -> ConstPtr<M>
     }
     else
     {
-        CELER_ENSURE(!device_ref_vec_.empty());
-        return make_observer(device_ref_vec_);
+        CELER_ENSURE(device_ref_value_);
+        return make_observer(device_ref_value_);
     }
 #if CELER_CUDACC_BUGGY_IF_CONSTEXPR
     CELER_ASSERT_UNREACHABLE();

@@ -53,7 +53,7 @@ struct GenericGeoTrackingResult
     std::vector<real_type> dot_normal;  //!< [cos theta]
     std::vector<real_type> halfway_safeties;  //!< [cm]
     // Locations the particle had a very tiny distance in a volume
-    std::vector<real_type> bumps;  //!< [cm * 3]
+    std::vector<Real3> bumps;  //!< [cm]
 
     //// STATIC HELPER FUNCTIONS ////
 
@@ -65,12 +65,6 @@ struct GenericGeoTrackingResult
 
     // Delete dot_normals that are all 1
     void clear_boring_normals();
-
-    // Replace dot-normals with a sentinel value
-    void disable_surface_normal();
-
-    // Whether surface normals are disabled
-    bool disabled_surface_normal() const;
 
     //! Add a failure sentinel at the end
     void fail() { this->fail_at(volumes.size()); }

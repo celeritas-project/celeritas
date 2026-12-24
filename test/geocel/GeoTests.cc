@@ -7,6 +7,7 @@
 #include "GeoTests.hh"
 
 #include <algorithm>
+#include <cmath>
 #include <string_view>
 
 #include "corecel/Config.hh"
@@ -270,13 +271,6 @@ void AtlasHgtdGeoTest::test_trace() const
             0.5784236876658104, 0.8157365000698582, -9.290358099212079e-7};
         axpy(-1_r, dir, &pos);
 
-        if (test_->geometry_type() == "VecGeom"
-            && vecgeom_version() < Version{2, 0})
-        {
-            // TODO: remove in v0.8.0
-            GTEST_SKIP() << "VecGeom 1.x fails the tangent trace";
-        }
-
         // With single precision, the ~1e-6 offset above the SPlate's lower
         // face (z=344.45) is lost, so ORANGE initializes exactly on that face
         // heading downward (out of SPlate)
@@ -356,7 +350,7 @@ void AtlasHgtdGeoTest::test_volume_stack() const
         // volume extents
         expected_all_stacks[3] = expected_all_stacks.front();
     }
-    if (test_->geometry_type() == "VecGeom" && vecgeom_version() >= Version{2})
+    if (test_->geometry_type() == "VecGeom")
     {
         expected_all_stacks[3] = expected_all_stacks.front();
         expected_all_stacks[4] = expected_all_stacks.front();
@@ -650,11 +644,8 @@ void FourLevelsGeoTest::test_detailed_tracking() const
         geo.move_to_boundary(next.distance);
         EXPECT_TRUE(geo.is_on_boundary());
         EXPECT_EQ("Shape2", test_->volume_name(geo));
-        if (geo.check_normal())
-        {
-            EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), geo.normal());
-            EXPECT_TRUE(geo.is_on_boundary()) << geo.normal();
-        }
+        EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), geo.normal());
+        EXPECT_TRUE(geo.is_on_boundary()) << geo.normal();
 
         // Now cross it
         ASSERT_NO_THROW(geo.cross_boundary());
@@ -690,10 +681,7 @@ void FourLevelsGeoTest::test_detailed_tracking() const
 
         geo.move_to_boundary(next.distance);
         EXPECT_FALSE(geo.is_outside());
-        if (geo.check_normal())
-        {
-            EXPECT_VEC_SOFT_EQ((Real3{-1, 0, 0}), geo.normal());
-        }
+        EXPECT_VEC_SOFT_EQ((Real3{-1, 0, 0}), geo.normal());
         ASSERT_NO_THROW(geo.cross_boundary());
         EXPECT_TRUE(geo.is_outside());
     }
@@ -744,10 +732,7 @@ void FourLevelsGeoTest::test_reentrant() const
     // Move left to the boundary but scatter perpendicularly, tangent
     // upward to the sphere (which is convex at this point)
     geo.move_to_boundary(next.distance);
-    if (geo.check_normal())
-    {
-        EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
-    }
+    EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
     EXPECT_TRUE(geo.is_on_boundary());
 
     // Enter the sphere
@@ -789,18 +774,12 @@ void FourLevelsGeoTest::test_reentrant() const
     EXPECT_LE(next.distance, from_cm(1e-5_r));
     geo.move_to_boundary(next.distance);
     EXPECT_TRUE(geo.is_on_boundary());
-    if (geo.check_normal())
-    {
-        EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
-    }
+    EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
 
     geo.cross_boundary();
     EXPECT_EQ("Shape1", test_->volume_name(geo));
     EXPECT_TRUE(geo.is_on_boundary());
-    if (geo.check_normal())
-    {
-        EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
-    }
+    EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
     EXPECT_EQ("Shape1", test_->volume_name(geo));
 
     // No crossing if direction not changed
@@ -844,7 +823,7 @@ void FourLevelsGeoTest::test_reentrant_normal() const
         EXPECT_EQ(GeoStatus::error, geo.geo_status());
     }
 
-    if (test_->geometry_type() == "VecGeom" && geo.check_normal())
+    if (test_->geometry_type() == "VecGeom")
     {
         EXPECT_VEC_EQ((Real3{-1, 0, 0}), geo.normal());
         geo = test_->make_initializer({15.5, 10, 10}, {-1, 0, 0});
@@ -920,10 +899,7 @@ void FourLevelsGeoTest::test_pico_step() const
     EXPECT_EQ(volume, geo.volume_id());
     EXPECT_TRUE(geo.is_on_boundary());
     EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
-    if (geo.check_normal())
-    {
-        EXPECT_VEC_EQ((Real3{1, 0, 0}), geo.normal());
-    }
+    EXPECT_VEC_EQ((Real3{1, 0, 0}), geo.normal());
     geo.cross_boundary();
     EXPECT_VEC_EQ(pos, geo.pos());
     EXPECT_EQ("Envelope", test_->volume_name(geo));
@@ -973,12 +949,25 @@ void FourLevelsGeoTest::test_safety() const
         3.1,
     };
     auto tol = test_->tracking_tol();
-    if (test_->geometry_type() == "VecGeom" && vecgeom_version() >= Version{2})
+    if (test_->geometry_type() == "VecGeom")
     {
         // IndexedBVH resolves the diagonal distance to the envelope rather
         // than its conservative box safety. At {20.1, 20.1, 20.1}, the world
         // boundary is closer: 24 - 20.1 = 3.9 cm.
         expected_safeties.back() = 3.9;
+    }
+    else if (test_->geometry_type() == "ORANGE")
+    {
+        // Inside the world, the safety is the Euclidean distance to the
+        // nearest envelope's bounding box, limited by the world boundary
+        expected_safeties.front() = std::sqrt(12.83);
+        expected_safeties[9] = std::sqrt(1.22);
+        expected_safeties.back() = 3.9;
+        // Bounding boxes are bumped outward by the construction tolerance,
+        // which is much larger in single precision
+        tol.safety = std::max<real_type>(
+            tol.safety,
+            CELERITAS_REAL_TYPE == CELERITAS_REAL_TYPE_DOUBLE ? 1e-6 : 2e-2);
     }
     EXPECT_VEC_NEAR(expected_safeties, safeties, tol.safety);
 
@@ -995,6 +984,10 @@ void FourLevelsGeoTest::test_safety() const
         1.1,
         3.9,
     };
+    if (test_->geometry_type() == "ORANGE")
+    {
+        expected_lim_safeties[9] = expected_safeties[9];
+    }
 
     if (test_->geometry_type() != "Geant4")
     {
@@ -1489,13 +1482,12 @@ void OpticalSurfacesGeoTest::test_trace() const
 //---------------------------------------------------------------------------//
 void PolyhedraGeoTest::test_trace() const
 {
-    // VecGeom 2 polyhedra, which Geant4 also uses when built with VecGeom
+    // VecGeom polyhedra, which Geant4 also uses when built with VecGeom
     // solids, give different safety distances
     auto const geo_type = test_->geometry_type();
-    bool const vg2_polyhedra
-        = vecgeom_version() >= Version{2}
-          && (geo_type == "VecGeom"
-              || (CELERITAS_GEANT4_USOLIDS && geo_type == "Geant4"));
+    bool const vg_polyhedra
+        = geo_type == "VecGeom"
+          || (CELERITAS_GEANT4_USOLIDS && geo_type == "Geant4");
 
     {
         SCOPED_TRACE("tri");
@@ -1621,7 +1613,7 @@ void PolyhedraGeoTest::test_trace() const
             4.5,
         };
 
-        if (vg2_polyhedra)
+        if (vg_polyhedra)
         {
             ref.halfway_safeties[0] = 0.21064231509248;
             ref.halfway_safeties[2] = 0.552671035949497;
@@ -1692,7 +1684,7 @@ void PolyhedraGeoTest::test_trace() const
             4.5,
         };
 
-        if (vg2_polyhedra)
+        if (vg_polyhedra)
         {
             ref.halfway_safeties[2] = 0.679984226889976;
             if (geo_type == "Geant4")
@@ -1765,7 +1757,7 @@ void PolyhedraGeoTest::test_trace() const
             4.5,
         };
 
-        if (vg2_polyhedra)
+        if (vg_polyhedra)
         {
             ref.halfway_safeties[0] = 0.368525403784439;
             ref.halfway_safeties[2] = 0.794094668559638;
@@ -1925,10 +1917,9 @@ void ReplicaGeoTest::test_trace() const
         }
 
         delete_orange_safety(*test_, ref, result);
-        if (test_->geometry_type() != "VecGeom"
-            || vecgeom_version() < Version{2, 0})
+        if (test_->geometry_type() != "VecGeom")
         {
-            // TODO: VecGemo 2.x returns wrong distance values
+            // TODO: VecGeom returns wrong distance values
             EXPECT_REF_NEAR(ref, result, tol);
         }
     }
@@ -1964,10 +1955,9 @@ void ReplicaGeoTest::test_volume_stack() const
             ref.volume_instances.pop_back();
             ref.volume_instances.pop_back();
         }
-        if (test_->geometry_type() != "VecGeom"
-            || vecgeom_version() < Version{2, 0})
+        if (test_->geometry_type() != "VecGeom")
         {
-            // TODO: VecGeom 2.x returns wrong volume instances
+            // TODO: VecGeom returns wrong volume instances
             EXPECT_REF_EQ(ref, result);
         }
     }
@@ -2165,7 +2155,7 @@ void SolidsGeoTest::test_trace() const
 
         if (test_->geometry_type() == "VecGeom")
         {
-            // v1.2.10: unknown differences outside hyperboloid
+            // Unknown differences outside hyperboloid
             ref.halfway_safeties[1] = 1.99361986757606;
             ref.halfway_safeties[3] = 1.99361986757606;
         }
@@ -2249,7 +2239,7 @@ void SolidsGeoTest::test_trace() const
 
         if (test_->geometry_type() == "VecGeom")
         {
-            // v1.2.11: unknown differences outside polycone and paraboloid
+            // Unknown differences outside polycone and paraboloid
             ref.halfway_safeties[2] = 36.9728429405546;
             ref.halfway_safeties[12] = 42.8397753718277;
             ref.halfway_safeties[13] = 18.8833925371992;
@@ -2377,18 +2367,7 @@ void SolidsGeoTest::test_trace() const
                 // lower genPocone1 section, underestimating its safety
                 ref.halfway_safeties[14] = 19.0382940808067;
             }
-
-            if (vecgeom_version() < Version{2, 0})
-            {
-                // VecGeom v1.2.11 (path,Scalar) using G4VG v1.0.4+builtin and
-                // Geant4 v11.3.1
-                ref.halfway_safeties[5] = 27.7657728660916;
-                ref.halfway_safeties[7] = 21.8864641598878;
-            }
-            else
-            {
-                ref.halfway_safeties[16] = 0.5;
-            }
+            ref.halfway_safeties[16] = 0.5;
         }
         delete_orange_safety(*test_, ref, result);
 
@@ -2487,16 +2466,10 @@ void SimpleCmsGeoTest::test_detailed_tracking() const
     geo.move_to_boundary(next.distance);
     EXPECT_TRUE(geo.is_on_boundary());
     EXPECT_FALSE(geo.is_outside());
-    if (geo.check_normal())
-    {
-        EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), geo.normal());
-    }
+    EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), geo.normal());
 
     geo.cross_boundary();
-    if (geo.check_normal())
-    {
-        EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), geo.normal());
-    }
+    EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), geo.normal());
     EXPECT_EQ("si_tracker", test_->volume_name(geo));
     EXPECT_VEC_SOFT_EQ(Real3({30, 0, 20}), to_cm(geo.pos()));
 }
@@ -2991,10 +2964,7 @@ void TwoBoxesGeoTest::test_detailed_tracking() const
     geo.move_to_boundary(next.distance);
     EXPECT_TRUE(geo.is_on_boundary());
     EXPECT_FALSE(geo.is_outside());
-    if (geo.check_normal())
-    {
-        EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), geo.normal());
-    }
+    EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), geo.normal());
     geo.cross_boundary();
     EXPECT_TRUE(geo.is_on_boundary());
     EXPECT_EQ("world", test_->volume_name(geo));
@@ -3016,17 +2986,10 @@ void TwoBoxesGeoTest::test_detailed_tracking() const
     EXPECT_SOFT_NEAR(2 * dx, to_cm(next.distance), 1e-4_r);
     geo.move_to_boundary(next.distance);
     EXPECT_TRUE(geo.is_on_boundary());
-    if (geo.check_normal())
-    {
-        EXPECT_VEC_SOFT_EQ((Real3{-1, 0, 0}), geo.normal());
-    }
+    EXPECT_VEC_SOFT_EQ((Real3{-1, 0, 0}), geo.normal());
 
     geo.cross_boundary();
-    if (!geo.check_normal())
-    {
-        // Skip check
-    }
-    else if (test_->geometry_type() == "ORANGE")
+    if (test_->geometry_type() == "ORANGE")
     {
         // Sign changes after crossing
         EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), geo.normal());
@@ -3070,35 +3033,23 @@ void TwoBoxesGeoTest::test_reentrant() const
     // Move to boundary (-; +,-)
     geo.move_to_boundary(next.distance);
     EXPECT_TRUE(geo.is_on_boundary());
-    if (geo.check_normal())
-    {
-        EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
-    }
+    EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
     EXPECT_EQ("inner", test_->volume_name(geo));
 
     // Cross into the new volume, needed for optical physics (+; +,-)
     geo.cross_boundary();
     EXPECT_TRUE(geo.is_on_boundary());
-    if (geo.check_normal())
-    {
-        EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
-    }
+    EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
     EXPECT_EQ("world", test_->volume_name(geo));
 
     // Reflect normal to surface  (+; -,-)
     geo.set_dir(Real3{-dx, -dx, 0});
     EXPECT_TRUE(geo.is_on_boundary());
-    if (geo.check_normal())
-    {
-        EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
-    }
+    EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
     EXPECT_EQ("world", test_->volume_name(geo));
     ASSERT_NO_THROW(geo.cross_boundary());
     EXPECT_TRUE(geo.is_on_boundary());
-    if (geo.check_normal())
-    {
-        EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
-    }
+    EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
     EXPECT_EQ("inner", test_->volume_name(geo));
 
     // Find the next boundary and make sure that nearer distances aren't
@@ -3152,10 +3103,7 @@ void TwoBoxesGeoTest::test_reentrant_undo() const
     geo.cross_boundary();
     EXPECT_TRUE(geo.is_on_boundary());
     EXPECT_EQ("world", test_->volume_name(geo));
-    if (geo.check_normal())
-    {
-        EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
-    }
+    EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
 
     // Make sure we're not intersecting by accident
     next = geo.find_next_step(from_cm(10.0));
@@ -3246,10 +3194,7 @@ void TwoBoxesGeoTest::test_substep_retry() const
     geo.cross_boundary();
     EXPECT_TRUE(geo.is_on_boundary());
     EXPECT_EQ("world", test_->volume_name(geo));
-    if (geo.check_normal())
-    {
-        EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
-    }
+    EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
 
     // The chords of the next substeps curve back toward the surface: discard
     // their (nearly) zero-distance intersections
@@ -3352,25 +3297,12 @@ void TwoBoxesGeoTest::test_tangent() const
 
         // Move to boundary (-; +,-)
         geo.move_to_boundary(next.distance);
-        if (geo.check_normal())
-        {
-            EXPECT_TRUE(geo.is_on_boundary());
-        }
         EXPECT_TRUE(geo.is_on_boundary());
         EXPECT_EQ("inner", test_->volume_name(geo));
 
         // Reflect normal to surface (-; -,-)
         geo.set_dir(Real3{-dx, -dx, 0});
         EXPECT_TRUE(geo.is_on_boundary());
-        if (geo.check_normal())
-        {
-            EXPECT_TRUE(geo.is_on_boundary());
-        }
-        else
-        {
-            // Reentrant/zero distance/bump for VecGeom 2
-            EXPECT_EQ("inner", test_->volume_name(geo));
-        }
     }
 
     // Crossing should *not* change volumes (-; -,-)

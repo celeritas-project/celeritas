@@ -7,6 +7,9 @@
 #pragma once
 
 #include "corecel/Macros.hh"
+#include "corecel/cont/EnumArray.hh"
+#include "corecel/grid/GridTypes.hh"
+#include "celeritas/Quantities.hh"
 #include "celeritas/Types.hh"
 #include "celeritas/Units.hh"
 
@@ -14,6 +17,9 @@ namespace celeritas
 {
 //! Opaque index to MSC-applicable particles
 using MscParticleId = OpaqueId<struct MscParticle_>;
+
+//! Energy range of an MSC model for a single particle
+using MscEnergyLimits = EnumArray<Bound, units::MevEnergy>;
 
 //---------------------------------------------------------------------------//
 /*!

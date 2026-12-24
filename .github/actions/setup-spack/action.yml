@@ -67,7 +67,7 @@ runs:
       with:
         repository: spack/spack-packages
         path: ${{steps.vars.outputs.SPACK_PACKAGES_ROOT}}
-        ref: fa11df3be41f58bac19b73346422e06b103ee5b5 # upstream/develop, 6 October 2026
+        ref: bf1153e3b3f88e5af053f28c9ab3d0eb734d15bb # celeritas/ci, 8 December 2026
 
     - name: Initialize spack environment
       id: init

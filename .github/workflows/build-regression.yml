@@ -61,6 +61,7 @@ jobs:
           targets: test_accel_integration
           ccache-max-size: 128Mi
 
+      # Note: this also uploads test-results-$CELER_RUN_NAME which is used by PR output
       - name: Run regression tests
         id: test
         uses: ./.github/actions/run-ctest
@@ -74,7 +75,8 @@ jobs:
         if: >-
           ${{ !cancelled()
              && (steps.test.outputs.outcome == 'failure'
-                 || (steps.test.outputs.outcome == 'success' && github.event_name == 'workflow_dispatch')
+                 || (steps.test.outputs.outcome == 'success'
+                     && github.event_name == 'workflow_dispatch')
                 )
           }}
         uses: actions/upload-artifact@v7

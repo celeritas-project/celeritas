@@ -6,7 +6,7 @@
 cmake_minimum_required(VERSION 3.18...4.4)
 
 # Fallback version in case of shallow clone: update when tagging "-dev"
-set(Celeritas_VERSION 0.7)
+set(Celeritas_VERSION 0.8)
 # Load actual version from git metadata
 include("${CMAKE_CURRENT_LIST_DIR}/cmake/CgvFindVersion.cmake")
 cgv_find_version(Celeritas)
@@ -47,6 +47,12 @@ endif()
 celeritas_optional_package(covfie "Use Covfie field integrator")
 celeritas_optional_package(DD4hep "Enable DD4hep integration")
 celeritas_optional_package(Geant4 "Enable Geant4 adapter tools")
+if(CELERITAS_USE_Geant4 AND NOT Geant4_FOUND)
+  # Load Geant4 before probing other packages as its config file sets cache
+  # variables for its own dependencies and warns if they were
+  # already found at a different path (e.g., ZLIB through PNG in a Spack view)
+  find_package(Geant4 REQUIRED)
+endif()
 celeritas_optional_package(HepMC3 "Enable HepMC3 event record reader")
 celeritas_optional_package(LArSoft "Build LArSoft data interfaces")
 celeritas_optional_package(MPI "Enable distributed memory parallelism")
@@ -77,7 +83,7 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU"
   set(_compiler_robust_constexpr FALSE)
 endif()
 cmake_dependent_option(CELERITAS_TRIM_SOURCE_FILE
-  "Shorten source filenames in log and error messages at compile time" "OFF"
+  "Shorten source filenames in log and error messages at compile time" ON
   "NOT CELERITAS_DEBUG;_compiler_robust_constexpr" OFF
 )
 
@@ -203,14 +209,6 @@ celeritas_define_options(CELERITAS_RESEED
 # CELERITAS_CORE_GEO
 # Runtime geometry selection
 #~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-if(CELERITAS_USE_VecGeom AND NOT CELERITAS_USE_HIP)
-  set(_allow_vecgeom TRUE)
-else()
-  set(_allow_vecgeom FALSE)
-  if(CELERITAS_CORE_GEO STREQUAL "VecGeom")
-    message(SEND_ERROR "VecGeom core geometry is incompatible with HIP")
-  endif()
-endif()
 if(CELERITAS_USE_Geant4 AND NOT (CELERITAS_USE_HIP OR CELERITAS_USE_CUDA OR CELERITAS_OPENMP))
   set(_allow_g4 TRUE)
 else()
@@ -219,7 +217,7 @@ else()
   endif()
   set(_allow_g4 FALSE)
 endif()
-celeritas_setup_option(CELERITAS_CORE_GEO VecGeom _allow_vecgeom)
+celeritas_setup_option(CELERITAS_CORE_GEO VecGeom CELERITAS_USE_VecGeom)
 celeritas_setup_option(CELERITAS_CORE_GEO ORANGE)
 celeritas_setup_option(CELERITAS_CORE_GEO Geant4 _allow_g4)
 celeritas_define_options(CELERITAS_CORE_GEO "Celeritas runtime geometry")
@@ -404,13 +402,12 @@ endif()
 # Model explicit package dependencies
 foreach(_pkg LArSoft DD4hep)
   if(CELERITAS_USE_${_pkg})
-    foreach(_dep ROOT Geant4)
-      if(NOT CELERITAS_USE_${_dep})
-        celeritas_error_incompatible_option(
-          "${_pkg} requires ${_dep}" CELERITAS_USE_${_dep} ON
-        )
-      endif()
-    endforeach()
+    set(_dep Geant4)
+    if(NOT CELERITAS_USE_${_dep})
+      celeritas_error_incompatible_option(
+        "${_pkg} requires ${_dep}" CELERITAS_USE_${_dep} ON
+      )
+    endif()
   endif()
 endforeach()
 
@@ -467,6 +464,8 @@ if(CELERITAS_USE_CUDA)
   endif()
   find_package(CUB)
   find_package(Thrust)
+  # NVTX headers are part of the toolkit but may be packaged separately
+  find_package(NVTX REQUIRED)
 elseif(CELERITAS_USE_HIP)
   enable_language(HIP)
   find_package(hip) # Enable hip API in host code, and support version diagnostics
@@ -523,9 +522,7 @@ foreach(_pkg IN ITEMS CUB Thrust hipcub hiprand rocthrust roctracer)
 endforeach()
 
 if(CELERITAS_USE_Geant4)
-  if(NOT Geant4_FOUND)
-    find_package(Geant4 REQUIRED)
-  endif()
+  # Note: Geant4 was loaded with the package options above
   if(Geant4_usolids_FOUND AND Geant4_VERSION VERSION_LESS 10.6)
     celeritas_error_incompatible_option(
       "Geant4 with USolids requires Geant4 10.6 or newer"
@@ -619,7 +616,8 @@ if(CELERITAS_USE_covfie)
 endif()
 
 if(CELERITAS_USE_VecGeom)
-  set(_min_vecgeom_version 1.2.11)
+  # 2.2 is needed for the NavView navigation interface
+  set(_min_vecgeom_version 2.2)
   if(NOT VecGeom_FOUND)
     find_package(VecGeom ${_min_vecgeom_version} REQUIRED)
   elseif(VecGeom_VERSION VERSION_LESS _min_vecgeom_version)
@@ -630,53 +628,49 @@ if(CELERITAS_USE_VecGeom)
       OFF
     )
   endif()
-  if(VecGeom_VERSION VERSION_GREATER_EQUAL 2.0
-      AND VecGeom_VERSION VERSION_LESS 2.2)
-    # 2.2 is needed for the NavView navigation interface
-    celeritas_error_incompatible_option(
-      "VecGeom version \"${VecGeom_VERSION}\" at \"${VecGeom_DIR}\" is not supported by Celeritas: you must use VecGeom 1.2.11 or update to 2.2 or higher"
-      CELERITAS_USE_VecGeom
-      OFF
-    )
-  endif()
 
-  # Save VecGeom_NAV variable for diagnostics
-  if(VecGeom_VERSION VERSION_LESS 2.0)
-    if(VecGeom_USE_NAVINDEX)
-      set(VecGeom_NAV "index")
-    else()
-      set(VecGeom_NAV "path")
-    endif()
-  endif()
-
-  if(CELERITAS_USE_CUDA)
-    if(NOT VecGeom_CUDA_FOUND)
+  # Celeritas and VecGeom must use the same GPU backend: only the RDC link
+  # wrappers resolve the device symbols of a GPU-enabled VecGeom
+  foreach(_lang CUDA HIP)
+    if(CELERITAS_USE_${_lang})
+      if(NOT VecGeom_${_lang}_FOUND)
+        celeritas_error_incompatible_option(
+          "VecGeom ${VecGeom_VERSION} installation at \"${VecGeom_DIR}\" is not ${_lang}-enabled"
+          CELERITAS_USE_${_lang}
+          OFF
+        )
+      elseif(NOT (VecGeom_${_lang}_ARCHITECTURES
+          STREQUAL CMAKE_${_lang}_ARCHITECTURES))
+        message(WARNING "${_lang} architecture types between "
+          "VecGeom (${VecGeom_${_lang}_ARCHITECTURES}) and "
+          "Celeritas (${CMAKE_${_lang}_ARCHITECTURES}) should probably match: "
+          "link or runtime errors may result"
+        )
+      endif()
+    elseif(VecGeom_${_lang}_FOUND)
       celeritas_error_incompatible_option(
-        "VecGeom installation at \"${VecGeom_DIR}\" is not CUDA-enabled"
-        CELERITAS_USE_CUDA
-        "${VecGeom_CUDA_FOUND}"
+        "VecGeom installation at \"${VecGeom_DIR}\" is ${_lang}-enabled: Celeritas must also use ${_lang}"
+        CELERITAS_USE_${_lang}
+        ON
       )
-    elseif(VecGeom_NAV STREQUAL "path")
+    endif()
+  endforeach()
+  if(CELERITAS_USE_HIP)
+    if(CMAKE_VERSION VERSION_LESS 3.31)
+      # LINK_LIBRARIES_STRATEGY is needed: see CeleritasLibrary.cmake
+      message(SEND_ERROR "HIP with VecGeom requires CMake 3.31 or higher "
+        "(found ${CMAKE_VERSION})"
+      )
+    endif()
+    if(BUILD_SHARED_LIBS)
+      # The HIP device link of a shared library cannot register kernels with
+      # internal linkage (Celeritas) or hidden visibility (rocPRIM)
       celeritas_error_incompatible_option(
-        "VecGeom installation at \"${VecGeom_DIR}\" was built with VecGeom_NAV=path: use index or tuple instead for CUDA compatibility"
-        CELERITAS_USE_VecGeom
+        "HIP with VecGeom requires static Celeritas libraries"
+        BUILD_SHARED_LIBS
         OFF
       )
-    elseif(NOT (VecGeom_CUDA_ARCHITECTURES STREQUAL CMAKE_CUDA_ARCHITECTURES))
-      message(WARNING "CUDA architecture types between "
-        "VecGeom (${VecGeom_CUDA_ARCHITECTURES}) and "
-        "Celeritas (${CMAKE_CUDA_ARCHITECTURES}) should probably match: "
-        "runtime errors may result"
-      )
     endif()
-  elseif(VecGeom_CUDA_FOUND)
-    # Only the CUDA RDC link wrappers resolve the device symbols of a
-    # CUDA-enabled VecGeom
-    celeritas_error_incompatible_option(
-      "VecGeom installation at \"${VecGeom_DIR}\" is CUDA-enabled: Celeritas must also use CUDA"
-      CELERITAS_USE_CUDA
-      "${VecGeom_CUDA_FOUND}"
-    )
   endif()
   if(CELERITAS_REAL_TYPE STREQUAL "float" AND NOT VecGeom_single_precision_FOUND)
     celeritas_error_incompatible_option(
@@ -708,8 +702,13 @@ if(CELERITAS_USE_VecGeom)
     set(VecGeom_LIBRARIES VecGeom::vecgeom)
   endif()
   if(CELERITAS_USE_Geant4)
-    # Enforce minimum version
-    celeritas_find_or_builtin_package(G4VG 1.0.3)
+    # Enforce minimum version: VecGeom 2.3 volume types need G4VG 1.1.0
+    if(VecGeom_VERSION VERSION_GREATER_EQUAL 2.3)
+      set(_g4vg_min 1.1.0)
+    else()
+      set(_g4vg_min 1.0.3)
+    endif()
+    celeritas_find_or_builtin_package(G4VG ${_g4vg_min})
   endif()
 endif()
 
@@ -808,7 +807,7 @@ if(CELERITAS_BUILTIN)
 endif()
 
 #----------------------------------------------------------------------------#
-# RDC SUPPORT FOR VECGEOM+CUDA
+# RDC SUPPORT FOR VECGEOM+CUDA/HIP
 #----------------------------------------------------------------------------#
 
 # Load our local copy in case a dependency hasn't loaded a newer one
@@ -877,6 +876,8 @@ set(_cmake_files
   # TODO: in the future, don't include or distribute RdcUtils.
   # For now, include in case downstream projects do `include(CudaRdcUtils)`.
   "${_LOCAL_RDCUTILS_FILENAME}"
+  # Device-part extraction called by the HIP branch of RdcUtils
+  "${PROJECT_SOURCE_DIR}/cmake/external/CudaRdcHipDevicePart.py"
 )
 # Add packages with custom Celeritas-provided FindX scripts
 foreach(_dep CLI11 covfie Geant4 G4VG HepMC3 LArSoft Perfetto ROOT Thrust VecGeom rocthrust roctracer)
@@ -962,6 +963,11 @@ foreach(_key
   VDT_INCLUDE_DIR VDT_LIBRARY
   XercesC_LIBRARY XercesC_INCLUDE_DIR
 )
+  string(REGEX REPLACE "_DIR$" "" _dep "${_key}")
+  if(CELERITAS_BUILTIN_${_dep})
+    # Ignore external package found by an earlier configure: see below
+    continue()
+  endif()
   set(_val "${${_key}}")
   if(_val)
     set(_cache_val "$CACHE{${_key}}")
@@ -974,6 +980,30 @@ foreach(_key
       "_celer_set_local_default(${_key} \"${_val}\")"
     )
   endif()
+  endif()
+endforeach()
+
+# Add hints for built-in dependencies installed alongside Celeritas. The paths
+# are relative to the config file so that the installation can be moved.
+file(RELATIVE_PATH _install_root
+  "${CMAKE_INSTALL_FULL_LIBDIR}/cmake/${PROJECT_NAME}"
+  "${CMAKE_INSTALL_PREFIX}"
+)
+foreach(_dep covfie G4VG nlohmann_json)
+  if(CELERITAS_USE_${_dep} AND CELERITAS_BUILTIN_${_dep})
+    set(_roots "\${CELERITAS_CMAKE_DIR}/${_install_root}")
+    if(NOT _dep STREQUAL "covfie")
+      # Support using Celeritas build dir as an install dir (the config file in
+      # covfie's build directory is unusable)
+      file(RELATIVE_PATH _build_root
+        "${CELERITAS_CMAKE_CONFIG_DIRECTORY}"
+        "${${_dep}_BINARY_DIR}"
+      )
+      string(APPEND _roots "\;\${CELERITAS_CMAKE_DIR}/${_build_root}")
+    endif()
+    list(APPEND CELERITAS_EXPORT_VARIABLES
+      "_celer_set_local_default(${_dep}_ROOT \"${_roots}\")"
+    )
   endif()
 endforeach()
 list(JOIN CELERITAS_EXPORT_VARIABLES "\n" CELERITAS_EXPORT_VARIABLES)
