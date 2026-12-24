@@ -268,7 +268,8 @@ auto SharedParams::hit_manager() const -> SPGeantSd const&
 /*!
  * Onload action, to be used only by LocalTransporter.
  *
- * If onloading is disabled, the onload action will be null.
+ * If onloading is disabled, or no process to onload was imported, the onload
+ * action will be null.
  */
 auto SharedParams::onload_action() const -> SPOnloadAction const&
 {

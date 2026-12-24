@@ -254,15 +254,15 @@ auto build_along_step(inp::Field const& var_field,
 /*!
  * Construct the action that returns host-only interactions to Geant4.
  *
- * A warning is logged if Celeritas did not import any process whose final
- * state is sampled on the host (gamma- or electro-nuclear), since then no
- * track is onloaded.
+ * If Celeritas did not import any process whose final state is sampled on the
+ * host (gamma- or electro-nuclear), no track can be onloaded: a warning is
+ * logged and the result is null.
  *
  * \todo Onloaded tracks are gathered and handed to the onload processor, but
  * the host process is not yet invoked: until it is, onloaded tracks (and
  * their energy) leave the simulation, which is also logged.
  */
-auto build_onload_action(CoreParams const& core)
+std::shared_ptr<GeantOnloadAction> build_onload_action(CoreParams const& core)
 {
     auto const& ids = core.physics()->host_ref().hardwired.ids;
     if (!ids.gamma_nuclear && !ids.electro_nuclear)
@@ -273,13 +273,12 @@ auto build_onload_action(CoreParams const& core)
                "gamma-nuclear process inside G4GammaGeneralProcess is "
                "supported (not a standalone photonNuclear process), which "
                "requires Geant4 11.2 or later";
+        return nullptr;
     }
-    else
-    {
-        CELER_LOG(warning) << "Onloading is experimental: onloaded tracks are "
-                              "returned to the host but not yet processed by "
-                              "Geant4, so their energy is not deposited";
-    }
+
+    CELER_LOG(warning) << "Onloading is experimental: onloaded tracks are "
+                          "returned to the host but not yet processed by "
+                          "Geant4, so their energy is not deposited";
     return GeantOnloadAction::make_and_insert(core);
 }
 
@@ -722,7 +721,7 @@ ProblemLoaded problem(inp::Problem const& p, ImportData const& imported)
 
     if (p.physics.onload)
     {
-        // Return interactions of host-only processes to Geant4
+        // Return interactions of host-only processes, if any, to Geant4
         result.onload_action = build_onload_action(*core_params);
     }
 
