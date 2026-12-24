@@ -27,7 +27,10 @@ namespace celeritas
   f(x) = a_0 + x * (a_1 + x * (a_2 + ...))
   \f]
  *
- * It replaces opaque expressions such as:
+ * Then <em>n</em>th array element is the <em>n</em>th-order coefficient.
+ *
+ * \par Example
+ * This replaces opaque expressions such as:
  * \code
     corr = (zeff * (real_type(1.84035e-4) * zeff - real_type(1.86427e-2))
              + real_type(1.41125));
@@ -36,7 +39,8 @@ namespace celeritas
  * \code
     corr = PolyEvaluator{1.41125, -1.86427e-2, 1.84035e-4}(zeff);
    \endcode
- * or, to use an explicit type without having to cast each coefficient:
+ *
+ * An explicit type can be used to implicitly cast coefficients:
  * \code
    using PolyQuad = PolyEvaluator<real_type, N>;
    corr = PolyQuad{1.41125, -1.86427e-2, 1.84035e-4)(zeff);

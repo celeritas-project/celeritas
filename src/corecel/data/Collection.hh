@@ -241,6 +241,12 @@ class ItemMap
     //! Size of the underlying Range<T2>
     CELER_FIF size_type size() const { return range_.size(); }
 
+    //! Offset of the first element in the underlying range
+    CELER_FIF size_type offset() const
+    {
+        return range_.front().unchecked_get();
+    }
+
     //! Allow loading via ldg
     CELER_CEF friend ItemMap ldg(ItemMap const* m) noexcept
     {

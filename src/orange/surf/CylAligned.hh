@@ -74,6 +74,7 @@ class CylAligned
     //@{
     //! \name Type aliases
     using Intersections = Array<real_type, 2>;
+    using IntersectionInput = detail::QuadraticIntersectionInput;
     using StorageSpan = Span<real_type const, 3>;
     using Gradient = detail::ScaledReal3<detail::Quadratic>;
     //@}
@@ -138,6 +139,10 @@ class CylAligned
 
     // Calculate the cylinder expression at a point
     inline CELER_FUNCTION real_type calc_value(Real3 const& pos) const;
+
+    // Prepare intersection inputs for the shared quadratic solver
+    inline CELER_FUNCTION IntersectionInput calc_intersection_input(
+        Real3 const& pos, Real3 const& dir) const;
 
     // Calculate all possible straight-line intersections with this surface
     inline CELER_FUNCTION Intersections calc_intersections(
@@ -243,29 +248,24 @@ CELER_FUNCTION auto CylAligned<T>::calc_intersections(
     Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const
     -> Intersections
 {
-    // 1 - \omega \dot e
+    return detail::solve_intersections(this->calc_intersection_input(pos, dir),
+                                       on_surface);
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Prepare input values for the shared quadratic intersection solver.
+ */
+template<Axis T>
+CELER_FUNCTION auto CylAligned<T>::calc_intersection_input(
+    Real3 const& pos, Real3 const& dir) const -> IntersectionInput
+{
     real_type const a = 1 - ipow<2>(dir[to_int(T)]);
-
-    if (a < ipow<2>(Tolerance<>::sqrt_quadratic()))
-    {
-        // No intersection if we're traveling along the cylinder axis
-        return {no_intersection(), no_intersection()};
-    }
-
     real_type const u = pos[to_int(U)] - origin_u_;
     real_type const v = pos[to_int(V)] - origin_v_;
-
-    // b/2 = \omega \dot (x - x_0)
-    detail::QuadraticSolver solve_quadric(
-        a, dir[to_int(U)] * u + dir[to_int(V)] * v);
-    if (on_surface == SurfaceState::on)
-    {
-        // Solve degenerate case (c=0)
-        return solve_quadric();
-    }
-
-    // c = (x - x_0) \dot (x - x_0) - R * R
-    return solve_quadric(ipow<2>(u) + ipow<2>(v) - radius_sq_);
+    real_type const half_b = dir[to_int(U)] * u + dir[to_int(V)] * v;
+    real_type const c = ipow<2>(u) + ipow<2>(v) - radius_sq_;
+    return {a, half_b, c};
 }
 
 //---------------------------------------------------------------------------//

@@ -7,10 +7,12 @@
 #pragma once
 
 #include "corecel/Assert.hh"
+#include "corecel/Macros.hh"
 #include "corecel/cont/Array.hh"
-#include "corecel/math/Algorithms.hh"
-#include "corecel/math/ArrayUtils.hh"
-#include "corecel/math/NumericLimits.hh"
+#include "orange/OrangeTypes.hh"
+#include "orange/surf/detail/PlanarSolver.hh"
+#include "orange/surf/detail/QuadraticSolver.hh"
+#include "orange/surf/detail/QuarticSolver.hh"
 
 #include "Types.hh"
 #include "Utils.hh"
@@ -89,16 +91,13 @@ class CalcIntersections
                                      Real3 const& pos,
                                      Real3 const& dir,
                                      FaceId on_face,
-                                     bool is_simple,
                                      TempNextFace const& next_face)
         : is_valid_isect_(max_dist)
         , pos_(pos)
         , dir_(dir)
         , on_face_idx_(on_face.unchecked_get())
-        , fill_isect_(!is_simple)
         , face_(next_face.face)
         , distance_(next_face.distance)
-        , isect_(next_face.isect)
     {
         CELER_EXPECT(face_ && distance_);
     }
@@ -107,42 +106,23 @@ class CalcIntersections
     template<class S>
     CELER_FUNCTION void operator()(S const& surf)
     {
-        auto on_surface = (on_face_idx_ == face_idx_) ? SurfaceState::on
-                                                      : SurfaceState::off;
-        if constexpr (typename S::Intersections{}.size() == 1)
+        if constexpr (S::surface_type() != SurfaceType::inv)
         {
-            if (on_surface == SurfaceState::on)
-            {
-                // On surface so cannot reintersect
-                ++face_idx_;
-                return;
-            }
+            this->intersect(surf.calc_intersection_input(pos_, dir_));
+        }
+        else
+        {
+            // Involute not used by runtime: see \c visit_surface_type
+            CELER_ASSERT_UNREACHABLE();
         }
 
-        // Calculate distance to surface along this direction
-        auto all_dist = surf.calc_intersections(pos_, dir_, on_surface);
-
-        // Copy possible intersections and this surface to the output
-        for (real_type dist : all_dist)
-        {
-            CELER_ASSERT(dist > 0);
-            if (is_valid_isect_(dist))
-            {
-                // Save intersection in the list
-                face_[isect_idx_] = FaceId{face_idx_};
-                distance_[isect_idx_] = dist;
-                if (fill_isect_)
-                {
-                    isect_[isect_idx_] = isect_idx_;
-                }
-                ++isect_idx_;
-            }
-        }
         // Increment to next face
         ++face_idx_;
     }
 
+    // Number of faces tested
     CELER_FUNCTION size_type face_idx() const { return face_idx_; }
+    // Number of faces intersected
     CELER_FUNCTION size_type isect_idx() const { return isect_idx_; }
 
   private:
@@ -151,13 +131,41 @@ class CalcIntersections
     IsNotFurtherThan is_valid_isect_;
     Real3 const& pos_;
     Real3 const& dir_;
-    size_type const on_face_idx_;
-    bool const fill_isect_;
+    FaceId::size_type const on_face_idx_;
     FaceId* const face_;
     real_type* const distance_;
-    size_type* const isect_;
     FaceId::size_type face_idx_{0};
     size_type isect_idx_{0};
+
+    //// HELPERS ////
+
+    template<class T>
+    CELER_FUNCTION void intersect(T const& input)
+    {
+        static_assert(static_cast<bool>(SurfaceState::on) == true);
+        auto on_surface = static_cast<SurfaceState>(on_face_idx_ == face_idx_);
+        return this->store(detail::solve_intersections(input, on_surface));
+    }
+
+    template<std::size_t N>
+    CELER_FUNCTION void store(Array<real_type, N> const& all_dist)
+    {
+        for (real_type dist : all_dist)
+        {
+            this->store(dist);
+        }
+    }
+
+    CELER_FUNCTION void store(real_type dist)
+    {
+        CELER_EXPECT(dist > 0);
+        if (is_valid_isect_(dist))
+        {
+            face_[isect_idx_] = FaceId{face_idx_};
+            distance_[isect_idx_] = dist;
+            ++isect_idx_;
+        }
+    }
 };
 
 //---------------------------------------------------------------------------//

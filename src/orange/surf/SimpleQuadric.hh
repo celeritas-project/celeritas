@@ -62,6 +62,7 @@ class SimpleQuadric
     //@{
     //! \name Type aliases
     using Intersections = Array<real_type, 2>;
+    using IntersectionInput = detail::QuadraticIntersectionInput;
     using StorageSpan = Span<real_type const, 7>;
     using SpanConstReal3 = Span<real_type const, 3>;
     using Gradient = detail::ScaledReal3<detail::Quadratic>;
@@ -124,6 +125,10 @@ class SimpleQuadric
     // Calculate the quadric expression at a point
     inline CELER_FUNCTION real_type calc_value(Real3 const& pos) const;
 
+    // Prepare intersection inputs for the shared quadratic solver
+    inline CELER_FUNCTION IntersectionInput calc_intersection_input(
+        Real3 const& pos, Real3 const& dir) const;
+
     // Calculate all possible straight-line intersections with this surface
     inline CELER_FUNCTION Intersections calc_intersections(
         Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const;
@@ -179,10 +184,7 @@ CELER_FUNCTION SignedSense SimpleQuadric::calc_sense(Real3 const& pos) const
  */
 CELER_FUNCTION real_type SimpleQuadric::calc_value(Real3 const& pos) const
 {
-    real_type const x = pos[to_int(Axis::x)];
-    real_type const y = pos[to_int(Axis::y)];
-    real_type const z = pos[to_int(Axis::z)];
-
+    auto [x, y, z] = pos;
     return (a_ * ipow<2>(x) + b_ * ipow<2>(y) + c_ * ipow<2>(z))
            + (d_ * x + e_ * y + f_ * z) + (g_);
 }
@@ -194,6 +196,17 @@ CELER_FUNCTION real_type SimpleQuadric::calc_value(Real3 const& pos) const
 CELER_FUNCTION auto SimpleQuadric::calc_intersections(
     Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const
     -> Intersections
+{
+    return detail::solve_intersections(this->calc_intersection_input(pos, dir),
+                                       on_surface);
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Prepare input values for the shared quadratic intersection solver.
+ */
+CELER_FUNCTION auto SimpleQuadric::calc_intersection_input(
+    Real3 const& pos, Real3 const& dir) const -> IntersectionInput
 {
     real_type const x = pos[to_int(Axis::x)];
     real_type const y = pos[to_int(Axis::y)];
@@ -209,7 +222,7 @@ CELER_FUNCTION auto SimpleQuadric::calc_intersections(
     real_type c = (a_ * x + d_) * x + (b_ * y + e_) * y + (c_ * z + f_) * z
                   + g_;
 
-    return detail::QuadraticSolver::solve_general(a, b / 2, c, on_surface);
+    return {a, b / 2, c};
 }
 
 //---------------------------------------------------------------------------//
@@ -228,10 +241,7 @@ CELER_FUNCTION Real3 SimpleQuadric::calc_normal(Real3 const& pos) const
 CELER_FUNCTION auto SimpleQuadric::calc_gradient(Real3 const& pos) const
     -> Gradient
 {
-    real_type const x = pos[to_int(Axis::x)];
-    real_type const y = pos[to_int(Axis::y)];
-    real_type const z = pos[to_int(Axis::z)];
-
+    auto [x, y, z] = pos;
     return Gradient{Real3{a_ * x + d_ / 2, b_ * y + e_ / 2, c_ * z + f_ / 2}};
 }
 
