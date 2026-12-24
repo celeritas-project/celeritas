@@ -6,6 +6,8 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <cstdint>
+
 #include "corecel/Assert.hh"
 #include "corecel/Macros.hh"
 #include "corecel/OpaqueId.hh"
@@ -93,6 +95,8 @@ struct LocalVolumeRecord
     logic_int flags{0};
     DaughterId daughter_id;
     OrientedBoundingZoneId obz_id;
+    //! Pure conjunction terms in token order, 5 bits each: face | sense << 4
+    std::uint64_t conj_terms{0};
 
     //! \todo For KENO geometry we will need zorder
 
@@ -102,7 +106,8 @@ struct LocalVolumeRecord
         internal_surfaces = 0x1,  //!< "Complex" distance-to-boundary
         implicit_vol = 0x2,  //!< Background/exterior volume
         simple_safety = 0x4,  //!< Fast safety calculation
-        embedded_universe = 0x8  //!< Volume contains embedded universe
+        embedded_universe = 0x8,  //!< Volume contains embedded universe
+        pure_conjunction = 0x10  //!< Logic is an AND of faces: see conj_terms
     };
 };
 
