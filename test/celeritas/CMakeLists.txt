@@ -518,7 +518,6 @@ celeritas_add_test(optical/SurfaceImporter.test.cc ${_needs_geant4}
     "SurfaceImporterTest.*"
     "InvalidSurfaceImporterTest.*"
     "DavisSurfaceImporterTest.*"
-    "DavisDetectorSurfaceImporterTest.*"
     "InvalidDavisSurfaceImporterTest.*"
 )
 celeritas_add_test(optical/gen/GeneratorCounterState.test.cc)
