@@ -907,7 +907,7 @@ file(COPY ${_cmake_files}
   DESTINATION "${CELERITAS_INSTALL_CMAKECONFIGDIR}"
 )
 
-# Export all cache variables that start with CELERITAS_
+# Export configuration variables for downstream projects
 set(CELERITAS_EXPORT_VARIABLES)
 macro(celeritas_export_var varname)
   # Value of _key may be ;-separated list, so we need to escape the ; if present
@@ -919,13 +919,6 @@ list(APPEND CELERITAS_EXPORT_VARIABLES "\n# Components")
 celeritas_export_var(CELERITAS_COMPONENTS)
 celeritas_export_var(CELERITAS_ENABLED_COMPONENTS)
 celeritas_export_var(CELERITAS_OPTION_VARS)
-list(APPEND CELERITAS_EXPORT_VARIABLES "\n# Configuration options")
-get_directory_property(_cachevar_keys CACHE_VARIABLES)
-foreach(_key IN LISTS _cachevar_keys)
-  if(_key MATCHES "^CELERITAS_")
-    celeritas_export_var(${_key})
-  endif()
-endforeach()
 
 # Save whether we need GDML requirement
 if(Geant4_gdml_FOUND OR VecGeom_GDML_FOUND)
@@ -933,8 +926,10 @@ if(Geant4_gdml_FOUND OR VecGeom_GDML_FOUND)
 else()
   set(CELERITAS_USE_GDML OFF)
 endif()
-celeritas_export_var(CELERITAS_USE_GDML)
-foreach(_key IN LISTS CELERITAS_FORCED_PACKAGE_VARS)
+
+list(APPEND CELERITAS_EXPORT_VARIABLES "\n# Configuration options")
+celeritas_get_export_variables(_export_keys)
+foreach(_key IN LISTS _export_keys)
   celeritas_export_var(${_key})
 endforeach()
 

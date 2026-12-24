@@ -46,6 +46,12 @@ CMake configuration utility functions for Celeritas, primarily for option setup.
   already defined; if ``CELERITAS_BUILTIN_<package>`` is enabled, the option
   instead defaults to ``ON`` without searching.
 
+.. command:: celeritas_get_export_variables
+
+  Get the Celeritas configuration variable names to export to downstream
+  projects. This includes CELERITAS_ cache entries and CELERITAS_USE_ switches
+  that may be set as normal variables by a parent project.
+
 .. command:: celeritas_set_default
 
   Set a value for the given variable if it is undefined. If a
@@ -133,8 +139,6 @@ include(CheckLanguage)
 set(CELERITAS_COMPONENTS)
 # List of enabled components
 set(CELERITAS_ENABLED_COMPONENTS)
-# List of forced packages
-set(CELERITAS_FORCED_PACKAGE_VARS)
 # List of configurable options
 set(CELERITAS_OPTION_VARS)
 # List of variables configured via `celeritas_set_default`
@@ -259,9 +263,19 @@ macro(celeritas_force_package package value)
   message(VERBOSE "Celeritas: forced ${_var}=${value}")
   # Append to list of components
   _celeritas_append_optional_component(${package} "${value}")
-  # Append to list of forced packages for export
-  list(APPEND CELERITAS_FORCED_PACKAGE_VARS ${_var})
 endmacro()
+
+#-----------------------------------------------------------------------------#
+
+function(celeritas_get_export_variables result)
+  get_directory_property(_cache_keys CACHE_VARIABLES)
+  list(FILTER _cache_keys INCLUDE REGEX "^CELERITAS_")
+  get_directory_property(_use_keys VARIABLES)
+  list(FILTER _use_keys INCLUDE REGEX "^CELERITAS_USE_")
+  list(APPEND _cache_keys ${_use_keys})
+  list(REMOVE_DUPLICATES _cache_keys)
+  set(${result} "${_cache_keys}" PARENT_SCOPE)
+endfunction()
 
 #-----------------------------------------------------------------------------#
 

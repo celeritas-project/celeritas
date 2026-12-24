@@ -5,6 +5,11 @@
 
 include(CeleritasAddTest)
 
+add_test(NAME cmake/ExportVariables
+  COMMAND "${CMAKE_COMMAND}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExportVariables.cmake"
+)
+
 #-----------------------------------------------------------------------------#
 # TEST HARNESS
 #-----------------------------------------------------------------------------#
