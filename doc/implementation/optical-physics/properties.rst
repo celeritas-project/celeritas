@@ -211,8 +211,10 @@ transmission bins and repeated blocks are in the documentation of
 place that gives them. Each pair is stored as the azimuth and the polar angle
 in turns.
 
-The reflectivity of the table is imported as a ``DavisGridReflection`` and the
-directions as a ``SurfaceLookupTable`` (see :ref:`optical_lookup_table_model`).
+The reflectivity and the directions of the table are imported together as a
+``SurfaceLookupTable`` (see :ref:`optical_lookup_table_model`). No surface
+model runs the table yet: setup with a Davis surface stops with "not
+implemented".
 Geant4 reads the reflectivity at the truncated incidence angle in degrees
 without interpolation, so the values are constant in bins of one degree from
 0 to a quarter turn.
@@ -225,9 +227,8 @@ from its table and does not model efficiency.
    +----------------------------------------+-------------------------------------------------------------+
    | Geant4                                 | Celeritas                                                   |
    +========================================+=============================================================+
-   | ``dielectric_LUTDAVIS`` type           | :code:`DavisGridReflection` (reflectivity) and              |
-   |                                        | :code:`LookupTableInteraction` (outgoing directions), on a  |
-   |                                        | polished surface                                            |
+   | ``dielectric_LUTDAVIS`` type           | :code:`LookupTableInteraction` (reflectivity and outgoing   |
+   |                                        | directions), on a polished surface                          |
    +----------------------------------------+-------------------------------------------------------------+
    | ``*_LUT`` finish                       | :code:`LookupTableInteraction::table`: one shared           |
    |                                        | :code:`SurfaceLookupTable` per finish                       |

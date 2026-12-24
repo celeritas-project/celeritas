@@ -90,10 +90,6 @@ enum class ReflectivityAction
     transmit,  //!< transmit with no change
     interact,  //!< continue to sample surface interaction
     absorb,  //!< absorb on surface
-    refract,  //!< continue to an interaction that transmits
-    //! Number of actions sampled from grids (transmit and interact);
-    //! absorb and refract are never sampled from grids. The value stays at
-    //! absorb because GridReflectivityData sizes its array with it.
     size_ = absorb,
 };
 

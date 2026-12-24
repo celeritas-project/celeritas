@@ -91,26 +91,17 @@ namespace detail
  * surface. A bin with reflectivity below one but no transmitted direction
  * (a few files have one, just below the critical angle) takes the directions
  * of the nearest lower bin that has some, logged at debug level; with none
- * below, building fails. The reflectivity is returned as a separate input of
- * the Davis grid reflectivity model, piecewise constant per bin and in double
- * precision.
+ * below, building fails. The reflectivity is stored with the table, one
+ * value per bin in double precision.
  */
 class DavisTableBuilder final
 {
   public:
-    //! Reflectivity and look-up table of one Davis finish
-    struct Result
-    {
-        inp::DavisGridReflection reflectivity;
-        inp::SurfaceLookupTable table;
-    };
-
-  public:
-    // Build the reflectivity and the table
-    Result operator()(G4OpticalSurfaceFinish finish,
-                      Span<float const> lut,
-                      Span<float const> refl,
-                      size_type num_pairs) const;
+    // Build the look-up table, with its reflectivity, of one finish
+    inp::SurfaceLookupTable operator()(G4OpticalSurfaceFinish finish,
+                                       Span<float const> lut,
+                                       Span<float const> refl,
+                                       size_type num_pairs) const;
 
   private:
     // Offset S between reflectivity entry and data block for a finish

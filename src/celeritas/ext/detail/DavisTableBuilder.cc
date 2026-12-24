@@ -223,7 +223,8 @@ size_type DavisTableBuilder::block_shift(G4OpticalSurfaceFinish finish)
 auto DavisTableBuilder::operator()(G4OpticalSurfaceFinish finish,
                                    Span<float const> lut,
                                    Span<float const> refl,
-                                   size_type num_pairs) const -> Result
+                                   size_type num_pairs) const
+    -> inp::SurfaceLookupTable
 {
     size_type const num_bins = refl.size();
     size_type const block_size = 2 * num_pairs;
@@ -238,12 +239,10 @@ auto DavisTableBuilder::operator()(G4OpticalSurfaceFinish finish,
         return lut.subspan(block * block_size, block_size);
     };
 
-    Result result;
-    // One-degree bins from zero to a quarter turn: the table has the grid, and
-    // the reflectivity has the same bins by its size
+    // One-degree bins from zero to a quarter turn
     using Turn = Turn_t<double>;
-    result.reflectivity.reflectivity.reserve(num_bins);
-    auto& table = result.table;
+    inp::SurfaceLookupTable table;
+    table.reflectivity.reserve(num_bins);
     table.incident_polar_grid = {Turn{0}, Turn{0.25}, num_bins + 1};
     table.reflection.resize(num_bins);
     std::vector<DirectionBin> trans(num_bins);
@@ -253,7 +252,7 @@ auto DavisTableBuilder::operator()(G4OpticalSurfaceFinish finish,
         CELER_VALIDATE(refl[i] >= 0 && refl[i] <= 1,
                        << "Davis reflectivity " << refl[i] << " at index " << i
                        << " is outside [0, 1]");
-        result.reflectivity.reflectivity.push_back(double{refl[i]});
+        table.reflectivity.push_back(double{refl[i]});
         size_type const block = i + shift;
         table.reflection[i] = reflection_block(get_block(block), block);
         trans[i] = extract_transmission_block(
@@ -266,12 +265,12 @@ auto DavisTableBuilder::operator()(G4OpticalSurfaceFinish finish,
           });
     if (any_trans)
     {
-        fill_transmission(trans, result.reflectivity.reflectivity);
+        fill_transmission(trans, table.reflectivity);
         table.transmission = std::move(trans);
     }
 
-    CELER_ENSURE(result.reflectivity && result.table);
-    return result;
+    CELER_ENSURE(table);
+    return table;
 }
 
 //---------------------------------------------------------------------------//

@@ -86,7 +86,7 @@ class DavisTableBuilderTest : public ::celeritas::test::Test
         }
     }
 
-    DavisTableBuilder::Result build() const
+    inp::SurfaceLookupTable build() const
     {
         return DavisTableBuilder{}(
             finish, make_span(lut), make_span(refl), num_pairs);
@@ -100,16 +100,14 @@ class DavisTableBuilderTest : public ::celeritas::test::Test
 //---------------------------------------------------------------------------//
 TEST_F(DavisTableBuilderTest, angle_bins)
 {
-    auto const result = this->build();
-    auto const& table = result.table;
+    auto const table = this->build();
     EXPECT_TRUE(table);
-    EXPECT_TRUE(result.reflectivity);
     EXPECT_TRUE(table.label.empty());
     auto const& grid = table.incident_polar_grid;
     EXPECT_EQ(num_bins + 1, grid.num);
     EXPECT_EQ(0.0, grid.min.value());
     EXPECT_EQ(0.25, grid.max.value());
-    EXPECT_EQ(num_bins, result.reflectivity.reflectivity.size());
+    EXPECT_EQ(num_bins, table.reflectivity.size());
     EXPECT_EQ(num_bins, table.reflection.size());
     EXPECT_EQ(num_bins, table.transmission.size());
 }
@@ -127,8 +125,7 @@ TEST_F(DavisTableBuilderTest, sizes_from_data)
     auto const table = DavisTableBuilder{}(G4OpticalSurfaceFinish::Rough_LUT,
                                            make_span(small_lut),
                                            make_span(small_refl),
-                                           2)
-                           .table;
+                                           2);
     EXPECT_EQ(3, table.incident_polar_grid.num);
     ASSERT_EQ(2, table.reflection.size());
     ASSERT_EQ(2, table.transmission.size());
@@ -159,7 +156,7 @@ TEST_F(DavisTableBuilderTest, pairing)
                           Case{G4OSF::Detector_LUT, 0}})
     {
         finish = c.finish;
-        auto const table = this->build().table;
+        auto const table = this->build();
 
         // Bin i: reflection and transmission from block i + shift
         for (size_type i = 0; i < num_bins; ++i)
@@ -196,7 +193,7 @@ TEST_F(DavisTableBuilderTest, near_normal)
     // angle: the single-precision cosine of that angle is exactly one. The
     // expected turn is 1e-4 / (2 pi)
     this->set_pair(1, 0, 0.1f, 1e-4f);
-    auto const table = this->build().table;
+    auto const table = this->build();
     EXPECT_FLOAT_EQ(1.5915494e-5f, table.reflection[0][0].polar.value());
 }
 
@@ -218,7 +215,7 @@ TEST_F(DavisTableBuilderTest, reflectivity)
     refl[3] = 0.25f;
     refl[1] = 0.087875f;
     refl[2] = 0.1f;
-    auto const reflectivity = this->build().reflectivity.reflectivity;
+    auto const reflectivity = this->build().reflectivity;
     // Geant4 stores floats and returns them as doubles: the values are the
     // float values (here from Python's struct round trip), not the decimals
     ASSERT_EQ(num_bins, reflectivity.size());
@@ -233,7 +230,7 @@ TEST_F(DavisTableBuilderTest, placeholder_transmission)
     // Reflectivity of one needs no transmitted direction
     this->placeholder_block(num_blocks + 3);
     refl[2] = 1.f;
-    auto table = this->build().table;
+    auto table = this->build();
     EXPECT_TRUE(table.transmission[2].empty());
     EXPECT_EQ(1, table.transmission[1].size());
     EXPECT_EQ(1, table.transmission[3].size());
@@ -241,7 +238,7 @@ TEST_F(DavisTableBuilderTest, placeholder_transmission)
     // Zero-only padding is also dropped
     this->clear_block(num_blocks + 4);
     refl[3] = 1.f;
-    table = this->build().table;
+    table = this->build();
     EXPECT_TRUE(table.transmission[3].empty());
 }
 
@@ -250,7 +247,7 @@ TEST_F(DavisTableBuilderTest, fill_transmission)
     // Bin 3 has reflectivity below one but no direction (block 4): it takes
     // those of bin 2 (block 3)
     this->clear_block(num_blocks + 4);
-    auto const table = this->build().table;
+    auto const table = this->build();
     ASSERT_EQ(1, table.transmission[3].size());
     EXPECT_FLOAT_EQ(this->turn(0.04f),
                     table.transmission[3][0].azimuth.value());
@@ -262,7 +259,7 @@ TEST_F(DavisTableBuilderTest, fill_transmission_two_bins)
     // bin 1 (block 2), two bins below bin 3
     this->clear_block(num_blocks + 3);
     this->clear_block(num_blocks + 4);
-    auto const table = this->build().table;
+    auto const table = this->build();
     ASSERT_EQ(1, table.transmission[2].size());
     ASSERT_EQ(1, table.transmission[3].size());
     EXPECT_FLOAT_EQ(this->turn(0.03f),
@@ -277,7 +274,7 @@ TEST_F(DavisTableBuilderTest, no_transmission)
     {
         this->clear_block(b);
     }
-    auto table = this->build().table;
+    auto table = this->build();
     EXPECT_TRUE(table);
     EXPECT_TRUE(table.transmission.empty());
     EXPECT_EQ(num_bins, table.reflection.size());
@@ -287,7 +284,7 @@ TEST_F(DavisTableBuilderTest, no_transmission)
     {
         this->placeholder_block(b);
     }
-    table = this->build().table;
+    table = this->build();
     EXPECT_TRUE(table.transmission.empty());
 }
 

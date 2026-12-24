@@ -179,7 +179,7 @@ bool is_probability(inp::Grid const& grid)
 /*!
  * Read the Davis look-up table of an optical surface from Geant4.
  */
-DavisTableBuilder::Result load_davis_table(G4OpticalSurface const& surf)
+inp::SurfaceLookupTable load_davis_table(G4OpticalSurface const& surf)
 {
     // Geant4's accessors give the table sizes
     auto* g4surf = const_cast<G4OpticalSurface*>(&surf);
@@ -482,12 +482,11 @@ void GeantSurfacePhysicsLoader::insert_unified(
 /*!
  * Insert Davis look-up-table model surface.
  *
- * The surface is polished. Its reflectivity is a \c DavisGridReflection ,
- * constant in wavelength and piecewise constant in incidence angle, which
- * chooses between reflection and transmission; the interaction then samples
- * the outgoing direction from the table of the surface's finish. The table
- * and the reflectivity are read from Geant4 (RealSurface data) once per
- * finish, and each surface gets its own copy of the reflectivity.
+ * The surface is polished. The table of the surface's finish holds the
+ * outgoing directions and the reflectivity, constant in wavelength and
+ * piecewise constant in incidence angle. The table is read from Geant4
+ * (RealSurface data) once per finish and shared by the surfaces with that
+ * finish. No model runs the table yet: setup stops at the interaction.
  */
 void GeantSurfacePhysicsLoader::insert_davis(
     GeantSurfacePhysicsHelper const& helper)
@@ -512,24 +511,22 @@ void GeantSurfacePhysicsLoader::insert_davis(
     // Build the table for this finish if it is new. If the build fails, the
     // empty entry stays: setup stops after loading, and surfaces that share
     // the bad table report the error once.
-    auto [iter, inserted] = davis_finishes_.emplace(finish, DavisFinish{});
+    auto [iter, inserted]
+        = davis_finishes_.emplace(finish, optical::LookupTableId{});
     auto& tables = models_.interaction.lookup_tables;
     if (inserted)
     {
-        iter->second.table = optical::LookupTableId(tables.size());
+        iter->second = optical::LookupTableId(tables.size());
         tables.emplace_back();
-        auto built = load_davis_table(surf);
-        built.table.label = to_cstring(finish);
-        tables.back() = std::move(built.table);
-        iter->second.reflectivity = std::move(built.reflectivity);
+        auto table = load_davis_table(surf);
+        table.label = to_cstring(finish);
+        tables.back() = std::move(table);
     }
 
     inp::LookupTableInteraction interaction;
-    interaction.table = iter->second.table;
+    interaction.table = iter->second;
 
     this->emplace(models_.roughness.polished, inp::NoRoughness{});
-    this->emplace(models_.reflectivity.davis_grid,
-                  inp::DavisGridReflection(iter->second.reflectivity));
     this->emplace(models_.interaction.lookup_table, std::move(interaction));
 }
 

@@ -477,13 +477,12 @@ TEST_F(DavisSurfaceImporterTest, import)
     auto const& interaction = surfaces.interaction;
     ASSERT_EQ(2, interaction.lookup_table.size());
 
-    // Each Davis surface is also covered by the other surface sub-steps, and
-    // only the default surface has analytic reflectivity
+    // Each Davis surface is also polished, and only the default surface has a
+    // reflectivity model: the Davis reflectivity is input of the table
     EXPECT_EQ(interaction.lookup_table.size() + 1,
               surfaces.roughness.polished.size());
     EXPECT_EQ(1, surfaces.reflectivity.fresnel.size());
-    EXPECT_EQ(interaction.lookup_table.size(),
-              surfaces.reflectivity.davis_grid.size());
+    EXPECT_EQ(0, surfaces.reflectivity.grid.size());
     EXPECT_EQ(1, interaction.dielectric.size());
 
     // Both surfaces share the one table of their finish
@@ -501,25 +500,18 @@ TEST_F(DavisSurfaceImporterTest, import)
                      "named RealSurface2.2\n";
     }
 
-    // Each surface has a copy of the reflectivity of the finish
-    for (auto const& [surf, refl] : surfaces.reflectivity.davis_grid)
-    {
-        EXPECT_TRUE(refl);
-        ASSERT_EQ(90, refl.reflectivity.size());
-        if (exact)
-        {
-            // Geant4 stores the file values (0.087875, ...) as single
-            // precision
-            EXPECT_EQ(double{0.087875f}, refl.reflectivity[0]);
-            EXPECT_EQ(double{0.082768f}, refl.reflectivity[1]);
-            EXPECT_EQ(double{0.083924f}, refl.reflectivity[2]);
-            // Total reflection past the critical angle
-            EXPECT_EQ(1.0, refl.reflectivity[41]);
-        }
-    }
-
     auto const& polished = interaction.lookup_tables.front();
     ASSERT_TRUE(polished);
+    ASSERT_EQ(90, polished.reflectivity.size());
+    if (exact)
+    {
+        // Geant4 stores the file values (0.087875, ...) as single precision
+        EXPECT_EQ(double{0.087875f}, polished.reflectivity[0]);
+        EXPECT_EQ(double{0.082768f}, polished.reflectivity[1]);
+        EXPECT_EQ(double{0.083924f}, polished.reflectivity[2]);
+        // Total reflection past the critical angle
+        EXPECT_EQ(1.0, polished.reflectivity[41]);
+    }
     EXPECT_EQ("Polished_LUT", polished.label);
     EXPECT_EQ(91, polished.incident_polar_grid.num);
     EXPECT_SOFT_EQ(0.0, polished.incident_polar_grid.min.value());
@@ -625,7 +617,6 @@ TEST_F(DavisDetectorSurfaceImporterTest, import)
     auto const& interaction = surfaces.interaction;
     ASSERT_EQ(2, interaction.lookup_table.size());
     ASSERT_EQ(2, interaction.lookup_tables.size());
-    ASSERT_EQ(2, surfaces.reflectivity.davis_grid.size());
 
     // Each surface has the table and the reflectivity of its own finish
     size_type num_detector{0};
@@ -636,8 +627,8 @@ TEST_F(DavisDetectorSurfaceImporterTest, import)
         ASSERT_LT(lut.table.get(), interaction.lookup_tables.size());
         auto const& table = interaction.lookup_tables[lut.table.get()];
         ASSERT_TRUE(table);
-        auto const& refl = surfaces.reflectivity.davis_grid.at(surf);
-        ASSERT_EQ(90, refl.reflectivity.size());
+        auto const& refl = table.reflectivity;
+        ASSERT_EQ(90, refl.size());
         if (table.label == "Detector_LUT")
         {
             ++num_detector;
@@ -645,8 +636,8 @@ TEST_F(DavisDetectorSurfaceImporterTest, import)
             EXPECT_TRUE(table.transmission.empty());
             if (this->is_data_2_2())
             {
-                EXPECT_EQ(double{0.0075f}, refl.reflectivity[0]);
-                EXPECT_EQ(double{0.006582f}, refl.reflectivity[1]);
+                EXPECT_EQ(double{0.0075f}, refl[0]);
+                EXPECT_EQ(double{0.006582f}, refl[1]);
             }
         }
         else
@@ -656,8 +647,8 @@ TEST_F(DavisDetectorSurfaceImporterTest, import)
             EXPECT_EQ(90, table.transmission.size());
             if (this->is_data_2_2())
             {
-                EXPECT_EQ(double{0.087875f}, refl.reflectivity[0]);
-                EXPECT_EQ(double{0.082768f}, refl.reflectivity[1]);
+                EXPECT_EQ(double{0.087875f}, refl[0]);
+                EXPECT_EQ(double{0.082768f}, refl[1]);
             }
         }
     }
