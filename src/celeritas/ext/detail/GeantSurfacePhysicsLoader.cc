@@ -8,14 +8,17 @@
 
 #include <sstream>
 #include <string>
+#include <vector>
 #include <G4LogicalSurface.hh>
 #include <G4OpticalSurface.hh>
 #include <G4Version.hh>
 
 #include "corecel/Assert.hh"
 #include "corecel/inp/Grid.hh"
+#include "corecel/io/Join.hh"
 #include "corecel/io/Logger.hh"
 
+#include "DavisTableBuilder.hh"
 #include "GeantSurfacePhysicsHelper.hh"
 
 using G4ST = G4SurfaceType;
@@ -174,6 +177,67 @@ bool is_probability(inp::Grid const& grid)
 
 //---------------------------------------------------------------------------//
 /*!
+ * Read the Davis look-up table of an optical surface from Geant4.
+ */
+inp::SurfaceLookupTable load_davis_table(G4OpticalSurface const& surf)
+{
+    // Geant4's accessors give the table sizes
+    auto* g4surf = const_cast<G4OpticalSurface*>(&surf);
+    size_type const num_refl = g4surf->GetRefMax();
+    size_type const num_pairs = g4surf->GetLUTbins();
+    // Geant4 declares the table one value longer than the data files
+    // (indexmax = 7280001 for 7280000 values): drop the last, unread value
+    CELER_VALIDATE(g4surf->GetInmax() > 0,
+                   << "empty Davis angular distribution table");
+    size_type const num_lut = g4surf->GetInmax() - 1;
+
+    // Copy from double (G4's accessor) to float (the file's precision)
+    std::vector<float> lut(num_lut);
+    for (size_type i = 0; i < num_lut; ++i)
+    {
+        lut[i] = static_cast<float>(
+            g4surf->GetAngularDistributionValueLUT(static_cast<int>(i)));
+    }
+    std::vector<float> refl(num_refl);
+    for (size_type i = 0; i < num_refl; ++i)
+    {
+        refl[i] = static_cast<float>(
+            g4surf->GetReflectivityLUTValue(static_cast<int>(i)));
+    }
+    return DavisTableBuilder{}(
+        surf.GetFinish(), make_span(lut), make_span(refl), num_pairs);
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Reject Davis surface properties that the model would ignore.
+ *
+ * All unsupported properties are reported in one message.
+ */
+void validate_davis_properties(GeantSurfacePhysicsHelper const& helper)
+{
+    auto const& surf = helper.surface();
+    inp::Grid temp;
+    std::vector<std::string> unsupported;
+    for (std::string name : {"REFLECTIVITY", "TRANSMITTANCE", "EFFICIENCY"})
+    {
+        if (helper.get_property(temp, name))
+        {
+            unsupported.push_back("'" + name + "'");
+        }
+    }
+    CELER_VALIDATE(unsupported.empty(),
+                   << "unsupported "
+                   << join(unsupported.begin(), unsupported.end(), ", ")
+                   << " on Davis surface '" << surf.GetName()
+                   << "' (surface id=" << helper.surface_id().unchecked_get()
+                   << "): the Davis model takes reflectivity and "
+                      "transmission from its look-up table and does not "
+                      "model efficiency");
+}
+
+//---------------------------------------------------------------------------//
+/*!
  * Populate all \c ReflectionForm parameters for the Unified model.
  */
 inp::ReflectionForm load_unified_refl_form(
@@ -241,6 +305,17 @@ void GeantSurfacePhysicsLoader::operator()(SurfaceId sid)
     try
     {
         this->check_unimplemented_properties(helper);
+        // The Davis tables are imported only for the Davis type with the
+        // Davis model: require both
+        CELER_VALIDATE(surf.GetType() != G4ST::dielectric_LUTDAVIS
+                           || model == G4OSM::DAVIS,
+                       << "optical surface '" << surf.GetName()
+                       << "' (surface id=" << sid.unchecked_get()
+                       << ") has type " << to_cstring(surf.GetType())
+                       << " but model '" << to_cstring(model)
+                       << "': Davis look-up tables are imported only for the "
+                          "Davis model, so set the surface model to Geant4's "
+                          "G4OpticalSurfaceModel DAVIS");
         switch (model)
         {
             case G4OSM::glisur:
@@ -248,6 +323,9 @@ void GeantSurfacePhysicsLoader::operator()(SurfaceId sid)
                 break;
             case G4OSM::unified:
                 this->insert_unified(helper);
+                break;
+            case G4OSM::DAVIS:
+                this->insert_davis(helper);
                 break;
             default:
                 CELER_NOT_IMPLEMENTED(
@@ -399,6 +477,58 @@ void GeantSurfacePhysicsLoader::insert_unified(
                            << "invalid surface finish " << to_cstring(finish)
                            << " for UNIFIED model");
     }
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Insert Davis look-up-table model surface.
+ *
+ * No roughness is sampled, because the table already includes the roughness
+ * of the finish. The table of the surface's finish holds the outgoing
+ * directions and the reflectivity, constant in wavelength and piecewise
+ * constant in incidence angle. The table is read from Geant4 (RealSurface
+ * data) once per finish and shared by the surfaces with that finish.
+ */
+void GeantSurfacePhysicsLoader::insert_davis(
+    GeantSurfacePhysicsHelper const& helper)
+{
+    auto const& surf = helper.surface();
+    CELER_VALIDATE(surf.GetType() == G4ST::dielectric_LUTDAVIS,
+                   << "invalid surface type " << to_cstring(surf.GetType())
+                   << " for Davis model on '" << surf.GetName()
+                   << "' (surface id=" << helper.surface_id().unchecked_get()
+                   << "): expected dielectric_LUTDAVIS");
+
+    validate_davis_properties(helper);
+
+    // Geant4 reads a table only for the Davis finishes
+    auto const finish = surf.GetFinish();
+    CELER_VALIDATE(finish >= G4OSF::Rough_LUT && finish <= G4OSF::Detector_LUT,
+                   << "invalid surface finish " << to_cstring(finish)
+                   << " for Davis model on '" << surf.GetName()
+                   << "' (surface id=" << helper.surface_id().unchecked_get()
+                   << ")");
+
+    // Build the table for this finish if it is new. If the build fails, the
+    // empty entry stays: setup stops after loading, and surfaces that share
+    // the bad table report the error once.
+    auto [iter, inserted]
+        = davis_finishes_.emplace(finish, optical::LookupTableId{});
+    auto& tables = models_.interaction.lookup_tables;
+    if (inserted)
+    {
+        iter->second = optical::LookupTableId(tables.size());
+        tables.emplace_back();
+        auto table = load_davis_table(surf);
+        table.label = to_cstring(finish);
+        tables.back() = std::move(table);
+    }
+
+    inp::LookupTableInteraction interaction;
+    interaction.table = iter->second;
+
+    this->emplace(models_.roughness.polished, inp::NoRoughness{});
+    this->emplace(models_.interaction.lookup_table, std::move(interaction));
 }
 
 //---------------------------------------------------------------------------//

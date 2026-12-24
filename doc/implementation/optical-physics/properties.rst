@@ -182,3 +182,66 @@ material property table.
    +-------------------------+--------------------------------------+----------------------------+
    | ``groundbackpainted``   | UNIFIED dielectric-dielectric ground | Ground front-painted       |
    +-------------------------+--------------------------------------+----------------------------+
+
+.. _optical_davis_properties:
+
+``DAVIS``/``LUTDAVIS``
+^^^^^^^^^^^^^^^^^^^^^^^
+
+Geant4 provides tables of reflectivity and outgoing directions through its
+Davis look-up table (LUT) model (named after the University of California,
+Davis, where it was developed), which uses tables
+computed from the measured three-dimensional topography of LYSO crystal
+surfaces :cite:`roncali-simulationlight-2013`, with a reflector attached to
+the crystal for some finishes :cite:`roncali-integratedmodel-2017`. Geant4
+ships the tables in its ``RealSurface`` data
+:cite:`stockhoff-advancedoptical-2017`. The finish selects the table. The
+import requires both the type ``dielectric_LUTDAVIS`` and the model ``DAVIS``,
+and rejects a surface that has only one of them.
+
+The angular table has two sections (reflection and transmission). Each
+section is a list of equally many *blocks*, one per incidence angle in steps of
+one degree, and a block is a fixed number of *pairs*, each one outgoing
+direction (azimuth and polar angle). The bin for incidence angle
+:math:`\lfloor\theta\rfloor = i` degrees draws its reflected and transmitted
+directions from block :math:`i + S` of both sections; this differs from
+Geant4's pairing, which reads reflection block :math:`i - 1` and transmission
+block :math:`i`.
+
+.. table:: Offset :math:`S` from reflectivity entry to angular block.
+
+   +------------------------------------------------------------+-----------+
+   | Finish (``*_LUT``)                                         | :math:`S` |
+   +============================================================+===========+
+   | ``Polished``, ``PolishedTeflon``, ``PolishedESR``,         | 1         |
+   | ``PolishedESRGrease``, ``RoughESR``, ``RoughESRGrease``    |           |
+   +------------------------------------------------------------+-----------+
+   | ``Rough``, ``RoughTeflon``, ``Detector``                   | 0         |
+   +------------------------------------------------------------+-----------+
+
+The evidence and the rules for padding, empty transmission bins and repeated
+blocks are in the documentation of ``celeritas::detail::DavisTableBuilder``, in
+the header file ``src/celeritas/ext/detail/DavisTableBuilder.hh``.
+Each pair is stored as the azimuth and the polar angle in turns.
+
+The reflectivity and the directions of the table are imported together as a
+``SurfaceLookupTable``.
+Geant4 reads the reflectivity at the truncated incidence angle in degrees
+without interpolation, so the values are constant in bins of one degree from
+0 to a quarter turn.
+A Davis surface with a ``REFLECTIVITY``, ``TRANSMITTANCE`` or ``EFFICIENCY``
+property is rejected, because the model takes reflectivity and transmission
+from its table and does not model efficiency.
+
+.. table:: Mapping of Davis surfaces to Celeritas inputs (in the ``celeritas::inp`` namespace).
+
+   +----------------------------------------+-------------------------------------------------------------+
+   | Geant4                                 | Celeritas                                                   |
+   +========================================+=============================================================+
+   | ``dielectric_LUTDAVIS`` type           | :code:`LookupTableInteraction` (reflectivity and outgoing   |
+   |                                        | directions), with no sampled roughness: the table already   |
+   |                                        | includes the roughness of the finish                        |
+   +----------------------------------------+-------------------------------------------------------------+
+   | ``*_LUT`` finish                       | :code:`LookupTableInteraction::table`: one shared           |
+   |                                        | :code:`SurfaceLookupTable` per finish                       |
+   +----------------------------------------+-------------------------------------------------------------+

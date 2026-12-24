@@ -24,6 +24,9 @@ using LocalSurfaceId
 //! Opaque index of sub-surface material region
 using LocalPositionId = OpaqueId<struct LocalMat_, unsigned short int>;
 
+//! Opaque index of a surface look-up table
+using LookupTableId = OpaqueId<struct LookupTable_>;
+
 }  // namespace optical
 
 using ScintComponentId = OpaqueId<struct ScintDistributionRecord>;
