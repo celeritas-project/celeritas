@@ -8,6 +8,7 @@
 
 #include "corecel/Assert.hh"
 #include "corecel/data/CollectionBuilder.hh"
+#include "corecel/data/Copier.hh"
 
 #include "detail/GeneratorCounterAlgorithms.hh"
 
@@ -27,8 +28,11 @@ GeneratorCounterState<M>::GeneratorCounterState(StreamId stream)
     : stream_{stream}
 {
     resize(&counters_, 1);
-    detail::assign_counters(this->device_counters(), CountersT{}, stream_);
-    detail::clear_accum(this->device_counters(), stream_);
+
+    // Zero every byte, including the padding between the 32- and 64-bit
+    // counters: no kernel writes it, but the whole struct is copied back to
+    // the host
+    set_zero(this->device_counters(), stream_);
 }
 
 //---------------------------------------------------------------------------//
@@ -116,7 +120,9 @@ void GeneratorCounterState<M>::sync_counters()
     this->accum.buffer_size += value.accum.buffer_size;
     this->accum.num_pending += value.accum.num_pending;
     this->accum.num_generated += value.accum.num_generated;
-    detail::clear_accum(this->device_counters(), stream_);
+    set_zero(
+        make_observer(this->device_counters(), &GeneratorStateCounters::accum),
+        stream_);
 
     bound_ = value.current.buffer_size;
     growth_ = 0;
@@ -129,7 +135,9 @@ void GeneratorCounterState<M>::sync_counters()
 template<MemSpace M>
 void GeneratorCounterState<M>::clear_generated()
 {
-    detail::clear_generated(this->device_counters(), stream_);
+    auto current = make_observer(this->device_counters(),
+                                 &GeneratorStateCounters::current);
+    set_zero(make_observer(current, &CountersT::num_generated), stream_);
     this->counters.num_generated = 0;
 }
 

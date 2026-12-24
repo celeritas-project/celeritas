@@ -32,20 +32,6 @@ void assign_counters(
 }
 
 //---------------------------------------------------------------------------//
-void clear_accum(HostGenPtr counters, StreamId)
-{
-    CELER_EXPECT(counters);
-    launch_single_kernel(ClearAccumExecutor{counters});
-}
-
-//---------------------------------------------------------------------------//
-void clear_generated(HostGenPtr counters, StreamId)
-{
-    CELER_EXPECT(counters);
-    launch_single_kernel(ClearGeneratedExecutor{counters});
-}
-
-//---------------------------------------------------------------------------//
 void accumulate_buffer(HostGenPtr counters, StreamId)
 {
     CELER_EXPECT(counters);
@@ -97,16 +83,6 @@ void update_counters(CoreStateCounterRef<MemSpace::host> const& core_counters,
 //---------------------------------------------------------------------------//
 #if !CELER_USE_DEVICE
 void assign_counters(DeviceGenPtr, GeneratorCounters<> const&, StreamId)
-{
-    CELER_NOT_CONFIGURED("CUDA OR HIP");
-}
-
-void clear_accum(DeviceGenPtr, StreamId)
-{
-    CELER_NOT_CONFIGURED("CUDA OR HIP");
-}
-
-void clear_generated(DeviceGenPtr, StreamId)
 {
     CELER_NOT_CONFIGURED("CUDA OR HIP");
 }

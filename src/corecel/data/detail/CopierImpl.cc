@@ -117,5 +117,40 @@ void copy_bytes_async(MemSpace dstmem,
 }
 
 //---------------------------------------------------------------------------//
+/*!
+ * Set bytes to zero.
+ */
+void zero_bytes_sync(MemSpace dstmem, void* dst, std::size_t count)
+{
+    if (dstmem != MemSpace::device)
+    {
+        std::memset(dst, 0, count);
+        return;
+    }
+    CELER_DEVICE_API_CALL(Memset(dst, 0, count));
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Asynchronously set bytes to zero on the stream with the given ID.
+ *
+ * Host memory is cleared immediately without accessing the device stream,
+ * which doesn't exist in CPU-only runs.
+ */
+void zero_bytes_async(
+    MemSpace dstmem, void* dst, std::size_t count, StreamId stream)
+{
+    CELER_EXPECT(stream);
+    if (dstmem != MemSpace::device)
+    {
+        std::memset(dst, 0, count);
+        return;
+    }
+    CELER_DISCARD(stream);
+    CELER_DEVICE_API_CALL(
+        MemsetAsync(dst, 0, count, celeritas::device().stream(stream).get()));
+}
+
+//---------------------------------------------------------------------------//
 }  // namespace detail
 }  // namespace celeritas
