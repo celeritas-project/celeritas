@@ -185,10 +185,11 @@ inp::SurfaceLookupTable load_davis_table(G4OpticalSurface const& surf)
     auto* g4surf = const_cast<G4OpticalSurface*>(&surf);
     size_type const num_refl = g4surf->GetRefMax();
     size_type const num_pairs = g4surf->GetLUTbins();
-    // Geant4's table length is one more than the data: use the largest whole
-    // number of blocks per section (two sections, two floats per pair)
-    size_type const group = 4 * num_pairs;
-    size_type const num_lut = g4surf->GetInmax() / group * group;
+    // Geant4 declares the table one value longer than the data files
+    // (indexmax = 7280001 for 7280000 values): drop the last, unread value
+    CELER_VALIDATE(g4surf->GetInmax() > 0,
+                   << "empty Davis angular distribution table");
+    size_type const num_lut = g4surf->GetInmax() - 1;
 
     // Copy from double (G4's accessor) to float (the file's precision)
     std::vector<float> lut(num_lut);
@@ -508,23 +509,20 @@ void GeantSurfacePhysicsLoader::insert_davis(
                    << "' (surface id=" << helper.surface_id().unchecked_get()
                    << ")");
 
-    // Build the table for this finish if it is new. If the build fails, the
-    // finish keeps a null ID, so later surfaces with that finish fail too.
-    auto [iter, inserted]
-        = davis_finishes_.emplace(finish, optical::LookupTableId{});
-    if (inserted)
+    // Build the table for this finish if it is new; a finish is recorded
+    // only after its table loads
+    auto iter = davis_finishes_.find(finish);
+    if (iter == davis_finishes_.end())
     {
         auto table = load_davis_table(surf);
         table.label = to_cstring(finish);
         auto& tables = models_.interaction.lookup_tables;
-        iter->second = optical::LookupTableId(tables.size());
+        iter = davis_finishes_
+                   .emplace(finish, optical::LookupTableId(tables.size()))
+                   .first;
         tables.push_back(std::move(table));
     }
-    CELER_VALIDATE(iter->second,
-                   << "Davis table of finish " << to_cstring(finish)
-                   << " for surface '" << surf.GetName()
-                   << "' (surface id=" << helper.surface_id().unchecked_get()
-                   << ") failed to load for an earlier surface");
+    CELER_ASSERT(iter->second);
 
     inp::LookupTableInteraction interaction;
     interaction.table = iter->second;

@@ -196,16 +196,20 @@ surfaces :cite:`roncali-simulationlight-2013`, with a reflector attached to
 the crystal for some finishes :cite:`roncali-integratedmodel-2017`. Geant4
 ships the tables in its ``RealSurface`` data, and the finish selects the table
 :cite:`stockhoff-advancedoptical-2017`. Since Geant4 10.7 the
-``G4OpticalSurface`` constructor reads them only for a surface with model
-``DAVIS`` and type ``dielectric_LUTDAVIS`` (older versions read them for that
-type with any model). The import requires both: it rejects a surface of that
-type with another model, which may have no tables.
+``G4OpticalSurface`` constructor reads them for type ``dielectric_LUTDAVIS``
+only with model ``LUT``, ``dichroic`` or ``DAVIS`` (older versions read them
+for that type with any model), and ``SetType`` and ``SetFinish`` read them
+with any model. The import requires model ``DAVIS``: it rejects a surface of
+that type with another model.
 
-The angular table has two sections (reflection and transmission) of equally
-many blocks, and the bin for incidence angle :math:`\lfloor\theta\rfloor = i`
-degrees draws its reflected and transmitted directions from block
-:math:`i + S` of both sections; this differs from Geant4's pairing, which
-reads reflection block :math:`i - 1` and transmission block :math:`i`.
+The angular table has two sections (reflection and transmission). Each
+section is a list of equally many *blocks*, one per incidence angle in steps of
+one degree, and a block is a fixed number of *pairs*, each one outgoing
+direction (azimuth and polar angle). The bin for incidence angle
+:math:`\lfloor\theta\rfloor = i` degrees draws its reflected and transmitted
+directions from block :math:`i + S` of both sections; this differs from
+Geant4's pairing, which reads reflection block :math:`i - 1` and transmission
+block :math:`i`.
 
 .. table:: Offset :math:`S` from reflectivity entry to angular block.
 
@@ -219,7 +223,8 @@ reads reflection block :math:`i - 1` and transmission block :math:`i`.
    +------------------------------------------------------------+-----------+
 
 The evidence and the rules for padding, empty transmission bins and repeated
-blocks are in the documentation of ``celeritas::detail::DavisTableBuilder``.
+blocks are in the documentation of ``celeritas::detail::DavisTableBuilder``, in
+the header file ``src/celeritas/ext/detail/DavisTableBuilder.hh``.
 Each pair is stored as the azimuth and the polar angle in turns.
 
 The reflectivity and the directions of the table are imported together as a

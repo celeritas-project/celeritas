@@ -48,7 +48,7 @@ class DavisTableBuilderTest : public ::celeritas::test::Test
             this->set_pair(b, 0, az, 0.5f);
             this->set_pair(b, 1, 2 * az, 0.6f);
             this->set_pair(num_blocks + b, 0, az, 2.5f);
-            this->set_pair(num_blocks + b, 2, 0.f, placeholder());
+            this->set_pair(num_blocks + b, 2, 0.f, this->placeholder());
         }
     }
 
@@ -80,7 +80,7 @@ class DavisTableBuilderTest : public ::celeritas::test::Test
     {
         for (size_type p = 0; p < num_pairs; ++p)
         {
-            this->set_pair(block, p, 0.f, placeholder());
+            this->set_pair(block, p, 0.f, this->placeholder());
         }
     }
 
@@ -298,7 +298,7 @@ TEST_F(DavisTableBuilderTest, invalid_input)
     // Reflected direction below the surface, or exactly at it
     this->set_pair(2, 1, 0.3f, 2.0f);
     EXPECT_THROW(this->build(), RuntimeError);
-    this->set_pair(2, 1, 0.3f, placeholder());
+    this->set_pair(2, 1, 0.3f, this->placeholder());
     EXPECT_THROW(this->build(), RuntimeError);
     this->set_pair(2, 1, 0.3f, -0.1f);
     EXPECT_THROW(this->build(), RuntimeError);

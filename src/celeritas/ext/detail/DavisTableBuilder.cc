@@ -59,6 +59,9 @@ Direction to_direction(float azimuth, float polar)
 //---------------------------------------------------------------------------//
 /*!
  * Extract the directions from a block, dropping (0, 0) padding.
+ *
+ * Every block has the same number of pairs, so a block with fewer distinct
+ * directions holds (0, 0) pairs in the rest; the files do not document this.
  */
 DirectionBin extract_block(Span<float const> block)
 {
@@ -130,7 +133,7 @@ DirectionBin reflection_block(Span<float const> block_data, size_type block)
 /*!
  * Fill the transmission of bins that can transmit but have no direction.
  *
- * Some files have an empty transmission block next to a reflectivity just
+ * Some files have an empty transmission block paired with a reflectivity just
  * below one. Such a bin takes the directions of the nearest lower bin that
  * has some: the bin lies just below the critical angle, so the bins above it
  * transmit nothing and the nearest lower bin is the closest incidence angle

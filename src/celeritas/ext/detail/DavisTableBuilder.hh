@@ -49,14 +49,16 @@ namespace detail
  *   block.
  *
  * Evidence: for the polished finishes and \c Detector , only with this
- * pairing does the specular peak (the most frequent outgoing polar angle) of
- * the reflection block an entry reads lie in that entry's one-degree
- * incidence bin, to within 0.2 degrees, and do the polished transmission
- * blocks obey Snell's law at that angle. For the rough finishes, the number of
+ * pairing does the histogram peak of the outgoing polar angle in the
+ * reflection block an entry reads lie within 0.2 degrees of that entry's
+ * bin, and do the polished transmission blocks obey Snell's law at that
+ * angle. For \c Rough , \c RoughESR and \c RoughTeflon , the number of
  * distinct directions in a block, divided by the reflection or transmission
- * probability of the entry it pairs with, varies smoothly from block to block
- * only for this offset. The data do not fix \c RoughESRGrease , which takes
- * the offset of \c RoughESR by analogy.
+ * probability of the entry it pairs with, estimates the photons simulated at
+ * that angle, so it varies smoothly from block to block only for the right
+ * offset; \c RoughESR and \c RoughTeflon are fixed by their transmission
+ * blocks only. The data do not fix \c RoughESRGrease , which takes the
+ * offset of \c RoughESR by analogy.
  *
  * Bin zero reads block <em>S</em> : block 1 for the finishes with
  * <em>S = 1</em> , block 0 for those with <em>S = 0</em> , \c Detector
@@ -65,16 +67,17 @@ namespace detail
  * (Geant4 reads no table below one degree; here bin zero has directions like
  * any other bin.) Padding pairs (0, 0) are removed, as are transmitted pairs
  * that do not point below the surface (placeholders). A table whose
- * transmission sections hold no direction at all gets an empty
+ * transmission section holds no direction at all gets an empty
  * \c transmission table.
  *
  * Each pair is stored as the azimuth and the polar angle, both in turns, in
  * single precision. Every reflected direction must point above the
- * surface. A bin with reflectivity below one but no transmitted direction
- * (a few files have one, just below the critical angle) takes the directions
- * of the nearest lower bin that has some, logged at debug level; with none
- * below, building fails. The reflectivity is stored with the table, one
- * value per bin in double precision.
+ * surface. In a table with transmitted directions, a bin with reflectivity
+ * below one but no transmitted direction (a few files have one, just below
+ * the critical angle) takes the directions of the nearest lower bin that has
+ * some, logged at debug level; with none below, building fails. The
+ * reflectivity is stored with the table, one value per bin in double
+ * precision.
  */
 class DavisTableBuilder final
 {
