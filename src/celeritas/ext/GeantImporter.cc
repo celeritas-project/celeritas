@@ -509,38 +509,35 @@ std::vector<ImportGeoMaterial> import_geo_materials()
     // Loop over material data
     for (auto i : range(materials.size()))
     {
-        auto const* g4material = mt[i];
-        CELER_ASSERT(g4material);
-        CELER_ASSERT(i == static_cast<std::size_t>(g4material->GetIndex()));
-        auto const* g4elements = g4material->GetElementVector();
-        CELER_ASSERT(g4elements);
+        auto const* g4mat = mt[i];
+        CELER_ASSERT(g4mat);
+        CELER_ASSERT(i == static_cast<std::size_t>(g4mat->GetIndex()));
+        double const g4num_dens = g4mat->GetTotNbOfAtomsPerVolume();
 
         // Populate material information
         ImportGeoMaterial material;
-        material.name = g4material->GetName();
-        material.state = to_material_state(g4material->GetState());
-        material.temperature = g4material->GetTemperature();  // [K]
-        material.number_density = g4material->GetTotNbOfAtomsPerVolume()
-                                  * numdens_scale;
+        material.name = g4mat->GetName();
+        material.state = to_material_state(g4mat->GetState());
+        material.temperature = g4mat->GetTemperature();  // [K]
+        material.number_density = g4num_dens * numdens_scale;
 
         // Populate element information for this material
-        for (int j : range(g4elements->size()))
+        for (int j : range<int>(g4mat->GetNumberOfElements()))
         {
-            auto const& g4element = g4elements->at(j);
-            CELER_ASSERT(g4element);
-
             ImportMatElemComponent elem_comp;
+
+            auto const& g4element = g4mat->GetElement(j);
+            CELER_ASSERT(g4element);
             elem_comp.element_id = g4element->GetIndex();
-            double elem_num_density = g4material->GetVecNbOfAtomsPerVolume()[j]
-                                      * numdens_scale;
-            elem_comp.number_fraction = elem_num_density
-                                        / material.number_density;
+            elem_comp.number_fraction = g4mat->GetVecNbOfAtomsPerVolume()[j]
+                                        / g4num_dens;
 
             // Add material's element information
             material.elements.push_back(elem_comp);
         }
 
         // Sort element components by increasing element ID
+        // (see GeantMicroXsCalculator, ElementCdfCalculator)
         std::sort(material.elements.begin(),
                   material.elements.end(),
                   [](ImportMatElemComponent const& lhs,

@@ -6,9 +6,13 @@
 //---------------------------------------------------------------------------//
 #include "celeritas/ext/GeantImporter.hh"
 
+#include <map>
+#include <vector>
+
 #include "corecel/Config.hh"
 
 #include "corecel/ScopedLogStorer.hh"
+#include "corecel/cont/Range.hh"
 #include "corecel/inp/Distributions.hh"
 #include "corecel/io/Logger.hh"
 #include "corecel/math/Quantity.hh"
@@ -426,6 +430,27 @@ class LarSphereExtramat : public LarSphere
     std::string_view gdml_basename() const override
     {
         return "lar-sphere-extramat"sv;
+    }
+};
+
+//---------------------------------------------------------------------------//
+/*!
+ * Test materials whose elements are not in order of increasing index.
+ *
+ * The GDML file defines oxygen before hydrogen, but the water material lists
+ * hydrogen first.
+ */
+class OpNovice : public GeantImporterTest
+{
+  protected:
+    std::string_view gdml_basename() const override { return "op-novice"sv; }
+
+    GeantPhysicsOptions build_geant_options() const override
+    {
+        GeantPhysicsOptions opts;
+        opts.rayleigh_scattering = true;
+        opts.verbose = false;
+        return opts;
     }
 };
 
@@ -1980,6 +2005,62 @@ TEST_F(LarSphereExtramat, optical)
     auto const& properties = optical.properties;
     EXPECT_TRUE(properties);
     EXPECT_EQ(2, properties.refractive_index.x.size());
+}
+
+//---------------------------------------------------------------------------//
+
+TEST_F(OpNovice, micro_xs_element_order)
+{
+    using VecInt = std::vector<int>;
+
+    selection_.particles = DataSelection::em_basic;
+    selection_.processes = DataSelection::em_basic;
+    selection_.reader_data = false;
+
+    auto const& imported = this->imported_data();
+    ImportProcess const& proc = this->find_process(
+        celeritas::pdg::gamma(), ImportProcessClass::rayleigh);
+    ASSERT_EQ(1, proc.models.size());
+    ImportModel const& model = proc.models.front();
+    EXPECT_EQ(ImportModelClass::livermore_rayleigh, model.model_class);
+    ASSERT_EQ(imported.phys_materials.size(), model.materials.size());
+
+    // Map atomic numbers of each material's components to its micro xs
+    std::map<VecInt, ImportModelMaterial const*> materials;
+    for (auto mat_idx : range(model.materials.size()))
+    {
+        auto geo_mat_idx = imported.phys_materials[mat_idx].geo_material_id;
+        ASSERT_LT(geo_mat_idx, imported.geo_materials.size());
+        VecInt atomic_numbers;
+        for (auto const& comp : imported.geo_materials[geo_mat_idx].elements)
+        {
+            ASSERT_LT(comp.element_id, imported.elements.size());
+            atomic_numbers.push_back(
+                imported.elements[comp.element_id].atomic_number);
+        }
+        ASSERT_EQ(atomic_numbers.size(),
+                  model.materials[mat_idx].micro_xs.size());
+        materials[atomic_numbers] = &model.materials[mat_idx];
+    }
+
+    // Components are sorted by element index: hydrogen is last in water
+    auto air = materials.find(VecInt{7, 8});
+    ASSERT_NE(air, materials.end());
+    auto water = materials.find(VecInt{8, 1});
+    ASSERT_NE(water, materials.end());
+
+    // The Rayleigh cross section of oxygen is independent of the material.
+    // Compare in barns since native values are below the absolute tolerance.
+    auto to_barns = [](inp::UniformGrid const& grid) {
+        std::vector<double> result;
+        for (double xs : grid.y)
+        {
+            result.push_back(xs / barn);
+        }
+        return result;
+    };
+    EXPECT_VEC_SOFT_EQ(to_barns(air->second->micro_xs[1]),
+                       to_barns(water->second->micro_xs[0]));
 }
 
 //---------------------------------------------------------------------------//

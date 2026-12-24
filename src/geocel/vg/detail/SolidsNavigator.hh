@@ -29,7 +29,7 @@ namespace detail
  * \c ComputeStepAndNextVolume until it is used and cleared by
  * \c RelocateToNextVolume .
  *
- * \deprecated This is the only model supported for vecgeom 2.x and will be
+ * \deprecated This is the only supported navigation model and will be
  * replaced by using \c VgView.
  */
 class SolidsNavigator

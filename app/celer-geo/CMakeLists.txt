@@ -22,7 +22,7 @@ set(LIBRARIES
 
 # Add the executable
 celeritas_add_executable(celer-geo ${SOURCES})
-celeritas_target_link_libraries(celer-geo ${LIBRARIES})
+celeritas_target_link_libraries(celer-geo PRIVATE ${LIBRARIES})
 
 #-----------------------------------------------------------------------------#
 # TESTS

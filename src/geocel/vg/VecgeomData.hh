@@ -16,9 +16,7 @@
 
 #include "VecgeomTypes.hh"
 
-#if CELER_VGNAV == CELER_VGNAV_PATH
-#    include "detail/VecgeomNavCollection.hh"
-#elif CELER_VGNAV == CELER_VGNAV_TUPLE
+#if CELER_VGNAV == CELER_VGNAV_TUPLE
 #    include <VecGeom/navigation/NavStateTuple.h>
 #else
 #    include <VecGeom/navigation/NavStateIndex.h>
@@ -118,11 +116,7 @@ struct VecgeomStateData
 
     template<class T>
     using StateItems = StateCollection<T, W, M>;
-#if CELER_VGNAV == CELER_VGNAV_PATH
-    using VgStateItems = detail::VecgeomNavCollection<W, M>;
-#else
     using VgStateItems = StateItems<VgNavState>;
-#endif
 
     //// DATA ////
 

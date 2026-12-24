@@ -125,6 +125,16 @@ enum class MatterState
  *   alive .
  * - During along-step or post-step a track can be marked as \c errored or
  *   \c killed .
+ * - During post-step a track that leaves Celeritas for the host is marked
+ *   with the reason it is onloaded (see \c is_onloaded ):
+ *   \c onload_interaction if the final state of its interaction is sampled
+ *   on the host (e.g., by a Geant4 gamma- or electro-nuclear process, which
+ *   the post-step action identifies); or \c onload_tracking if its transport
+ *   continues on the host (e.g., on leaving a region).
+ *
+ * \todo No step action sets the onload statuses yet, and a slot with an
+ * onload status is not yet released at the end of the step: both are part of
+ * connecting the onload action to the transporter.
  */
 enum class TrackStatus : std::uint_least8_t
 {
@@ -134,6 +144,9 @@ enum class TrackStatus : std::uint_least8_t
     begin_dying_,
     errored = begin_dying_,  //!< Track failed during this step
     killed,  //!< Killed physically inside the step
+    begin_onload_,
+    onload_interaction = begin_onload_,  //!< Final state sampled on the host
+    onload_tracking,  //!< Transport continues on the host
     size_
 };
 
@@ -254,6 +267,12 @@ struct StepLimit
 CELER_CONSTEXPR_FUNCTION bool is_track_valid(TrackStatus status)
 {
     return status != TrackStatus::inactive && status != TrackStatus::errored;
+}
+
+//! Whether the track leaves Celeritas for the host
+CELER_CONSTEXPR_FUNCTION bool is_onloaded(TrackStatus status)
+{
+    return status >= TrackStatus::begin_onload_ && status < TrackStatus::size_;
 }
 
 //---------------------------------------------------------------------------//

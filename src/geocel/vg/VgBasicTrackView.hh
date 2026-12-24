@@ -6,13 +6,9 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
-#include "corecel/Config.hh"
-
-#if CELERITAS_VECGEOM_VERSION < 0x020200
-#    error "This file requires VecGeom 2.2+"
-#endif
-
 #include <VecGeom/navigation/NavView.h>
+
+#include "corecel/Config.hh"
 
 #include "corecel/Assert.hh"
 #include "corecel/Macros.hh"

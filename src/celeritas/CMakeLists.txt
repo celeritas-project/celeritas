@@ -184,6 +184,7 @@ list(APPEND SOURCES
   user/SimpleCaloData.cc
   user/StepCollector.cc
   user/StepDiagnosticBase.cc
+  user/StepProcessor.cc
   user/StepTimes.cc
   user/detail/StepParams.cc
 )
@@ -256,6 +257,7 @@ if(CELERITAS_USE_Geant4)
     ext/EmPhysicsList.cc
     ext/FtfpBertPhysicsList.cc
     ext/GeantImporter.cc
+    ext/GeantOnloadAction.cc
     ext/GeantSd.cc
     ext/GeantSdOutput.cc
     ext/GeantSetup.cc
@@ -263,6 +265,8 @@ if(CELERITAS_USE_Geant4)
     ext/GeantStepView.cc
     ext/GeantTrackReconstruction.cc
     ext/HadronicInteractor.cc
+    ext/HitProcessor.cc
+    ext/OnloadProcessor.cc
     ext/detail/DavisTableBuilder.cc
     ext/detail/EmStandardPhysics.cc
     ext/detail/GeantMicroXsCalculator.cc
@@ -272,9 +276,7 @@ if(CELERITAS_USE_Geant4)
     ext/detail/GeantProcessImporter.cc
     ext/detail/GeantScintillationLoader.cc
     ext/detail/GeantSurfacePhysicsLoader.cc
-    ext/detail/HitProcessor.cc
     ext/detail/LevelTouchableUpdater.cc
-    ext/detail/OnloadProcessor.cc
     ext/detail/NaviTouchableUpdater.cc
     ext/detail/NullGeantProcess.cc
     ext/detail/SensDetInserter.cc
@@ -468,6 +470,7 @@ celeritas_polysource(user/DetectorSteps)
 celeritas_polysource(user/OnloadSteps)
 celeritas_polysource(user/SlotDiagnostic)
 celeritas_polysource(user/StepDiagnostic)
+celeritas_polysource(user/detail/OnloadExecutor)
 celeritas_polysource(user/detail/SimpleCaloImpl)
 celeritas_polysource(user/detail/StepGatherAction)
 

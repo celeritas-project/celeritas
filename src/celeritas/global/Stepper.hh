@@ -71,6 +71,7 @@ struct StepperResult
     size_type alive{};  //!< Active and alive at end of step
     size_type cut{};  //!< Tracks killed by tracking cuts during step
     size_type errored{};  //!< Tracks killed due to errors during step
+    size_type onloaded{};  //!< Tracks onloaded for callback processes
 
     //! True if more steps need to be run
     explicit operator bool() const { return queued > 0 || alive > 0; }

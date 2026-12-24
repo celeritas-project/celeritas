@@ -2,9 +2,9 @@
 // Copyright Celeritas contributors: see top-level COPYRIGHT file for details
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
-//! \file celeritas/ext/detail/HitProcessor.test.cc
+//! \file celeritas/ext/HitProcessor.test.cc
 //---------------------------------------------------------------------------//
-#include "celeritas/ext/detail/HitProcessor.hh"
+#include "celeritas/ext/HitProcessor.hh"
 
 #include <chrono>
 #include <exception>
@@ -32,32 +32,20 @@
 #include "celeritas/phys/PDGNumber.hh"
 #include "celeritas/user/DetectorSteps.hh"
 #include "celeritas/user/StepData.hh"
+#include "celeritas/user/StepProcessor.hh"
 
+#include "SensDetTestBase.hh"
+#include "SimpleSensitiveDetector.hh"
 #include "celeritas_test.hh"
-#include "../SensDetTestBase.hh"
-#include "../SimpleSensitiveDetector.hh"
 
-using celeritas::test::from_cm;
-using celeritas::test::SimpleHitsResult;
-using celeritas::test::SimpleSensitiveDetector;
 using celeritas::units::MevEnergy;
 
 namespace celeritas
-{
-namespace detail
 {
 namespace test
 {
 namespace
 {
-//---------------------------------------------------------------------------//
-//! Copy and process pending device hits synchronously
-void process_pending(HitProcessor& process_hits)
-{
-    process_hits.copy_pending_steps();
-    process_hits.process_copied_steps();
-}
-
 //---------------------------------------------------------------------------//
 /*!
  * Set up Geant4 thread-local geometry data as in a worker thread.
@@ -84,8 +72,7 @@ class ScopedWorkerGeometry
 }  // namespace
 
 //---------------------------------------------------------------------------//
-class SimpleCmsTest : public ::celeritas::test::SensDetTestBase,
-                      public ::celeritas::test::SimpleCmsTestBase
+class SimpleCmsTest : public SensDetTestBase, public SimpleCmsTestBase
 {
   protected:
     using VecLV = std::vector<G4LogicalVolume const*>;
@@ -433,6 +420,7 @@ auto SimpleCmsTest::run_threads(int num_threads, int num_steps)
                     detectors.back().get());
             }
 
+            StepProcessor<DetectorStepOutput, StepStateData> steps;
             HitProcessor process_hits{
                 detector_volumes, {}, selection, {false, false}};
 
@@ -446,7 +434,7 @@ auto SimpleCmsTest::run_threads(int num_threads, int num_steps)
                        make_const_ref(params),
                        stream_id,
                        dso.size());
-                process_hits.reserve(make_ref(device_states));
+                steps.reserve(make_ref(device_states));
             }
 
             std::mt19937 rng(thread_idx);
@@ -476,24 +464,27 @@ auto SimpleCmsTest::run_threads(int num_threads, int num_steps)
                 {
                     // "Launch" the step, which enqueues the compaction
                     device_states.data = host_states.data;
-                    process_hits(make_ref(device_states));
+                    steps.compact_steps(make_ref(device_states));
                     // Geant4 work while the step runs
                     random_wait();
+                    // Process the previous step
+                    result.num_hits += steps.process_copied_steps(process_hits);
                     // Wait for the compaction, then copy without waiting
-                    process_hits.copy_pending_steps();
+                    steps.copy_pending_steps();
                     // Geant4 work while the copy runs
                     random_wait();
-                    process_hits.process_copied_steps_if_ready();
+                    result.num_hits
+                        += steps.process_copied_steps_if_ready(process_hits);
                 }
                 else
                 {
-                    process_hits(make_ref(host_states));
+                    steps.copy_steps(make_ref(host_states));
                     random_wait();
+                    result.num_hits += steps.process_copied_steps(process_hits);
                 }
             }
-            process_hits.process_copied_steps();
+            result.num_hits += steps.process_copied_steps(process_hits);
 
-            result.num_hits = process_hits.exchange_hits();
             // Detectors are sorted by name: em_calorimeter is first
             result.em_edep = detectors.front()->hits().energy_deposition;
         }
@@ -677,10 +668,14 @@ TEST_F(SimpleCmsTest, TEST_IF_CELER_DEVICE(deferred_device))
     selection_.step_length = true;
     selection_.points[StepPoint::pre].time = true;
 
+    StepProcessor<DetectorStepOutput, StepStateData> steps;
     HitProcessor process_hits = this->make_hit_processor();
-    EXPECT_FALSE(process_hits.has_pending_steps());
-    process_pending(process_hits);
-    EXPECT_EQ(0, process_hits.exchange_hits());
+    auto process_pending = [&] {
+        steps.copy_pending_steps();
+        return steps.process_copied_steps(process_hits);
+    };
+    EXPECT_FALSE(steps.has_pending_steps());
+    EXPECT_EQ(0, process_pending());
     auto const dso = this->make_dso();
 
     HostVal<StepParamsData> params;
@@ -708,27 +703,25 @@ TEST_F(SimpleCmsTest, TEST_IF_CELER_DEVICE(deferred_device))
     device_states.data = host_states.data;
 
     // Allocate the pinned output at setup rather than on the first step
-    process_hits.reserve(make_ref(device_states));
-    EXPECT_FALSE(process_hits.has_pending_steps());
+    steps.reserve(make_ref(device_states));
+    EXPECT_FALSE(steps.has_pending_steps());
 
-    process_hits(make_ref(device_states));
-    EXPECT_TRUE(process_hits.has_pending_steps());
+    steps.compact_steps(make_ref(device_states));
+    EXPECT_TRUE(steps.has_pending_steps());
     EXPECT_TRUE(this->get_hits("si_tracker").energy_deposition.empty());
     EXPECT_TRUE(this->get_hits("em_calorimeter").energy_deposition.empty());
     EXPECT_TRUE(this->get_hits("had_calorimeter").energy_deposition.empty());
 
     if (CELERITAS_DEBUG)
     {
-        EXPECT_THROW(process_hits(make_ref(device_states)), DebugError);
-        EXPECT_THROW(process_hits.exchange_hits(), DebugError);
+        EXPECT_THROW(steps.compact_steps(make_ref(device_states)), DebugError);
         // Reallocating could free memory that pending copies target
-        EXPECT_THROW(process_hits.reserve(make_ref(device_states)), DebugError);
-        EXPECT_TRUE(process_hits.has_pending_steps());
+        EXPECT_THROW(steps.reserve(make_ref(device_states)), DebugError);
+        EXPECT_TRUE(steps.has_pending_steps());
     }
 
-    process_pending(process_hits);
-    EXPECT_FALSE(process_hits.has_pending_steps());
-    EXPECT_EQ(3, process_hits.exchange_hits());
+    EXPECT_EQ(3, process_pending());
+    EXPECT_FALSE(steps.has_pending_steps());
     EXPECT_EQ(1, this->get_hits("si_tracker").energy_deposition.size());
     EXPECT_EQ(1, this->get_hits("em_calorimeter").energy_deposition.size());
     EXPECT_EQ(1, this->get_hits("had_calorimeter").energy_deposition.size());
@@ -740,12 +733,11 @@ TEST_F(SimpleCmsTest, TEST_IF_CELER_DEVICE(deferred_device))
             = 2 * dso.energy_deposition[i];
     }
     device_states.data = host_states.data;
-    process_hits(make_ref(device_states));
-    EXPECT_TRUE(process_hits.has_pending_steps());
+    steps.compact_steps(make_ref(device_states));
+    EXPECT_TRUE(steps.has_pending_steps());
     EXPECT_EQ(1, this->get_hits("em_calorimeter").energy_deposition.size());
-    process_pending(process_hits);
-    EXPECT_FALSE(process_hits.has_pending_steps());
-    EXPECT_EQ(3, process_hits.exchange_hits());
+    EXPECT_EQ(3, process_pending());
+    EXPECT_FALSE(steps.has_pending_steps());
     {
         auto const& result = this->get_hits("si_tracker");
         SimpleHitsResult ref = result;
@@ -772,40 +764,37 @@ TEST_F(SimpleCmsTest, TEST_IF_CELER_DEVICE(deferred_device))
         host_states.data.detector_id[TrackSlotId{i}] = {};
     }
     device_states.data = host_states.data;
-    process_hits(make_ref(device_states));
-    EXPECT_TRUE(process_hits.has_pending_steps());
-    process_pending(process_hits);
-    EXPECT_FALSE(process_hits.has_pending_steps());
-    EXPECT_EQ(0, process_hits.exchange_hits());
-    process_pending(process_hits);
-    EXPECT_EQ(0, process_hits.exchange_hits());
+    steps.compact_steps(make_ref(device_states));
+    EXPECT_TRUE(steps.has_pending_steps());
+    EXPECT_EQ(0, process_pending());
+    EXPECT_FALSE(steps.has_pending_steps());
+    EXPECT_EQ(0, process_pending());
     EXPECT_EQ(2, this->get_hits("si_tracker").energy_deposition.size());
     EXPECT_EQ(2, this->get_hits("em_calorimeter").energy_deposition.size());
     EXPECT_EQ(2, this->get_hits("had_calorimeter").energy_deposition.size());
 
-    // Compaction is enqueued by the call operator, so the gathered step data
+    // Compaction is enqueued by \c compact_steps , so the gathered step data
     // can be overwritten before the pending steps are processed.
     for (auto i : range(dso.size()))
     {
         host_states.data.detector_id[TrackSlotId{i}] = dso.detector_id[i];
     }
     device_states.data = host_states.data;
-    process_hits(make_ref(device_states));
+    steps.compact_steps(make_ref(device_states));
     celeritas::device().stream(StreamId{0}).sync();
     for (auto i : range(dso.size()))
     {
         host_states.data.detector_id[TrackSlotId{i}] = {};
     }
     device_states.data = host_states.data;
-    process_pending(process_hits);
-    EXPECT_EQ(3, process_hits.exchange_hits());
+    EXPECT_EQ(3, process_pending());
     EXPECT_EQ(3, this->get_hits("si_tracker").energy_deposition.size());
     EXPECT_EQ(3, this->get_hits("em_calorimeter").energy_deposition.size());
     EXPECT_EQ(3, this->get_hits("had_calorimeter").energy_deposition.size());
 
     // Copied steps can be processed after the next compaction is enqueued,
     // which waits on the device for the copy to finish reading the scratch
-    // space. Copying the next step processes the previous one first.
+    // space. They must be processed before copying the next step.
     auto set_device_steps = [&](real_type edep_scale) {
         for (auto i : range(dso.size()))
         {
@@ -817,25 +806,25 @@ TEST_F(SimpleCmsTest, TEST_IF_CELER_DEVICE(deferred_device))
         device_states.data = host_states.data;
     };
     set_device_steps(3);
-    process_hits(make_ref(device_states));
+    steps.compact_steps(make_ref(device_states));
     celeritas::device().stream(StreamId{0}).sync();
-    process_hits.copy_pending_steps();
-    EXPECT_TRUE(process_hits.has_pending_steps());
+    steps.copy_pending_steps();
+    EXPECT_TRUE(steps.has_pending_steps());
     EXPECT_EQ(3, this->get_hits("em_calorimeter").energy_deposition.size());
 
     set_device_steps(4);
-    process_hits(make_ref(device_states));
-    EXPECT_TRUE(process_hits.has_pending_steps());
+    steps.compact_steps(make_ref(device_states));
+    EXPECT_TRUE(steps.has_pending_steps());
     EXPECT_EQ(3, this->get_hits("em_calorimeter").energy_deposition.size());
     celeritas::device().stream(StreamId{0}).sync();
-    process_hits.copy_pending_steps();
-    EXPECT_TRUE(process_hits.has_pending_steps());
+    EXPECT_EQ(3, steps.process_copied_steps(process_hits));
+    steps.copy_pending_steps();
+    EXPECT_TRUE(steps.has_pending_steps());
     EXPECT_EQ(4, this->get_hits("em_calorimeter").energy_deposition.size());
 
     celeritas::device().memcpy_stream(StreamId{0}).sync();
-    process_hits.process_copied_steps_if_ready();
-    EXPECT_FALSE(process_hits.has_pending_steps());
-    EXPECT_EQ(6, process_hits.exchange_hits());
+    EXPECT_EQ(3, steps.process_copied_steps_if_ready(process_hits));
+    EXPECT_FALSE(steps.has_pending_steps());
     {
         auto const& result = this->get_hits("em_calorimeter");
         SimpleHitsResult ref = result;
@@ -848,9 +837,8 @@ TEST_F(SimpleCmsTest, TEST_IF_CELER_DEVICE(deferred_device))
     }
 
     // Processing without a pending copy is a null-op
-    process_hits.process_copied_steps();
-    process_hits.process_copied_steps_if_ready();
-    EXPECT_EQ(0, process_hits.exchange_hits());
+    EXPECT_EQ(0, steps.process_copied_steps(process_hits));
+    EXPECT_EQ(0, steps.process_copied_steps_if_ready(process_hits));
 }
 
 //---------------------------------------------------------------------------//
@@ -1083,5 +1071,4 @@ TEST_F(SimpleCmsTest, with_primary_id)
 
 //---------------------------------------------------------------------------//
 }  // namespace test
-}  // namespace detail
 }  // namespace celeritas
