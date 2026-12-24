@@ -50,9 +50,9 @@ namespace detail
  *
  * Evidence: for the polished finishes and \c Detector , only with this
  * pairing does the specular peak (the most frequent outgoing polar angle) of
- * the reflection block an entry reads lie inside that entry's one-degree
- * incidence bin, and do the polished transmission blocks obey Snell's law at
- * that angle. For the rough finishes, the number of
+ * the reflection block an entry reads lie in that entry's one-degree
+ * incidence bin, to within 0.2 degrees, and do the polished transmission
+ * blocks obey Snell's law at that angle. For the rough finishes, the number of
  * distinct directions in a block, divided by the reflection or transmission
  * probability of the entry it pairs with, varies smoothly from block to block
  * only for this offset. The data do not fix \c RoughESRGrease , which takes

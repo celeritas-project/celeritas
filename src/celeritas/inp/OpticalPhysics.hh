@@ -512,13 +512,14 @@ struct DielectricInteraction
  * normalized (at normal incidence, where that component vanishes, from the
  * photon's polarization), and the polar angle from the surface normal
  * pointing into the incident medium. Reflected directions have a polar angle
- * below a quarter turn and transmitted directions above it. The angle, not its
- * cosine, is stored because the single-precision cosine of an angle within 0.014
- * degrees of the normal is exactly one. The Davis import leaves a transmission
- * bin empty where the reflectivity is one, and the whole \c transmission empty
- * for a table without transmitted directions. Directions are single precision,
- * as in the Geant4 data files: a table holds millions of samples. Surfaces may
- * share a table. Geant4 Davis surfaces are imported into this form, see
+ * below a quarter turn and transmitted directions above it. The angle, not
+ * its cosine, is stored because the single-precision cosine of an angle
+ * within 0.014 degrees of the normal is exactly one. The Davis import leaves
+ * a transmission bin empty where the reflectivity is one, and the whole
+ * \c transmission empty for a table without transmitted directions.
+ * Directions are single precision, as in the Geant4 data files: a table holds
+ * millions of samples. Surfaces may share a table. Geant4 Davis surfaces are
+ * imported into this form, see
  * \rstref{Davis properties,optical_davis_properties} .
  */
 struct SurfaceLookupTable

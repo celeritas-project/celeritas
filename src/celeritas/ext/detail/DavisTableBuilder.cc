@@ -193,8 +193,8 @@ size_type validate_sizes(
  * Get the offset from reflectivity entry to angular data block.
  *
  * The offset is a fixed table, not estimated from the data on load, because
- * the data fix it clearly for only five of the nine files. See the class
- * documentation for the evidence.
+ * the reflected directions show it for only five of the nine files (the rough
+ * finishes reflect diffusely). See the class documentation for the evidence.
  */
 size_type DavisTableBuilder::block_shift(G4OpticalSurfaceFinish finish)
 {
