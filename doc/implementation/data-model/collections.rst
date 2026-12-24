@@ -11,11 +11,14 @@ Its primary design goal is facilitating construction of deeply hierarchical
 data on host at setup time and seamlessly copying to device.
 The templated ``T`` must be trivially copyable and destructable: either a
 fundamental data type or a struct of such types.
-(Some classes in external libraries, such as rocrand's state types and
-VecGeom's NavTuple types, are *essentially* trivial, but implement null-op
-destructors or optimized copy constructors, so we allow specialization through
-the ``celeritas::IsTriviallyCopyable`` class, which is used in the
-``is_trivially_copyable_v`` static assertion in :cpp:class:`~celeritas::Collection`.)
+
+.. note::
+  Some classes in external libraries, such as rocrand's state types and
+  VecGeom's NavTuple types, are *essentially* trivial but implement null-op
+  destructors or optimized copy constructors.
+  We allow specialization through the ``celeritas::IsTriviallyCopyable`` class,
+  which is used in the ``is_trivially_copyable_v`` static assertion in
+  :cpp:class:`~celeritas::Collection`.
 
 An individual item in a ``Collection<T>`` can be accessed with ``ItemId<T>``,
 a contiguous subset of items are accessed with ``ItemRange<T>``, and the

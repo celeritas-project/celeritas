@@ -6,17 +6,18 @@
 Opaque IDs and records
 ======================
 
+Records and opaque IDs are fundamental to Celeritas' platform portability and
+software infrastructure.
+Together they enable access to complex data objects using integers, rather than
+pointers, for easy and safe data management across host/device boundaries.
+
 .. _opaqueid:
 
 OpaqueId
 --------
 
-The OpaqueId class is fundamental to Celeritas' platform portability and
-software infrastructure.
-Indexing into arrays with integers, rather than storing pointers, is key to
-easy and safe data management across host/device boundaries.
-
 .. doxygenclass:: celeritas::OpaqueId
+.. doxygenvariable:: celeritas::nullid
 .. doxygenfunction:: celeritas::id_cast
 .. doxygentypedef:: celeritas::MakeSize_t
 

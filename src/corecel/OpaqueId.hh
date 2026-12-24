@@ -71,7 +71,8 @@ inline constexpr nullid_t nullid{0};
  * The default-constructed value, \c nullid, cannot be used to index into an
  * array, nor does it represent a valid element.
  * An \c OpaqueId object evaluates to \c true if it has a value
- * (`OpaqueId{3}`), or \c false if it does not (`OpaqueId{}`).
+ * (<code>OpaqueId{3}</code>),
+ * or \c false if it does not (<code>OpaqueId{}</code>).
  * The invalid state is usually referred to in the codebase as a "null ID".
  * Analogous to \c std::optional, \c nullid can be used for comparison,
  * assignment, and construction.
@@ -80,8 +81,8 @@ inline constexpr nullid_t nullid{0};
  * - Default: result is \c nullid
  * - Implicitly from \c nullid
  * - Explicitly from a compatible unsigned integer
- * - Via \c id_cast for safe construction from general (or differently sized)
- *   integers
+ * - Via celeritas::id_cast for safe construction from general
+ *  (or differently sized) integers
  *
  * \par Usage
  * - Check for nullity with \c bool or by comparing with \c nullid
@@ -92,6 +93,7 @@ inline constexpr nullid_t nullid{0};
  * - Loop over consecutive IDs with \c range
  * - Pre- and post- increment and decrement
  * - Subtract two IDs to get a difference
+ * - [Deprecated] \c get and \c unchecked_get
  *
  * The OpaqueId is hashable, sortable, and printable.
  * It can be loaded via cached device memory using \c ldg .

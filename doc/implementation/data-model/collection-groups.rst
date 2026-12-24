@@ -71,9 +71,6 @@ using collections.
 The ``MaterialParamsData`` demonstrates additional complexity by having a
 multi-level data hierarchy, and ``MaterialStateData`` has a resize function that
 uses params data.
-``PhysicsParamsData`` is a very complex example, and ``VecgeomParamsData``
-demonstrates how to use template specialization to adapt Collections to another
-codebase with a different convention for host-device portability.
 
 Data stores
 -----------

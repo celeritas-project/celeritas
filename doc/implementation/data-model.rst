@@ -6,12 +6,18 @@
 Data model
 ==========
 
-Data *storage* must be isolated from data *use* for any code that is to run on
-the device. This
-allows low-level physics classes to operate on references to data using the
-exact same device/host code. Furthermore, state data (one per track) and
-shared data (definitions, persistent data, model data) should be separately
-allocated and managed.
+Celeritas contains abstractions for platform-portable data structures.
+The core guidelines for the Celeritas data model are:
+
+- Reuse the same code for CPU, CUDA, and HIP.
+- Cleanly separate shared data (i.e., model parameters) from *state* data
+  (often one item per in-flight track).
+- Use a data-oriented model to separate data storage from execution.
+- Encapsulate data access with polymorphic "views" that can combine shared data,
+  state data, and algorithms.
+- Isolate both data and execution from different Celeritas components.
+- Provide extension points for users to add data in their own applications
+  without requiring upstream Celeritas changes.
 
 .. toctree::
    :maxdepth: 2
