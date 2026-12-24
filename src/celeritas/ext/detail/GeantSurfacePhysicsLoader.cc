@@ -305,8 +305,8 @@ void GeantSurfacePhysicsLoader::operator()(SurfaceId sid)
     try
     {
         this->check_unimplemented_properties(helper);
-        // Geant4 10.7 and newer read the Davis tables only for the Davis
-        // model (older versions for the Davis type): require both
+        // The Davis tables are imported only for the Davis type with the
+        // Davis model: require both
         CELER_VALIDATE(surf.GetType() != G4ST::dielectric_LUTDAVIS
                            || model == G4OSM::DAVIS,
                        << "optical surface '" << surf.GetName()
@@ -509,20 +509,20 @@ void GeantSurfacePhysicsLoader::insert_davis(
                    << "' (surface id=" << helper.surface_id().unchecked_get()
                    << ")");
 
-    // Build the table for this finish if it is new; a finish is recorded
-    // only after its table loads
-    auto iter = davis_finishes_.find(finish);
-    if (iter == davis_finishes_.end())
+    // Build the table for this finish if it is new. If the build fails, the
+    // empty entry stays: setup stops after loading, and surfaces that share
+    // the bad table report the error once.
+    auto [iter, inserted]
+        = davis_finishes_.emplace(finish, optical::LookupTableId{});
+    auto& tables = models_.interaction.lookup_tables;
+    if (inserted)
     {
+        iter->second = optical::LookupTableId(tables.size());
+        tables.emplace_back();
         auto table = load_davis_table(surf);
         table.label = to_cstring(finish);
-        auto& tables = models_.interaction.lookup_tables;
-        iter = davis_finishes_
-                   .emplace(finish, optical::LookupTableId(tables.size()))
-                   .first;
-        tables.push_back(std::move(table));
+        tables.back() = std::move(table);
     }
-    CELER_ASSERT(iter->second);
 
     inp::LookupTableInteraction interaction;
     interaction.table = iter->second;

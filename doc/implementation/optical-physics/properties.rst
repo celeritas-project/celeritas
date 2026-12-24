@@ -194,13 +194,10 @@ Davis, where it was developed), which uses tables
 computed from the measured three-dimensional topography of LYSO crystal
 surfaces :cite:`roncali-simulationlight-2013`, with a reflector attached to
 the crystal for some finishes :cite:`roncali-integratedmodel-2017`. Geant4
-ships the tables in its ``RealSurface`` data, and the finish selects the table
-:cite:`stockhoff-advancedoptical-2017`. Since Geant4 10.7 the
-``G4OpticalSurface`` constructor reads them for type ``dielectric_LUTDAVIS``
-only with model ``LUT``, ``dichroic`` or ``DAVIS`` (older versions read them
-for that type with any model), and ``SetType`` and ``SetFinish`` read them
-with any model. The import requires model ``DAVIS``: it rejects a surface of
-that type with another model.
+ships the tables in its ``RealSurface`` data
+:cite:`stockhoff-advancedoptical-2017`. The finish selects the table. The
+import requires both the type ``dielectric_LUTDAVIS`` and the model ``DAVIS``,
+and rejects a surface that has only one of them.
 
 The angular table has two sections (reflection and transmission). Each
 section is a list of equally many *blocks*, one per incidence angle in steps of
