@@ -11,6 +11,11 @@ if(NOT CELERITAS_USE_covfie)
   set(_needs_covfie DISABLE)
 endif()
 
+# Gamma-nuclear data can be imported only from newer versions
+if(Geant4_VERSION VERSION_LESS 11.2)
+  set(_needs_g4onload DISABLE)
+endif()
+
 # Associate helper targets with test targets for IDEs
 set(CMAKE_FOLDER test/accel)
 
@@ -210,6 +215,14 @@ foreach(_test_suite IN ITEMS LarSphereOptical OpticalSurfaces)
     ${_optical_args}
   )
 endforeach()
+
+# Test returning gamma-nuclear interactions to Geant4
+add_integration_tests(
+  TrackingManagerIntegration SimpleCmsOnload run
+  OFFLOAD cpu gpu
+  RMTYPE serial
+  ${_needs_g4onload}
+)
 
 # Test cleanup after runtime error
 add_integration_tests(
