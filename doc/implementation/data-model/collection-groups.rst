@@ -30,15 +30,15 @@ Requirements
 ------------
 
 A *collection group* has the following requirements to be compatible with the
-``ParamsDataStore`` (for "params" collection groups), ``StateDataStore`` (for
+:cpp:class:`~celeritas::ParamsDataStore` (for "params" collection groups), :cpp:class:`~celeritas::StateDataStore` (for
 "state" collection groups), and other such helper classes:
 
 - Be a struct templated with ``template<Ownership W, MemSpace M>``
 - Contain only Collection objects and trivially copyable structs
 - Define an ``operator bool`` that is true if and only if the class data is
   assigned and consistent
-- Define a *templated* assignment operator on "other" ``Ownership`` and
-  ``MemSpace`` which assigns every member to the right-hand-side's member
+- Define a *templated* assignment operator on "other" :cpp:enum:`~celeritas::Ownership` and
+  :cpp:enum:`~celeritas::MemSpace` which assigns every member to the right-hand-side's member
 
 Additionally, a ``StateData`` collection group must define:
 

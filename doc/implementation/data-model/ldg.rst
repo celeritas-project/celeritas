@@ -34,15 +34,15 @@ Built-in implementations cover:
 
 - arithmetic types (identity, the default),
 - enum types (reinterpret-cast to the underlying integer),
-- ``OpaqueId`` (pointer to the underlying index ``T``),
+- :cpp:class:`~celeritas::OpaqueId` (pointer to the underlying index ``T``),
 - ``Quantity`` (pointer to the underlying value ``T``),
-- ``Array`` (successive loads to each element).
+- :cpp:class:`~celeritas::Array` (successive loads to each element).
 
 Spans and collections
 ---------------------
 
 ``LdgSpan<T const>`` (from ``corecel/cont/LdgSpan.hh``) is an alias for
-``Span`` whose iterator triggers ``__ldg`` on every element access.
+:cpp:class:`~celeritas::Span` whose iterator triggers ``__ldg`` on every element access.
 Use it as you would any ordinary span:
 
 .. code-block:: cpp
@@ -54,7 +54,7 @@ Use it as you would any ordinary span:
 .. doxygentypedef:: celeritas::LdgSpan
 
 A ``Collection<T, Ownership::const_reference, MemSpace::device>`` returns
-``LdgSpan`` automatically when the element type supports ``ldg``, so View
+:cpp:type:`~celeritas::LdgSpan` automatically when the element type supports ``ldg``, so View
 classes built on device ``const_reference`` collections benefit without any
 extra work.
 
@@ -80,7 +80,7 @@ value:
        T value_;
    };
 
-See ``OpaqueId``, ``Quantity`` and ``Array`` for examples.
+See :cpp:class:`~celeritas::OpaqueId`, ``Quantity`` and :cpp:class:`~celeritas::Array` for examples.
 
 Implementation details
 ----------------------
@@ -93,6 +93,6 @@ The result is always a *value*, not a reference, and the load goes through
 
 ``detail::LdgIterator<T const>`` is a random-access iterator whose
 ``operator*`` returns an ``LdgWrapper``.
-Wrapping it in ``Span`` yields ``LdgSpan``: range-for loops and standard
+Wrapping it in :cpp:class:`~celeritas::Span` yields :cpp:type:`~celeritas::LdgSpan`: range-for loops and standard
 algorithms transparently trigger ``__ldg`` on every element access without
 requiring any change at the call site.

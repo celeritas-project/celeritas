@@ -16,7 +16,7 @@ Params
   particle ID).
   These classes should inherit from the ``ParamsDataInterface`` class to define
   uniform helper methods and types and will often implement the data storage by
-  using ``ParamsDataStore``.
+  using :cpp:class:`~celeritas::ParamsDataStore`.
 
 State
   Thread-local data specifying the state of a single particle track with
