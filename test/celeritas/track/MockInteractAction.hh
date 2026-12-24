@@ -30,6 +30,11 @@ class MockInteractAction final : public CoreStepActionInterface
                        std::vector<size_type> const& num_secondaries,
                        std::vector<bool> const& alive);
 
+    // Construct with number of secondaries and post-interact track fate
+    MockInteractAction(ActionId id,
+                       std::vector<size_type> const& num_secondaries,
+                       std::vector<char> const& fate);
+
     // Run on host
     void step(CoreParams const&, CoreStateHost&) const final;
     // Run on device

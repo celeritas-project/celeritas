@@ -19,6 +19,7 @@
 #include <G4ElementVector.hh>
 #include <G4EmParameters.hh>
 #include <G4GammaGeneralProcess.hh>
+#include <G4HadronicProcess.hh>
 #include <G4LogicalVolumeStore.hh>
 #include <G4Material.hh>
 #include <G4MaterialCutsCouple.hh>
@@ -740,6 +741,19 @@ auto import_processes(GeantImporter::DataSelection selected,
                         legacy_import_process(particle, *subprocess));
                 }
             }
+#    if G4VERSION_NUMBER >= 1120
+            // Hadronic process embedded inside "gamma general" (accessor added
+            // in Geant4 11.2), whose interactions are onloaded in Celeritas
+            if (selected.processes & GeantImporter::DataSelection::onload)
+            {
+                if (G4HadronicProcess const* gnuc_process
+                    = gg_process->GetGammaNuclear())
+                {
+                    processes.push_back(
+                        legacy_import_process(particle, *gnuc_process));
+                }
+            }
+#    endif
 #else
             CELER_DISCARD(gg_process);
             CELER_NOT_IMPLEMENTED("GammaGeneralProcess for Geant4 < 10.6");

@@ -25,6 +25,10 @@ namespace celeritas
 //---------------------------------------------------------------------------//
 struct DetectorStepOutput;
 class HitProcessor;
+class OnloadProcessor;
+struct OnloadStepOutput;
+template<Ownership W, MemSpace M>
+struct OnloadStateData;
 struct SetupOptions;
 template<Ownership W, MemSpace M>
 struct StepStateData;
@@ -209,6 +213,7 @@ class LocalTransporter final : public TrackOffloadInterface
         std::size_t steps{0};
         std::size_t lost_primaries{0};
         std::size_t hits{0};
+        std::size_t onloads{0};
     };
 
     //// HELPER FUNCTIONS ////
@@ -245,6 +250,10 @@ class LocalTransporter final : public TrackOffloadInterface
     // Thread-local Geant4 integration data
     std::shared_ptr<StepProcessor<DetectorStepOutput, StepStateData>> hit_steps_;
     std::unique_ptr<HitProcessor> hit_processor_;
+    // Onloaded steps: part of (and sharing ownership of) the stepper
+    std::shared_ptr<StepProcessor<OnloadStepOutput, OnloadStateData>>
+        onload_steps_;
+    std::unique_ptr<OnloadProcessor> onload_processor_;
     std::shared_ptr<GeantTrackReconstruction> track_reconstruction_;
     std::shared_ptr<OpticalCollector const> optical_;
 

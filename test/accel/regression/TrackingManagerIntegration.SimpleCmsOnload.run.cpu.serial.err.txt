@@ -1,0 +1,190 @@
+test/accel/TrackingManagerIntegration --gtest_filter=SimpleCmsOnload.run
+Device.cc: debug: Disabling GPU support since CUDA and HIP are disabled
+PersistentSP.hh: debug: Registering persistent run manager cleanup
+PersistentSP.hh: debug: Building persistent run manager for key 'simple-cms'
+status: Creating run manager
+ScopedGeantExceptionHandler.cc: debug: Creating scoped G4 exception handler (depth 0)
+info: Created run manager type G4RunManager
+ScopedGeantExceptionHandler.cc: debug: Destroying scoped G4 exception handler (depth 0)
+status: Setting run manager initialization
+ScopedGeantExceptionHandler.cc: debug: Creating scoped G4 exception handler (depth 0)
+debug@IntegrationSingleton.cc: Celeritas logging redirected through Geant4
+debug@StateDependent.cc: Registered state dependent 0x0000 on {0}
+debug@IntegrationTestBase.cc: ActionInitialization::Build
+debug@ScopedGeantExceptionHandler.cc: Creating scoped G4 exception handler (depth 1)
+debug@PrimaryGenerator.cc: Created primary generator with 1 events and 500 primaries per event
+debug@ScopedGeantExceptionHandler.cc: Destroying scoped G4 exception handler (depth 1)
+status@TrackingManagerIntegration.test.cc: Run initialization
+debug@DetectorConstruction.cc: Loading detector geometry
+info@GeantGdmlLoader.cc: Loading Geant4 geometry from GDML at simple-cms.gdml
+debug@ScopedProfiling.cc: Disabling unavailable performance profiling
+debug@ScopedGeantLogger.cc: Ignoring ScopedGeantLogger initialization because log redirection is disabled
+debug@ScopedGeantExceptionHandler.cc: Creating scoped G4 exception handler (depth 1)
+debug@ScopedGeantExceptionHandler.cc: Destroying scoped G4 exception handler (depth 1)
+debug@DetectorConstruction.cc: Found 2 detectors
+debug@GeantGeoParams.cc: GeantGeoParams constructed with a non-navigation world: given 'world_PV'@0x0000; navigation world is unset
+debug@GeantGeoParams.cc: Setting celeritas::global_geant_geo
+debug@DetectorConstruction.cc: Constructing sensitive detectors
+info@DetectorConstruction.cc: Constructed SensDet='em_calorimeter_sd' and attached to 1 volumes
+debug@DetectorConstruction.cc: Attached 'em_calorimeter_sd' to 'em_calorimeter'
+info@DetectorConstruction.cc: Constructed SensDet='si_tracker_sd' and attached to 1 volumes
+debug@DetectorConstruction.cc: Attached 'si_tracker_sd' to 'si_tracker'
+debug@TrackingManagerConstructor.cc: Activating tracking manager
+info@TrackingManagerConstructor.cc: Built Celeritas tracking managers for e-, e+, gamma
+status@TrackingManagerIntegration.test.cc: Beam on
+debug: Preparing physics table for e+
+debug: Preparing physics table for e-
+debug: Preparing physics table for gamma
+debug: Building physics table for gamma
+debug: Building physics table for e-
+debug: Building physics table for e+
+debug@IntegrationSingleton.cc: Initializing shared params
+info@FrameworkInput.cc: Activating Celeritas version [suppressed] on CPU
+debug@System.cc: Celeritas environment variables: {
+  CELER_LOG: 'debug',
+  NO_COLOR: '',
+  GTEST_COLOR: '1',
+  CELER_ENABLE_PROFILING: '0',
+  CELER_LOG_LOCAL: 'debug',
+  CELER_STRIP_SOURCEDIR: '1',
+  CELER_OFFLOAD: 'cpu',
+  G4RUN_MANAGER_TYPE: 'Serial',
+  G4_GEO_VERBOSITY: '',
+  CELER_KILL_OFFLOAD: '0',
+  CELER_DISABLE: '0',
+  CELER_LOG_SCOPED: 'debug',
+  CELER_LOG_SCOPED_VERBOSE: '0',
+}
+status@GeantImporter.cc: Transferring data from Geant4
+debug: Creating scoped G4 exception handler (depth 1)
+debug@GeantImporter.cc: Loaded 4 particles
+warning@GeantImporter.cc: Optical materials were requested but none are present
+debug@GeantImporter.cc: Loaded 20 isotopes
+debug@GeantImporter.cc: Loaded 6 elements
+debug@GeantImporter.cc: Loaded 6 geo materials
+debug@ScopedGeantLogger.cc: Ignoring ScopedGeantLogger initialization because log redirection is disabled
+debug@GeantImporter.cc: Loaded 6 physics materials
+debug@GeantProcessImporter.cc: Loading MSC model 'UrbanMsc' for particle e+ (-11)
+debug@GeantProcessImporter.cc: Loading MSC model 'WentzelVIUni' for particle e+ (-11)
+debug@GeantProcessImporter.cc: Loading process 'eIoni' for particle e+ (-11)
+debug@GeantProcessImporter.cc: Loading process 'eBrem' for particle e+ (-11)
+debug@GeantProcessImporter.cc: Loading process 'annihil' for particle e+ (-11)
+debug@GeantProcessImporter.cc: Loading process 'CoulombScat' for particle e+ (-11)
+debug@GeantProcessImporter.cc: Loading MSC model 'UrbanMsc' for particle e- (11)
+debug@GeantProcessImporter.cc: Loading MSC model 'WentzelVIUni' for particle e- (11)
+debug@GeantProcessImporter.cc: Loading process 'eIoni' for particle e- (11)
+debug@GeantProcessImporter.cc: Loading process 'eBrem' for particle e- (11)
+debug@GeantProcessImporter.cc: Loading process 'CoulombScat' for particle e- (11)
+debug@GeantProcessImporter.cc: Loading process 'phot' for particle gamma (22)
+debug@GeantProcessImporter.cc: Loading process 'compt' for particle gamma (22)
+debug@GeantProcessImporter.cc: Loading process 'conv' for particle gamma (22)
+debug@GeantProcessImporter.cc: Loading process 'Rayl' for particle gamma (22)
+debug@GeantProcessImporter.cc: Loading process 'photonNuclear' for particle gamma (22)
+debug@GeantImporter.cc: Loaded 12 EM processes
+debug@GeantImporter.cc: Loaded 4 MSC models
+debug@GeantImporter.cc: Loaded 7 of 7 volumes
+debug: Destroying scoped G4 exception handler (depth 1)
+debug@GeantGeoParams.cc: Loaded 2 detectors in a total of 2 logical volumes
+debug@GeantGeoParams.cc: Loaded 1 regions out of 2 Geant4 regions and created 0 new regions
+debug@SetupOptions.cc: No magnetic field
+status@Problem.cc: Initializing problem
+status@PhysicalVolumeConverter.cc: Converting Geant4 geometry elements to ORANGE input
+status@InputBuilder.cc: Constructing ORANGE surfaces and runtime data
+debug@UnitProto.cc: Building 'world': 0 daughters and 6 materials...
+debug@UnitProto.cc: - Logic simplification hard-coded 2 nodes and pruned 8 unused nodes of 44 CSG nodes
+debug@UnitProto.cc: - Eliminated 0 of 14 surfaces
+debug@OrangeParams.cc: Merging runtime data
+debug@OrangeParams.cc: Allocating labels for 1 universes with 8 impl volumes and 14 impl surfaces
+debug@Model.cc: No surfaces are defined
+warning@Problem.cc: Geometry contains surfaces that are incompatible with the current ORANGE simple safety algorithm: multiple scattering may result in arbitrarily small steps without displacement
+debug@GeoMaterialParams.cc: Building geometry->physics map using VolumeParams (7 volumes) and import data (7 volumes)
+debug@GeoMaterialParams.cc: Filling geometry->physics map using canonical volumes
+warning@ProcessBuilder.cc: Omitting coulomb_scat from physics process list
+debug@Problem.cc: Ignored process class coulomb_scat
+debug@GammaNuclearXsReader.cc: Reading gamma-nuclear xs data for Z = 1
+debug@GammaNuclearXsReader.cc: Reading gamma-nuclear xs data for Z = 14
+debug@GammaNuclearXsReader.cc: Reading gamma-nuclear xs data for Z = 82
+debug@GammaNuclearXsReader.cc: Reading gamma-nuclear xs data for Z = 6
+debug@GammaNuclearXsReader.cc: Reading gamma-nuclear xs data for Z = 22
+debug@GammaNuclearXsReader.cc: Reading gamma-nuclear xs data for Z = 26
+status@CoreParams.cc: Celeritas core setup complete
+debug@SensDetInserter.cc: Mapped sensitive detector "si_tracker_sd" on logical volume "si_tracker"@0x0000 (ID=1) to volume ID 1
+debug@SensDetInserter.cc: Mapped sensitive detector "em_calorimeter_sd" on logical volume "em_calorimeter"@0x0000 (ID=2) to volume ID 2
+warning@Problem.cc: Onloading is experimental: onloaded tracks are returned to the host but not yet processed by Geant4, so their energy is not deposited
+debug@GeantGeoParams.cc: Setting celeritas::global_geant_geo
+warning@SharedParams.cc: Mismatch between ParticlesParams (size 4) and user-defined offload list (size 3). Geant4 data import is not properly defined.
+debug@SharedParams.cc: Setting number of streams to 1
+info@SharedParams.cc: Wrote Geant4 diagnostic output to "simplecmsonload-run-cpu-serial.out.json"
+debug@IntegrationSingleton.cc: Constructing local state
+debug@HitProcessor.cc: Setting up thread-local hit processor for 2 sensitive detectors
+debug: Allocating 4 aux state classes for host on stream {0} with state size 1024
+status@CoreState.cc: Celeritas core state initialization complete
+debug@TrackingManagerIntegration.cc: Verifying tracking managers
+debug: RunAction::BeginOfRunAction
+debug@IntegrationTestBase.cc: Environment variables after setup: {
+  CELER_LOG: 'debug',
+  NO_COLOR: '',
+  GTEST_COLOR: '1',
+  CELER_ENABLE_PROFILING: '0',
+  CELER_LOG_LOCAL: 'debug',
+  CELER_STRIP_SOURCEDIR: '1',
+  CELER_OFFLOAD: 'cpu',
+  G4RUN_MANAGER_TYPE: 'Serial',
+  G4_GEO_VERBOSITY: '',
+  CELER_KILL_OFFLOAD: '0',
+  CELER_DISABLE: '0',
+  CELER_LOG_SCOPED: 'debug',
+  CELER_LOG_SCOPED_VERBOSE: '0',
+  G4LEDATA: G4EMLOW8.6.1',
+  ORANGE_FORCE_INPUT: '',
+  G4ORG_OPTIONS: '',
+  ORANGE_BVH_MAX_LEAF_SIZE: '',
+  ORANGE_BVH_DEPTH_LIMIT: '',
+  ORANGE_BVH_PART_CANDS: '',
+  G4PARTICLEXSDATA: G4PARTICLEXS4.1',
+  ORANGE_BVH_STRUCTURE: '0',
+  ORANGE_UNIV_STRUCTURE: '0',
+}
+debug: Generated 500 primaries for event 0
+debug: EventAction::BeginOfEventAction
+status: Executing the first Celeritas stepping loop
+debug: EventAction::EndOfEventAction
+debug: RunAction::EndOfRunAction
+debug@IntegrationSingleton.cc: Destroying local state
+info: Finalizing Celeritas after 17112 steps from 1 flushes with 500 offloaded tracks over 1 events, generating 14091 hits and returning 19 onloaded tracks to the host (not yet processed)
+debug@CoreState.cc: Deallocating host core state (stream 0)
+debug@GeantTrackReconstruction.cc: Deallocating track reconstruction
+debug@GeantTrackReconstruction.cc: Deallocating track reconstruction
+debug@PersistentSP.hh: Clearing persistent run manager 'simple-cms'
+debug@StateDependent.cc: Deregistering state dependent 0x0000 on {0}
+debug@IntegrationSingleton.cc: Local Celeritas state already finalized on thread 0
+status@IntegrationSingleton.cc: Finalizing Celeritas
+info@SharedParams.cc: Wrote Geant4 diagnostic output to "simplecmsonload-run-cpu-serial.out.json"
+debug@SharedParams.cc: Resetting shared parameters
+debug@IntegrationTestBase.cc: Tearing down action initialization
+debug@ScopedGeantExceptionHandler.cc: Destroying scoped G4 exception handler (depth 0)
+debug@TestMainImpl.cc: Environment variables accessed by Celeritas code: {
+  CELER_LOG: 'debug',
+  NO_COLOR: '',
+  GTEST_COLOR: '1',
+  CELER_ENABLE_PROFILING: '0',
+  CELER_LOG_LOCAL: 'debug',
+  CELER_STRIP_SOURCEDIR: '1',
+  CELER_OFFLOAD: 'cpu',
+  G4RUN_MANAGER_TYPE: 'Serial',
+  G4_GEO_VERBOSITY: '',
+  CELER_KILL_OFFLOAD: '0',
+  CELER_DISABLE: '0',
+  CELER_LOG_SCOPED: 'debug',
+  CELER_LOG_SCOPED_VERBOSE: '0',
+  G4LEDATA: G4EMLOW8.6.1',
+  ORANGE_FORCE_INPUT: '',
+  G4ORG_OPTIONS: '',
+  ORANGE_BVH_MAX_LEAF_SIZE: '',
+  ORANGE_BVH_DEPTH_LIMIT: '',
+  ORANGE_BVH_PART_CANDS: '',
+  G4PARTICLEXSDATA: G4PARTICLEXS4.1',
+  ORANGE_BVH_STRUCTURE: '0',
+  ORANGE_UNIV_STRUCTURE: '0',
+  CELER_DISABLE_SIGNALS: '0',
+}

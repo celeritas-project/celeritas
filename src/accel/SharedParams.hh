@@ -30,6 +30,7 @@ class Transporter;
 class ActionSequence;
 class CoreParams;
 class GeantGeoParams;
+class GeantOnloadAction;
 class GeantSd;
 class OffloadWriter;
 class OpticalCollector;
@@ -122,6 +123,7 @@ class SharedParams
 
     using SPActionSequence = std::shared_ptr<ActionSequence>;
     using SPGeantSd = std::shared_ptr<GeantSd>;
+    using SPOnloadAction = std::shared_ptr<GeantOnloadAction>;
     using SPOffloadWriter = std::shared_ptr<OffloadWriter>;
     using SPOutputRegistry = std::shared_ptr<OutputRegistry>;
     using SPTimeOutput = std::shared_ptr<TimeOutput>;
@@ -141,6 +143,9 @@ class SharedParams
 
     // Hit manager, to be used only by LocalTransporter
     inline SPGeantSd const& hit_manager() const;
+
+    // Onload action, to be used only by LocalTransporter
+    inline SPOnloadAction const& onload_action() const;
 
     // Optional offload writer, for use by LocalTransporter
     inline SPOffloadWriter const& offload_writer() const;
@@ -257,6 +262,19 @@ auto SharedParams::hit_manager() const -> SPGeantSd const&
 {
     CELER_EXPECT(*this);
     return this->problem_loaded().geant_sd;
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Onload action, to be used only by LocalTransporter.
+ *
+ * If onloading is disabled, or no process to onload was imported, the onload
+ * action will be null.
+ */
+auto SharedParams::onload_action() const -> SPOnloadAction const&
+{
+    CELER_EXPECT(*this);
+    return this->problem_loaded().onload_action;
 }
 
 //---------------------------------------------------------------------------//

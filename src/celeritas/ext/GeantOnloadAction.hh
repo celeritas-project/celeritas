@@ -80,21 +80,17 @@ class StepProcessor;
  * Energy deposited locally by the host interaction is not part of this hit:
  * if the step is in a sensitive detector, it must be scored on the host.
  *
- * \todo The order above is between kernels in a step. When connected to
- * \c LocalTransporter , hits are processed on the host after the step, or on
- * device one step later (\c process_copied_steps in \c complete_step and
- * \c flush_impl , \c process_copied_steps_if_ready in \c advance_if_ready ),
- * so the transporter must process the copied onload steps of a step only after
- * the copied hits of the same step (see \c
- * StepProcessor::has_unprocessed_steps ).
+ * The order above is between kernels in a step. The caller must keep the same
+ * order on the host: \c LocalTransporter processes the copied onloaded steps
+ * of a step only after the copied hits of the same step.
  *
  * \note The Geant4 identity of a track (track and parent IDs, creator
  * process, and user information of the offloaded primary) is recorded by
  * \c GeantTrackReconstruction::acquire on the reconstruction owned by the
  * local transporter. The reconstruction created by each \c OnloadProcessor is
  * not filled with that data, so it can rebuild only the particle type and
- * kinematics; it will be replaced by a view of the transporter's
- * reconstruction when the processor is connected to the transporter.
+ * kinematics; it is to be replaced by a view of the transporter's
+ * reconstruction when the host process is invoked.
  *
  * The action is also the auxiliary params: each stream's auxiliary state
  * owns both the onload step data and the step processor. On device, the pinned

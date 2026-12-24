@@ -131,10 +131,11 @@ enum class MatterState
  *   on the host (e.g., by a Geant4 gamma- or electro-nuclear process, which
  *   the post-step action identifies); or \c onload_tracking if its transport
  *   continues on the host (e.g., on leaving a region).
+ * - At the end of the step, a track that was killed or onloaded no longer
+ *   participates in transport and its slot becomes \c inactive .
  *
- * \todo No step action sets the onload statuses yet, and a slot with an
- * onload status is not yet released at the end of the step: both are part of
- * connecting the onload action to the transporter.
+ * \todo Only \c onload_interaction is set (by \c InteractionApplier for
+ * host-only processes); no action sets \c onload_tracking yet.
  */
 enum class TrackStatus : std::uint_least8_t
 {

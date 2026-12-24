@@ -91,6 +91,9 @@ struct Physics
 
     //! Physics for optical photons
     OpticalPhysics optical;
+
+    //! Return host-only interactions to Geant4 (onloading, EXPERIMENTAL)
+    bool onload{false};
 };
 
 //---------------------------------------------------------------------------//
