@@ -220,7 +220,6 @@ TEST_F(InteractionApplierTest, onloaded)
     EXPECT_SOFT_EQ(
         0, value_as<MevEnergy>(track.physics_step().energy_deposition()));
     EXPECT_EQ(0, track.physics_step().secondaries().size());
-    EXPECT_EQ(1, track.counters().num_onloaded);
     EXPECT_EQ(0, track.counters().num_cut);
 }
 

@@ -249,8 +249,15 @@ struct SetupOptions
 
     //! Do not use Celeritas physics for the given Geant4 process names
     VecString ignore_processes;
-    //! Return host-only interactions (gamma-nuclear) to Geant4 (EXPERIMENTAL:
-    //! onloaded tracks are not yet processed by Geant4)
+    /*!
+     * Return host-only interactions (gamma-nuclear) to Geant4.
+     *
+     * This is EXPERIMENTAL: onloaded tracks are not yet processed by Geant4.
+     * Only the gamma-nuclear process inside \c G4GammaGeneralProcess is
+     * supported (not a standalone \c photonNuclear process), which requires
+     * Geant4 11.2 or later and a physics list that uses the general gamma
+     * process, such as \c FTFP_BERT .
+     */
     bool onload{false};
     //! Only offload a subset of particles
     std::optional<VecG4PD> offload_particles;

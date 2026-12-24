@@ -254,8 +254,9 @@ auto build_along_step(inp::Field const& var_field,
 /*!
  * Construct the action that returns host-only interactions to Geant4.
  *
- * A warning is logged if no process whose final state is sampled on the host
- * (gamma- or electro-nuclear) is defined, since then no track is onloaded.
+ * A warning is logged if Celeritas did not import any process whose final
+ * state is sampled on the host (gamma- or electro-nuclear), since then no
+ * track is onloaded.
  *
  * \todo Onloaded tracks are gathered and handed to the onload processor, but
  * the host process is not yet invoked: until it is, onloaded tracks (and
@@ -266,9 +267,12 @@ auto build_onload_action(CoreParams const& core)
     auto const& ids = core.physics()->host_ref().hardwired.ids;
     if (!ids.gamma_nuclear && !ids.electro_nuclear)
     {
-        CELER_LOG(warning) << "Onloading is enabled but no host-only process "
-                              "(gamma- or electro-nuclear) is defined: no "
-                              "track will be onloaded";
+        CELER_LOG(warning)
+            << "Onloading is enabled but Celeritas did not import any process "
+               "to onload, so no track will be returned to Geant4: only the "
+               "gamma-nuclear process inside G4GammaGeneralProcess is "
+               "supported (not a standalone photonNuclear process), which "
+               "requires Geant4 11.2 or later";
     }
     else
     {

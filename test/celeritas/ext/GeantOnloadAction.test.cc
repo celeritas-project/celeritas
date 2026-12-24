@@ -138,13 +138,11 @@ void GeantOnloadActionTest::test_step_lifecycle()
     step.async({&primary, 1});
     auto result = complete_step();
     EXPECT_EQ(1, result.generated);
-    EXPECT_EQ(0, result.onloaded);
     for (int num_steps = 0; result; ++num_steps)
     {
         ASSERT_LT(num_steps, 512);
         step.async();
         result = complete_step();
-        EXPECT_EQ(0, result.onloaded);
     }
 }
 

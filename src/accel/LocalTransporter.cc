@@ -235,9 +235,12 @@ LocalTransporter::LocalTransporter(SetupOptions const& options,
     if (auto const& onload_action = params.onload_action())
     {
         // The step processor is created with (and owned by) the stepper
-        // state, and on device its pinned output is already reserved. The
-        // consumer uses thread-local Geant4 objects like the hit processor.
-        onload_steps_ = &onload_action->processor(step_->state().aux());
+        // state, and on device its pinned output is already reserved. Share
+        // ownership of the whole stepper, since the state must destroy the
+        // processor before the step data it copies. The consumer uses
+        // thread-local Geant4 objects like the hit processor.
+        onload_steps_
+            = {step_, &onload_action->processor(step_->state().aux())};
         onload_processor_ = std::make_unique<OnloadProcessor>(
             onload_action->geant_particles());
     }

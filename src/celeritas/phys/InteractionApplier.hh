@@ -127,9 +127,6 @@ CELER_FUNCTION void InteractionApplierBaseImpl<F>::operator()(
     {
         // Final state is sampled on the host: keep the track state as is
         sim.status(TrackStatus::onload_interaction);
-        using namespace celeritas::literals;
-        atomic_add(&const_cast<CoreTrackView&>(track).counters().num_onloaded,
-                   1_sz);
         return;
     }
     else if (!result.changed())

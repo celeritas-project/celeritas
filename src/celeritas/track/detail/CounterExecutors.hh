@@ -22,8 +22,7 @@ namespace detail
 {
 //---------------------------------------------------------------------------//
 /*!
- * Initialize the num_generated, num_cut, num_errored, num_onloaded and
- * num_pending counters.
+ * Initialize the num_generated, num_cut, num_errored, and num_pending counters.
  *
  * This is called for the core loop immediately before a step iteration is
  * started in Stepper<M>::async() .
@@ -51,14 +50,13 @@ struct InitializeCountersExecutor
         counters->num_generated = 0;
         counters->num_cut = 0;
         counters->num_errored = 0;
-        counters->num_onloaded = 0;
         counters->num_pending = num_pending;
     }
 };
 
 //---------------------------------------------------------------------------//
 /*!
- * Clear the num_generated, num_cut, num_errored, and num_onloaded counters.
+ * Clear the num_generated, num_cut, and num_errored counters.
  *
  * This is used at the start of each optical transport loop, where the number
  * of pending tracks has already been accumulated.
@@ -78,7 +76,6 @@ struct ClearTalliesExecutor
         counters->num_generated = 0;
         counters->num_cut = 0;
         counters->num_errored = 0;
-        counters->num_onloaded = 0;
     }
 };
 

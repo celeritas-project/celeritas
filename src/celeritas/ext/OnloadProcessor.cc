@@ -56,6 +56,11 @@ OnloadProcessor::OnloadProcessor(VecParticle const& particles)
  */
 void OnloadProcessor::operator()(OnloadStepOutput const& out) const
 {
+    CELER_EXPECT(
+        out.particle_id.size() == out.size() && out.energy.size() == out.size()
+        && out.time.size() == out.size() && out.weight.size() == out.size()
+        && out.pos.size() == out.size() && out.dir.size() == out.size());
+
     ScopedProfiling profile_this{"process-onloaded-steps"};
     trace_counter("process-onloaded-steps", out.size());
     for (auto i : range(out.size()))
@@ -77,10 +82,6 @@ void OnloadProcessor::operator()(OnloadStepOutput const& out) const
 void OnloadProcessor::operator()(OnloadStepOutput const& out, size_type i) const
 {
     CELER_EXPECT(i < out.size());
-    CELER_EXPECT(
-        out.particle_id.size() == out.size() && out.energy.size() == out.size()
-        && out.time.size() == out.size() && out.weight.size() == out.size()
-        && out.pos.size() == out.size() && out.dir.size() == out.size());
     CELER_EXPECT(out.track_id[i] && out.particle_id[i]);
     CELER_EXPECT(out.energy[i] > zero_quantity());
     CELER_EXPECT(out.time[i] >= 0 && out.weight[i] > 0);
