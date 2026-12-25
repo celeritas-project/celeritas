@@ -17,6 +17,7 @@
 #include "geocel/BoundingBox.hh"  // IWYU pragma: keep
 
 #include "OrangeTypes.hh"
+#include "transform/TransformData.hh"
 
 #include "detail/BvhData.hh"
 
@@ -209,23 +210,6 @@ struct RaggedRightIndexerData
 
 //---------------------------------------------------------------------------//
 /*!
- * Type-deleted transform.
- */
-struct TransformRecord
-{
-    using RealId = OpaqueId<real_type>;
-    TransformType type{TransformType::size_};
-    RealId data_offset;
-
-    //! True if values are set
-    explicit CELER_FUNCTION operator bool() const
-    {
-        return type != TransformType::size_ && data_offset;
-    }
-};
-
-//---------------------------------------------------------------------------//
-/*!
  * Scalar data for a single "unit" of volumes defined by surfaces.
  *
  * If using a HEP geometry implementation and this unit represents multiple
@@ -370,7 +354,7 @@ struct OrangeParamsData
     UnivItems<size_type> univ_indices;
     Items<SimpleUnitRecord> simple_units;
     Items<RectArrayRecord> rect_arrays;
-    Items<TransformRecord> transforms;
+    TransformParamsData<W, M> transforms;
 
     // Mappings used to reconstruct canonical volumes and hierarchy
     ImplVolumeItems<VolumeId> volume_ids;

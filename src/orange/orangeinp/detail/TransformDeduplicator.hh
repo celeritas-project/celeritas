@@ -2,7 +2,7 @@
 // Copyright Celeritas contributors: see top-level COPYRIGHT file for details
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
-//! \file orange/orangeinp/detail/TransformInserter.hh
+//! \file orange/orangeinp/detail/TransformDeduplicator.hh
 //---------------------------------------------------------------------------//
 #pragma once
 
@@ -29,7 +29,7 @@ namespace detail
  * matrix times inverse (transpose) of other should result in a matrix that
  * satisfies \c soft_identity.
  */
-class TransformInserter
+class TransformDeduplicator
 {
   public:
     //!@{
@@ -39,7 +39,7 @@ class TransformInserter
 
   public:
     // Construct with a pointer to the transform vector
-    explicit TransformInserter(VecTransform* transforms);
+    explicit TransformDeduplicator(VecTransform* transforms);
 
     // Construct a transform with deduplication
     TransformId operator()(VariantTransform&& vt);

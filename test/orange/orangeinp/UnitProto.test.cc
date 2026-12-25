@@ -56,7 +56,7 @@ SPConstObject make_shape(std::string&& label, Args&&... args)
 
 SPConstObject make_translated(SPConstObject&& obj, Real3 const& trans)
 {
-    return std::make_shared<Transformed>(std::move(obj), Translation{trans});
+    return std::make_shared<Transformed>(std::move(obj), TranslationVal{trans});
 }
 
 SPConstObject make_sph(std::string&& label, real_type radius)
@@ -289,11 +289,11 @@ TEST_F(MotherTest, explicit_exterior)
     inp.label = "mother";
     append_material(inp, make_translated(make_sph("leaf", 1), {0, 0, -5}), 1);
     append_material(inp, make_translated(make_sph("leaf2", 1), {0, 0, 5}), 2);
-    append_daughter(inp, make_daughter("d1"), Translation{{0, 5, 0}}, "d");
+    append_daughter(inp, make_daughter("d1"), TranslationVal{{0, 5, 0}}, "d");
     append_daughter(
         inp,
         make_daughter("d2"),
-        Transformation{make_rotation(Axis::x, Turn{0.25}), {0, -5, 0}},
+        TransformationVal{make_rotation(Axis::x, Turn{0.25}), {0, -5, 0}},
         "e");
 
     // Construct "inside" cell
@@ -395,11 +395,11 @@ TEST_F(MotherTest, implicit_exterior)
     inp.label = "mother";
     append_material(inp, make_translated(make_sph("leaf", 1), {0, 0, -5}), 1);
     append_material(inp, make_translated(make_sph("leaf2", 1), {0, 0, 5}), 2);
-    append_daughter(inp, make_daughter("d1"), Translation{{0, 5, 0}}, "d");
+    append_daughter(inp, make_daughter("d1"), TranslationVal{{0, 5, 0}}, "d");
     append_daughter(
         inp,
         make_daughter("d2"),
-        Transformation{make_rotation(Axis::x, Turn{0.25}), {0, -5, 0}},
+        TransformationVal{make_rotation(Axis::x, Turn{0.25}), {0, -5, 0}},
         "e");
     inp.background.fill = GeoMatId{3};
     inp.background.label = Label{inp.label.name, "bg"};
@@ -646,7 +646,7 @@ TEST_F(InputBuilderTest, universes)
         inp.label = "inner";
         inp.boundary.interior = gamma;
         inp.boundary.zorder = ZOrder::media;
-        append_daughter(inp, most_inner, Translation{{-2, -2, 0}}, "p");
+        append_daughter(inp, most_inner, TranslationVal{{-2, -2, 0}}, "p");
         append_material(inp, make_rdv("a", {{Sense::inside, alpha}}), 0);
         append_material(inp, make_rdv("b", {{Sense::inside, beta}}), 1);
         append_material(
@@ -668,8 +668,8 @@ TEST_F(InputBuilderTest, universes)
         inp.label = "outer";
         inp.boundary.interior = john;
         inp.boundary.zorder = ZOrder::media;
-        append_daughter(inp, inner, Translation{{2, -2, -0.5}}, "i0");
-        append_daughter(inp, inner, Translation{{2, -2, 0.5}}, "i1");
+        append_daughter(inp, inner, TranslationVal{{2, -2, -0.5}}, "i0");
+        append_daughter(inp, inner, TranslationVal{{2, -2, 0.5}}, "i1");
         append_material(inp, make_rdv("bobby", {{Sense::inside, bob}}), 3);
         append_material(
             inp,
@@ -708,11 +708,12 @@ TEST_F(InputBuilderTest, hierarchy)
             inp, make_translated(make_sph("leaf1", 1), {0, 0, -5}), 1);
         append_material(
             inp, make_translated(make_sph("leaf2", 1), {0, 0, 5}), 2);
-        append_daughter(inp, make_daughter("d1"), Translation{{0, 5, 0}}, "d");
+        append_daughter(
+            inp, make_daughter("d1"), TranslationVal{{0, 5, 0}}, "d");
         append_daughter(
             inp,
             make_daughter("d2"),
-            Transformation{make_rotation(Axis::x, Turn{0.25}), {0, -5, 0}},
+            TransformationVal{make_rotation(Axis::x, Turn{0.25}), {0, -5, 0}},
             "e");
         inp.background.fill = GeoMatId{3};
         inp.background.label = Label{inp.label.name, "bg"};
@@ -724,14 +725,16 @@ TEST_F(InputBuilderTest, hierarchy)
         inp.boundary.interior = make_sph("bound", 100.0);
         inp.boundary.zorder = ZOrder::media;
         inp.label = "global";
-        append_daughter(inp, make_daughter("d1"), Translation{{0, 5, 0}}, "d");
+        append_daughter(
+            inp, make_daughter("d1"), TranslationVal{{0, 5, 0}}, "d");
         append_daughter(
             inp,
             make_daughter("d2"),
-            Transformation{make_rotation(Axis::x, Turn{0.25}), {0, -5, 0}},
+            TransformationVal{make_rotation(Axis::x, Turn{0.25}), {0, -5, 0}},
             "e");
-        append_daughter(inp, filled_daughter, Translation{{0, 0, -20}}, "fd");
-        append_daughter(inp, leaf, Translation{{0, 0, 20}}, "l");
+        append_daughter(
+            inp, filled_daughter, TranslationVal{{0, 0, -20}}, "fd");
+        append_daughter(inp, leaf, TranslationVal{{0, 0, 20}}, "l");
 
         append_material(
             inp, make_translated(make_sph("leaf1", 1), {0, 0, -5}), 1);
@@ -791,7 +794,7 @@ TEST_F(InputBuilderTest, incomplete_bb)
         inp.boundary.zorder = ZOrder::media;
         inp.label = "global";
 
-        append_daughter(inp, inner, Translation{{2, 0, 0}});
+        append_daughter(inp, inner, TranslationVal{{2, 0, 0}});
 
         append_material(
             inp,
@@ -832,7 +835,7 @@ TEST_F(InputBuilderTest, universe_union_boundary)
         inp.boundary.zorder = ZOrder::media;
         inp.label = "global";
 
-        append_daughter(inp, inner, Translation{{0, 0, 1.234}});
+        append_daughter(inp, inner, TranslationVal{{0, 0, 1.234}});
 
         append_material(
             inp,

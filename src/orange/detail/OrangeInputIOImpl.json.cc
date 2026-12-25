@@ -11,6 +11,7 @@
 #include "corecel/cont/LdgSpan.hh"
 #include "corecel/cont/Range.hh"
 #include "corecel/io/StringEnumMapper.hh"
+#include "orange/transform/TransformIO.hh"
 
 namespace celeritas
 {
@@ -66,26 +67,7 @@ VariantTransform import_transform(nlohmann::json const& src)
 {
     std::vector<real_type> data;
     src.get_to(data);
-    LdgSpan<real_type const> data_span{data.data(), data.size()};
-    if (data.size() == 0)
-    {
-        return NoTransformation{};
-    }
-    else if (data.size() == 3)
-    {
-        return Translation{Translation::StorageSpan{data_span}};
-    }
-    else if (data.size() == 12)
-    {
-        return Transformation{Transformation::StorageSpan{data_span}};
-    }
-    else
-    {
-        CELER_VALIDATE(false,
-                       << "invalid number of elements in transform: "
-                       << data.size());
-    }
-    CELER_ASSERT_UNREACHABLE();
+    return unflatten_transform(make_span(data));
 }
 
 //---------------------------------------------------------------------------//
@@ -96,16 +78,12 @@ nlohmann::json export_transform(VariantTransform const& t)
 {
     // Append the transform data as a single array. Rely on the size to
     // unpack it.
-    return std::visit(
-        [](auto&& tr) -> nlohmann::json {
-            auto result = nlohmann::json::array();
-            for (auto v : remove_ldg_wrapper(tr.data()))
-            {
-                result.push_back(v);
-            }
-            return result;
-        },
-        t);
+    auto result = nlohmann::json::array();
+    for (auto v : flatten_transform(t))
+    {
+        result.push_back(v);
+    }
+    return result;
 }
 
 //---------------------------------------------------------------------------//

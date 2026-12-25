@@ -28,7 +28,7 @@ struct VariantTransformDispatcher
     }
 
     //! Apply a translation
-    VariantTransform operator()(Translation const& left) const
+    VariantTransform operator()(TranslationVal const& left) const
     {
         CELER_ASSUME(!right.valueless_by_exception());
         return std::visit(
@@ -37,7 +37,7 @@ struct VariantTransformDispatcher
     }
 
     //! Apply a transformation
-    VariantTransform operator()(Transformation const& left) const
+    VariantTransform operator()(TransformationVal const& left) const
     {
         CELER_ASSUME(!right.valueless_by_exception());
         return std::visit(

@@ -6,10 +6,12 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include "corecel/Macros.hh"
+#include "corecel/data/Collection.hh"
 #include "corecel/math/Algorithms.hh"
-#include "orange/OrangeData.hh"
 
 #include "NoTransformation.hh"
+#include "TransformData.hh"
 #include "TransformTypeTraits.hh"
 #include "Transformation.hh"
 #include "Translation.hh"
@@ -21,10 +23,14 @@ namespace celeritas
  * Apply a functor to a type-deleted transform.
  *
  * An instance of this class is like \c std::visit but accepting a \c
- * TransformId rather than a \c std::variant .
+ * TransformId rather than a \c std::variant . The functor is called with a
+ * transform that \em references the record in params data (using
+ * \c Ownership::const_reference ), so no data is copied until the functor
+ accesses it. See
+ * \ref orange_transform_data .
  *
  * Example: \code
- TransformVisitor visit_transform{params_};
+ TransformVisitor visit_transform{params_.transforms};
  auto new_pos = visit_transform(
     [&pos](auto&& t) { return t.transform_up(pos); },
     daughter.trans_id);
@@ -32,24 +38,15 @@ namespace celeritas
  */
 class TransformVisitor
 {
-    template<class T>
-    using Items = Collection<T, Ownership::const_reference, MemSpace::native>;
-
   public:
     //!@{
     //! \name Type aliases
-    using ParamsRef = NativeCRef<OrangeParamsData>;
-    using TransformRecords = Items<TransformRecord>;
-    using Reals = Items<real_type>;
+    using ParamsRef = NativeCRef<TransformParamsData>;
     //!@}
 
   public:
-    // Construct manually from required data
-    inline CELER_FUNCTION TransformVisitor(TransformRecords const& transforms,
-                                           Reals const& reals);
-
-    // Construct from ORANGE params
-    explicit inline CELER_FUNCTION TransformVisitor(ParamsRef const& params);
+    // Construct from transform params data
+    explicit inline CELER_FUNCTION TransformVisitor(ParamsRef const&);
 
     // Apply the function to the transform specified by the given ID
     template<class F>
@@ -57,34 +54,19 @@ class TransformVisitor
                                                     TransformId t);
 
   private:
-    TransformRecords const& transforms_;
-    Reals const& reals_;
-
-    // Construct a transform from a data offset
-    template<class T>
-    inline CELER_FUNCTION T make_transform(
-        OpaqueId<real_type> data_offset) const;
+    ParamsRef const& params_;
 };
 
 //---------------------------------------------------------------------------//
 // INLINE DEFINITIONS
 //---------------------------------------------------------------------------//
 /*!
- * Construct manually from required data.
- */
-CELER_FUNCTION TransformVisitor::TransformVisitor(
-    TransformRecords const& transforms, Reals const& reals)
-    : transforms_{transforms}, reals_{reals}
-{
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Construct from ORANGE data.
+ * Construct from transform params data.
  */
 CELER_FUNCTION TransformVisitor::TransformVisitor(ParamsRef const& params)
-    : TransformVisitor{params.transforms, params.reals}
+    : params_(params)
 {
+    CELER_EXPECT(params_);
 }
 
 #if !defined(__DOXYGEN__) || __DOXYGEN__ > 0x010908
@@ -96,42 +78,32 @@ template<class F>
 CELER_FUNCTION decltype(auto) TransformVisitor::operator()(F&& func,
                                                            TransformId id)
 {
-    CELER_EXPECT(id < transforms_.size());
+    CELER_EXPECT(id < params_.types.size());
 
-    // Load transform record (type + data)
-    TransformRecord const tr = transforms_[id];
-    CELER_ASSERT(tr);
+    using TT = TransformType;
 
-    // Apply type-deleted functor based on type
-    return visit_transform_type(
-        [&](auto tt_traits) {
-            // Call the user-provided action using the reconstructed transform
-            using TF = typename decltype(tt_traits)::type;
-            return func(this->make_transform<TF>(tr.data_offset));
-        },
-        tr.type);
+    TT const type = params_.types[id];
+    size_type const idx = params_.indices[id];
+
+#    define ORANGE_TV_CASE(ENUM, FIELD) \
+        case TT::ENUM: { \
+            using ImplT = \
+                typename TransformTypeTraits<TT::ENUM>::runtime_type; \
+            return celeritas::forward<F>(func)( \
+                ImplT{params_.FIELD[ItemId<typename ImplT::RecordT>(idx)]}); \
+        }
+    switch (type)
+    {
+        case TT::no_transformation:
+            return celeritas::forward<F>(func)(NoTransformation{});
+            ORANGE_TV_CASE(translation, translations);
+            ORANGE_TV_CASE(transformation, transformations);
+        default:
+            CELER_ASSERT_UNREACHABLE();
+    }
+#    undef ORANGE_TV_CASE
 }
 #endif
-
-//---------------------------------------------------------------------------//
-/*!
- * Apply the function to the transform specified by the given ID.
- */
-template<class T>
-CELER_FUNCTION T TransformVisitor::make_transform(
-    OpaqueId<real_type> data_offset) const
-{
-    CELER_EXPECT(data_offset <= reals_.size());
-    using SpanT = typename T::StorageSpan;
-    constexpr size_type size{SpanT::extent};
-    CELER_ASSERT(data_offset + size <= reals_.size());
-
-    // ItemRangeT returns a LdgSpan<Ldg..., dynamic>
-    // but each Transform class expects LdgSpan<..., N>,
-    // which requires an explicit cast
-    auto dynspan = reals_[Reals::ItemRangeT{data_offset, data_offset + size}];
-    return T{SpanT{dynspan.data(), dynspan.size()}};
-}
 
 //---------------------------------------------------------------------------//
 }  // namespace celeritas

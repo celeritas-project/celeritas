@@ -36,7 +36,7 @@ void RotationCounter::count(VariantTransform const& transform)
 {
     static SquareMatrixReal3 const identity = make_identity();
 
-    auto const* tr = std::get_if<Transformation>(&transform);
+    auto const* tr = std::get_if<TransformationVal>(&transform);
     if (!tr || tr->rotation() == identity)
     {
         ++num_identity_;

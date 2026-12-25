@@ -97,3 +97,8 @@ Records themselves must not define ``ldg``.
 .. doxygenclass:: celeritas::OwningPolicy
 .. doxygenclass:: celeritas::ConstRefPolicy
 .. doxygenstruct:: celeritas::RecordPolicy
+
+Type-deleted polymorphic data
+-----------------------------
+
+.. doxygenpage:: orange_transform_data
