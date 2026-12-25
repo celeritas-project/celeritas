@@ -57,6 +57,8 @@ A ``Collection<T, Ownership::const_reference, MemSpace::device>`` returns
 :cpp:type:`~celeritas::LdgSpan` automatically when the element type supports ``ldg``, so View
 classes built on device ``const_reference`` collections benefit without any
 extra work.
+Records are loaded one member at a time through :cpp:class:`~celeritas::ConstRefPolicy` (see
+:ref:`api_records`).
 
 Extending ldg to a new type
 ---------------------------
