@@ -97,3 +97,44 @@ Records themselves must not define ``ldg``.
 .. doxygenclass:: celeritas::OwningPolicy
 .. doxygenclass:: celeritas::ConstRefPolicy
 .. doxygenstruct:: celeritas::RecordPolicy
+
+Backed policies
+^^^^^^^^^^^^^^^
+
+A record that contains an :cpp:type:`~celeritas::ItemRange` cannot be resolved by the record alone:
+it needs the collection that the range indexes.
+The *backed policies* (``BackedPolicy_t``) always sit on a *group*, a struct
+templated on :cpp:enum:`~celeritas::Ownership` and :cpp:enum:`~celeritas::MemSpace` that holds:
+
+- a ``Collection<Record>`` named ``records``, and
+- a function ``items(ItemRange<T>)`` that returns a span of the items
+  (loaded with ``ldg`` for const references).
+
+The record is the same trivially copyable type in both cases, so records can be
+stored in collections and copied to the device.
+
+``Ownership::value``
+  Uses :cpp:class:`~celeritas::OwningBackedPolicy`, which owns a host group containing exactly one
+  record.
+  It is built by moving in a group that was filled by the same inserter that
+  fills params, so setup objects and params share one construction path.
+  Owning types can be stored in a ``std::variant`` and moved around at setup
+  time.
+
+``Ownership::const_reference``
+  Uses :cpp:class:`~celeritas::ConstRefBackedPolicy`, which stores a pointer to the params group and
+  the record's :cpp:type:`~celeritas::ItemId`.
+
+Both implement ``get(&Record::member)`` and ``items(&Record::range)``, which
+loads the range member and resolves it to a span.
+Unlike :cpp:class:`~celeritas::ConstRefPolicy` they have no ``sub``, since a sub-record would need a
+second pointer.
+See ``test/corecel/data/BackedPolicy.test.cc`` for a minimal example of a flat
+(uniform) grid using ``RecordPolicy_t`` and a collection-backed (nonuniform)
+grid using ``BackedPolicy_t``.
+Each defines only ``size`` and ``operator[]``, and uses the same algorithm class
+for both ownerships.
+
+.. doxygenclass:: celeritas::OwningBackedPolicy
+.. doxygenclass:: celeritas::ConstRefBackedPolicy
+.. doxygenstruct:: celeritas::BackedPolicy
