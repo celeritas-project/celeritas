@@ -291,7 +291,7 @@ CELER_FUNCTION OrangeTrackView& OrangeTrackView::operator=(
     local.surface = {};
 
     // Helpers for applying parent-to-daughter transformations
-    TransformVisitor apply_transform{params_};
+    TransformVisitor apply_transform{params_.transforms};
     auto transform_down_local = [&local](auto&& t) {
         local.pos = t.transform_down(local.pos);
         local.dir = t.rotate_down(local.dir);
@@ -405,7 +405,7 @@ CELER_FUNCTION OrangeTrackView& OrangeTrackView::operator=(
 
     // Transform direction from global to local
     Real3 localdir = init.dir;
-    auto apply_transform = TransformVisitor{params_};
+    auto apply_transform = TransformVisitor{params_.transforms};
     auto rotate_down
         = [&localdir](auto&& t) { localdir = t.rotate_down(localdir); };
     for (auto ulev_id : range(this->univ_level()))
@@ -855,7 +855,7 @@ CELER_FUNCTION void OrangeTrackView::move_internal(Real3 const& pos)
 
     // Transform all nonlocal universe levels
     auto local_pos = pos;
-    auto apply_transform = TransformVisitor{params_};
+    auto apply_transform = TransformVisitor{params_.transforms};
     auto translate_down
         = [&local_pos](auto&& t) { local_pos = t.transform_down(local_pos); };
     for (auto ulev_id : range(this->univ_level()))
@@ -963,7 +963,7 @@ CELER_FUNCTION void OrangeTrackView::cross_boundary()
         {
             // Update universe, local position/direction
             auto const& daughter = params_.daughters[daughter_id];
-            TransformVisitor apply_transform{params_};
+            TransformVisitor apply_transform{params_.transforms};
             auto transform_down_local = [&local](auto&& t) {
                 local.pos = t.transform_down(local.pos);
                 local.dir = t.rotate_down(local.dir);
@@ -1052,7 +1052,7 @@ CELER_FUNCTION void OrangeTrackView::set_dir(Real3 const& newdir)
 
     // Complete direction setting by transforming direction all the way down
     Real3 localdir = newdir;
-    auto apply_transform = TransformVisitor{params_};
+    auto apply_transform = TransformVisitor{params_.transforms};
     auto rotate_down
         = [&localdir](auto&& t) { localdir = t.rotate_down(localdir); };
     for (auto ulev_id : range(this->univ_level()))
@@ -1410,7 +1410,7 @@ CELER_FUNCTION Real3 OrangeTrackView::geo_normal() const
     }();
 
     // Rotate normal up to global coordinates
-    auto apply_transform = TransformVisitor{params_};
+    auto apply_transform = TransformVisitor{params_.transforms};
     auto rotate_up = [&normal](auto&& t) { normal = t.rotate_up(normal); };
     for (auto ulev_id : range<int>(this->surface_univ_level().get()).step(-1))
     {

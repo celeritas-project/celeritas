@@ -9,33 +9,50 @@
 #include "corecel/math/Algorithms.hh"
 #include "orange/OrangeTypes.hh"
 
+#include "TransformFwd.hh"
+
 namespace celeritas
 {
 //---------------------------------------------------------------------------//
-
-class NoTransformation;
-class Transformation;
-class Translation;
-
-//---------------------------------------------------------------------------//
 /*!
  * Map transform enumeration to transform class.
+ *
+ * Each specialization defines:
+ * - \c type : the setup-time (owning) class, used for \c VariantTransform
+ * - \c runtime_type : the class that references a record in params data
+ *   (\c Ownership::const_reference ; the same class for transforms with no
+ *   data)
  */
 template<TransformType S>
 struct TransformTypeTraits;
 
-#define ORANGE_TRANSFORM_TRAITS(ENUM_VALUE, CLS) \
-    template<> \
-    struct TransformTypeTraits<TransformType::ENUM_VALUE> \
-    { \
-        using type = CLS; \
-    }
+template<>
+struct TransformTypeTraits<TransformType::no_transformation>
+{
+    using type = NoTransformation;
+    using runtime_type = NoTransformation;
+};
 
-ORANGE_TRANSFORM_TRAITS(no_transformation, NoTransformation);
-ORANGE_TRANSFORM_TRAITS(translation, Translation);
-ORANGE_TRANSFORM_TRAITS(transformation, Transformation);
+template<>
+struct TransformTypeTraits<TransformType::translation>
+{
+    using type = TranslationVal;
+    using runtime_type = TranslationCref<real_type>;
+};
 
-#undef ORANGE_TRANSFORM_TRAITS
+template<>
+struct TransformTypeTraits<TransformType::rotation>
+{
+    using type = RotationVal;
+    using runtime_type = RotationCref<real_type>;
+};
+
+template<>
+struct TransformTypeTraits<TransformType::transformation>
+{
+    using type = TransformationVal;
+    using runtime_type = TransformationCref<real_type>;
+};
 
 //---------------------------------------------------------------------------//
 /*!
@@ -57,6 +74,7 @@ CELER_CONSTEXPR_FUNCTION decltype(auto) visit_transform_type(F&& func,
     {
         ORANGE_TT_VISIT_CASE(no_transformation);
         ORANGE_TT_VISIT_CASE(translation);
+        ORANGE_TT_VISIT_CASE(rotation);
         ORANGE_TT_VISIT_CASE(transformation);
         default:
             CELER_ASSERT_UNREACHABLE();

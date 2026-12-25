@@ -78,7 +78,7 @@ using SimpleUnitId = OpaqueId<struct SimpleUnitRecord>;
 using RectArrayId = OpaqueId<struct RectArrayRecord>;
 
 //! Identifier for a translation of a single embedded universe
-using TransformId = OpaqueId<struct TransformRecord>;
+using TransformId = OpaqueId<struct Transform_>;
 
 //! Identifier for a relocatable set of volumes
 using UnivId = OpaqueId<struct Univ_>;
@@ -158,6 +158,7 @@ enum class TransformType : unsigned char
 {
     no_transformation,  //!< Identity transform
     translation,  //!< Translation only
+    rotation,  //!< Rotation/reflection only
     transformation,  //!< Translation plus rotation
     size_
 };

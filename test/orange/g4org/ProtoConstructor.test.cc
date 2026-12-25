@@ -848,7 +848,7 @@ TEST_F(Testem3Test, aligned_calorimeter)
     // Check that the calorimeter is placed with the inverse rotation
     auto const& daughters = global_proto->input().daughters;
     ASSERT_EQ(1, daughters.size());
-    EXPECT_EQ("{{{0,1,0},{-1,0,0},{0,0,1}}, {0,0,0}}",
+    EXPECT_EQ("{{{0,1,0},{-1,0,0},{0,0,1}}}",
               transform_string(daughters[0].transform));
 
     // Check that we have one additional proto because the calorimeter is no

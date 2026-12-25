@@ -7,10 +7,11 @@
 #include "orange/transform/TransformSimplifier.hh"
 
 #include <cmath>
+#include <vector>
 
-#include "corecel/cont/LdgSpan.hh"
 #include "corecel/math/ArrayUtils.hh"
 #include "orange/MatrixUtils.hh"
+#include "orange/transform/TransformIO.hh"
 
 #include "celeritas_test.hh"
 
@@ -22,9 +23,9 @@ namespace test
 struct DataGetter
 {
     template<class T>
-    Span<real_type const> operator()(T const& tf) const
+    std::vector<real_type> operator()(T const& tf) const
     {
-        return remove_ldg_wrapper(tf.data());
+        return flatten_transform(VariantTransform{tf});
     }
 };
 
@@ -36,11 +37,10 @@ template<class T, class U>
                                          U const& actual)
 {
     DataGetter const get_data;
-    return ::celeritas::testdetail::IsVecSoftEquiv(
-        expected_expr,
-        actual_expr,
-        get_data(expected),
-        std::visit(get_data, actual));
+    return ::celeritas::testdetail::IsVecSoftEquiv(expected_expr,
+                                                   actual_expr,
+                                                   get_data(expected),
+                                                   flatten_transform(actual));
 }
 
 #define EXPECT_TR_SOFT_EQ(expected, actual) \
@@ -65,14 +65,28 @@ TEST_F(TransformSimplifierTest, translate)
 {
     TransformSimplifier simplify{tol_};
 
-    EXPECT_TR_SOFT_EQ(NoTransformation{}, simplify(Translation{{0, 0, 0}}));
-    EXPECT_TR_SOFT_EQ(NoTransformation{}, simplify(Translation{{1e-5, 0, 0}}));
+    EXPECT_TR_SOFT_EQ(NoTransformation{}, simplify(TranslationVal{{0, 0, 0}}));
+    EXPECT_TR_SOFT_EQ(NoTransformation{},
+                      simplify(TranslationVal{{1e-5, 0, 0}}));
 
-    Translation micro{{1e-4, 0, 1e-4}};
+    TranslationVal micro{{1e-4, 0, 1e-4}};
     EXPECT_TR_SOFT_EQ(micro, simplify(micro));
 
-    Translation macro{{0, 0, 1}};
+    TranslationVal macro{{0, 0, 1}};
     EXPECT_TR_SOFT_EQ(macro, simplify(macro));
+}
+
+TEST_F(TransformSimplifierTest, rotate)
+{
+    TransformSimplifier simplify{tol_};
+
+    EXPECT_TR_SOFT_EQ(NoTransformation{}, simplify(RotationVal{}));
+    EXPECT_TR_SOFT_EQ(
+        NoTransformation{},
+        simplify(RotationVal{make_rotation(Axis::x, Turn{1e-8})}));
+
+    RotationVal const big{make_rotation(Axis::z, Turn{0.25})};
+    EXPECT_TR_SOFT_EQ(big, simplify(big));
 }
 
 TEST_F(TransformSimplifierTest, transform)
@@ -96,29 +110,33 @@ TEST_F(TransformSimplifierTest, transform)
 
     {
         SCOPED_TRACE("simplify nothing");
-        Transformation const orig(large_r, Real3{0, 1e-2, 0});
+        TransformationVal const orig(large_r, Real3{0, 1e-2, 0});
         auto actual = simplify(orig);
         EXPECT_TR_SOFT_EQ(orig, actual);
     }
     {
         // NOTE: we don't have a separate 'rotation' class
         SCOPED_TRACE("simplify to rotation");
-        auto actual = simplify(Transformation(large_r, Real3{0, 0, 0}));
-        EXPECT_TR_SOFT_EQ(Transformation(large_r, Real3{0, 0, 0}), actual);
+        auto actual = simplify(TransformationVal(large_r, Real3{0, 0, 0}));
+        EXPECT_TR_SOFT_EQ(RotationVal(large_r), actual);
+        EXPECT_TRUE(std::holds_alternative<RotationVal>(actual));
+        // Negligible translation is dropped
+        actual = simplify(TransformationVal(large_r, Real3{0, 1e-5, 0}));
+        EXPECT_TRUE(std::holds_alternative<RotationVal>(actual));
     }
     {
         SCOPED_TRACE("simplify to translation (micro)");
-        auto actual = simplify(Transformation(micro_r, Real3{0, 1, 0}));
-        EXPECT_TR_SOFT_EQ(Translation(Real3{0, 1, 0}), actual);
+        auto actual = simplify(TransformationVal(micro_r, Real3{0, 1, 0}));
+        EXPECT_TR_SOFT_EQ(TranslationVal(Real3{0, 1, 0}), actual);
     }
     {
         SCOPED_TRACE("simplify to translation (tiny)");
-        auto actual = simplify(Transformation(tiny_r, Real3{1, 0, 1}));
-        EXPECT_TR_SOFT_EQ(Translation(Real3{1, 0, 1}), actual);
+        auto actual = simplify(TransformationVal(tiny_r, Real3{1, 0, 1}));
+        EXPECT_TR_SOFT_EQ(TranslationVal(Real3{1, 0, 1}), actual);
     }
     {
         SCOPED_TRACE("simplify to notrans");
-        auto actual = simplify(Transformation(tiny_r, Real3{0, 1e-5, 0}));
+        auto actual = simplify(TransformationVal(tiny_r, Real3{0, 1e-5, 0}));
         EXPECT_TR_SOFT_EQ(NoTransformation{}, actual);
     }
 }

@@ -58,7 +58,7 @@ VariantTransform make_transform(Real3 const& translation)
     {
         return NoTransformation{};
     }
-    return Translation{translation};
+    return TranslationVal{translation};
 }
 
 //---------------------------------------------------------------------------//
@@ -472,7 +472,7 @@ void to_json(nlohmann::json& j, RectArrayInput const& value)
         for (auto const& d : value.daughters)
         {
             daughters.push_back(d.univ_id.unchecked_get());
-            if (auto* tr = std::get_if<Translation>(&d.transform))
+            if (auto* tr = std::get_if<TranslationVal>(&d.transform))
             {
                 translations.insert(translations.end(),
                                     tr->translation().begin(),

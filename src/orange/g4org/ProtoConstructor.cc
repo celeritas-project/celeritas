@@ -96,7 +96,7 @@ ProtoConstructor::ProtoConstructor(VolumeParams const& vols,
         orthonormalize(&rot_clean);
 
         Alignment align;
-        align.rotation = Transformation{rot_clean, Real3{0, 0, 0}};
+        align.rotation = RotationVal{rot_clean};
         align.inverse = align.rotation.calc_inverse();
         alignment_.insert({vol_id, std::move(align)});
     }
@@ -221,11 +221,9 @@ auto ProtoConstructor::cached_alignment(LogicalVolume const& lv)
     // found, return an alignment
     if (auto rot = this->find_common_rotation(lv))
     {
-        Real3 origin{0, 0, 0};
-
         Alignment align;
-        align.rotation = Transformation{make_transpose(*rot), origin};
-        align.inverse = Transformation{*rot, origin};
+        align.rotation = RotationVal{make_transpose(*rot)};
+        align.inverse = RotationVal{*rot};
         auto iter = alignment_.emplace(lv.id, std::move(align)).first;
         return &iter->second;
     }
@@ -297,7 +295,8 @@ bool ProtoConstructor::can_inline_transform(VariantTransform const& vt) const
         case InlineSingletons::untransformed:
             return std::holds_alternative<NoTransformation>(vt);
         case InlineSingletons::unrotated:
-            return !std::holds_alternative<Transformation>(vt);
+            return !std::holds_alternative<RotationVal>(vt)
+                   && !std::holds_alternative<TransformationVal>(vt);
         case InlineSingletons::all:
             return true;
         default:

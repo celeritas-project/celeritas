@@ -6,19 +6,23 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
-#include <algorithm>
+#include <type_traits>
 
-#include "corecel/cont/LdgSpan.hh"
+#include "corecel/Macros.hh"
+#include "corecel/cont/Array.hh"
+#include "corecel/data/RecordPolicy.hh"
 #include "corecel/math/ArrayOperators.hh"
 #include "geocel/Types.hh"
 #include "orange/MatrixUtils.hh"
 #include "orange/OrangeTypes.hh"
 
+#include "Rotation.hh"
+#include "TransformData.hh"
+#include "TransformFwd.hh"
+#include "Translation.hh"
+
 namespace celeritas
 {
-class Translation;
-class SignedPermutation;
-
 //---------------------------------------------------------------------------//
 /*!
  * Apply transformations with rotation and/or reflection.
@@ -54,16 +58,28 @@ class SignedPermutation;
  * CELER_VALIDATE to the calling code if constructing a transformation matrix
  * from user input or a suspect source.)
  *
+ * The precision \c T and ownership \c W (see \c RecordPolicy and
+ * \ref orange_transform_data ) selects the precision and whether the instance
+ * owns a copy of the data or references a record in params data. Only owning
+ * instances can be constructed from values, exported, compared, or inverted.
+ * The \c TransformationVal alias is the owning type with the default real type.
+ * Out-of-line setup functions are explicitly instantiated for \c float and
+ * \c double in \c Transformation.cc .
+ *
  * \todo Scaling is not yet implemented correctly.
  */
+template<class T, Ownership W>
 class Transformation
 {
   public:
-    //@{
+    //!@{
     //! \name Type aliases
-    using StorageSpan = LdgSpan<real_type const, 12>;
-    using Mat3 = SquareMatrixReal3;
-    //@}
+    using real_type = T;
+    using Real3 = Array<real_type, 3>;
+    using Mat3 = SquareMatrix<real_type, 3>;
+    using RecordT = TransformationRecord<real_type>;
+    using OwningT = Transformation<real_type, Ownership::value>;
+    //!@}
 
     //! Calculated properties about the transformation
     struct Properties
@@ -71,6 +87,9 @@ class Transformation
         bool reflects{false};  //!< Improper: applies a reflection
         bool scales{false};  //!< Applies a scale factor
     };
+
+    //! Whether this instance owns its data
+    static constexpr bool is_owning = W == Ownership::value;
 
     //! Transformation type identifier
     static CELER_CONSTEXPR_FUNCTION TransformType transform_type()
@@ -80,38 +99,79 @@ class Transformation
 
   public:
     // Construct by inverting a parent-to-daughter transformation
-    static Transformation from_inverse(Mat3 const& rot, Real3 const& trans);
+    static OwningT from_inverse(Mat3 const& rot, Real3 const& trans);
 
     //// CONSTRUCTORS ////
 
-    // Construct and check the input
+    //! Construct from a record (copy or reference, depending on policy)
+    template<class R, class = std::enable_if_t<std::is_same_v<R, RecordT>>>
+    explicit CELER_FUNCTION Transformation(R const& record) : data_{record}
+    {
+    }
+
+    // Construct and check the input (owning only)
     Transformation(Mat3 const& rot, Real3 const& trans);
 
-    // Construct from an identity transformation + translation
+    // Construct from an identity transformation + translation (owning only)
     Transformation();
 
-    // Promote from a translation
-    explicit Transformation(Translation const&);
+    // Promote from a translation (owning only)
+    explicit Transformation(Translation<real_type, Ownership::value> const&);
 
-    // Promote from a signed permutation
-    explicit Transformation(SignedPermutation const&);
-
-    // Construct inline from storage
-    explicit inline CELER_FUNCTION Transformation(StorageSpan);
+    // Promote from a rotation (owning only)
+    explicit Transformation(Rotation<real_type, Ownership::value> const&);
 
     //// ACCESSORS ////
 
-    //! Rotation matrix
-    CELER_FORCEINLINE_FUNCTION Mat3 const& rotation() const { return rot_; }
-
-    //! Translation vector
-    CELER_FORCEINLINE_FUNCTION Real3 const& translation() const
+    //! Rotation matrix (reference if owning, loaded value otherwise)
+    CELER_FORCEINLINE_FUNCTION decltype(auto) rotation() const
     {
-        return tra_;
+        if constexpr (W == Ownership::value)
+        {
+            return (data_.record().rotation.rotation);
+        }
+        else
+        {
+            return data_.sub(&RecordT::rotation).get(&RotationRecord<T>::rotation);
+        }
     }
 
-    //! Get a view to the data for type-deleted storage
-    CELER_FUNCTION StorageSpan data() const { return {&rot_[0][0], 12}; }
+    //! Translation vector (reference if owning, loaded value otherwise)
+    CELER_FORCEINLINE_FUNCTION decltype(auto) translation() const
+    {
+        if constexpr (W == Ownership::value)
+        {
+            return (data_.record().translation.translation);
+        }
+        else
+        {
+            return data_.sub(&RecordT::translation).get(&TranslationRecord<T>::translation);
+        }
+    }
+
+    //! Rotation component: references this object's record, no extra storage
+    CELER_FORCEINLINE_FUNCTION Rotation<real_type, Ownership::const_reference>
+    rotation_part() const
+    {
+        return Rotation<real_type, Ownership::const_reference>{
+            data_.sub(&RecordT::rotation)};
+    }
+
+    //! Translation component: references this object's record
+    CELER_FORCEINLINE_FUNCTION
+    Translation<real_type, Ownership::const_reference>
+    translation_part() const
+    {
+        return Translation<real_type, Ownership::const_reference>{
+            data_.sub(&RecordT::translation)};
+    }
+
+    //! Get the record for type-deleted storage (owning only)
+    CELER_FUNCTION RecordT const& record() const
+    {
+        static_assert(is_owning, "only owning transforms can export records");
+        return data_.record();
+    }
 
     //// CALCULATION ////
 
@@ -131,7 +191,7 @@ class Transformation
         Real3 const& parent_dir) const;
 
     // Calculate the inverse during preprocessing
-    Transformation calc_inverse() const;
+    OwningT calc_inverse() const;
 
     // Calculate properties about the matrix
     Properties calc_properties() const;
@@ -140,8 +200,8 @@ class Transformation
     //! Host-only comparators
     friend bool operator==(Transformation const& a, Transformation const& b)
     {
-        auto a_data = a.data();
-        return std::equal(a_data.begin(), a_data.end(), b.data().begin());
+        return a.rotation() == b.rotation()
+               && a.translation() == b.translation();
     }
     friend bool operator!=(Transformation const& a, Transformation const& b)
     {
@@ -150,34 +210,25 @@ class Transformation
     //!@}
 
   private:
-    Mat3 rot_;
-    Real3 tra_;
+    RecordPolicy_t<W, RecordT> data_;
 };
 
 //---------------------------------------------------------------------------//
 // INLINE DEFINITIONS
 //---------------------------------------------------------------------------//
 /*!
- * Construct inline from storage.
- */
-CELER_FUNCTION Transformation::Transformation(StorageSpan s)
-    : rot_{Real3{s[0], s[1], s[2]},
-           Real3{s[3], s[4], s[5]},
-           Real3{s[6], s[7], s[8]}}
-    , tra_{s[9], s[10], s[11]}
-{
-}
-
-//---------------------------------------------------------------------------//
-/*!
  * Transform from daughter to parent.
  *
  * Apply the rotation matrix, add the translation.
  */
-CELER_FUNCTION Real3 Transformation::transform_up(Real3 const& pos) const
+template<class T, Ownership W>
+CELER_FUNCTION auto Transformation<T, W>::transform_up(Real3 const& pos) const
+    -> Real3
 {
-    using namespace celeritas::literals;
-    return gemv(1_r, rot_, pos, 1_r, tra_);
+    // Load the record data once (a by-value copy if using ldg)
+    auto&& rot = this->rotation();
+    auto&& tra = this->translation();
+    return gemv(real_type{1}, rot, pos, real_type{1}, tra);
 }
 
 //---------------------------------------------------------------------------//
@@ -187,27 +238,35 @@ CELER_FUNCTION Real3 Transformation::transform_up(Real3 const& pos) const
  * Subtract the translation, then apply the inverse of the rotation matrix (its
  * transpose).
  */
-CELER_FUNCTION Real3 Transformation::transform_down(Real3 const& pos) const
+template<class T, Ownership W>
+CELER_FUNCTION auto Transformation<T, W>::transform_down(Real3 const& pos) const
+    -> Real3
 {
-    return gemv(matrix::transpose, rot_, pos - tra_);
+    auto&& rot = this->rotation();
+    auto&& tra = this->translation();
+    return gemv(matrix::transpose, rot, pos - tra);
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Rotate from daughter to parent.
  */
-CELER_FUNCTION Real3 Transformation::rotate_up(Real3 const& d) const
+template<class T, Ownership W>
+CELER_FUNCTION auto Transformation<T, W>::rotate_up(Real3 const& d) const
+    -> Real3
 {
-    return gemv(rot_, d);
+    return gemv(this->rotation(), d);
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Rotate from parent to daughter.
  */
-CELER_FUNCTION Real3 Transformation::rotate_down(Real3 const& d) const
+template<class T, Ownership W>
+CELER_FUNCTION auto Transformation<T, W>::rotate_down(Real3 const& d) const
+    -> Real3
 {
-    return gemv(matrix::transpose, rot_, d);
+    return gemv(matrix::transpose, this->rotation(), d);
 }
 
 //---------------------------------------------------------------------------//

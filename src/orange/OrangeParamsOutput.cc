@@ -110,11 +110,12 @@ nlohmann::json make_univ_structure_json(HostCRef<OrangeParamsData> const& data,
                     continue;
                 }
                 auto const& daughter = data.daughters[daughter_id];
-                auto const& transform = data.transforms[daughter.trans_id];
+                TransformType const trans_type
+                    = data.transforms.types[daughter.trans_id];
                 daughters.push_back({
                     *vol_id,
                     *daughter.univ_id,
-                    to_cstring(transform.type),
+                    to_cstring(trans_type),
                 });
             }
         },
@@ -179,13 +180,20 @@ void OrangeParamsOutput::output(JsonPimpl* j) const
         OPO_SIZE_PAIR(data, rect_arrays),
         OPO_SIZE_PAIR(data, simple_units),
         OPO_SIZE_PAIR(data, surface_types),
-        OPO_SIZE_PAIR(data, transforms),
         OPO_SIZE_PAIR(data, univ_indices),
         OPO_SIZE_PAIR(data, univ_types),
         OPO_SIZE_PAIR(data, volume_ids),
         OPO_SIZE_PAIR(data, volume_instance_ids),
         OPO_SIZE_PAIR(data, volume_records),
     };
+    obj["sizes"]["transforms"] = [&tdata = data.transforms] {
+        CELER_ASSERT(tdata.types.size() == tdata.indices.size());
+        return json::object({
+            {"total", tdata.types.size()},
+            OPO_SIZE_PAIR(tdata, transformations),
+            OPO_SIZE_PAIR(tdata, translations),
+        });
+    }();
     obj["sizes"]["bvh"] = [&bvhdata = data.bvh_tree_data] {
         return json::object({
             OPO_SIZE_PAIR(bvhdata, bboxes),

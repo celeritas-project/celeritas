@@ -33,7 +33,7 @@ CsgUnitBuilder::CsgUnitBuilder(
     , tol_{tol}
     , bbox_{extents}
     , insert_surface_{&unit_->surfaces, tol}
-    , insert_transform_{&unit_->transforms}
+    , dedupe_transform_{&unit_->transforms}
 {
     CELER_EXPECT(unit_);
     CELER_EXPECT(unit_->empty());
@@ -64,7 +64,7 @@ BoundingZone const& CsgUnitBuilder::bounds(NodeId nid) const
 TransformId CsgUnitBuilder::insert_transform(VariantTransform const& vt)
 {
     auto simplified = std::visit(TransformSimplifier(tol_), vt);
-    return this->insert_transform_(std::move(simplified));
+    return this->dedupe_transform_(std::move(simplified));
 }
 
 //---------------------------------------------------------------------------//

@@ -25,7 +25,7 @@ constexpr real_type sqrt_two{constants::sqrt_two};
 class SurfaceTranslatorTest : public ::celeritas::test::Test
 {
   protected:
-    SurfaceTranslator const translate{Translation{{2, 3, 4}}};
+    SurfaceTranslator const translate{TranslationVal{{2, 3, 4}}};
 };
 
 TEST_F(SurfaceTranslatorTest, plane_aligned)

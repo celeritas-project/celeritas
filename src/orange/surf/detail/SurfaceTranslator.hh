@@ -27,7 +27,7 @@ class SurfaceTranslator
 {
   public:
     //! Construct with the new origin of the surface
-    explicit SurfaceTranslator(Translation const& trans) : tr_{trans} {}
+    explicit SurfaceTranslator(TranslationVal const& trans) : tr_{trans} {}
 
     //// SURFACE FUNCTIONS ////
 
@@ -58,7 +58,7 @@ class SurfaceTranslator
     Toroid operator()(Toroid const&) const;
 
   private:
-    Translation tr_;
+    TranslationVal tr_;
 };
 
 //---------------------------------------------------------------------------//

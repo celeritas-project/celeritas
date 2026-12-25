@@ -139,14 +139,16 @@ TEST_F(OneVolumeTest, obz)
         FastReal3({1.1f, 1.6f, 2.1f}), obz_record.half_widths[1], 2e-3f);
 
     // Check offsets
-    auto inner_offset = data.transforms[obz_record.offset_ids[0]].data_offset;
-    auto outer_offset = data.transforms[obz_record.offset_ids[1]].data_offset;
-
-    ItemRange<celeritas::real_type> inner_range{inner_offset, inner_offset + 3};
-    ItemRange<celeritas::real_type> outer_range{outer_offset, outer_offset + 3};
-
-    EXPECT_VEC_SOFT_EQ(Real3({2, 2.5, 3}), data.reals[inner_range]);
-    EXPECT_VEC_SOFT_EQ(Real3({3.1, 3.6, 4.1}), data.reals[outer_range]);
+    auto const& transforms = data.transforms;
+    auto get_translation = [&transforms](TransformId id) {
+        EXPECT_EQ(TransformType::translation, transforms.types[id]);
+        ItemId<TranslationRecord<real_type>> rec_id{transforms.indices[id]};
+        return transforms.translations[rec_id].translation;
+    };
+    EXPECT_VEC_SOFT_EQ(Real3({2, 2.5, 3}),
+                       get_translation(obz_record.offset_ids[0]));
+    EXPECT_VEC_SOFT_EQ(Real3({3.1, 3.6, 4.1}),
+                       get_translation(obz_record.offset_ids[1]));
 
     // Check translation id
     EXPECT_EQ(10, obz_record.trans_id.get());

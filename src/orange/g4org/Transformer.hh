@@ -15,6 +15,7 @@
 #include "geocel/Types.hh"
 #include "geocel/g4/Convert.hh"
 #include "orange/transform/NoTransformation.hh"
+#include "orange/transform/Rotation.hh"
 #include "orange/transform/Transformation.hh"
 #include "orange/transform/Translation.hh"
 #include "orange/transform/VariantTransform.hh"
@@ -54,17 +55,17 @@ class Transformer
     inline explicit Transformer(Scaler const& scale);
 
     // Convert a translation
-    inline Translation operator()(G4ThreeVector const& t) const;
+    inline TranslationVal operator()(G4ThreeVector const& t) const;
 
     // Convert a pure rotation
-    inline Transformation operator()(G4RotationMatrix const& g4rm) const;
+    inline RotationVal operator()(G4RotationMatrix const& g4rm) const;
 
     // Convert a translation + rotation
-    inline Transformation operator()(G4ThreeVector const& t,
-                                     G4RotationMatrix const& g4rm) const;
+    inline TransformationVal operator()(G4ThreeVector const& t,
+                                        G4RotationMatrix const& g4rm) const;
 
     // Convert a more general transform (includes reflection)
-    inline Transformation operator()(G4Transform3D const& g4tr) const;
+    inline TransformationVal operator()(G4Transform3D const& g4tr) const;
 
     // Convert a general affine transform
     inline VariantTransform variant(G4AffineTransform const& at) const;
@@ -113,9 +114,21 @@ Transformer::Transformer(Scaler const& scale) : scale_{scale} {}
 /*!
  * Create a transform from a translation.
  */
-auto Transformer::operator()(G4ThreeVector const& t) const -> Translation
+auto Transformer::operator()(G4ThreeVector const& t) const -> TranslationVal
 {
-    return Translation{scale_.to<Real3>(t[0], t[1], t[2])};
+    return TranslationVal{scale_.to<Real3>(t[0], t[1], t[2])};
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Create a transform from a rotation.
+ */
+auto Transformer::operator()(G4RotationMatrix const& g4rm) const -> RotationVal
+{
+    return RotationVal{
+        SquareMatrixReal3{Real3(g4rm.xx(), g4rm.xy(), g4rm.xz()),
+                          Real3(g4rm.yx(), g4rm.yy(), g4rm.yz()),
+                          Real3(g4rm.zx(), g4rm.zy(), g4rm.zz())}};
 }
 
 //---------------------------------------------------------------------------//
@@ -124,27 +137,27 @@ auto Transformer::operator()(G4ThreeVector const& t) const -> Translation
  */
 auto Transformer::operator()(G4ThreeVector const& g4t,
                              G4RotationMatrix const& g4rm) const
-    -> Transformation
+    -> TransformationVal
 {
     SquareMatrixReal3 mat{Real3(g4rm.xx(), g4rm.xy(), g4rm.xz()),
                           Real3(g4rm.yx(), g4rm.yy(), g4rm.yz()),
                           Real3(g4rm.zx(), g4rm.zy(), g4rm.zz())};
 
-    return Transformation{mat, scale_.to<Real3>(g4t)};
+    return TransformationVal{mat, scale_.to<Real3>(g4t)};
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Convert a more general transform (including possibly reflection).
  */
-Transformation Transformer::operator()(G4Transform3D const& g4tr) const
+TransformationVal Transformer::operator()(G4Transform3D const& g4tr) const
 {
     SquareMatrixReal3 mat{Real3(g4tr.xx(), g4tr.xy(), g4tr.xz()),
                           Real3(g4tr.yx(), g4tr.yy(), g4tr.yz()),
                           Real3(g4tr.zx(), g4tr.zy(), g4tr.zz())};
 
-    return Transformation{mat,
-                          scale_.to<Real3>(g4tr.dx(), g4tr.dy(), g4tr.dz())};
+    return TransformationVal{
+        mat, scale_.to<Real3>(g4tr.dx(), g4tr.dy(), g4tr.dz())};
 }
 
 //---------------------------------------------------------------------------//
@@ -159,12 +172,17 @@ auto Transformer::variant(G4AffineTransform const& affine) const
 {
     if (!affine.NetRotation().isIdentity())
     {
-        return Transformation{transposed_from_geant(affine.NetRotation()),
-                              scale_.to<Real3>(affine.NetTranslation())};
+        auto rot = transposed_from_geant(affine.NetRotation());
+        if (is_zero(affine.NetTranslation()))
+        {
+            return RotationVal{rot};
+        }
+        return TransformationVal{rot,
+                                 scale_.to<Real3>(affine.NetTranslation())};
     }
     if (!is_zero(affine.NetTranslation()))
     {
-        return Translation{scale_.to<Real3>(affine.NetTranslation())};
+        return TranslationVal{scale_.to<Real3>(affine.NetTranslation())};
     }
     return NoTransformation{};
 }
@@ -182,6 +200,10 @@ auto Transformer::variant(G4ThreeVector const& trans,
         // often have one)
         if (!rot->isIdentity())
         {
+            if (is_zero(trans))
+            {
+                return (*this)(*rot);
+            }
             return (*this)(trans, *rot);
         }
     }
