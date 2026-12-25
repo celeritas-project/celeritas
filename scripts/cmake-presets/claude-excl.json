@@ -235,6 +235,42 @@
       }
     },
     {
+      "name": "debug-orange-nodevice",
+      "displayName": "Build without optimization, enabling host debugging (ORANGE, no device, no OpenMP)",
+      "inherits": [".orange", ".base", ".debug"],
+      "cacheVariables": {
+        "CELERITAS_DEVICE_DEBUG": {
+          "type": "BOOL",
+          "value": "OFF"
+        },
+        "CELERITAS_USE_LArSoft": {
+          "type": "BOOL",
+          "value": "OFF"
+        },
+        "CMAKE_MODULE_PATH": "/auto/projects/celeritas/view/nodevice/share/root/cmake/modules",
+        "CELERITAS_USE_OpenMP": {
+          "type": "BOOL",
+          "value": "OFF"
+        },
+        "CELERITAS_USE_CUDA": {
+          "type": "BOOL",
+          "value": "OFF"
+        },
+        "CELERITAS_USE_HIP": {
+          "type": "BOOL",
+          "value": "OFF"
+        }
+      }
+    },
+    {
+      "name": "debug-orange-nodevice-float",
+      "displayName": "Single-precision debug build (ORANGE, no device, no OpenMP)",
+      "inherits": ["debug-orange-nodevice"],
+      "cacheVariables": {
+        "CELERITAS_REAL_TYPE": "float"
+      }
+    },
+    {
       "name": "reldeb-orange",
       "displayName": "Build with optimizations, but enable host debugging (ORANGE)",
       "inherits": [".orange", ".base", ".reldeb"]
@@ -320,6 +356,16 @@
       "inherits": ".base"
     },
     {
+      "name": "debug-orange-nodevice",
+      "configurePreset": "debug-orange-nodevice",
+      "inherits": ".base"
+    },
+    {
+      "name": "debug-orange-nodevice-float",
+      "configurePreset": "debug-orange-nodevice-float",
+      "inherits": ".base"
+    },
+    {
       "name": "reldeb-orange",
       "configurePreset": "reldeb-orange",
       "inherits": ".base"
@@ -386,6 +432,16 @@
     {
       "name": "release-orange-hip",
       "configurePreset": "release-orange-hip",
+      "inherits": ".base"
+    },
+    {
+      "name": "debug-orange-nodevice",
+      "configurePreset": "debug-orange-nodevice",
+      "inherits": ".base"
+    },
+    {
+      "name": "debug-orange-nodevice-float",
+      "configurePreset": "debug-orange-nodevice-float",
       "inherits": ".base"
     },
     {

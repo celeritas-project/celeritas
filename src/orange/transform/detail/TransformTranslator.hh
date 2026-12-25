@@ -59,51 +59,53 @@ class TransformTranslator
 
   public:
     //! Construct with the new reference frame of the translation
-    explicit TransformTranslator(Translation const& tr) : tr_{tr} {}
+    explicit TransformTranslator(TranslationVal const& tr) : tr_{tr} {}
 
     //// TRANSFORMATIONS ////
 
     //! Transform an identity
-    Translation const& operator()(NoTransformation const&) const
+    TranslationVal const& operator()(NoTransformation const&) const
     {
         return tr_;
     }
 
-    inline Transformation operator()(Mat3 const&) const;
+    inline TransformationVal operator()(Mat3 const&) const;
 
-    inline Transformation operator()(Transformation const&) const;
+    inline TransformationVal operator()(TransformationVal const&) const;
 
-    inline Translation operator()(Translation const&) const;
+    inline TranslationVal operator()(TranslationVal const&) const;
 
   private:
-    Translation tr_;
+    TranslationVal tr_;
 };
 
 //---------------------------------------------------------------------------//
 /*!
  * Apply a translation to a rotation matrix.
  */
-Transformation TransformTranslator::operator()(Mat3 const& rot) const
+TransformationVal TransformTranslator::operator()(Mat3 const& rot) const
 {
-    return Transformation{rot, tr_.translation()};
+    return TransformationVal{rot, tr_.translation()};
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Apply a translation to a transform.
  */
-Transformation TransformTranslator::operator()(Transformation const& tr) const
+TransformationVal TransformTranslator::operator()(
+    TransformationVal const& tr) const
 {
-    return Transformation{tr.rotation(), tr.translation() + tr_.translation()};
+    return TransformationVal{tr.rotation(),
+                             tr.translation() + tr_.translation()};
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Apply a translation to another translation.
  */
-Translation TransformTranslator::operator()(Translation const& tl) const
+TranslationVal TransformTranslator::operator()(TranslationVal const& tl) const
 {
-    return Translation{tl.translation() + tr_.translation()};
+    return TranslationVal{tl.translation() + tr_.translation()};
 }
 
 //---------------------------------------------------------------------------//

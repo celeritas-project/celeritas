@@ -237,7 +237,7 @@ NodeId RevolvedPolygon::make_cylinder(detail::VolumeBuilder& vb,
     real_type hh = std::fabs(p1[Z] - p0[Z]) / 2;
     auto z_bot = std::min(p0[Z], p1[Z]);
     auto scoped_transform
-        = vb.make_scoped_transform(Translation({0, 0, hh + z_bot}));
+        = vb.make_scoped_transform(TranslationVal({0, 0, hh + z_bot}));
     Cylinder local_cyl{p0[R], hh};
     return build_intersect_region(
         vb, std::string{label_}, this->make_subregion_ext(si), local_cyl);
@@ -266,7 +266,7 @@ NodeId RevolvedPolygon::make_cone(detail::VolumeBuilder& vb,
     Real2 radii{p_bot[R], p_top[R]};
 
     auto scoped_transform
-        = vb.make_scoped_transform(Translation({0, 0, hh + p_bot[Z]}));
+        = vb.make_scoped_transform(TranslationVal({0, 0, hh + p_bot[Z]}));
     Cone local_cone{radii, hh};
     return build_intersect_region(
         vb, std::string{label_}, this->make_subregion_ext(si), local_cone);

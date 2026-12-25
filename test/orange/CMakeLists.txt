@@ -92,12 +92,13 @@ celeritas_add_test(orangeinp/detail/PolygonUtils.test.cc)
 celeritas_add_test(orangeinp/detail/ProtoMap.test.cc)
 celeritas_add_test(orangeinp/detail/LocalSurfaceInserter.test.cc)
 celeritas_add_test(orangeinp/detail/SurfaceGridHash.test.cc)
-celeritas_add_test(orangeinp/detail/TransformInserter.test.cc)
+celeritas_add_test(orangeinp/detail/TransformDeduplicator.test.cc)
 
 #-----------------------------------------------------------------------------#
 # Transforms
 celeritas_add_test(transform/RotationCounter.test.cc)
 celeritas_add_test(transform/SignedPermutation.test.cc)
+celeritas_add_test(transform/TransformInserter.test.cc)
 celeritas_add_test(transform/TransformSimplifier.test.cc)
 celeritas_add_test(transform/Transformation.test.cc)
 celeritas_add_test(transform/Translation.test.cc)

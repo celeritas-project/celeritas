@@ -202,7 +202,7 @@ TEST_F(PhysicalVolumeConverterTest, testem3)
 
         auto const& first_layer = lv->children.front();
         EXPECT_EQ(50, first_layer.lv.use_count());
-        if (auto* trans = std::get_if<Translation>(&first_layer.transform))
+        if (auto* trans = std::get_if<TranslationVal>(&first_layer.transform))
         {
             EXPECT_VEC_SOFT_EQ((Real3{-19.6, 0, 0}), trans->translation());
         }
@@ -256,7 +256,7 @@ TEST_F(PhysicalVolumeConverterTest, transformed_box)
     {
         auto const& pv = world.lv->children[0];
         EXPECT_EQ("transrot", this->get_label(pv).name);
-        if (auto* trans = std::get_if<Transformation>(&pv.transform))
+        if (auto* trans = std::get_if<TransformationVal>(&pv.transform))
         {
             EXPECT_VEC_SOFT_EQ((Real3{0, 0, -10}), trans->translation());
             auto mat = make_rotation(Axis::y, degrees_to_turn(30));
@@ -283,7 +283,7 @@ TEST_F(PhysicalVolumeConverterTest, transformed_box)
     {
         auto const& pv = world.lv->children[2];
         EXPECT_EQ("trans", this->get_label(pv).name);
-        if (auto* trans = std::get_if<Translation>(&pv.transform))
+        if (auto* trans = std::get_if<TranslationVal>(&pv.transform))
         {
             EXPECT_VEC_SOFT_EQ((Real3{0, 0, 10}), trans->translation());
         }
@@ -299,7 +299,7 @@ TEST_F(PhysicalVolumeConverterTest, transformed_box)
         ASSERT_EQ(1, lv_parent->children.size());
         auto const& pv = lv_parent->children[0];
         EXPECT_EQ("rot", this->get_label(pv).name);
-        if (auto* trans = std::get_if<Transformation>(&pv.transform))
+        if (auto* trans = std::get_if<TransformationVal>(&pv.transform))
         {
             EXPECT_VEC_SOFT_EQ((Real3{0, 0, 0}), trans->translation());
             auto mat = make_rotation(Axis::x, degrees_to_turn(90));

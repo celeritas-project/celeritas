@@ -15,7 +15,7 @@ namespace celeritas
 /*!
  * Translation may simplify to no transformation.
  */
-VariantTransform TransformSimplifier::operator()(Translation const& t)
+VariantTransform TransformSimplifier::operator()(TranslationVal const& t)
 {
     if (soft_zero_(norm(t.translation())))
     {
@@ -31,13 +31,13 @@ VariantTransform TransformSimplifier::operator()(Translation const& t)
  *
  * See the derivation in the class documentation.
  */
-VariantTransform TransformSimplifier::operator()(Transformation const& t)
+VariantTransform TransformSimplifier::operator()(TransformationVal const& t)
 {
     real_type tr = trace(t.rotation());
     if (tr >= 3 - ipow<2>(soft_zero_.abs()))
     {
         // Rotation results in no more then epsilon movement
-        return (*this)(Translation{t.translation()});
+        return (*this)(TranslationVal{t.translation()});
     }
     return t;
 }

@@ -289,7 +289,7 @@ TEST_F(IntersectsSegmentTest, basic)
     for (Real3 const& lower :
          {Real3{0, 0, 0}, Real3{0.04_r, 100.3_r, -10_r}, Real3{-1e4, 1e5, 1e6}})
     {
-        Translation transform{lower};
+        TranslationVal transform{lower};
         auto bbox = calc_transform(transform, BBox{{0, 0, 0}, {1, 1, 1}});
 
         // Basic case: pos outside by 0.1 along x
@@ -594,7 +594,7 @@ TEST_F(BoundingBoxUtilsTest, bumped)
 
 TEST_F(BoundingBoxUtilsTest, bbox_translate)
 {
-    Translation const tr{{1, 2, 3}};
+    TranslationVal const tr{{1, 2, 3}};
     auto bb = calc_transform(tr, BBox{{1, 2, 3}, {4, 5, 6}});
     EXPECT_VEC_SOFT_EQ(Real3({2, 4, 6}), bb.lower());
     EXPECT_VEC_SOFT_EQ(Real3({5, 7, 9}), bb.upper());
@@ -614,7 +614,7 @@ TEST_F(BoundingBoxUtilsTest, bbox_transform)
     auto inf = std::numeric_limits<real_type>::infinity();
 
     // Daughter to parent: rotate quarter turn around Z, then add 1 to Z
-    Transformation tr{make_rotation(Axis::z, Turn{0.25}), Real3{0, 0, 1}};
+    TransformationVal tr{make_rotation(Axis::z, Turn{0.25}), Real3{0, 0, 1}};
 
     auto bb = calc_transform(tr, BBox{{1, 2, 3}, {4, 5, 6}});
     EXPECT_VEC_SOFT_EQ(Real3({-5, 1, 4}), bb.lower());
@@ -633,7 +633,7 @@ TEST_F(BoundingBoxUtilsTest, bbox_transform)
     // Transform a part of a turn that results in rotated but still infinite
     // space
     bb = calc_transform(
-        Transformation{make_rotation(Axis::z, Turn{0.001}), Real3{0, 0, 0}},
+        TransformationVal{make_rotation(Axis::z, Turn{0.001}), Real3{0, 0, 0}},
         BBox{{-inf, 2, 3}, {inf, 5, 6}});
     EXPECT_VEC_SOFT_EQ(Real3({-inf, -inf, 3}), bb.lower());
     EXPECT_VEC_SOFT_EQ(Real3({inf, inf, 6}), bb.upper());

@@ -88,7 +88,7 @@ std::size_t RectArrayInserter::num_volumes(Input const& i)
 RectArrayInserter::RectArrayInserter(UniverseInserter* insert_universe,
                                      Data* orange_data)
     : orange_data_(orange_data)
-    , insert_transform_{&orange_data_->transforms, &orange_data_->reals}
+    , insert_transform_{orange_data_->transforms}
     , insert_universe_{insert_universe}
     , rect_arrays_{&orange_data_->rect_arrays}
     , reals_{&orange_data_->reals}

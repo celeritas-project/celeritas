@@ -11,6 +11,7 @@
 #include "corecel/cont/ArrayIO.json.hh"
 #include "corecel/cont/SpanIO.json.hh"
 #include "corecel/io/JsonPimpl.hh"
+#include "orange/transform/TransformIO.hh"
 
 #include "CsgObject.hh"
 #include "IntersectRegion.hh"
@@ -347,12 +348,9 @@ void adl_serializer<CelerSPObjConst>::to_json(json& j,
 void adl_serializer<CelerVarTransform>::to_json(json& j,
                                                 CelerVarTransform const& vt)
 {
-    std::visit(
-        [&j](auto&& tr) {
-            j = {{"_type", to_cstring(tr.transform_type())},
-                 {"data", remove_ldg_wrapper(tr.data())}};
-        },
-        vt);
+    char const* type = std::visit(
+        [](auto const& tr) { return to_cstring(tr.transform_type()); }, vt);
+    j = {{"_type", type}, {"data", flatten_transform(vt)}};
 }
 
 //---------------------------------------------------------------------------//

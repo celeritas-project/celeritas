@@ -10,10 +10,10 @@
 #include "corecel/data/CollectionBuilder.hh"
 #include "corecel/data/DedupeCollectionBuilder.hh"
 
-#include "TransformRecordInserter.hh"
 #include "../OrangeData.hh"
 #include "../OrangeInput.hh"
 #include "../OrangeTypes.hh"
+#include "../transform/TransformInserter.hh"
 
 namespace celeritas
 {
@@ -51,7 +51,7 @@ class RectArrayInserter
 
   private:
     Data* orange_data_{nullptr};
-    TransformRecordInserter insert_transform_;
+    TransformInserter insert_transform_;
     UniverseInserter* insert_universe_;
 
     CollectionBuilder<RectArrayRecord> rect_arrays_;

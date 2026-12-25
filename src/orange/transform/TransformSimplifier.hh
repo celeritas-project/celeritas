@@ -55,10 +55,10 @@ class TransformSimplifier
     VariantTransform operator()(NoTransformation const& nt) { return nt; }
 
     // Translation may simplify to no transformation
-    VariantTransform operator()(Translation const& nt);
+    VariantTransform operator()(TranslationVal const& nt);
 
     // Simplify, possibly to translation or no transform
-    VariantTransform operator()(Transformation const& nt);
+    VariantTransform operator()(TransformationVal const& nt);
 
   private:
     SoftZero<> soft_zero_;
