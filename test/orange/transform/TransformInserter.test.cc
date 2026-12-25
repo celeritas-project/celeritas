@@ -39,6 +39,7 @@ TEST_F(TransformInserterTest, insert)
     // Null transform is reused
     auto id_null2 = insert(VariantTransform{NoTransformation{}});
     auto id_tr2 = insert(TranslationVal{Real3{7, 8, 9}});
+    auto id_rot = insert(RotationVal{make_rotation(Axis::y, Turn{0.25})});
 
     EXPECT_EQ(0, id_null.get());
     EXPECT_EQ(1, id_tr.get());
@@ -46,9 +47,12 @@ TEST_F(TransformInserterTest, insert)
     EXPECT_EQ(id_null, id_null2);
     EXPECT_EQ(3, id_tr2.get());
 
-    ASSERT_EQ(4, data_.types.size());
-    ASSERT_EQ(4, data_.indices.size());
+    EXPECT_EQ(4, id_rot.get());
+
+    ASSERT_EQ(5, data_.types.size());
+    ASSERT_EQ(5, data_.indices.size());
     EXPECT_EQ(2, data_.translations.size());
+    EXPECT_EQ(1, data_.rotations.size());
     EXPECT_EQ(1, data_.transformations.size());
 
     HostCRef<TransformParamsData> ref;
@@ -57,6 +61,7 @@ TEST_F(TransformInserterTest, insert)
     EXPECT_EQ(TransformType::translation, ref.types[id_tr]);
     EXPECT_EQ(TransformType::transformation, ref.types[id_tf]);
     EXPECT_EQ(TransformType::translation, ref.types[id_tr2]);
+    EXPECT_EQ(TransformType::rotation, ref.types[id_rot]);
     size_type const idx = ref.indices[id_tr2];
     EXPECT_EQ(1u, idx);
 }

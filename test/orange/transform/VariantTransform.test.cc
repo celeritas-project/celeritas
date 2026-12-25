@@ -134,6 +134,50 @@ TEST_F(VariantTransformTest, variant_types)
     }
 }
 
+TEST_F(VariantTransformTest, rotator)
+{
+    using std::holds_alternative;
+    RotationVal rot{make_rotation(Axis::z, Turn{0.25})};
+    TranslationVal tl{Real3{0, 1, 0}};
+    TransformationVal tf{make_rotation(Axis::x, Turn{0.3}), Real3{1, 0, 2}};
+    RotationVal rot2{make_rotation(Axis::y, Turn{0.125})};
+    VariantTransform const identity;
+
+    // Result types
+    EXPECT_TRUE(holds_alternative<RotationVal>(apply_transform(identity, rot)));
+    EXPECT_TRUE(holds_alternative<RotationVal>(apply_transform(rot, identity)));
+    EXPECT_TRUE(holds_alternative<RotationVal>(apply_transform(rot, rot2)));
+    EXPECT_TRUE(holds_alternative<TransformationVal>(apply_transform(rot, tl)));
+    EXPECT_TRUE(holds_alternative<TransformationVal>(apply_transform(tl, rot)));
+    EXPECT_TRUE(holds_alternative<TransformationVal>(apply_transform(rot, tf)));
+    EXPECT_TRUE(holds_alternative<TransformationVal>(apply_transform(tf, rot)));
+
+    // Composed results match sequential application
+    Real3 const pos{1, 2, 3};
+    auto check = [&](auto const& left, auto const& right) {
+        auto result = apply_transform(left, right);
+        std::visit(
+            [&](auto const& t) {
+                EXPECT_VEC_SOFT_EQ(left.transform_up(right.transform_up(pos)),
+                                   t.transform_up(pos));
+                EXPECT_VEC_SOFT_EQ(left.rotate_up(right.rotate_up(pos)),
+                                   t.rotate_up(pos));
+            },
+            result);
+    };
+    check(rot, rot2);
+    check(rot, tl);
+    check(tl, rot);
+    check(rot, tf);
+    check(tf, rot);
+
+    // Inverse
+    auto inv = calc_inverse(VariantTransform{rot});
+    ASSERT_TRUE(holds_alternative<RotationVal>(inv));
+    EXPECT_VEC_SOFT_EQ(
+        pos, std::get<RotationVal>(inv).transform_up(rot.transform_up(pos)));
+}
+
 TEST_F(VariantTransformTest, bbox)
 {
     auto bb = apply_transform(

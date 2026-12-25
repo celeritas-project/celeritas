@@ -41,6 +41,13 @@ struct TransformTypeTraits<TransformType::translation>
 };
 
 template<>
+struct TransformTypeTraits<TransformType::rotation>
+{
+    using type = RotationVal;
+    using runtime_type = RotationCref<real_type>;
+};
+
+template<>
 struct TransformTypeTraits<TransformType::transformation>
 {
     using type = TransformationVal;
@@ -67,6 +74,7 @@ CELER_CONSTEXPR_FUNCTION decltype(auto) visit_transform_type(F&& func,
     {
         ORANGE_TT_VISIT_CASE(no_transformation);
         ORANGE_TT_VISIT_CASE(translation);
+        ORANGE_TT_VISIT_CASE(rotation);
         ORANGE_TT_VISIT_CASE(transformation);
         default:
             CELER_ASSERT_UNREACHABLE();

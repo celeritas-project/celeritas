@@ -13,6 +13,7 @@
 #include "corecel/Assert.hh"
 #include "corecel/cont/Array.hh"
 
+#include "Rotation.hh"
 #include "Transformation.hh"
 #include "Translation.hh"
 
@@ -31,6 +32,12 @@ std::ostream& operator<<(std::ostream& os, TranslationVal const& tr)
     return os;
 }
 
+std::ostream& operator<<(std::ostream& os, RotationVal const& rot)
+{
+    os << '{' << rot.rotation() << '}';
+    return os;
+}
+
 std::ostream& operator<<(std::ostream& os, TransformationVal const& tr)
 {
     os << '{' << tr.rotation() << ", " << tr.translation() << '}';
@@ -43,8 +50,9 @@ std::ostream& operator<<(std::ostream& os, TransformationVal const& tr)
  * Flatten a transform into a vector of reals.
  *
  * The result is empty for \c NoTransformation , the translation vector for
- * \c TranslationVal , and the rotation matrix (row-major) followed by the
- * translation vector for \c TransformationVal .
+ * \c TranslationVal , the rotation matrix (row-major) for \c RotationVal , and
+ * the rotation matrix followed by the translation vector for
+ * \c TransformationVal .
  */
 std::vector<real_type> flatten_transform(VariantTransform const& vt)
 {
@@ -57,6 +65,13 @@ std::vector<real_type> flatten_transform(VariantTransform const& vt)
             {
                 auto const& t = tr.translation();
                 result.insert(result.end(), t.begin(), t.end());
+            }
+            else if constexpr (std::is_same_v<T, RotationVal>)
+            {
+                for (auto const& row : tr.rotation())
+                {
+                    result.insert(result.end(), row.begin(), row.end());
+                }
             }
             else if constexpr (std::is_same_v<T, TransformationVal>)
             {
@@ -87,6 +102,15 @@ VariantTransform unflatten_transform(Span<real_type const> data)
     if (data.size() == 3)
     {
         return TranslationVal{TranslationVal::Real3{data[0], data[1], data[2]}};
+    }
+    if (data.size() == 9)
+    {
+        RotationVal::Mat3 rot;
+        for (std::size_t i = 0; i < 3; ++i)
+        {
+            std::copy_n(data.begin() + 3 * i, 3, rot[i].begin());
+        }
+        return RotationVal{rot};
     }
     if (data.size() == 12)
     {

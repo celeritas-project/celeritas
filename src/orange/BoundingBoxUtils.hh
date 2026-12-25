@@ -442,6 +442,8 @@ class BoundingBoxBumper
 // Calculate the bounding box of a transformed box
 BBox calc_transform(TranslationVal const& tr, BBox const& a);
 
+BBox calc_transform(RotationVal const& tr, BBox const& a);
+
 BBox calc_transform(TransformationVal const& tr, BBox const& a);
 
 //---------------------------------------------------------------------------//

@@ -10,7 +10,7 @@
 
 #include "corecel/Macros.hh"
 #include "corecel/cont/Array.hh"
-#include "corecel/data/StoragePolicies.hh"
+#include "corecel/data/RecordPolicy.hh"
 #include "corecel/math/Algorithms.hh"
 #include "corecel/math/ArrayOperators.hh"
 #include "orange/OrangeTypes.hh"
@@ -27,7 +27,7 @@ namespace celeritas
  * The input translation is specified by translating the daughter's coordinate
  * into the parent.
  *
- * The precision \c T and ownership \c W (see \c RecordHolder and \ref
+ * The precision \c T and ownership \c W (see \c RecordPolicy and \ref
  * orange_transform_data ) selects the precision and whether the instance owns
  * a copy of the data or references a record in params data. Only owning
  * instances can be constructed from values, exported, compared, or inverted.
@@ -62,6 +62,13 @@ class Translation
     //! Construct from a record (copy or reference, depending on policy)
     template<class R, class = std::enable_if_t<std::is_same_v<R, RecordT>>>
     explicit CELER_FUNCTION Translation(R const& record) : data_{record}
+    {
+    }
+
+    //! Reference a sub-record of a composed record (reference policy only)
+    template<class H,
+             std::enable_if_t<std::is_same_v<H, ConstRefPolicy<RecordT>>, int> = 0>
+    explicit CELER_FUNCTION Translation(H const& policy) : data_{policy}
     {
     }
 
@@ -125,7 +132,7 @@ class Translation
     //!@}
 
   private:
-    RecordHolder_t<W, RecordT> data_;
+    RecordPolicy_t<W, RecordT> data_;
 };
 
 //---------------------------------------------------------------------------//

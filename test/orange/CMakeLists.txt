@@ -96,6 +96,7 @@ celeritas_add_test(orangeinp/detail/TransformDeduplicator.test.cc)
 
 #-----------------------------------------------------------------------------#
 # Transforms
+celeritas_add_test(transform/Rotation.test.cc)
 celeritas_add_test(transform/RotationCounter.test.cc)
 celeritas_add_test(transform/SignedPermutation.test.cc)
 celeritas_add_test(transform/TransformInserter.test.cc)

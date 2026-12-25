@@ -31,21 +31,24 @@ namespace celeritas
  * \par Records and ownership
  *
  * Each transform with data has a plain record templated on precision, such as
- * \c TranslationRecord<T> (translation) and \c TransformationRecord<T>
- * (rotation, translation). The classes are templated on the precision \c T
- * and a \c Ownership enum, which selects the record holder from
- * \c corecel/data/StoragePolicies.hh :
- * - \c Ownership::value uses \c OwningHolder , which stores the record by
+ * \c TranslationRecord<T> (translation), \c RotationRecord<T> (rotation), and
+ * \c TransformationRecord<T> (rotation, translation).
+ The classes are templated on the precision \c T
+ * and a \c Ownership enum, which selects the record policy from
+ * \c corecel/data/RecordPolicy.hh :
+ * - \c Ownership::value uses \c OwningPolicy , which stores the record by
  *   value. The object is self-contained, copyable, and comparable.
- * - \c Ownership::const_reference uses \c ConstRefHolder , which stores a
+ * - \c Ownership::const_reference uses \c ConstRefPolicy , which stores a
  *   pointer to a record in params data. Every member access is a cached read
  *   through \c ldg (see \ref ldg ), so the twelve values of a transformation
  *   are loaded only when the math needs them.
  *
  * Both are constructed with <code>explicit Impl(RecordT const&)</code>.
- * The setup-time aliases \c TranslationVal and \c TransformationVal use
+ * The setup-time aliases \c TranslationVal , \c RotationVal , and
+ * \c TransformationVal use
  * \c Ownership::value with \c real_type . The runtime types are
- * \c TranslationCref<T> and \c TransformationCref<T> , also available as
+ * \c TranslationCref<T> , \c RotationCref<T> , and \c TransformationCref<T> ,
+ also available as
  * \c TransformTypeTraits::runtime_type . Because the classes are generic,
  * float and double instantiations can coexist in one build.
  *
@@ -73,7 +76,8 @@ namespace celeritas
  *
  * \c TransformParamsData<W, M> holds \c types and \c indices (both indexed by
  * \c TransformId ) and one collection of records per transform type that has
- * data (\c translations , \c transformations ). \c NoTransformation has no
+ * data (\c translations , \c rotations , \c transformations ). \c
+ NoTransformation has no
  * record. \c OrangeParamsData holds it as the \c transforms member, so it is
  * copied to the device along with the rest of the ORANGE params. There is no
  * corresponding state data.
@@ -111,16 +115,30 @@ struct TranslationRecord
 
 //---------------------------------------------------------------------------//
 /*!
- * Data for a rotation/reflection followed by a translation.
+ * Data for a rotation/reflection about the origin.
  *
  * The rotation matrix is indexed with C ordering, [i][j].
  */
 template<class T>
-struct TransformationRecord
+struct RotationRecord
 {
     SquareMatrix<T, 3> rotation{
         Array<T, 3>{1, 0, 0}, Array<T, 3>{0, 1, 0}, Array<T, 3>{0, 0, 1}};
-    Array<T, 3> translation{0, 0, 0};
+};
+
+/*!
+ * Data for a rotation/reflection followed by a translation.
+ *
+ * The record is a composition of a \c RotationRecord and a
+ * \c TranslationRecord (contiguous, 12 values), so a runtime transformation
+ * needs only a single pointer to its data: the rotation and translation parts
+ * reference sub-records through the same pointer.
+ */
+template<class T>
+struct TransformationRecord
+{
+    RotationRecord<T> rotation;
+    TranslationRecord<T> translation;
 };
 
 //---------------------------------------------------------------------------//
@@ -147,6 +165,7 @@ struct TransformParamsData
     TransformItems<size_type> indices;
 
     Items<TranslationRecord<real_type>> translations;
+    Items<RotationRecord<real_type>> rotations;
     Items<TransformationRecord<real_type>> transformations;
 
     //// METHODS ////
@@ -166,6 +185,7 @@ struct TransformParamsData
         types = other.types;
         indices = other.indices;
         translations = other.translations;
+        rotations = other.rotations;
         transformations = other.transformations;
 
         CELER_ENSURE(static_cast<bool>(*this));

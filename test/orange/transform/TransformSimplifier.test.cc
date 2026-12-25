@@ -76,6 +76,19 @@ TEST_F(TransformSimplifierTest, translate)
     EXPECT_TR_SOFT_EQ(macro, simplify(macro));
 }
 
+TEST_F(TransformSimplifierTest, rotate)
+{
+    TransformSimplifier simplify{tol_};
+
+    EXPECT_TR_SOFT_EQ(NoTransformation{}, simplify(RotationVal{}));
+    EXPECT_TR_SOFT_EQ(
+        NoTransformation{},
+        simplify(RotationVal{make_rotation(Axis::x, Turn{1e-8})}));
+
+    RotationVal const big{make_rotation(Axis::z, Turn{0.25})};
+    EXPECT_TR_SOFT_EQ(big, simplify(big));
+}
+
 TEST_F(TransformSimplifierTest, transform)
 {
     real_type const eps_theta = 2 * std::asin(tol_.abs / 2);
@@ -105,7 +118,11 @@ TEST_F(TransformSimplifierTest, transform)
         // NOTE: we don't have a separate 'rotation' class
         SCOPED_TRACE("simplify to rotation");
         auto actual = simplify(TransformationVal(large_r, Real3{0, 0, 0}));
-        EXPECT_TR_SOFT_EQ(TransformationVal(large_r, Real3{0, 0, 0}), actual);
+        EXPECT_TR_SOFT_EQ(RotationVal(large_r), actual);
+        EXPECT_TRUE(std::holds_alternative<RotationVal>(actual));
+        // Negligible translation is dropped
+        actual = simplify(TransformationVal(large_r, Real3{0, 1e-5, 0}));
+        EXPECT_TRUE(std::holds_alternative<RotationVal>(actual));
     }
     {
         SCOPED_TRACE("simplify to translation (micro)");

@@ -9,6 +9,7 @@
 #include "corecel/cont/VariantUtils.hh"
 #include "orange/BoundingBoxUtils.hh"
 
+#include "detail/TransformRotator.hh"
 #include "detail/TransformTransformer.hh"
 #include "detail/TransformTranslator.hh"
 
@@ -34,6 +35,14 @@ struct VariantTransformDispatcher
         return std::visit(
             return_as<VariantTransform>(detail::TransformTranslator{left}),
             right);
+    }
+
+    //! Apply a rotation
+    VariantTransform operator()(RotationVal const& left) const
+    {
+        CELER_ASSUME(!right.valueless_by_exception());
+        return std::visit(
+            return_as<VariantTransform>(detail::TransformRotator{left}), right);
     }
 
     //! Apply a transformation
@@ -65,7 +74,7 @@ BoundingBox<T> calc_transform(NoTransformation const&,
  * Apply the left "daughter-to-parent" transform to the right.
  *
  * The resulting variant may be a monostate (identity), translation (no
- * rotation), or full transformation.
+ * rotation), rotation (no translation), or full transformation.
  *
  * The resulting transform has rotation
  * \f[

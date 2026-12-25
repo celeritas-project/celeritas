@@ -172,8 +172,9 @@ TYPED_TEST(TransformationRefTest, reference)
     using Real3T = Array<T, 3>;
     // Rotate by 90 degrees about z
     TransformationRecord<T> record;
-    record.rotation = {Real3T{0, -1, 0}, Real3T{1, 0, 0}, Real3T{0, 0, 1}};
-    record.translation = Real3T{1, 2, 3};
+    record.rotation.rotation
+        = {Real3T{0, -1, 0}, Real3T{1, 0, 0}, Real3T{0, 0, 1}};
+    record.translation.translation = Real3T{1, 2, 3};
 
     Transformation<T, Ownership::value> const owned{record};
     Transformation<T, Ownership::const_reference> const ref{record};
@@ -182,6 +183,12 @@ TYPED_TEST(TransformationRefTest, reference)
 
     EXPECT_EQ(owned.rotation(), ref.rotation());
     EXPECT_EQ(owned.translation(), ref.translation());
+
+    // Component views share the single pointer
+    EXPECT_EQ(ref.rotation(), ref.rotation_part().rotation());
+    EXPECT_EQ(ref.translation(), ref.translation_part().translation());
+    EXPECT_EQ(owned.rotation_part().rotate_up(Real3T{1, 0, 0}),
+              ref.rotate_up(Real3T{1, 0, 0}));
 
     Real3T const pos{1, 0, 0};
     EXPECT_EQ(Real3T({1, 3, 3}), ref.transform_up(pos));

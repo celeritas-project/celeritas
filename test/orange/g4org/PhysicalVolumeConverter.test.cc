@@ -299,9 +299,8 @@ TEST_F(PhysicalVolumeConverterTest, transformed_box)
         ASSERT_EQ(1, lv_parent->children.size());
         auto const& pv = lv_parent->children[0];
         EXPECT_EQ("rot", this->get_label(pv).name);
-        if (auto* trans = std::get_if<TransformationVal>(&pv.transform))
+        if (auto* trans = std::get_if<RotationVal>(&pv.transform))
         {
-            EXPECT_VEC_SOFT_EQ((Real3{0, 0, 0}), trans->translation());
             auto mat = make_rotation(Axis::x, degrees_to_turn(90));
             mat = make_rotation(Axis::y, degrees_to_turn(-87.1875), mat);
             mat = make_rotation(Axis::z, degrees_to_turn(90), mat);

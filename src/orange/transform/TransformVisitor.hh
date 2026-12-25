@@ -11,6 +11,7 @@
 #include "corecel/math/Algorithms.hh"
 
 #include "NoTransformation.hh"
+#include "Rotation.hh"
 #include "TransformData.hh"
 #include "TransformTypeTraits.hh"
 #include "Transformation.hh"
@@ -89,14 +90,16 @@ CELER_FUNCTION decltype(auto) TransformVisitor::operator()(F&& func,
         case TT::ENUM: { \
             using ImplT = \
                 typename TransformTypeTraits<TT::ENUM>::runtime_type; \
+            CELER_ASSERT(idx < params_.FIELD.size()); \
             return celeritas::forward<F>(func)( \
-                ImplT{params_.FIELD[ItemId<typename ImplT::RecordT>(idx)]}); \
+                ImplT{*(params_.FIELD.data().get() + idx)}); \
         }
     switch (type)
     {
         case TT::no_transformation:
             return celeritas::forward<F>(func)(NoTransformation{});
             ORANGE_TV_CASE(translation, translations);
+            ORANGE_TV_CASE(rotation, rotations);
             ORANGE_TV_CASE(transformation, transformations);
         default:
             CELER_ASSERT_UNREACHABLE();

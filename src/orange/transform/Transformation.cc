@@ -13,6 +13,7 @@
 #include "corecel/math/SoftEqual.hh"
 #include "orange/MatrixUtils.hh"
 
+#include "Rotation.hh"
 #include "Translation.hh"
 
 namespace celeritas
@@ -87,7 +88,7 @@ Transformation<T, W>::Transformation()
  */
 template<class T, Ownership W>
 Transformation<T, W>::Transformation(Mat3 const& rot, Real3 const& trans)
-    : data_{RecordT{rot, trans}}
+    : data_{RecordT{RotationRecord<T>{rot}, TranslationRecord<T>{trans}}}
 {
     static_assert(is_owning, "only owning transforms can be built by value");
     CELER_EXPECT(!has_nan(rot) && !has_nan(trans));
@@ -104,8 +105,19 @@ Transformation<T, W>::Transformation(Mat3 const& rot, Real3 const& trans)
 template<class T, Ownership W>
 Transformation<T, W>::Transformation(
     Translation<real_type, Ownership::value> const& tr)
-    : data_{RecordT{Mat3{Real3{1, 0, 0}, Real3{0, 1, 0}, Real3{0, 0, 1}},
-                    tr.translation()}}
+    : data_{RecordT{RotationRecord<T>{}, tr.record()}}
+{
+    static_assert(is_owning, "only owning transforms can be built by value");
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Promote from a rotation.
+ */
+template<class T, Ownership W>
+Transformation<T, W>::Transformation(
+    Rotation<real_type, Ownership::value> const& rot)
+    : data_{RecordT{rot.record(), TranslationRecord<T>{}}}
 {
     static_assert(is_owning, "only owning transforms can be built by value");
 }

@@ -31,6 +31,20 @@ TEST(RotationCounterTest, unrotated)
     EXPECT_EQ(3, result.count);
 }
 
+TEST(RotationCounterTest, rotation_only)
+{
+    auto rot = make_rotation(Axis::z, Turn{0.1});
+    RotationCounter rc;
+    rc.count(RotationVal{rot});
+    rc.count(TransformationVal{rot, Real3{0, 0, 1}});
+    rc.count(RotationVal{});
+    EXPECT_EQ(2, rc.num_rotations());
+
+    auto result = rc.calc_most_common();
+    EXPECT_EQ(rot, result.rotation);
+    EXPECT_EQ(2, result.count);
+}
+
 TEST(RotationCounterTest, shared_rotations)
 {
     auto const rot_0 = make_rotation(Axis::x, Turn{0.1});

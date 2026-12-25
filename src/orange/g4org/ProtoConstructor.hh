@@ -13,6 +13,7 @@
 #include "orange/inp/Import.hh"
 #include "orange/orangeinp/ObjectInterface.hh"
 #include "orange/orangeinp/UnitProto.hh"
+#include "orange/transform/Rotation.hh"
 #include "orange/transform/Transformation.hh"
 
 #include "Volume.hh"
@@ -85,9 +86,9 @@ class ProtoConstructor
     struct Alignment
     {
         //! Rotation that makes a volume's daughters axis-aligned
-        TransformationVal rotation;
+        RotationVal rotation;
         //! Inverse of the rotation, applied to each placement
-        TransformationVal inverse;
+        RotationVal inverse;
     };
 
     //// DATA ////

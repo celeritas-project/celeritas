@@ -56,6 +56,15 @@ TransformId TransformInserter::operator()(TranslationVal const& tr)
 
 //---------------------------------------------------------------------------//
 /*!
+ * Add a rotation.
+ */
+TransformId TransformInserter::operator()(RotationVal const& rot)
+{
+    auto id = CollectionBuilder{&data_.rotations}.push_back(rot.record());
+    return this->push_back(TransformType::rotation, id.get());
+}
+
+/*!
  * Add a rotation and translation.
  */
 TransformId TransformInserter::operator()(TransformationVal const& tr)

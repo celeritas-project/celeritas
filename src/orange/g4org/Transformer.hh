@@ -15,6 +15,7 @@
 #include "geocel/Types.hh"
 #include "geocel/g4/Convert.hh"
 #include "orange/transform/NoTransformation.hh"
+#include "orange/transform/Rotation.hh"
 #include "orange/transform/Transformation.hh"
 #include "orange/transform/Translation.hh"
 #include "orange/transform/VariantTransform.hh"
@@ -57,7 +58,7 @@ class Transformer
     inline TranslationVal operator()(G4ThreeVector const& t) const;
 
     // Convert a pure rotation
-    inline TransformationVal operator()(G4RotationMatrix const& g4rm) const;
+    inline RotationVal operator()(G4RotationMatrix const& g4rm) const;
 
     // Convert a translation + rotation
     inline TransformationVal operator()(G4ThreeVector const& t,
@@ -120,6 +121,18 @@ auto Transformer::operator()(G4ThreeVector const& t) const -> TranslationVal
 
 //---------------------------------------------------------------------------//
 /*!
+ * Create a transform from a rotation.
+ */
+auto Transformer::operator()(G4RotationMatrix const& g4rm) const -> RotationVal
+{
+    return RotationVal{
+        SquareMatrixReal3{Real3(g4rm.xx(), g4rm.xy(), g4rm.xz()),
+                          Real3(g4rm.yx(), g4rm.yy(), g4rm.yz()),
+                          Real3(g4rm.zx(), g4rm.zy(), g4rm.zz())}};
+}
+
+//---------------------------------------------------------------------------//
+/*!
  * Create a transform from a translation plus rotation.
  */
 auto Transformer::operator()(G4ThreeVector const& g4t,
@@ -159,7 +172,12 @@ auto Transformer::variant(G4AffineTransform const& affine) const
 {
     if (!affine.NetRotation().isIdentity())
     {
-        return TransformationVal{transposed_from_geant(affine.NetRotation()),
+        auto rot = transposed_from_geant(affine.NetRotation());
+        if (is_zero(affine.NetTranslation()))
+        {
+            return RotationVal{rot};
+        }
+        return TransformationVal{rot,
                                  scale_.to<Real3>(affine.NetTranslation())};
     }
     if (!is_zero(affine.NetTranslation()))
@@ -182,6 +200,10 @@ auto Transformer::variant(G4ThreeVector const& trans,
         // often have one)
         if (!rot->isIdentity())
         {
+            if (is_zero(trans))
+            {
+                return (*this)(*rot);
+            }
             return (*this)(trans, *rot);
         }
     }

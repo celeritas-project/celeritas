@@ -70,6 +70,7 @@ TransformHasher::result_type visit(TransformHasher const& th,
 //! \cond
 
 template std::size_t TransformHasher::operator()(TranslationVal const&) const;
+template std::size_t TransformHasher::operator()(RotationVal const&) const;
 template std::size_t TransformHasher::operator()(
     TransformationVal const&) const;
 

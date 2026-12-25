@@ -10,6 +10,7 @@
 #include "orange/MatrixUtils.hh"
 
 #include "../NoTransformation.hh"
+#include "../Rotation.hh"
 #include "../Transformation.hh"
 #include "../Translation.hh"
 
@@ -65,6 +66,7 @@ class TransformTransformer
     //!@{
     //! Transform a transformation
     inline TransformationVal operator()(Mat3 const&) const;
+    inline TransformationVal operator()(RotationVal const&) const;
     inline TransformationVal operator()(TransformationVal const&) const;
     inline TransformationVal operator()(TranslationVal const&) const;
     //!@}
@@ -83,6 +85,14 @@ TransformationVal TransformTransformer::operator()(Mat3 const& other) const
 }
 
 //---------------------------------------------------------------------------//
+/*!
+ * Apply a transformation to a rotation.
+ */
+TransformationVal TransformTransformer::operator()(RotationVal const& rot) const
+{
+    return (*this)(rot.rotation());
+}
+
 /*!
  * Apply a transformation to a transform.
  */
