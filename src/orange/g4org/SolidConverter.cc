@@ -57,6 +57,7 @@
 #include "corecel/math/Algorithms.hh"
 #include "corecel/math/ArraySoftUnit.hh"
 #include "corecel/math/SoftEqual.hh"
+#include "corecel/sys/Environment.hh"
 #include "corecel/sys/TypeDemangler.hh"
 #include "geocel/g4/GeantTypes.hh"
 #include "orange/orangeinp/CsgObject.hh"
@@ -940,12 +941,19 @@ auto SolidConverter::tet(arg_type solid_base) -> result_type
 //! Convert a torus
 auto SolidConverter::torus(arg_type solid_base) -> result_type
 {
-    if (!CELERITAS_ORANGE_TORUS)
-    {
-        // Replace with a placeholder at the logical volume level;
-        // otherwise SurfaceRecordBuilder will throw
-        CELER_NOT_IMPLEMENTED("runtime torus support");
-    }
+    static bool const use_torus = [] {
+        // Allow user to manually replace torus with
+        auto flag
+            = celeritas::getenv_flag("G4ORG_TORUS", CELERITAS_ORANGE_TORUS);
+        if (!flag.defaulted)
+        {
+            CELER_LOG(info)
+                << "Overriding CELERITAS_ORANGE_TORUS=" << std::boolalpha
+                << CELERITAS_ORANGE_TORUS
+                << " with environment variable G4ORG_TORUS";
+        }
+        return flag.value;
+    }();
     auto const& solid = dynamic_cast<G4Torus const&>(solid_base);
 
     auto rmax = scale_(solid.GetRmax());
@@ -957,6 +965,25 @@ auto SolidConverter::torus(arg_type solid_base) -> result_type
                    << "invalid rmin=" << rmin << " >= rmax=" << rmax);
     CELER_VALIDATE(rmax >= 0, << "invalid rmin=" << rmin << " < 0");
 
+    auto azi = enclosed_azi_from(solid);
+
+    if (!use_torus)
+    {
+        // Replace with a placeholder at the logical volume level;
+        // otherwise SurfaceRecordBuilder will throw
+        CELER_LOG(warning) << "G4Torus support is disabled: replacing '"
+                           << solid.GetName() << "' with bounding cylinders";
+        std::optional<Cylinder> inner;
+        if (rtor > rmax)
+        {
+            inner.emplace(rtor - rmax, rmax);
+        }
+        return make_solid(solid,
+                          Cylinder{rtor + rmax, rmax},
+                          std::move(inner),
+                          std::move(azi));
+    }
+
     std::optional<Torus> inner;
     if (!soft_zero(rmin))
     {
@@ -964,7 +991,7 @@ auto SolidConverter::torus(arg_type solid_base) -> result_type
     }
 
     return make_solid(
-        solid, Torus{rtor, rmax}, std::move(inner), enclosed_azi_from(solid));
+        solid, Torus{rtor, rmax}, std::move(inner), std::move(azi));
 }
 
 //---------------------------------------------------------------------------//
