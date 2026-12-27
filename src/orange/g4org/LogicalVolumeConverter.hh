@@ -11,8 +11,6 @@
 #include <vector>
 
 #include "corecel/io/Label.hh"
-#include "geocel/Types.hh"
-#include "orange/orangeinp/ObjectInterface.hh"
 
 //---------------------------------------------------------------------------//
 // Forward declarations

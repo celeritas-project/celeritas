@@ -44,10 +44,10 @@
 #include <G4Tubs.hh>
 #include <G4UnionSolid.hh>
 
+#include "corecel/Assert.hh"
 #include "corecel/Constants.hh"
 #include "corecel/ScopedLogStorer.hh"
 #include "corecel/io/Logger.hh"
-#include "corecel/math/ArrayOperators.hh"
 #include "corecel/math/Turn.hh"
 #include "corecel/random/distribution/UniformBoxDistribution.hh"
 #include "orange/BoundingBoxUtils.hh"
@@ -1141,18 +1141,28 @@ TEST_F(SolidConverterTest, reflectedsolid)
         });
 }
 
-TEST_F(SolidConverterTest, DISABLED_scaledsolid)
+TEST_F(SolidConverterTest, scaledsolid)
 {
     G4Box b("box", 10., 20., 30.);
     G4ScaledSolid ss("scaled", &b, G4Scale3D(0.5, 1.0, 2.0));
-    this->build_and_test(ss,
-                         R"json(null)json",
-                         {
-                             {0.49, 0, 0},
-                             {0.51, 0, 0},
-                             {0.49, 0.99, 2.99},
-                             {0.49, 0.99, 3.01},
-                         });
+
+    if constexpr (true)
+    {
+        // Transform doesn't currently support scaling
+        SolidConverter convert{scale_, transform_};
+        EXPECT_THROW(convert(ss), RuntimeError);
+    }
+    else
+    {
+        this->build_and_test(ss,
+                             R"json(null)json",
+                             {
+                                 {0.49, 0, 0},
+                                 {0.51, 0, 0},
+                                 {0.49, 0.99, 2.99},
+                                 {0.49, 0.99, 3.01},
+                             });
+    }
 }
 
 TEST_F(SolidConverterTest, tet)
@@ -1174,12 +1184,27 @@ TEST_F(SolidConverterTest, tet)
 TEST_F(SolidConverterTest, torus)
 {
     G4Torus torus("testTorus", 10 * cm, 20 * cm, 50 * cm, 0 * deg, 270 * deg);
-    auto json_str
-        = R"json({"_type":"solid","enclosed_azi":{"stop":0.75,"start":0.0},"excluded":{"_type":"torus","minor_radius":10.0,"major_radius":50.0},"interior":{"_type":"torus","minor_radius":20.0,"major_radius":50.0},"label":"testTorus"})json";
-    SolidConverter convert{scale_, transform_};
-    auto obj = convert(torus);
-    CELER_ASSERT(obj);
-    EXPECT_JSON_EQ(json_str, to_string(*obj));
+    if constexpr (!CELERITAS_ORANGE_TORUS)
+    {
+        // Throw a not-implemented error to prevent downstream throw in
+        // SurfaceRecordBuilder
+        SolidConverter convert{scale_, transform_};
+        EXPECT_THROW(convert(torus), RuntimeError);
+    }
+    else
+    {
+        this->build_and_test(
+            torus,
+            R"json({"_type":"solid","enclosed_azi":{"stop":0.75,"start":0.0},"excluded":{"_type":"torus","minor_radius":10.0,"major_radius":50.0},"interior":{"_type":"torus","minor_radius":20.0,"major_radius":50.0},"label":"testTorus"})json",
+            {
+                {0, 50, 0},
+                {0, 50, -15},
+                {0, 50, 15},
+                {0, 50, 25},
+                {0, -50, 15},
+                {0.1, -50, 15},
+            });
+    }
 }
 
 TEST_F(SolidConverterTest, trap)

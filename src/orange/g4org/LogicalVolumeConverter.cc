@@ -14,6 +14,8 @@
 #include "corecel/sys/Environment.hh"
 #include "geocel/GeantGeoParams.hh"
 #include "geocel/GeantGeoUtils.hh"
+#include "geocel/Types.hh"
+#include "orange/orangeinp/ObjectInterface.hh"
 
 #include "SolidConverter.hh"
 #include "Volume.hh"

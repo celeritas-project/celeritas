@@ -48,6 +48,7 @@
 #include <G4VSolid.hh>
 #include <G4Version.hh>
 
+#include "corecel/Assert.hh"
 #include "corecel/Constants.hh"
 #include "corecel/cont/Array.hh"
 #include "corecel/cont/Range.hh"
@@ -939,6 +940,12 @@ auto SolidConverter::tet(arg_type solid_base) -> result_type
 //! Convert a torus
 auto SolidConverter::torus(arg_type solid_base) -> result_type
 {
+    if (!CELERITAS_ORANGE_TORUS)
+    {
+        // Replace with a placeholder at the logical volume level;
+        // otherwise SurfaceRecordBuilder will throw
+        CELER_NOT_IMPLEMENTED("runtime torus support");
+    }
     auto const& solid = dynamic_cast<G4Torus const&>(solid_base);
 
     auto rmax = scale_(solid.GetRmax());
