@@ -57,21 +57,12 @@ class InteractionApplierTest : public SimpleTestBase
         using namespace units;
 
         ParticleParams::Input inp;
-        inp.push_back({"gamma",
-                       pdg::gamma(),
-                       zero_quantity(),
-                       zero_quantity(),
-                       constants::stable_decay_constant});
-        inp.push_back({"electron",
-                       pdg::electron(),
-                       MevMass{0.5},
-                       ElementaryCharge{-1},
-                       constants::stable_decay_constant});
-        inp.push_back({"positron",
-                       pdg::positron(),
-                       MevMass{0.5},
-                       ElementaryCharge{1},
-                       constants::stable_decay_constant});
+        inp.push_back(
+            {"gamma", pdg::gamma(), zero_quantity(), zero_quantity()});
+        inp.push_back(
+            {"electron", pdg::electron(), MevMass{0.5}, ElementaryCharge{-1}});
+        inp.push_back(
+            {"positron", pdg::positron(), MevMass{0.5}, ElementaryCharge{1}});
         return std::make_shared<ParticleParams>(std::move(inp));
     }
 

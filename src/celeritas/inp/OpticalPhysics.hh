@@ -20,6 +20,8 @@
 #include "celeritas/io/ImportOpticalModel.hh"
 #include "celeritas/optical/Types.hh"
 
+#include "Quantities.hh"
+
 namespace celeritas
 {
 class SurfaceModel;
@@ -50,7 +52,7 @@ struct CherenkovProcess
 //! Sampling quantity given as an argument to optical distributions
 enum class SpectrumArgument
 {
-    wavelength,  //!< Units: [len]
+    wavelength,  //!< Units: [cm]
     energy,  //!< Units: [MeV]
     size_
 };
@@ -69,10 +71,10 @@ struct ScintillationSpectrum
     //! Expected number of photons per energy deposition [1/MeV]
     double yield{};
 
-    //! Exponential rise constant (none if zero) [time]
-    double rise_time{};
-    //! Exponential decay constant [time]
-    double fall_time{};
+    //! Exponential rise constant (none if zero)
+    Time rise_time{};
+    //! Exponential decay constant
+    Time fall_time{};
 
     //! Normalized emission spectrum form (gaussian, continuous grid)
     SpectrumDistribution spectrum_distribution;
@@ -120,12 +122,32 @@ struct OpticalGenPhysics
 // VOLUMETRIC (BULK) MODELS
 //---------------------------------------------------------------------------//
 /*!
+ * Mean free path of an optical photon as a function of its energy.
+ *
+ * The grid's \c x values are photon energies [MeV] and its \c y values are
+ * mean free paths in \c YUnit [cm]. The unit alias is used both to load the
+ * values from Geant4 and to convert them to native units.
+ */
+struct MfpGrid
+{
+    //! Unit of the mean free path values
+    using YUnit = units::Centimeter;
+
+    //! Mean free path grid [MeV -> cm]
+    Grid grid;
+
+    //! Whether the grid is assigned
+    explicit operator bool() const { return static_cast<bool>(grid); }
+};
+
+//---------------------------------------------------------------------------//
+/*!
  * Absorption properties for a single material.
  */
 struct AbsorptionMaterial
 {
-    //! Mean free path grid [MeV, len]
-    inp::Grid mfp;
+    //! Mean free path grid
+    MfpGrid mfp;
 
     //! Whether all data are assigned and valid
     explicit operator bool() const { return static_cast<bool>(mfp); }
@@ -146,8 +168,8 @@ struct MieMaterial
     //! Fraction of forward vs backward scattering
     double forward_ratio{};
 
-    //! Mean free path grid [MeV, len]
-    inp::Grid mfp;
+    //! Mean free path grid
+    MfpGrid mfp;
 
     //! Whether all data are assigned and valid
     explicit operator bool() const
@@ -166,13 +188,14 @@ struct OpticalRayleighAnalytic
     //! Scale the scattering length
     std::optional<double> scale_factor;
 
-    //! Isothermal compressibility [len-time^2/mass]
-    double compressibility{0};
+    //! Isothermal compressibility
+    Compressibility compressibility{0};
 
     //! Whether all data are assigned and valid
     explicit operator bool() const
     {
-        return (!scale_factor || *scale_factor > 0) && compressibility > 0;
+        return (!scale_factor || *scale_factor > 0)
+               && compressibility > zero_quantity();
     }
 };
 
@@ -182,8 +205,8 @@ struct OpticalRayleighAnalytic
  */
 struct OpticalRayleighMaterial
 {
-    //! Mean free path grid [MeV, len]
-    std::variant<inp::Grid, OpticalRayleighAnalytic> mfp;
+    //! Mean free path grid, or parameters to calculate it
+    std::variant<MfpGrid, OpticalRayleighAnalytic> mfp;
 
     //! Whether all data are assigned and valid
     explicit operator bool() const
@@ -207,18 +230,19 @@ struct WavelengthShiftMaterial
     double mean_num_photons{};
 
     //! Time delay between absorption and reemission
-    double time_constant{};
+    Time time_constant{};
 
     //! Reemission population [MeV, unitless]
     inp::Grid component;
 
-    //! Mean free path grid [MeV, len]
-    inp::Grid mfp;
+    //! Mean free path grid
+    MfpGrid mfp;
 
     //! Whether all data are assigned and valid
     explicit operator bool() const
     {
-        return mean_num_photons > 0 && time_constant > 0 && component && mfp;
+        return mean_num_photons > 0 && time_constant > zero_quantity()
+               && component && mfp;
     }
 };
 

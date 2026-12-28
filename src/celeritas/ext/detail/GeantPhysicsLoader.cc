@@ -107,12 +107,13 @@ class G4OpWLS2 : public G4OpWLS
 void load_rayleigh_water(inp::OpticalRayleighAnalytic& analytic,
                          G4Material const& g4mat)
 {
-    double const betat = 7.658e-23 * CLHEP::m3 / CLHEP::MeV;
-    constexpr auto units = ImportUnits::len_time_sq_per_mass;
-    analytic.compressibility = betat * native_value_from_clhep(units);
+    // Isothermal compressibility of water used by G4OpRayleigh
+    constexpr inp::Compressibility betat{7.658e-23};
+    analytic.compressibility = betat;
     CELER_LOG(warning) << "DEPRECATED: using Geant4 built-in Rayleigh "
                           "properties for water: setting compressibility to "
-                       << analytic.compressibility << " " << to_cstring(units);
+                       << analytic.compressibility.value() << " "
+                       << inp::Compressibility::unit_type::label();
 
     if (!soft_equal(g4mat.GetTemperature(), 283.15 * CLHEP::kelvin))
     {
@@ -318,7 +319,7 @@ size_type GeantPhysicsLoader::cerenkov(G4VProcess const& p)
 {
     CELER_VALIDATE(dynamic_cast<G4Cerenkov const*>(&p),
                    << "process " << TypeDemangler<G4VProcess>{}(p)
-                   << " is not actually scintillation");
+                   << " is not actually Cherenkov");
     // TODO: import and use step limits
 
     imported_.optical_physics.gen.cherenkov.emplace();
@@ -373,7 +374,7 @@ size_type GeantPhysicsLoader::scintillation(G4VProcess const& p)
         {
             for (auto& comp : mat.components)
             {
-                comp.rise_time = 0;
+                comp.rise_time = zero_quantity();
             }
         }
     }
@@ -470,13 +471,9 @@ size_type GeantPhysicsLoader::op_mie_hg(G4VProcess const&)
             auto get_property = this->property_getter(opt_id);
             inp::MieMaterial model_mat;
             model_mat.mfp = std::move(mfp);
-            get_property(model_mat.forward_ratio,
-                         "MIEHG_FORWARD_RATIO",
-                         ImportUnits::unitless);
-            get_property(
-                model_mat.forward_g, "MIEHG_FORWARD", ImportUnits::unitless);
-            get_property(
-                model_mat.backward_g, "MIEHG_BACKWARD", ImportUnits::unitless);
+            get_property(model_mat.forward_ratio, "MIEHG_FORWARD_RATIO");
+            get_property(model_mat.forward_g, "MIEHG_FORWARD");
+            get_property(model_mat.backward_g, "MIEHG_BACKWARD");
             model.materials.emplace(opt_id, std::move(model_mat));
         }
     }
@@ -499,9 +496,7 @@ size_type GeantPhysicsLoader::op_rayleigh(G4VProcess const&)
 
         auto grid = this->load_mfp(opt_id, "RAYLEIGH");
         inp::OpticalRayleighAnalytic analytic;
-        get_property(analytic.compressibility,
-                     "ISOTHERMAL_COMPRESSIBILITY",
-                     ImportUnits::len_time_sq_per_mass);
+        get_property(analytic.compressibility, "ISOTHERMAL_COMPRESSIBILITY");
         if (!grid && !analytic)
         {
             // Check for G4 special case for water if no other data given
@@ -518,8 +513,7 @@ size_type GeantPhysicsLoader::op_rayleigh(G4VProcess const&)
 
         // Check for optional scale factor
         double scale_factor;
-        if (get_property(
-                scale_factor, "RS_SCALE_FACTOR", ImportUnits::unitless))
+        if (get_property(scale_factor, "RS_SCALE_FACTOR"))
         {
             analytic.scale_factor = scale_factor;
         }
@@ -530,7 +524,7 @@ size_type GeantPhysicsLoader::op_rayleigh(G4VProcess const&)
                 = [](bool v) { return v ? "provided" : "missing"; };
             CELER_LOG(warning)
                 << "Inconsistent Rayleigh input data: compressibility ("
-                << to_given_str(analytic.compressibility)
+                << to_given_str(analytic.compressibility > zero_quantity())
                 << ") with optional scale ("
                 << to_given_str(static_cast<bool>(analytic.scale_factor))
                 << ") is ignored in favor of MFP grid";
@@ -563,14 +557,9 @@ size_type GeantPhysicsLoader::op_wls(G4VProcess const&)
             auto get_property = this->property_getter(opt_id);
             inp::WavelengthShiftMaterial model_mat;
             model_mat.mfp = std::move(mfp);
-            get_property(model_mat.mean_num_photons,
-                         "WLSMEANNUMBERPHOTONS",
-                         ImportUnits::unitless);
-            get_property(
-                model_mat.time_constant, "WLSTIMECONSTANT", ImportUnits::time);
-            get_property(model_mat.component,
-                         "WLSCOMPONENT",
-                         {ImportUnits::mev, ImportUnits::unitless});
+            get_property(model_mat.mean_num_photons, "WLSMEANNUMBERPHOTONS");
+            get_property(model_mat.time_constant, "WLSTIMECONSTANT");
+            get_property(model_mat.component, "WLSCOMPONENT");
             model.materials.emplace(opt_id, std::move(model_mat));
         }
     }
@@ -599,15 +588,9 @@ size_type GeantPhysicsLoader::op_wls2(G4VProcess const&)
             auto get_property = this->property_getter(opt_id);
             inp::WavelengthShiftMaterial model_mat;
             model_mat.mfp = std::move(mfp);
-            get_property(model_mat.mean_num_photons,
-                         "WLSMEANNUMBERPHOTONS2",
-                         ImportUnits::unitless);
-            get_property(model_mat.time_constant,
-                         "WLSTIMECONSTANT2",
-                         ImportUnits::time);
-            get_property(model_mat.component,
-                         "WLSCOMPONENT2",
-                         {ImportUnits::mev, ImportUnits::unitless});
+            get_property(model_mat.mean_num_photons, "WLSMEANNUMBERPHOTONS2");
+            get_property(model_mat.time_constant, "WLSTIMECONSTANT2");
+            get_property(model_mat.component, "WLSCOMPONENT2");
             model.materials.emplace(opt_id, std::move(model_mat));
         }
     }
@@ -668,8 +651,6 @@ size_type GeantPhysicsLoader::decay(GeantParticleView const& particle,
 size_type GeantPhysicsLoader::mu_pair_production(GeantParticleView const&,
                                                  G4VProcess const& g4vp)
 {
-    using IU = ImportUnits;
-
     auto& g4proc = dynamic_cast<G4MuPairProduction const&>(g4vp);
     auto* model = dynamic_cast<G4MuPairProductionModel*>(g4proc.EmModel());
     CELER_ASSERT(model);
@@ -686,8 +667,8 @@ size_type GeantPhysicsLoader::mu_pair_production(GeantParticleView const&,
             if (G4Physics2DVector const* pv = el_data->GetElement2DData(z))
             {
                 table.atomic_number.push_back(AtomicNumber{z});
-                table.grids.push_back(detail::import_physics_2dvector(
-                    *pv, {IU::unitless, IU::mev, IU::mev_len_sq}));
+                table.grids.push_back(
+                    detail::import_physics_2dvector(*pv, CLHEP::cm2));
             }
         }
     }
@@ -701,8 +682,8 @@ size_type GeantPhysicsLoader::mu_pair_production(GeantParticleView const&,
         {
             G4Physics2DVector const* pv = el_data->GetElement2DData(i);
             CELER_ASSERT(pv);
-            table.grids.push_back(detail::import_physics_2dvector(
-                *pv, {IU::unitless, IU::mev, IU::mev_len_sq}));
+            table.grids.push_back(
+                detail::import_physics_2dvector(*pv, CLHEP::cm2));
         }
     }
 
@@ -743,12 +724,12 @@ auto GeantPhysicsLoader::property_getter(OptMatId opt_id) const -> PropGetter
  * Returns an empty grid if no properties table exists for the material or
  * the property is not found.
  */
-inp::Grid GeantPhysicsLoader::load_mfp(OptMatId opt_id,
-                                       std::string const& prop_name) const
+inp::MfpGrid GeantPhysicsLoader::load_mfp(OptMatId opt_id,
+                                          std::string const& prop_name) const
 {
     auto get_property = this->property_getter(opt_id);
-    inp::Grid mfp;
-    get_property(mfp, prop_name, {ImportUnits::mev, ImportUnits::len});
+    inp::MfpGrid mfp;
+    get_property(mfp, prop_name);
     return mfp;
 }
 

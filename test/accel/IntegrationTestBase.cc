@@ -41,7 +41,6 @@
 #include "corecel/sys/TypeDemangler.hh"
 #include "geocel/GeantUtils.hh"
 #include "geocel/ScopedGeantExceptionHandler.hh"
-#include "geocel/UnitUtils.hh"
 #include "celeritas/Quantities.hh"
 #include "celeritas/Units.hh"
 #include "celeritas/ext/EmPhysicsList.hh"
@@ -563,8 +562,7 @@ auto LarSphereIntegrationMixin::make_primary_input() const -> PrimaryInput
     PrimaryInput result;
     result.pdg = {pdg::electron()};
     result.energy = inp::MonoenergeticDistribution{10};  // [MeV]
-    result.shape = inp::PointDistribution{
-        static_array_cast<double>(from_cm({99, 0.1, 0}))};
+    result.shape = inp::PointDistribution{{99, 0.1, 0}};  // [cm]
     result.angle = inp::IsotropicDistribution{};
     result.num_events = 4;  // Overridden with BeamOn
     result.primaries_per_event = 10;
@@ -634,8 +632,7 @@ auto TestEm3IntegrationMixin::make_primary_input() const -> PrimaryInput
     PrimaryInput result;
     result.pdg = {pdg::electron()};
     result.energy = inp::MonoenergeticDistribution{100};  // [MeV]
-    result.shape = inp::PointDistribution{
-        static_array_cast<double>(from_cm({-22, 0, 0}))};
+    result.shape = inp::PointDistribution{{-22, 0, 0}};  // [cm]
     result.angle = inp::MonodirectionalDistribution{{1, 0, 0}};
     result.num_events = 2;
     result.primaries_per_event = 1;
@@ -683,8 +680,7 @@ auto OpNoviceIntegrationMixin::make_primary_input() const -> PrimaryInput
     PrimaryInput result;
     result.pdg = {pdg::positron()};
     result.energy = inp::MonoenergeticDistribution{0.5};  // [MeV]
-    result.shape = inp::PointDistribution{
-        static_array_cast<double>(from_cm({0., 0., 0.}))};
+    result.shape = inp::PointDistribution{{0., 0., 0.}};
     result.angle = inp::MonodirectionalDistribution{{1., 0., 0.}};
     result.num_events = 12;  // Overridden with BeamOn
     result.primaries_per_event = 10;
@@ -744,8 +740,7 @@ auto WaterSphereIntegrationMixin::make_primary_input() const -> PrimaryInput
     PrimaryInput result;
     result.pdg = {pdg::gamma()};
     result.energy = inp::MonoenergeticDistribution{2};  // [MeV]
-    result.shape = inp::PointDistribution{
-        static_array_cast<double>(from_cm({0, 0, 0}))};
+    result.shape = inp::PointDistribution{{0, 0, 0}};
     result.angle = inp::IsotropicDistribution{};
     result.num_events = 64;
     result.primaries_per_event = 128;

@@ -22,6 +22,7 @@
 #include "celeritas/optical/CoreTrackData.hh"
 #include "celeritas/optical/action/ActionLauncher.hh"
 #include "celeritas/phys/GeneratorRegistry.hh"
+#include "celeritas/phys/detail/PrimaryGeneratorUtils.hh"
 
 #include "detail/PrimaryGeneratorExecutor.hh"
 
@@ -67,7 +68,8 @@ PrimaryGeneratorAction::PrimaryGeneratorAction(
     data_.num_photons = inp.primaries;
     data_.energy = std::visit(insert, inp.energy);
     data_.angle = std::visit(insert, inp.angle);
-    data_.shape = std::visit(insert, inp.shape);
+    data_.shape
+        = std::visit(insert, ::celeritas::detail::native_shape(inp.shape));
 
     params_ = ParamsDataStore<DistributionParamsData>{std::move(host_params)};
     CELER_ENSURE(data_);

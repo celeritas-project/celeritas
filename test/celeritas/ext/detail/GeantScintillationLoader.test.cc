@@ -112,7 +112,7 @@ TEST_F(GeantScintillationLoaderTest, third_component)
     ASSERT_EQ(2, scint.components.size());
     EXPECT_SOFT_EQ(25, scint.components[0].yield);
     EXPECT_SOFT_EQ(75, scint.components[1].yield);
-    EXPECT_SOFT_EQ(1000 * units::nanosecond, scint.components[1].fall_time);
+    EXPECT_SOFT_EQ(1000e-9, scint.components[1].fall_time.value());
 }
 
 //---------------------------------------------------------------------------//
@@ -124,8 +124,8 @@ TEST_F(GeantScintillationLoaderTest, rise_time)
 
     auto scint = this->load(mat);
     ASSERT_EQ(1, scint.components.size());
-    EXPECT_SOFT_EQ(1 * units::nanosecond, scint.components[0].rise_time);
-    EXPECT_SOFT_EQ(10 * units::nanosecond, scint.components[0].fall_time);
+    EXPECT_SOFT_EQ(1e-9, scint.components[0].rise_time.value());
+    EXPECT_SOFT_EQ(10e-9, scint.components[0].fall_time.value());
 }
 
 //---------------------------------------------------------------------------//

@@ -7,7 +7,9 @@
 #include "PrimaryGeneratorOptions.hh"
 
 #include "corecel/io/EnumStringMapper.hh"
+#include "corecel/math/Quantity.hh"
 #include "celeritas/inp/Events.hh"
+#include "celeritas/inp/Quantities.hh"
 
 namespace celeritas
 {
@@ -69,14 +71,18 @@ inp::ShapeDistribution inp_from_position(DistributionOptions const& options)
 {
     char const sampler_name[] = "position";
     check_params_size(sampler_name, 3, options);
-    auto const& p = options.params;
+
+    // Convert parameter from native units to centimeters
+    auto cm = [&p = options.params](std::size_t i) {
+        return native_value_to<inp::Length>(p[i]).value();
+    };
     switch (options.distribution)
     {
         case DistributionSelection::delta:
-            return inp::PointDistribution{{p[0], p[1], p[2]}};
+            return inp::PointDistribution{{cm(0), cm(1), cm(2)}};
         case DistributionSelection::box:
-            return inp::UniformBoxDistribution{{p[0], p[1], p[2]},
-                                               {p[3], p[4], p[5]}};
+            return inp::UniformBoxDistribution{{cm(0), cm(1), cm(2)},
+                                               {cm(3), cm(4), cm(5)}};
         default:
             CELER_VALIDATE(false,
                            << "invalid distribution type '"

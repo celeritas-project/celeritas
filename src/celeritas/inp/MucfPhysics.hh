@@ -74,12 +74,13 @@ enum class CycleTableType
  *
  * Since the cycle rate is per-material, these grids are host-only, with only
  * the final cycle rate (a \c real_type ) for each molecule + spin combination
- * needed in the stepping loop.
+ * needed in the stepping loop. The rates are converted to native units when
+ * the cycle times are calculated.
  */
 struct MucfCycleRate
 {
     CycleTableType type;  //!< Cycle table type
-    Grid rate;  //!< x = temperature [K], y = mean cycle rate [1/time]
+    Grid rate;  //!< x = temperature [K], y = mean cycle rate [1/s]
     units::HalfSpinInt spin_state;  // Spin state F, in unit of hbar/2
 
     //! True if data is assigned

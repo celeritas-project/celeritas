@@ -29,36 +29,27 @@ InteractorHostBase::InteractorHostBase()
 {
     using namespace constants;
     using namespace units;
-    using InvSecond = RealQuantity<UnitInverse<Second>>;
     constexpr auto zero = zero_quantity();
 
     constexpr MevMass emass{0.5109989461};
     constexpr MevMass mumass{105.6583745};
-    constexpr InvSecond mu_decay_constant{1 / 2.1969811e-6};
+    constexpr inp::InvTime mu_decay_constant{1 / 2.1969811e-6};
 
     // Default particle params
     ParticleParams::Input par_inp = {
-        {"electron",
-         pdg::electron(),
-         emass,
-         ElementaryCharge{-1},
-         stable_decay_constant},
-        {"positron",
-         pdg::positron(),
-         emass,
-         ElementaryCharge{1},
-         stable_decay_constant},
-        {"gamma", pdg::gamma(), zero, zero, stable_decay_constant},
+        {"electron", pdg::electron(), emass, ElementaryCharge{-1}},
+        {"positron", pdg::positron(), emass, ElementaryCharge{1}},
+        {"gamma", pdg::gamma(), zero, zero},
         {"mu_minus",
          pdg::mu_minus(),
          mumass,
          ElementaryCharge{-1},
-         native_value_from(mu_decay_constant)},
+         mu_decay_constant},
         {"mu_plus",
          pdg::mu_plus(),
          mumass,
          ElementaryCharge{1},
-         native_value_from(mu_decay_constant)},
+         mu_decay_constant},
     };
     this->set_particle_params(std::move(par_inp));
 

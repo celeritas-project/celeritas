@@ -12,6 +12,7 @@
 #include "corecel/Config.hh"
 
 #include "corecel/Macros.hh"
+#include "corecel/math/Algorithms.hh"
 #include "corecel/math/Constant.hh"
 #include "corecel/math/UnitUtils.hh"
 #include "geocel/detail/LengthQuantities.hh"
@@ -214,6 +215,16 @@ struct Tesla
 {
     static CELER_CONSTEXPR_FUNCTION Constant value() { return units::tesla; }
     static char const* label() { return "T"; }
+};
+
+//! Inverse pressure (e.g., isothermal compressibility)
+struct MeterCubedPerMev
+{
+    static CELER_CONSTEXPR_FUNCTION Constant value()
+    {
+        return ipow<3>(units::meter) / Mev::value();
+    }
+    static char const* label() { return "m^3/MeV"; }
 };
 
 //!@}

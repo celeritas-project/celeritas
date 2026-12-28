@@ -9,10 +9,10 @@
 #include <string>
 
 #include "corecel/Types.hh"
-#include "corecel/math/Quantity.hh"
 #include "celeritas/Types.hh"
-#include "celeritas/UnitTypes.hh"
 #include "celeritas/phys/PDGNumber.hh"
+
+#include "Quantities.hh"
 
 namespace celeritas
 {
@@ -24,19 +24,16 @@ namespace inp
  */
 struct Particle
 {
-    using Charge = Quantity<units::EElectron, double>;
-    using MevMass = Quantity<units::MevPerCsq, double>;
-
     //! Particle name
     std::string name;
     //! PDG code (see "Review of Particle Physics")
     PDGNumber pdg;
-    //! Rest mass [MeV / c^2]
-    MevMass mass;
-    //! Elementary charge [e]
+    //! Rest mass
+    Mass mass;
+    //! Elementary charge
     Charge charge;
-    //! Decay constant [1/time]
-    double decay_constant{constants::stable_decay_constant};
+    //! Decay constant
+    InvTime decay_constant{constants::stable_decay_constant};
 };
 
 //---------------------------------------------------------------------------//

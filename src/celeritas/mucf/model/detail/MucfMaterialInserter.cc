@@ -7,6 +7,7 @@
 #include "MucfMaterialInserter.hh"
 
 #include "corecel/Assert.hh"
+#include "celeritas/inp/Quantities.hh"
 
 using namespace celeritas::literals;
 
@@ -27,12 +28,19 @@ MucfMaterialInserter::MucfMaterialInserter(HostVal<DTMixMucfData>* host_data,
 {
     CELER_EXPECT(data_);
 
-    // Initialize interpolators for cycle time tables
+    // Initialize interpolators for cycle rate tables
     for (auto const& cycle_data : data_.cycle_rates)
     {
+        // Convert rates from [1/s] to native units
+        inp::Grid rate = cycle_data.rate;
+        for (double& y : rate.y)
+        {
+            y = native_value_from(inp::InvTime{y});
+        }
+
         // Use emplace to avoid copy/move of InterpolatorHelper objects
         interpolators_.emplace(
-            std::pair{cycle_data.type, cycle_data.spin_state}, cycle_data.rate);
+            std::pair{cycle_data.type, cycle_data.spin_state}, rate);
     }
 }
 
@@ -78,7 +86,8 @@ bool MucfMaterialInserter::operator()(MaterialView const& material)
             lhd_densities[atom]
                 = iso_frac
                   * (elem_rel_abundance * material.number_density()
-                     / data_.scalars.liquid_hydrogen_density.value());
+                     / native_value_from(
+                         data_.scalars.liquid_hydrogen_density));
         }
     }
 

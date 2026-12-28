@@ -46,12 +46,14 @@ namespace celeritas
  * atomic numbers, and thus are stored in maps. To retrieve specific data use
  * \c find(atomic_number) .
  *
- * The unit system of the data is stored in the "units" string. If empty
- * (backward compatibility) or "cgs" the embedded contents are in CGS. If
- * "clhep" the units are CLHEP (the native Geant4 unit system). The \c
- * convert_to_native function will convert a data structure in place and update
- * the units label. Refer to \c base/Units.hh for further information on unit
- * systems.
+ * The unit system of the legacy \c Import data is stored in the "units"
+ * string. If empty (backward compatibility) or "cgs" the legacy contents are
+ * in CGS. If "clhep" the units are CLHEP (the native Geant4 unit system). The
+ * \c convert_to_native function will convert a data structure in place and
+ * update the units label. Refer to \c celeritas/Units.hh for further
+ * information on unit systems. Members that are \c inp structures are in the
+ * fixed units of the problem input (see \c inp::Length ) regardless of the
+ * units label, and they are not converted.
  *
  * \note  \c ImportData will eventually become \c inp::Problem once the import
  * system populates all its \c inp:: objects.

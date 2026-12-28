@@ -140,7 +140,10 @@
       "_typename" : "celeritas::Quantity<celeritas::units::EElectron,double>",
       "value_" : 1
     },
-    "decay_constant" : 0
+    "decay_constant" : {
+      "_typename" : "celeritas::Quantity<celeritas::UnitInverse<celeritas::units::Second>,double>",
+      "value_" : 0
+    }
   }, {
     "_typename" : "celeritas::inp::Particle",
     "name" : "mu-",
@@ -156,7 +159,10 @@
       "_typename" : "celeritas::Quantity<celeritas::units::EElectron,double>",
       "value_" : -1
     },
-    "decay_constant" : 455170.279201449
+    "decay_constant" : {
+      "_typename" : "celeritas::Quantity<celeritas::UnitInverse<celeritas::units::Second>,double>",
+      "value_" : 455170.279201449
+    }
   }],
   "processes" : [{
     "_typename" : "celeritas::ImportProcess",
@@ -395,21 +401,27 @@
       "_typename" : "celeritas::inp::EnergyLossOptions",
       "light" : {
         "_typename" : "celeritas::inp::EnergyLossParticleOptions",
+        "max_step_over_range" : 0.2,
+        "min_range" : {
+          "_typename" : "celeritas::Quantity<celeritas::lengthunits::Centimeter,double>",
+          "value_" : 0.1
+        },
         "tracking_cut" : {
           "_typename" : "celeritas::Quantity<celeritas::units::Mev,double>",
           "value_" : 0.001
-        },
-        "max_step_over_range" : 0.2,
-        "min_range" : 0.1
+        }
       },
       "heavy" : {
         "_typename" : "celeritas::inp::EnergyLossParticleOptions",
+        "max_step_over_range" : 0.2,
+        "min_range" : {
+          "_typename" : "celeritas::Quantity<celeritas::lengthunits::Centimeter,double>",
+          "value_" : 0.01
+        },
         "tracking_cut" : {
           "_typename" : "celeritas::Quantity<celeritas::units::Mev,double>",
           "value_" : 0.001
-        },
-        "max_step_over_range" : 0.2,
-        "min_range" : 0.01
+        }
       },
       "fluctuations" : true,
       "linear_loss_limit" : 0.01
@@ -429,7 +441,10 @@
         "range_factor" : 0.2
       },
       "safety_factor" : 0.6,
-      "lambda_limit" : 0.1
+      "lambda_limit" : {
+        "_typename" : "celeritas::Quantity<celeritas::lengthunits::Centimeter,double>",
+        "value_" : 0.1
+      }
     },
     "coulomb_scattering" : {
       "_typename" : "celeritas::inp::CoulombScatteringOptions",

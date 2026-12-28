@@ -8,10 +8,9 @@
 
 #include "corecel/Constants.hh"
 #include "corecel/inp/Grid.hh"
-#include "corecel/math/Quantity.hh"
 #include "celeritas/Types.hh"
-#include "celeritas/UnitTypes.hh"
-#include "celeritas/Units.hh"
+
+#include "Quantities.hh"
 
 namespace celeritas
 {
@@ -38,20 +37,19 @@ namespace inp
  */
 struct EnergyLossParticleOptions
 {
-    using Energy = Quantity<units::Mev, double>;
-
     //! Maximum step as a fraction of the range at high energy
     double max_step_over_range{0.2};
-    //! Range below which the step is not scaled [len]
-    double min_range{1 * units::millimeter};
-    //! Tracking cut energy [MeV]
+    //! Range below which the step is not scaled
+    Length min_range{0.1};
+    //! Tracking cut energy
     Energy tracking_cut{0.001};
 
     //! Whether the options are valid
     explicit operator bool() const
     {
         return max_step_over_range > 0 && max_step_over_range <= 1
-               && min_range > 0 && tracking_cut > zero_quantity();
+               && min_range > zero_quantity()
+               && tracking_cut > zero_quantity();
     }
 };
 
@@ -61,13 +59,10 @@ struct EnergyLossParticleOptions
  */
 struct EnergyLossOptions
 {
-    using Energy = EnergyLossParticleOptions::Energy;
-
     //! Options for electrons and positrons
     EnergyLossParticleOptions light;
     //! Options for muons and hadrons
-    EnergyLossParticleOptions heavy{
-        0.2, 0.1 * units::millimeter, Energy{0.001}};
+    EnergyLossParticleOptions heavy{0.2, Length{0.01}, Energy{0.001}};
     //! Sample energy loss fluctuations
     bool fluctuations{false};
     //! Slowing down threshold for linearity assumption
@@ -113,13 +108,14 @@ struct MscOptions
     MscParticleOptions heavy{MscStepLimitAlgorithm::minimal, false, 0.2};
     //! Safety factor
     double safety_factor{0.6};
-    //! Lambda limit [len]
-    double lambda_limit{1 * units::millimeter};
+    //! Lambda limit
+    Length lambda_limit{0.1};
 
     //! Whether the options are valid
     explicit operator bool() const
     {
-        return light && heavy && safety_factor >= 0.1 && lambda_limit > 0;
+        return light && heavy && safety_factor >= 0.1
+               && lambda_limit > zero_quantity();
     }
 };
 

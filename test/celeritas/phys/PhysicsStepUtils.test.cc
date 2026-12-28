@@ -399,7 +399,7 @@ class StepLimiterTest : public PhysicsStepUtilsTest
         inp::EmPhysicsOptions opts;
 
         // Use analytic range instead of scaled
-        opts.eloss.light.min_range = inf;
+        opts.eloss.light.min_range = inp::Length{inf};
         return opts;
     }
 

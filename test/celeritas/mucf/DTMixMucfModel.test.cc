@@ -7,6 +7,8 @@
 
 #include "celeritas/mucf/model/DTMixMucfModel.hh"
 
+#include "celeritas/inp/Quantities.hh"
+
 #include "MucfInteractorHostTestBase.hh"
 #include "celeritas_test.hh"
 
@@ -83,22 +85,26 @@ TEST_F(DTMixMucfModelTest, data)
     // TT
     static double const expected_tt_1_over_2_cycle_time{1.4056833511329384e-06};
 
-    auto const& cycles = data.cycle_times;
+    // Get a cycle time in seconds, at the precision of the stored value
+    auto cycle_time = [&cycles = data.cycle_times](Molecule m, int spin) {
+        return static_cast<real_type>(
+            native_value_to<inp::Time>(cycles[MuCfMatId{0}][m][spin]).value());
+    };
 
     // DD cycle times
     EXPECT_SOFT_EQ(expected_dd_1_over_2_cycle_time,
-                   cycles[MuCfMatId{0}][Molecule::deuterium_deuterium][0]);
+                   cycle_time(Molecule::deuterium_deuterium, 0));
     EXPECT_SOFT_EQ(expected_dd_3_over_2_cycle_time,
-                   cycles[MuCfMatId{0}][Molecule::deuterium_deuterium][1]);
+                   cycle_time(Molecule::deuterium_deuterium, 1));
     // DT cycle times
     EXPECT_SOFT_EQ(expected_dt_0_cycle_time,
-                   cycles[MuCfMatId{0}][Molecule::deuterium_tritium][0]);
+                   cycle_time(Molecule::deuterium_tritium, 0));
     EXPECT_SOFT_EQ(expected_dt_1_cycle_time,
-                   cycles[MuCfMatId{0}][Molecule::deuterium_tritium][1]);
+                   cycle_time(Molecule::deuterium_tritium, 1));
     // TT cycle times
     EXPECT_SOFT_EQ(expected_tt_1_over_2_cycle_time,
-                   cycles[MuCfMatId{0}][Molecule::tritium_tritium][0]);
-    EXPECT_SOFT_EQ(0, cycles[MuCfMatId{0}][Molecule::tritium_tritium][1]);
+                   cycle_time(Molecule::tritium_tritium, 0));
+    EXPECT_SOFT_EQ(0, cycle_time(Molecule::tritium_tritium, 1));
 }
 
 //---------------------------------------------------------------------------//

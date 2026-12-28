@@ -107,7 +107,7 @@ debug@GeantProcessImporter.cc: Loading process 'Rayl' for particle gamma (22)
 debug@GeantProcessImporter.cc: Loading process 'conv' for particle gamma (22)
 debug@GeantPhysicsLoader.cc: Already loaded process "Scintillation"
 debug@GeantPhysicsLoader.cc: Loaded 1 model data from process G4OpAbsorption("OpAbsorption")
-warning@GeantPhysicsLoader.cc: DEPRECATED: using Geant4 built-in Rayleigh properties for water: setting compressibility to 4.77975e-11 len-time^2/mass
+warning@GeantPhysicsLoader.cc: DEPRECATED: using Geant4 built-in Rayleigh properties for water: setting compressibility to 7.658e-23 m^3/MeV
 error@GeantPhysicsLoader.cc: Geant4 Rayleigh optical scattering ignores material temperature for Water (overriding 293.15 K with 283.15 K) if no `RAYLEIGH` mean free paths are provided
 debug@GeantPhysicsLoader.cc: Loaded 1 model data from process G4OpRayleigh("OpRayleigh")
 debug@GeantPhysicsLoader.cc: Loaded 1 model data from process G4OpMieHG("OpMieHG")

@@ -182,12 +182,13 @@ inp::ReflectionForm load_unified_refl_form(
     static EnumArray<optical::ReflectionMode, char const*> labels{
         "SPECULARSPIKECONSTANT", "SPECULARLOBECONSTANT", "BACKSCATTERCONSTANT"};
 
+    auto const& get_property = helper.property_getter();
     inp::ReflectionForm refl_form;
 
     for (auto mode : range(optical::ReflectionMode::size_))
     {
         auto& grid = refl_form.reflection_grids[mode];
-        helper.get_property(grid, labels[mode]);
+        get_property(grid, labels[mode]);
         CELER_VALIDATE(is_probability(grid),
                        << "parameter '" << to_cstring(mode)
                        << "' is not within [0, 1] range");
@@ -285,6 +286,7 @@ void GeantSurfacePhysicsLoader::operator()(SurfaceId sid)
 void GeantSurfacePhysicsLoader::check_unimplemented_properties(
     GeantSurfacePhysicsHelper const& helper) const
 {
+    auto const& get_property = helper.property_getter();
     inp::Grid temp;
     // Geant4 calculates the reflectivity of metals from a complex refractive
     // index. (GROUPVEL is not checked: Geant4 adds it whenever RINDEX is
@@ -292,7 +294,7 @@ void GeantSurfacePhysicsLoader::check_unimplemented_properties(
     for (std::string name : {"REALRINDEX", "IMAGINARYRINDEX"})
     {
         // Check if the property exists on the surface
-        if (helper.get_property(temp, name))
+        if (get_property(temp, name))
         {
             std::ostringstream os;
             os << "unsupported optical '" << name << "' surface property on "
@@ -414,13 +416,13 @@ void GeantSurfacePhysicsLoader::insert_unified(
 void GeantSurfacePhysicsLoader::insert_reflectivity(
     GeantSurfacePhysicsHelper const& helper)
 {
+    auto const& get_property = helper.property_getter();
     auto& reflectivity = models_.reflectivity;
     inp::GridReflection refl_grid;
 
-    bool has_refl = helper.get_property(refl_grid.reflectivity, "REFLECTIVITY");
-    bool has_trans
-        = helper.get_property(refl_grid.transmittance, "TRANSMITTANCE");
-    bool has_eff = helper.get_property(refl_grid.efficiency, "EFFICIENCY");
+    bool has_refl = get_property(refl_grid.reflectivity, "REFLECTIVITY");
+    bool has_trans = get_property(refl_grid.transmittance, "TRANSMITTANCE");
+    bool has_eff = get_property(refl_grid.efficiency, "EFFICIENCY");
 
     if (has_refl || has_trans || has_eff)
     {
@@ -498,7 +500,7 @@ void GeantSurfacePhysicsLoader::insert_gap_material(
     ++current_surface_;
     {
         ImportOpticalMaterial material;
-        bool has_rindex = helper.get_property(
+        bool has_rindex = helper.property_getter()(
             material.properties.refractive_index, "RINDEX");
 
         CELER_VALIDATE(has_rindex,

@@ -872,12 +872,8 @@ auto EPlusAnnihilationTest::build_particle() -> SPConstParticle
     constexpr auto zero = zero_quantity();
 
     return std::make_shared<ParticleParams>(ParticleParams::Input{
-        {"positron",
-         pdg::positron(),
-         MevMass{0.5109989461},
-         ElementaryCharge{1},
-         stable_decay_constant},
-        {"gamma", pdg::gamma(), zero, zero, stable_decay_constant}});
+        {"positron", pdg::positron(), MevMass{0.5109989461}, ElementaryCharge{1}},
+        {"gamma", pdg::gamma(), zero, zero}});
 }
 
 //---------------------------------------------------------------------------//

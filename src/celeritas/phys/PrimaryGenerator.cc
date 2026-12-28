@@ -23,6 +23,8 @@
 #include "ParticleParams.hh"
 #include "Primary.hh"
 
+#include "detail/PrimaryGeneratorUtils.hh"
+
 namespace celeritas
 {
 namespace
@@ -143,7 +145,7 @@ PrimaryGenerator::PrimaryGenerator(Input const& i,
     , primaries_per_event_{i.primaries_per_event}
     , seed_{i.seed}
     , sample_energy_{make_energy_sampler(i.energy)}
-    , sample_pos_{make_position_sampler(i.shape)}
+    , sample_pos_{make_position_sampler(detail::native_shape(i.shape))}
     , sample_dir_{make_direction_sampler(i.angle)}
     , particle_id_(std::move(particle_id))
 {

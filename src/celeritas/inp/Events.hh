@@ -42,7 +42,7 @@ using EnergyDistribution
                    TruncatedDistribution<NormalDistribution>>;
 
 //---------------------------------------------------------------------------//
-//! Generate at a single point
+//! Generate at a single point [cm]
 using PointDistribution = DeltaDistribution<Array<double, 3>>;
 
 // TODO: cylinder shape
@@ -51,6 +51,8 @@ using PointDistribution = DeltaDistribution<Array<double, 3>>;
 //---------------------------------------------------------------------------//
 /*!
  * Choose a spatial distribution for the primary generator.
+ *
+ * Positions are in centimeters.
  *
  * In the JSON representation, a ``"_type"`` field selects the variant
  * alternative using one of the following values:
@@ -84,7 +86,7 @@ using AngleDistribution
  */
 struct PrimaryGenerator
 {
-    //! Distribution for sampling spatial component (position)
+    //! Distribution for sampling spatial component (position) [cm]
     ShapeDistribution shape;
     //! Distribution for sampling angular component (direction)
     AngleDistribution angle;
