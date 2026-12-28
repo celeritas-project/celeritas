@@ -399,8 +399,6 @@ class Generator:
                 self.phys_materials(),
                 vector_function("ImportVolume", "volumes", volumes),
                 vector_function("inp::Particle", "particles", particles),
-                self.em_params(),
-                self.trans_params(),
             ]
         )
 
