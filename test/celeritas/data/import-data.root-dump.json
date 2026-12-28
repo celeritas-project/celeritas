@@ -102,29 +102,60 @@
     "applies_at_rest" : false
   }],
   "msc_models" : [],
-  "em_params" : {
-    "_typename" : "celeritas::ImportEmParameters",
-    "energy_loss_fluct" : false,
-    "lpm" : true,
-    "integral_approach" : true,
-    "linear_loss_limit" : 0.01,
-    "lowest_electron_energy" : 0.001,
-    "lowest_muhad_energy" : 0.001,
-    "fluorescence" : false,
-    "auger" : false,
-    "msc_step_algorithm" : 1,
-    "msc_muhad_step_algorithm" : 0,
-    "msc_displaced" : 1,
-    "msc_muhad_displaced" : 0,
-    "msc_range_factor" : 0.04,
-    "msc_muhad_range_factor" : 0.2,
-    "msc_safety_factor" : 0.6,
-    "msc_lambda_limit" : 0.1,
-    "msc_theta_limit" : 3.14159265358979,
+  "em_options" : {
+    "_typename" : "celeritas::inp::EmPhysicsOptions",
+    "eloss" : {
+      "_typename" : "celeritas::inp::EnergyLossOptions",
+      "light" : {
+        "_typename" : "celeritas::inp::EnergyLossParticleOptions",
+        "max_step_over_range" : 0.2,
+        "min_range" : 0.1,
+        "tracking_cut" : {
+          "_typename" : "celeritas::Quantity<celeritas::units::Mev,double>",
+          "value_" : 0.001
+        }
+      },
+      "heavy" : {
+        "_typename" : "celeritas::inp::EnergyLossParticleOptions",
+        "max_step_over_range" : 0.2,
+        "min_range" : 0.01,
+        "tracking_cut" : {
+          "_typename" : "celeritas::Quantity<celeritas::units::Mev,double>",
+          "value_" : 0.001
+        }
+      },
+      "fluctuations" : false,
+      "linear_loss_limit" : 0.01
+    },
+    "msc" : {
+      "_typename" : "celeritas::inp::MscOptions",
+      "light" : {
+        "_typename" : "celeritas::inp::MscParticleOptions",
+        "step_limit_algorithm" : 1,
+        "lateral_displacement" : true,
+        "range_factor" : 0.04
+      },
+      "heavy" : {
+        "_typename" : "celeritas::inp::MscParticleOptions",
+        "step_limit_algorithm" : 0,
+        "lateral_displacement" : false,
+        "range_factor" : 0.2
+      },
+      "safety_factor" : 0.6,
+      "lambda_limit" : 0.1
+    },
+    "coulomb_scattering" : {
+      "_typename" : "celeritas::inp::CoulombScatteringOptions",
+      "polar_angle_limit" : 3.14159265358979,
+      "screening_factor" : 1,
+      "angle_limit_factor" : 1,
+      "nuclear_form_factor" : 2
+    },
+    "enable_lpm" : true,
+    "use_integral_xs" : true,
+    "min_eprime_over_e" : 0.8,
     "apply_cuts" : false,
-    "screening_factor" : 1,
-    "angle_limit_factor" : 1,
-    "form_factor" : 2,
+    "relaxation" : 0,
     "interpolation" : {
       "_typename" : "celeritas::inp::Interpolation",
       "type" : 0,
@@ -132,10 +163,10 @@
       "bc" : 2
     }
   },
-  "trans_params" : {
-    "_typename" : "celeritas::ImportTransParameters",
-    "looping" : [],
-    "max_substeps" : 1000
+  "looping" : {
+    "_typename" : "celeritas::inp::LoopingOptions",
+    "thresholds" : [],
+    "max_field_substeps" : 1000
   },
   "optical_materials" : [],
   "units" : "cgs",

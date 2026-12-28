@@ -120,7 +120,7 @@ auto WentzelVIMscTest::calc_total_xs(
 TEST_F(WentzelVIMscTest, params)
 {
     auto const& data = msc_params_->host_ref();
-    ASSERT_EQ(2, data.energy_limits.size());
+    ASSERT_EQ(4, data.energy_limits.size());
     for (auto const& limits : data.energy_limits[AllItems<MscEnergyLimits>{}])
     {
         EXPECT_SOFT_EQ(1e2, value_as<MevEnergy>(limits[Bound::lo]));
@@ -223,8 +223,9 @@ TEST_F(WentzelVIMscTest, particle_energy_limits)
         limits.push_back(value_as<MevEnergy>(lim[Bound::lo]));
         limits.push_back(value_as<MevEnergy>(lim[Bound::hi]));
     }
-    // Positron then electron
-    static real_type const expected_limits[] = {1e3, 1e8, 1e2, 1e8};
+    // Positron, electron, mu+, mu-
+    static real_type const expected_limits[]
+        = {1e3, 1e8, 1e2, 1e8, 1e2, 1e8, 1e2, 1e8};
     EXPECT_VEC_SOFT_EQ(expected_limits, limits);
 }
 
