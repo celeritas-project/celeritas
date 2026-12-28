@@ -9,10 +9,9 @@
 #include <fstream>
 #include <sstream>
 
-#include "celeritas/FourSteelSlabsData.hh"
 #include "celeritas/ext/ScopedRootErrorHandler.hh"
 #include "celeritas/io/ImportData.hh"
-#include "celeritas/io/ImportDataTrimmer.hh"
+#include "celeritas/phys/PDGNumber.hh"
 
 #include "celeritas_test.hh"
 
@@ -25,21 +24,47 @@ class RootJsonDumperTest : public ::celeritas::test::Test
 {
 };
 
+namespace
+{
+//! Build a tiny but representative set of data
+ImportData make_small_import_data()
+{
+    ImportData data;
+    data.isotopes.push_back({"H1", 1, 1, 0.0, 0.0, 0.0, 938.272});
+    data.elements.push_back({"H", 1, 1.008, {{0, 1.0}}});
+    data.geo_materials.push_back(
+        {"hydrogen", ImportMaterialState::gas, 293.0, 1e20, {{0, 1.0}}});
+    ImportPhysMaterial phys_mat;
+    phys_mat.geo_material_id = 0;
+    phys_mat.pdg_cutoffs[22] = {0.1, 0.2};
+    data.phys_materials.push_back(std::move(phys_mat));
+    data.particles.push_back({"gamma",
+                              PDGNumber{22},
+                              inp::Particle::MevMass{0},
+                              inp::Particle::Charge{0},
+                              0});
+
+    ImportProcess process;
+    process.particle_pdg = 22;
+    process.secondary_pdg = 11;
+    process.process_type = ImportProcessType::electromagnetic;
+    process.process_class = ImportProcessClass::compton;
+    process.lambda.x_units = ImportUnits::mev;
+    process.lambda.y_units = ImportUnits::len_inv;
+    process.lambda.grids.emplace_back();
+    process.lambda.grids.back().x[Bound::lo] = 0.01;
+    process.lambda.grids.back().x[Bound::hi] = 100;
+    process.lambda.grids.back().y = {0.5, 0.25, 0.125};
+    data.processes.push_back(std::move(process));
+
+    data.units = "cgs";
+    return data;
+}
+}  // namespace
+
 TEST_F(RootJsonDumperTest, all)
 {
-    // Import data
-    ImportData imported = four_steel_slabs_import_data();
-
-    // Trim data
-    {
-        ImportDataTrimmer::Input inp;
-        inp.materials = true;
-        inp.physics = true;
-        inp.mupp = true;
-        inp.max_size = 2;
-        ImportDataTrimmer trim{inp};
-        trim(imported);
-    }
+    ImportData imported = make_small_import_data();
 
     std::string actual = [&imported] {
         std::ostringstream os;
@@ -50,7 +75,7 @@ TEST_F(RootJsonDumperTest, all)
     }();
 
     std::string const ref_path = this->test_data_path("celeritas", "")
-                                 + "four-steel-slabs.root-dump.json";
+                                 + "import-data.root-dump.json";
 
     std::ifstream infile(ref_path);
     if (!infile)

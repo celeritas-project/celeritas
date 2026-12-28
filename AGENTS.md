@@ -70,7 +70,8 @@ Object files and binaries may have different paths and names than their source t
 
 ## Documentation
 
-- Add Doxygen documentation to *definitions*, never on *declarations*. Prefer Doxygen-style markup `\c`, `<code>` to Markdown in such blocks.
+- Add Doxygen documentation to C++/CUDA *definitions*, never on *declarations*. Prefer Doxygen-style markup `\c`, `<code>` to Markdown in such blocks.
+- Python scripts use reStructuredText (rst) docstrings and comments, *not* Doxygen markup. Assume Python >= 3.12 and always use f-strings.
 - Document equations and algorithmic descriptions, as applicable, in the class definition's docs, as those are often rendered in the user manual. All `operator()` behavior goes in the class definition's docs.
 - Always add `\sa {testpath}.test.cc` underneath `\file {path}.hh` to locate tests that break the `src/{path}.hh`→`test/{path}.test.cc` rule.
 - Use **only** ASCII characters in CMake/C++/CUDA/shell files.
