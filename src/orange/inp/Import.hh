@@ -97,10 +97,10 @@ struct OrangeGeoFromGeant : public OrangeGeoFromCsg
     //! Forcibly inline volumes that have no children
     bool inline_childless{true};
 
-    //! Forcibly inline volumes that are only used once
+    //! Prevent inlining volumes with complex transforms
     InlineSingletons inline_singletons{InlineSingletons::untransformed};
 
-    //! Forcibly copy child volumes that have union boundaries
+    //! Forcibly inline volumes with union boundaries
     bool inline_unions{true};
 
     //! Rotation matrices that makes the daughters within LVs axis-aligned,
