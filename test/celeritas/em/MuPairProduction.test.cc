@@ -243,10 +243,10 @@ TEST_F(MuPairProductionTest, distribution)
     RandomEngine& rng = InteractorHostBase::rng();
 
     std::vector<std::vector<double>> loge_pdf;
-    std::vector<real_type> min_energy;
-    std::vector<real_type> max_energy;
-    std::vector<real_type> avg_energy;
-    std::vector<real_type> avg_energy_fraction;
+    std::vector<double> min_energy;
+    std::vector<double> max_energy;
+    std::vector<double> avg_energy;
+    std::vector<double> avg_energy_fraction;
     for (real_type energy : {1e3, 1e4, 1e5, 1e6, 1e7})
     {
         this->set_inc_particle(pdg::mu_minus(), MevEnergy(energy));
@@ -385,8 +385,8 @@ TEST_F(MuPairProductionTest, basic)
                                         this->secondary_allocator());
     RandomEngine& rng = InteractorHostBase::rng();
 
-    std::vector<real_type> pair_energy;
-    std::vector<real_type> costheta;
+    std::vector<double> pair_energy;
+    std::vector<double> costheta;
 
     // Produce four samples from the original incident energy
     for (int i : range(num_samples))
