@@ -14,10 +14,15 @@ namespace celeritas
 namespace test
 {
 //---------------------------------------------------------------------------//
+//! Value of \c MockInteractData::alive that marks the track as onloaded
+inline constexpr char mock_interact_onloaded = 2;
+
+//---------------------------------------------------------------------------//
 template<Ownership W, MemSpace M>
 struct MockInteractData
 {
     StateCollection<size_type, W, M> num_secondaries;
+    //! 0: killed, 1: alive, \c mock_interact_onloaded : handed to the host
     StateCollection<char, W, M> alive;
 
     //// METHODS ////

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
 //! \file corecel/data/AuxParams.hh
+//! \sa doc/implementation/data-model/aux-data.rst
 //---------------------------------------------------------------------------//
 #pragma once
 
@@ -44,6 +45,8 @@ namespace celeritas
  * \note For the case where the aux state data contains host-side classes and
  * data (e.g., an open file handle) you must manually set up the params/state
  * data using \c AuxStateInterface and \c AuxParamsInterface .
+ *
+ * \internal See \rstref{the auxiliary data documentation,api_auxiliary_data}.
  */
 template<template<Ownership, MemSpace> class P,
          template<Ownership, MemSpace> class S>

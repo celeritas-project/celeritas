@@ -32,7 +32,13 @@ CELER_FUNCTION void MockInteractExecutor::operator()(CoreTrackView const& track)
 {
     auto sim = track.sim();
     CELER_ASSERT(sim.status() == TrackStatus::alive);
-    if (!data.alive[track.track_slot_id()])
+    char const fate = data.alive[track.track_slot_id()];
+    if (fate == mock_interact_onloaded)
+    {
+        // Hand the particle to the host
+        sim.status(TrackStatus::onload_interaction);
+    }
+    else if (!fate)
     {
         // Kill the particle
         sim.status(TrackStatus::killed);

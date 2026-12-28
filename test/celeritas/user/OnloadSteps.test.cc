@@ -245,8 +245,10 @@ TEST_F(OnloadStepsTest, host_reuse)
     EXPECT_EQ(2, output.size());
     static int const expected_track[] = {30, 70};
     EXPECT_VEC_EQ(expected_track, extract_ids(output.track_id));
+    EXPECT_EQ(2, output.particle_id.size());
     EXPECT_EQ(2, output.energy.size());
     EXPECT_EQ(2, output.time.size());
+    EXPECT_EQ(2, output.weight.size());
     EXPECT_EQ(2, output.pos.size());
     EXPECT_EQ(2, output.dir.size());
 
@@ -285,8 +287,10 @@ TEST_F(OnloadStepsTest, TEST_IF_CELER_DEVICE(device))
     OnloadStepOutput output;
     reserve_compacted_steps(&output, make_ref(device_states));
     EXPECT_LE(num_tracks, output.track_id.capacity());
+    EXPECT_LE(num_tracks, output.particle_id.capacity());
     EXPECT_LE(num_tracks, output.energy.capacity());
     EXPECT_LE(num_tracks, output.time.capacity());
+    EXPECT_LE(num_tracks, output.weight.capacity());
     EXPECT_LE(num_tracks, output.pos.capacity());
     EXPECT_LE(num_tracks, output.dir.capacity());
     EXPECT_EQ(0, output.size());
@@ -295,8 +299,10 @@ TEST_F(OnloadStepsTest, TEST_IF_CELER_DEVICE(device))
     copy_sync_steps(&output, make_ref(device_states));
 
     EXPECT_VEC_EQ(host_output.track_id, output.track_id);
+    EXPECT_VEC_EQ(host_output.particle_id, output.particle_id);
     EXPECT_VEC_EQ(host_output.energy, output.energy);
     EXPECT_VEC_EQ(host_output.time, output.time);
+    EXPECT_VEC_EQ(host_output.weight, output.weight);
     EXPECT_VEC_EQ(host_output.pos, output.pos);
     EXPECT_VEC_EQ(host_output.dir, output.dir);
 

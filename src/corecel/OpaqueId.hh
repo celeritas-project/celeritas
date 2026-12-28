@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
 //! \file corecel/OpaqueId.hh
+//! \sa doc/implementation/data-model/opaque-id-records.rst
 //---------------------------------------------------------------------------//
 #pragma once
 
@@ -70,7 +71,8 @@ inline constexpr nullid_t nullid{0};
  * The default-constructed value, \c nullid, cannot be used to index into an
  * array, nor does it represent a valid element.
  * An \c OpaqueId object evaluates to \c true if it has a value
- * (`OpaqueId{3}`), or \c false if it does not (`OpaqueId{}`).
+ * (<code>OpaqueId{3}</code>),
+ * or \c false if it does not (<code>OpaqueId{}</code>).
  * The invalid state is usually referred to in the codebase as a "null ID".
  * Analogous to \c std::optional, \c nullid can be used for comparison,
  * assignment, and construction.
@@ -79,8 +81,8 @@ inline constexpr nullid_t nullid{0};
  * - Default: result is \c nullid
  * - Implicitly from \c nullid
  * - Explicitly from a compatible unsigned integer
- * - Via \c id_cast for safe construction from general (or differently sized)
- *   integers
+ * - Via celeritas::id_cast for safe construction from general
+ *  (or differently sized) integers
  *
  * \par Usage
  * - Check for nullity with \c bool or by comparing with \c nullid
@@ -91,6 +93,7 @@ inline constexpr nullid_t nullid{0};
  * - Loop over consecutive IDs with \c range
  * - Pre- and post- increment and decrement
  * - Subtract two IDs to get a difference
+ * - [Deprecated] \c get and \c unchecked_get
  *
  * The OpaqueId is hashable, sortable, and printable.
  * It can be loaded via cached device memory using \c ldg .
@@ -119,6 +122,8 @@ inline constexpr nullid_t nullid{0};
  * \code
   using FooId = OpaqueId<struct Foo_>;
  * \endcode
+ *
+ * \internal See \rstref{the opaque ID documentation,api_opaque_id_records}.
  */
 template<class TagT, class IndexT = ::celeritas::size_type>
 class OpaqueId
@@ -203,6 +208,7 @@ class OpaqueId
 
     //!@{
     //! \name Pointer-like arithmetic
+
     //! Get the distance between two opaque IDs
     CELER_FUNCTION friend difference_type operator-(OpaqueId self,
                                                     OpaqueId other)
@@ -246,7 +252,7 @@ class OpaqueId
 
     //!@{
     //! \name Deprecated access
-    //! \deprecated Remove in v1.0
+    // Remove in v1.0
 
     //! Get the ID's value: use \c value() instead
     CELER_CEF value_type get() const noexcept(ndebug) { return this->value(); }
@@ -312,7 +318,7 @@ class OpaqueId
 
     //!@{
     //! \name Compare with unsigned int
-    //! This allows size checking for containers
+    // (This allows size checking for containers)
     CELER_DEFINE_OPAQUEID_CMP(<)
     CELER_DEFINE_OPAQUEID_CMP(<=)
     //!@}
