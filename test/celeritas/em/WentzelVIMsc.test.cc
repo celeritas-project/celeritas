@@ -120,12 +120,18 @@ auto WentzelVIMscTest::calc_total_xs(
 TEST_F(WentzelVIMscTest, params)
 {
     auto const& data = msc_params_->host_ref();
+    // Limits are per particle: e+, e- use Wentzel VI above 100 MeV, while
+    // muon tables span the full range
     ASSERT_EQ(4, data.energy_limits.size());
-    for (auto const& limits : data.energy_limits[AllItems<MscEnergyLimits>{}])
+    std::vector<real_type> limits;
+    for (auto const& lim : data.energy_limits[AllItems<MscEnergyLimits>{}])
     {
-        EXPECT_SOFT_EQ(1e2, value_as<MevEnergy>(limits[Bound::lo]));
-        EXPECT_SOFT_EQ(1e8, value_as<MevEnergy>(limits[Bound::hi]));
+        limits.push_back(value_as<MevEnergy>(lim[Bound::lo]));
+        limits.push_back(value_as<MevEnergy>(lim[Bound::hi]));
     }
+    static real_type const expected_limits[]
+        = {1e2, 1e8, 1e2, 1e8, 1e-4, 1e8, 1e-4, 1e8};
+    EXPECT_VEC_SOFT_EQ(expected_limits, limits);
     EXPECT_EQ(1.25, data.params.single_scattering_factor);
     // Electron, positron, mu-, and mu+ in each of two materials
     EXPECT_EQ(8, data.xs.size());
@@ -225,7 +231,7 @@ TEST_F(WentzelVIMscTest, particle_energy_limits)
     }
     // Positron, electron, mu+, mu-
     static real_type const expected_limits[]
-        = {1e3, 1e8, 1e2, 1e8, 1e2, 1e8, 1e2, 1e8};
+        = {1e3, 1e8, 1e2, 1e8, 1e-4, 1e8, 1e-4, 1e8};
     EXPECT_VEC_SOFT_EQ(expected_limits, limits);
 }
 

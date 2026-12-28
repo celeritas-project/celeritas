@@ -20,10 +20,8 @@ change:
   them anyway, which only works if range integration uses the grid's linear
   interpolation (see ``RangeGridCalculator`` and the ``test-import-data``
   skill).
-- MSC tables are not resampled. Muon Wentzel VI tables span the full energy
-  range, but ``WentzelVIMscParams`` requires identical energy bounds for every
-  particle, so they are clipped (exactly, at a grid node) to the bounds of
-  the e-/e+ tables.
+- MSC tables are not resampled. Their energy bounds may differ between
+  particles, but must match across materials.
 - The muon pair production (MuPPET) table (which is 21 x 1001 points) is
   subsampled at evenly spaced nodes to ``MUPP_NX`` x ``MUPP_NY`` points.
 """
@@ -48,7 +46,6 @@ MIN_POINTS = 12  # never thin a grid below this many points
 THIN_FACTOR = 4  # keep 1/N of the points of a grid
 MUPP_NX = 11  # points kept in the MuPPET table energy axis
 MUPP_NY = 9  # points kept in the MuPPET table fraction axis
-CLIP_TOL = 1e-6  # allowed distance (in grid cells) of a clip bound to a node
 
 PDG_NAMES = {
     -11: "positron",
@@ -263,36 +260,6 @@ class Generator:
         return function(f"ImportProcess {name}()", NL.join(lines))
 
     # MSC
-    def clip_wentzel(self, model):
-        """Return the xs table, clipped to the e-/e+ Wentzel VI energy bounds.
-
-        ``WentzelVIMscParams`` requires the same energy bounds for all
-        particles, but Geant4 builds the muon tables over the full energy
-        range while e-/e+ use Urban msc at low energy.
-        """
-        table = model["xs_table"]
-        wvi = self.e.model.index("wentzel_vi_uni")
-        if model["model_class"] != wvi:
-            return table
-        ref = next(
-            m
-            for m in self.d["msc_models"]
-            if m["model_class"] == wvi and abs(m["particle_pdg"]) == 11
-        )
-        lo, hi = ref["xs_table"]["grids"][0]["x"]["data_"]
-        grids = []
-        for g in table["grids"]:
-            glo, ghi = g["x"]["data_"]
-            step = (ghi - glo) / (len(g["y"]) - 1)
-            first, last = (lo - glo) / step, (hi - glo) / step
-            if max(abs(first - round(first)), abs(last - round(last))) > CLIP_TOL:
-                raise RuntimeError("cannot clip grid exactly at a node")
-            g = dict(g)
-            g["x"] = dict(g["x"], data_=[lo, hi])
-            g["y"] = g["y"][round(first) : round(last) + 1]
-            grids.append(g)
-        return dict(table, grids=grids)
-
     def msc_models(self):
         funcs, names = [], []
         for m in self.d["msc_models"]:
@@ -300,7 +267,7 @@ class Generator:
             cls = self.e.model[m["model_class"]]
             name = f"msc_{pdg}_{cls}"
             names.append(name)
-            table = self.table(self.clip_wentzel(m), thin=False)
+            table = self.table(m["xs_table"], thin=False)
             body = NL.join(
                 [
                     "ImportMscModel m;",

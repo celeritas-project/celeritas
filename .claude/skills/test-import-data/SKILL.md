@@ -49,7 +49,7 @@ version so that the data and the reference test results stay consistent.
    zeros stripped): test data need not reproduce Geant4 exactly.
    Check that the diff only contains what you intended to change. If you
    need a different thinning policy, change the script (constants at the top,
-   `resample`, `clip_wentzel`), not the generated code.
+   `resample`), not the generated code.
 5. Add new process/model names to the tests that count or list them
    (`ext/RootImporter.test.cc` process count, `em/WentzelVIMsc.test.cc`,
    `phys/ProcessBuilder.test.cc`, `mat/*`, `phys/Particle.test.cc`).
@@ -71,13 +71,11 @@ version so that the data and the reference test results stay consistent.
   integrates the range with cubic splines when there are 5 or more points, and
   on a coarse grid the spline oscillates to negative values ("negative value in
   range calculation"). See the `\todo` in `RangeGridCalculator.cc`.
-- `WentzelVIMscParams` requires the same energy bounds for all particles, but
-  Geant4 builds muon Wentzel VI tables over the full range while e-/e+ use
-  Urban below 100 MeV. The script clips muon Wentzel VI tables to the e-/e+
-  bounds (exact at a grid node). With `muon.msc` = `urban`, the Urban tables
-  likewise do not match the e-/e+ bounds, and `urban_wentzelvi` is not
-  supported for muons by `EmStandardPhysics`. This mismatch may be a
-  limitation or bug in the main Celeritas code rather than the test data.
+- MSC energy limits are stored per particle (since #2721), so muon Wentzel VI
+  tables may span the full energy range while e-/e+ use Urban below 100 MeV.
+  The bounds must still be identical across materials for a given particle,
+  so do not resample MSC grids independently per material. `urban_wentzelvi`
+  is not supported for muons by `EmStandardPhysics`.
 - Wentzel macroscopic cross sections always use the electron production cutoff;
   muons have no cutoff in `CutoffParams`.
 - The file-based reader data (Seltzer-Berger, Livermore, ...) is not exported
