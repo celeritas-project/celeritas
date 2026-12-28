@@ -1806,8 +1806,6 @@ Real3 const& Tet::vertex(size_type i) const
 /*!
  * Construct with radii.
  */
-using ToroidSurf = ::celeritas::Toroid;
-
 Torus::Torus(real_type major_radius, real_type minor_radius, bool fake)
     : rmaj_{major_radius}, rmin_{minor_radius}, fake_{fake}
 {
@@ -1827,6 +1825,8 @@ void Torus::build(IntersectSurfaceBuilder& insert_surface) const
 {
     if (!fake_)
     {
+        using ToroidSurf = ::celeritas::Toroid;
+
         // Build an actual torus
         constexpr Real3 origin{0, 0, 0};
         insert_surface(Sense::inside, ToroidSurf{origin, rmaj_, rmin_, rmin_});
