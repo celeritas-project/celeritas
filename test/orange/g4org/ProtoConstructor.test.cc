@@ -623,10 +623,12 @@ TEST_F(MultilevelTest, default)
     auto parents = this->get_all_local_parents(protos);
     std::vector<std::string> const expected_parents[] = {
         {"topsph1,bg@world=<null>"},
-        {"boxsph1@0,bg@box=", "boxsph2@0,bg@box=", "boxtri@0,bg@box="},
-        {"boxsph1@1,bg@box_refl=",
-         "boxsph2@1,bg@box_refl=",
-         "boxtri@1,bg@box_refl="},
+        {"boxsph1@0,bg@box=<null>",
+         "boxsph2@0,bg@box=<null>",
+         "boxtri@0,bg@box=<null>"},
+        {"boxsph1@1,bg@box_refl=<null>",
+         "boxsph2@1,bg@box_refl=<null>",
+         "boxtri@1,bg@box_refl=<null>"},
     };
     EXPECT_VEC_EQ(expected_parents, parents);
 }
@@ -1325,12 +1327,11 @@ TEST_F(ZnenvTest, default)
             "all(+8, -9, +10, -11)",
             "all(+6, -7, +12, -13)",
             "all(+10, -11, +12, -13)",
-            R"(all(any(-6, +7, -8, +9), any(-8, +9, -10, +11), any(-6, +7, -12, +13), any(-10, +11, -12, +13)))",
         };
 
         EXPECT_VEC_EQ(expected_surface_strings, surface_strings(u));
         EXPECT_VEC_EQ(expected_volume_strings, volume_strings(u));
-        EXPECT_EQ(GeoMatId{}, u.background);
+        EXPECT_EQ(GeoMatId{2}, u.background);
     }
     {
         SCOPED_TRACE("ZNG1");

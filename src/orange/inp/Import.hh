@@ -91,8 +91,8 @@ struct OrangeGeoFromGeant : public OrangeGeoFromCsg
     //!@{
     //! \name Volume-to-universe conversion
 
-    //! Volumes with this or fewer children construct an explicit interior
-    unsigned int explicit_interior_threshold{4};
+    //! Volumes with up to this many children construct an explicit interior
+    unsigned int explicit_interior_threshold{2};
 
     //! Forcibly inline volumes that have no children
     bool inline_childless{true};
