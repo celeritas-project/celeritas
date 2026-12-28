@@ -19,6 +19,7 @@
 
 #include "CsgTestUtils.hh"
 #include "IntersectTestResult.hh"
+#include "TestMacros.hh"
 #include "celeritas_test.hh"
 
 namespace celeritas
@@ -2446,18 +2447,37 @@ TEST_F(TorusTest, errors)
     // Nonpositive radii
     EXPECT_THROW(Torus(-1, 2), RuntimeError);
     EXPECT_THROW(Torus(2, -1), RuntimeError);
-    // Degenerate toroid (xy radius > toroid major radius)
+    // Degenerate toroid (xy radius >= toroid major radius)
     EXPECT_THROW(Torus(1, 2), RuntimeError);
+    EXPECT_THROW(Torus(1, 1), RuntimeError);
 }
 
 TEST_F(TorusTest, standard)
 {
     auto result = this->test(Torus(2, 1));
 
-    auto ref = result;
-    ref.node = "-0";
-    ref.surfaces = {"Toroid: r=2, a=1, b=1, at o={0,0,0}"};
-    ref.exterior = {{-3, -3, -1}, {3, 3, 1}};
+    IntersectTestResult ref{
+        /* node = */ "-0",
+        /* surfaces = */ {"Toroid: r=2, a=1, b=1, at o={0,0,0}"},
+        /* interior = */ {},
+        /* exterior = */ {{-3, -3, -1}, {3, 3, 1}},
+        {}};
+    EXPECT_REF_EQ(ref, result);
+}
+
+TEST_F(TorusTest, fake)
+{
+    auto result = this->test(Torus(2, 1, true));
+
+    IntersectTestResult ref{
+        /* node = */ "all(+0, -1, -2, +3)",
+        /* surfaces = */
+        {"Plane: z=-2", "Plane: z=2", "Cyl z: r=2.8862", "Cyl z: r=1.1138"},
+        /* interior = */ {},
+        /* exterior = */
+        {{-2.8862269254528, -2.8862269254528, -2},
+         {2.8862269254528, 2.8862269254528, 2}},
+        {}};
     EXPECT_REF_EQ(ref, result);
 }
 

@@ -576,7 +576,6 @@ class GenPrism final : public IntersectRegionInterface
     Degenerate degen_{Degenerate::none};  //!< no plane on this z axis
     real_type length_scale_{};
 };
-// ...existing code...
 
 //---------------------------------------------------------------------------//
 /*!
@@ -1059,12 +1058,14 @@ class Tet final : public IntersectRegionInterface
  * circle, and the minor radius is that of the revolved circle.
  *
  * Uses a special case of the Toroid surface, with equal ellipse radii.
+ *
+ * The 'fake' option replaces the torus with a concentric cylinder.
  */
 class Torus final : public IntersectRegionInterface
 {
   public:
     // Construct with radii
-    Torus(real_type major_radius, real_type minor_radius);
+    Torus(real_type major_radius, real_type minor_radius, bool fake = false);
 
     // Build surfaces
     void build(IntersectSurfaceBuilder&) const final;
@@ -1078,14 +1079,18 @@ class Torus final : public IntersectRegionInterface
     //// ACCESSORS ////
 
     //! Major radius (from the origin to the revolved circle)
-    real_type major_radius() const { return r_maj_; }
+    real_type major_radius() const { return rmaj_; }
 
     //! Minor radius (of the revolved circle)
-    real_type minor_radius() const { return r_min_; }
+    real_type minor_radius() const { return rmin_; }
+
+    //! Replace with equal-volume cylinders
+    bool fake() const { return fake_; }
 
   private:
-    real_type r_maj_;
-    real_type r_min_;
+    real_type rmaj_;
+    real_type rmin_;
+    bool fake_;
 };
 
 //---------------------------------------------------------------------------//

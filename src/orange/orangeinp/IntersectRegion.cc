@@ -1808,15 +1808,15 @@ Real3 const& Tet::vertex(size_type i) const
  */
 using ToroidSurf = ::celeritas::Toroid;
 
-Torus::Torus(real_type major_radius, real_type minor_radius)
-    : r_maj_{major_radius}, r_min_{minor_radius}
+Torus::Torus(real_type major_radius, real_type minor_radius, bool fake)
+    : rmaj_{major_radius}, rmin_{minor_radius}, fake_{fake}
 {
-    CELER_VALIDATE(r_maj_ > 0, << "nonpositive major radius: " << r_maj_);
-    CELER_VALIDATE(r_min_ > 0, << "nonpositive minor radius: " << r_min_);
-    CELER_VALIDATE(r_maj_ > r_min_,
-                   << "toroid major radius (" << r_maj_
+    CELER_VALIDATE(rmaj_ > 0, << "nonpositive major radius: " << rmaj_);
+    CELER_VALIDATE(rmin_ > 0, << "nonpositive minor radius: " << rmin_);
+    CELER_VALIDATE(rmaj_ > rmin_,
+                   << "toroid major radius (" << rmaj_
                    << ") must be greater than"
-                   << "minor radius (" << r_min_ << ")");
+                   << "minor radius (" << rmin_ << ")");
 }
 
 //---------------------------------------------------------------------------//
@@ -1825,8 +1825,25 @@ Torus::Torus(real_type major_radius, real_type minor_radius)
  */
 void Torus::build(IntersectSurfaceBuilder& insert_surface) const
 {
-    insert_surface(Sense::inside,
-                   ToroidSurf{{0, 0, 0}, r_maj_, r_min_, r_min_});
+    if (!fake_)
+    {
+        // Build an actual torus
+        constexpr Real3 origin{0, 0, 0};
+        insert_surface(Sense::inside, ToroidSurf{origin, rmaj_, rmin_, rmin_});
+    }
+    else
+    {
+        // Build fake torus with equivalent volume from intersected cyls:
+        // centered on rmaj, but rmin is reduced to give equal cross section
+        real_type const rmin = rmin_ * (constants::sqrt_pi / 2);
+        insert_surface(Sense::outside, PlaneZ{-rmaj_});
+        insert_surface(Sense::inside, PlaneZ{rmaj_});
+        insert_surface(Sense::inside, CCylZ{rmaj_ + rmin});
+        insert_surface(Sense::outside, CCylZ{rmaj_ - rmin});
+
+        // Define enclosing bbox
+        insert_surface(Sense::inside, make_radial_bbox(rmaj_ + rmin, rmaj_));
+    }
 }
 
 //---------------------------------------------------------------------------//
