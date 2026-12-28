@@ -85,9 +85,9 @@ class ProtoConstructor
     struct Alignment
     {
         //! Rotation that makes a volume's daughters axis-aligned
-        Transformation rotation;
+        TransformationVal rotation;
         //! Inverse of the rotation, applied to each placement
-        Transformation inverse;
+        TransformationVal inverse;
     };
 
     //// DATA ////

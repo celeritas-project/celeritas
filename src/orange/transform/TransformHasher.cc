@@ -9,7 +9,7 @@
 #include <functional>
 
 #include "corecel/Assert.hh"
-#include "corecel/cont/LdgSpan.hh"
+#include "corecel/cont/Span.hh"
 #include "corecel/math/HashUtils.hh"
 
 namespace celeritas
@@ -21,7 +21,14 @@ namespace celeritas
 template<class T>
 auto TransformHasher::operator()(T const& t) const -> result_type
 {
-    return hash_as_bytes(remove_ldg_wrapper(t.data()));
+    // Records contain only (contiguous, unpadded) floating point values
+    auto const& rec = t.record();
+    using R = typename T::real_type;
+    static_assert(sizeof(rec) % sizeof(R) == 0);
+    constexpr std::size_t size = sizeof(rec) / sizeof(R);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+    return hash_as_bytes(
+        Span<R const, size>{reinterpret_cast<R const*>(&rec), size});
 }
 
 //---------------------------------------------------------------------------//
@@ -62,8 +69,9 @@ TransformHasher::result_type visit(TransformHasher const& th,
 //---------------------------------------------------------------------------//
 //! \cond
 
-template std::size_t TransformHasher::operator()(Translation const&) const;
-template std::size_t TransformHasher::operator()(Transformation const&) const;
+template std::size_t TransformHasher::operator()(TranslationVal const&) const;
+template std::size_t TransformHasher::operator()(
+    TransformationVal const&) const;
 
 //! \endcond
 //---------------------------------------------------------------------------//

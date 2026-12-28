@@ -15,6 +15,7 @@
 #include "geocel/detail/LengthUnits.hh"
 #include "orange/MatrixUtils.hh"
 #include "orange/g4org/Scaler.hh"
+#include "orange/transform/TransformIO.hh"
 
 #include "celeritas_test.hh"
 
@@ -76,14 +77,15 @@ TEST_F(TransformerTest, affine_transform)
                        from_geant(g4mat(G4ThreeVector(1, 0, 0))));
 
     // Expected Celeritas transform
-    Transformation const tran(make_transpose(mat),
-                              Real3{10 * mm, 20 * mm, 30 * mm});
+    TransformationVal const tran(make_transpose(mat),
+                                 Real3{10 * mm, 20 * mm, 30 * mm});
     EXPECT_VEC_SOFT_EQ(tran.translation(), scale_(g4tran.NetTranslation()));
 
     Transformer transform{scale_};
     {
-        Transformation const actual = transform(g4tran);
-        EXPECT_VEC_SOFT_EQ(tran.data(), actual.data());
+        TransformationVal const actual = transform(g4tran);
+        EXPECT_VEC_SOFT_EQ(flatten_transform(VariantTransform{tran}),
+                           flatten_transform(VariantTransform{actual}));
 
         EXPECT_VEC_SOFT_EQ(
             from_geant(g4tran.TransformAxis(G4ThreeVector{1, 0, 0})),

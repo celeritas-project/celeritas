@@ -2,9 +2,9 @@
 // Copyright Celeritas contributors: see top-level COPYRIGHT file for details
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
-//! \file orange/orangeinp/detail/TransformInserter.cc
+//! \file orange/orangeinp/detail/TransformDeduplicator.cc
 //---------------------------------------------------------------------------//
-#include "TransformInserter.hh"
+#include "TransformDeduplicator.hh"
 
 #include "orange/transform/TransformHasher.hh"
 
@@ -18,7 +18,7 @@ namespace detail
 /*!
  * Construct with a pointer to the transform vector.
  */
-TransformInserter::TransformInserter(VecTransform* transforms)
+TransformDeduplicator::TransformDeduplicator(VecTransform* transforms)
     : transform_{transforms}
     , cache_{0, HashTransform{transforms}, EqualTransform{transforms}}
 {
@@ -30,7 +30,7 @@ TransformInserter::TransformInserter(VecTransform* transforms)
 /*!
  * Construct a transform with deduplication.
  */
-TransformId TransformInserter::operator()(VariantTransform&& vt)
+TransformId TransformDeduplicator::operator()(VariantTransform&& vt)
 {
     CELER_ASSUME(!vt.valueless_by_exception());
     TransformId result = this->size_id();
@@ -50,7 +50,8 @@ TransformId TransformInserter::operator()(VariantTransform&& vt)
 /*!
  * Calculate the hash of a transform.
  */
-std::size_t TransformInserter::HashTransform::operator()(TransformId id) const
+std::size_t TransformDeduplicator::HashTransform::operator()(
+    TransformId id) const
 {
     CELER_EXPECT(storage && id < storage->size());
     return visit(TransformHasher{}, (*storage)[id.unchecked_get()]);
@@ -60,8 +61,8 @@ std::size_t TransformInserter::HashTransform::operator()(TransformId id) const
 /*!
  * Compare two transform IDs for equality in a common container.
  */
-bool TransformInserter::EqualTransform::operator()(TransformId a,
-                                                   TransformId b) const
+bool TransformDeduplicator::EqualTransform::operator()(TransformId a,
+                                                       TransformId b) const
 {
     CELER_EXPECT(storage && a < storage->size() && b < storage->size());
     return (*storage)[a.unchecked_get()] == (*storage)[b.unchecked_get()];

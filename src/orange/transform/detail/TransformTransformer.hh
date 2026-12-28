@@ -54,53 +54,54 @@ class TransformTransformer
 
   public:
     //! Construct with the new reference frame of the transformation
-    explicit TransformTransformer(Transformation const& tr) : tr_{tr} {}
+    explicit TransformTransformer(TransformationVal const& tr) : tr_{tr} {}
 
     //! Transform an identity
-    Transformation const& operator()(NoTransformation const&) const
+    TransformationVal const& operator()(NoTransformation const&) const
     {
         return tr_;
     }
 
     //!@{
     //! Transform a transformation
-    inline Transformation operator()(Mat3 const&) const;
-    inline Transformation operator()(Transformation const&) const;
-    inline Transformation operator()(Translation const&) const;
+    inline TransformationVal operator()(Mat3 const&) const;
+    inline TransformationVal operator()(TransformationVal const&) const;
+    inline TransformationVal operator()(TranslationVal const&) const;
     //!@}
 
   private:
-    Transformation tr_;
+    TransformationVal tr_;
 };
 
 //---------------------------------------------------------------------------//
 /*!
  * Apply a transformation to a rotation matrix.
  */
-Transformation TransformTransformer::operator()(Mat3 const& other) const
+TransformationVal TransformTransformer::operator()(Mat3 const& other) const
 {
-    return Transformation{gemm(tr_.rotation(), other), tr_.translation()};
+    return TransformationVal{gemm(tr_.rotation(), other), tr_.translation()};
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Apply a transformation to a transform.
  */
-Transformation TransformTransformer::operator()(
-    Transformation const& other) const
+TransformationVal TransformTransformer::operator()(
+    TransformationVal const& other) const
 {
-    return Transformation{gemm(tr_.rotation(), other.rotation()),
-                          tr_.transform_up(other.translation())};
+    return TransformationVal{gemm(tr_.rotation(), other.rotation()),
+                             tr_.transform_up(other.translation())};
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Apply a transformation to a translation.
  */
-Transformation TransformTransformer::operator()(Translation const& other) const
+TransformationVal TransformTransformer::operator()(
+    TranslationVal const& other) const
 {
-    return Transformation{tr_.rotation(),
-                          tr_.transform_up(other.translation())};
+    return TransformationVal{tr_.rotation(),
+                             tr_.transform_up(other.translation())};
 }
 
 //---------------------------------------------------------------------------//

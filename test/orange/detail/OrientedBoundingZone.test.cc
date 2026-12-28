@@ -12,7 +12,7 @@
 #include "corecel/data/CollectionBuilder.hh"
 #include "corecel/data/Ref.hh"
 #include "geocel/Types.hh"
-#include "orange/detail/TransformRecordInserter.hh"
+#include "orange/transform/TransformInserter.hh"
 
 #include "celeritas_test.hh"
 
@@ -34,12 +34,10 @@ class OrientedBoundingZoneTest : public ::celeritas::test::Test
     using ItemsRef = Collection<T, Ownership::const_reference, MemSpace::host>;
 
     Items<FastReal3> half_widths_;
-    Items<TransformRecord> transforms_;
-    Items<real_type> reals_;
+    HostVal<TransformParamsData> transforms_;
 
     ItemsRef<FastReal3> half_widths_ref_;
-    ItemsRef<TransformRecord> transforms_ref_;
-    ItemsRef<real_type> reals_ref_;
+    HostCRef<TransformParamsData> transforms_ref_;
 };
 
 TEST_F(OrientedBoundingZoneTest, basic)
@@ -50,24 +48,21 @@ TEST_F(OrientedBoundingZoneTest, basic)
     FastReal3 inner_hw = {1., 1., 1.};
     FastReal3 outer_hw = {2., 2., 2.};
 
-    TransformRecordInserter tri(&transforms_, &reals_);
+    TransformInserter tri(transforms_);
     auto inner_offset_id = tri(VariantTransform{
-        std::in_place_type<Translation>, Real3{1.0, 2.0, 3.0}});
+        std::in_place_type<TranslationVal>, Real3{1.0, 2.0, 3.0}});
     auto outer_offset_id = tri(VariantTransform{
-        std::in_place_type<Translation>, Real3{1.1, 2.1, 3.1}});
-    auto transform_id = tri(
-        VariantTransform{std::in_place_type<Translation>, Real3{9, 18, 27}});
+        std::in_place_type<TranslationVal>, Real3{1.1, 2.1, 3.1}});
+    auto transform_id = tri(VariantTransform{
+        std::in_place_type<TranslationVal>, Real3{9, 18, 27}});
 
     transforms_ref_ = transforms_;
-    reals_ref_ = reals_;
 
     OrientedBoundingZoneRecord obz_record{{inner_hw, outer_hw},
                                           {inner_offset_id, outer_offset_id},
                                           transform_id};
 
-    OrientedBoundingZone::StoragePointers sp{&transforms_ref_, &reals_ref_};
-
-    OrientedBoundingZone obz(obz_record, sp);
+    OrientedBoundingZone obz(obz_record, transforms_ref_);
 
     // Test senses
     EXPECT_EQ(SignedSense::inside, obz.calc_sense({10.5, 20.5, 30.5}));

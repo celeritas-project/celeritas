@@ -41,29 +41,29 @@ TEST_F(TransformationTest, construction)
     static double const identity[] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
     {
         SCOPED_TRACE("default construct");
-        Transformation tr;
+        TransformationVal tr;
         EXPECT_VEC_SOFT_EQ(identity, flattened(tr.rotation()));
         EXPECT_VEC_SOFT_EQ((Real3{0, 0, 0}), tr.translation());
     }
     {
         SCOPED_TRACE("promotion");
-        Transformation tr{Translation{Real3{1, 2, 3}}};
+        TransformationVal tr{TranslationVal{Real3{1, 2, 3}}};
         EXPECT_VEC_SOFT_EQ(identity, flattened(tr.rotation()));
         EXPECT_VEC_SOFT_EQ((Real3{1, 2, 3}), tr.translation());
     }
     {
         SCOPED_TRACE("serialize");
-        Transformation tr{make_rotation(Axis::z, Turn{0.125}), {1, 2, 3}};
-        Transformation tr2{tr.data()};
+        TransformationVal tr{make_rotation(Axis::z, Turn{0.125}), {1, 2, 3}};
+        TransformationVal tr2{tr.record()};
         EXPECT_EQ(tr.translation(), tr2.translation());
         EXPECT_EQ(tr.rotation(), tr2.rotation());
     }
     {
         SCOPED_TRACE("inverse");
 
-        Transformation tr{make_rotation(Axis::z, Turn{0.125}), {1, 2, 3}};
+        TransformationVal tr{make_rotation(Axis::z, Turn{0.125}), {1, 2, 3}};
         auto trinv
-            = Transformation::from_inverse(tr.rotation(), tr.translation());
+            = TransformationVal::from_inverse(tr.rotation(), tr.translation());
 
         EXPECT_VEC_SOFT_EQ(trinv.transform_down(Real3{2, -4, 0.1}),
                            tr.transform_up(Real3{2, -4, 0.1}));
@@ -79,7 +79,7 @@ TEST_F(TransformationTest, construction)
 
 TEST_F(TransformationTest, output)
 {
-    Transformation tr{make_rotation(Axis::x, Turn{0.25}), Real3{1, 2, 3}};
+    TransformationVal tr{make_rotation(Axis::x, Turn{0.25}), Real3{1, 2, 3}};
     std::ostringstream os;
     os << tr;
     EXPECT_EQ("{{{1,0,0},{0,0,-1},{0,1,0}}, {1,2,3}}", os.str());
@@ -88,7 +88,8 @@ TEST_F(TransformationTest, output)
 TEST_F(TransformationTest, transform)
 {
     {
-        Transformation tr{make_rotation(Axis::z, Turn{0.25}), Real3{0, 0, 1}};
+        TransformationVal tr{make_rotation(Axis::z, Turn{0.25}),
+                             Real3{0, 0, 1}};
         // Daughter to parent: rotate quarter turn around Z, then add 1 to Z
         EXPECT_VEC_EQ((Real3{-3, 2, 1}), tr.transform_up({2, 3, 0}));
         // Parent to daughter: subtract, then rotate back
@@ -99,7 +100,7 @@ TEST_F(TransformationTest, transform)
         EXPECT_FALSE(props.scales);
     }
     {
-        Transformation tr{
+        TransformationVal tr{
             make_rotation(
                 Axis::x,
                 native_value_to<Turn>(std::acos(-0.5)),
@@ -116,7 +117,7 @@ TEST_F(TransformationTest, transform)
 
 TEST_F(TransformationTest, rotate)
 {
-    Transformation tr{make_rotation(Axis::z, Turn{0.25}), Real3{0, 0, 1}};
+    TransformationVal tr{make_rotation(Axis::z, Turn{0.25}), Real3{0, 0, 1}};
     // Daughter to parent: rotate quarter turn around Z
     EXPECT_VEC_EQ((Real3{0, 1, 0}), tr.rotate_up({1, 0, 0}));
     // Parent to daughter: rotate back
@@ -130,7 +131,7 @@ TEST_F(TransformationTest, rotate)
 TEST_F(TransformationTest, reflect)
 {
     // D2P: reflect across yz plane, then translate
-    Transformation tr{make_reflection(Axis::x), Real3{1, 0, 2}};
+    TransformationVal tr{make_reflection(Axis::x), Real3{1, 0, 2}};
     EXPECT_VEC_EQ((Real3{-1, 0, 0}), tr.rotate_up({1, 0, 0}));
     EXPECT_VEC_EQ((Real3{1, 0, 0}), tr.rotate_down({-1, 0, 0}));
     EXPECT_VEC_EQ((Real3{0, 2, 5}), tr.transform_up({1, 2, 3}));
@@ -143,7 +144,7 @@ TEST_F(TransformationTest, reflect)
 
 TEST_F(TransformationTest, DISABLED_scale)
 {
-    Transformation tr{make_scaling({0.5, 1, 2}), Real3{0, 0, 0}};
+    TransformationVal tr{make_scaling({0.5, 1, 2}), Real3{0, 0, 0}};
     // TODO: scaling must *not* change magnitude
     EXPECT_VEC_EQ((Real3{1, 0, 0}), tr.rotate_up({1, 0, 0}));
     EXPECT_VEC_EQ((Real3{1, 0, 0}), tr.rotate_down({1, 0, 0}));
@@ -154,6 +155,47 @@ TEST_F(TransformationTest, DISABLED_scale)
     auto props = tr.calc_properties();
     EXPECT_FALSE(props.reflects);
     EXPECT_TRUE(props.scales);
+}
+
+//! Test that a reference to a record gives the same results as owning
+template<class T>
+class TransformationRefTest : public ::celeritas::test::Test
+{
+};
+
+using RealTypes = ::testing::Types<float, double>;
+TYPED_TEST_SUITE(TransformationRefTest, RealTypes, );
+
+TYPED_TEST(TransformationRefTest, reference)
+{
+    using T = TypeParam;
+    using Real3T = Array<T, 3>;
+    // Rotate by 90 degrees about z
+    TransformationRecord<T> record;
+    record.rotation = {Real3T{0, -1, 0}, Real3T{1, 0, 0}, Real3T{0, 0, 1}};
+    record.translation = Real3T{1, 2, 3};
+
+    Transformation<T, Ownership::value> const owned{record};
+    Transformation<T, Ownership::const_reference> const ref{record};
+    static_assert(sizeof(Transformation<T, Ownership::const_reference>)
+                  == sizeof(void*));
+
+    EXPECT_EQ(owned.rotation(), ref.rotation());
+    EXPECT_EQ(owned.translation(), ref.translation());
+
+    Real3T const pos{1, 0, 0};
+    EXPECT_EQ(Real3T({1, 3, 3}), ref.transform_up(pos));
+    EXPECT_EQ(Real3T({1, 0, 0}), ref.transform_down(Real3T{1, 3, 3}));
+    EXPECT_EQ(Real3T({0, 1, 0}), ref.rotate_up(pos));
+    EXPECT_EQ(Real3T({0, -1, 0}), ref.rotate_down(pos));
+    EXPECT_EQ(owned.transform_up(pos), ref.transform_up(pos));
+    EXPECT_EQ(owned.transform_down(pos), ref.transform_down(pos));
+
+    // Setup-time operations for owning data
+    auto const inv = owned.calc_inverse();
+    EXPECT_EQ(Real3T({1, 0, 0}), inv.transform_up(ref.transform_up(pos)));
+    EXPECT_FALSE(owned.calc_properties().reflects);
+    EXPECT_FALSE(owned.calc_properties().scales);
 }
 
 //---------------------------------------------------------------------------//

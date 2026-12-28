@@ -49,7 +49,8 @@ class CsgObjectTest : public ObjectTestBase
     SPConstObject make_translated(SPConstObject const& shape,
                                   Real3 const& translation)
     {
-        return std::make_shared<Transformed>(shape, Translation{translation});
+        return std::make_shared<Transformed>(shape,
+                                             TranslationVal{translation});
     }
 };
 
@@ -417,8 +418,8 @@ TEST_F(CsgObjectTest, subtraction_atlas)
     auto box = make_shape<Box>("box", Real3{5.0, 24.48, 15.0});
     auto trbox = std::make_shared<Transformed>(
         box,
-        Transformation{make_rotation(Axis::x, Turn{41.592 / 360}),
-                       {0, -22.349, 19.388}});
+        TransformationVal{make_rotation(Axis::x, Turn{41.592 / 360}),
+                          {0, -22.349, 19.388}});
 
     auto sub = make_subtraction("LAr::DM::SPliceBoxr", trap, trbox);
     ASSERT_TRUE(sub);
@@ -578,8 +579,8 @@ TEST_F(CsgObjectTest, output)
     auto sph = std::make_shared<SphereShape>("sph", Sphere{1.25});
 
     auto trcyl = std::make_shared<Transformed>(
-        cyl, Transformation{make_rotation(Axis::x, Turn{0.125}), {1, 2, 3}});
-    auto trsph = std::make_shared<Transformed>(sph, Translation{{1, 2, 3}});
+        cyl, TransformationVal{make_rotation(Axis::x, Turn{0.125}), {1, 2, 3}});
+    auto trsph = std::make_shared<Transformed>(sph, TranslationVal{{1, 2, 3}});
 
     auto all = std::make_shared<AllObjects>(
         "all_quadric", VecObject{cone, trcyl, ell, trsph});

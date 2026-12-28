@@ -39,7 +39,7 @@ SPConstObject make_sph(
     std::string&& label, real_type radius, Real3 const& trans)
 {
     return std::make_shared<orangeinp::Transformed>(
-        make_sph(std::move(label), radius), Translation{trans});
+        make_sph(std::move(label), radius), TranslationVal{trans});
 }
 
 auto make_material(

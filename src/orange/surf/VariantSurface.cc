@@ -24,7 +24,7 @@ struct VariantTransformDispatcher
     VariantSurface operator()(NoTransformation const&) const { return right; }
 
     //! Apply a translation
-    VariantSurface operator()(Translation const& left) const
+    VariantSurface operator()(TranslationVal const& left) const
     {
         CELER_ASSUME(!right.valueless_by_exception());
         return std::visit(
@@ -32,7 +32,7 @@ struct VariantTransformDispatcher
     }
 
     //! Apply a transformation
-    VariantSurface operator()(Transformation const& left) const
+    VariantSurface operator()(TransformationVal const& left) const
     {
         CELER_ASSUME(!right.valueless_by_exception());
         return std::visit(

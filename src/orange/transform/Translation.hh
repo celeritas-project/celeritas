@@ -6,12 +6,17 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
-#include <algorithm>
+#include <type_traits>
 
-#include "corecel/cont/LdgSpan.hh"
+#include "corecel/Macros.hh"
+#include "corecel/cont/Array.hh"
+#include "corecel/data/StoragePolicies.hh"
 #include "corecel/math/Algorithms.hh"
 #include "corecel/math/ArrayOperators.hh"
 #include "orange/OrangeTypes.hh"
+
+#include "TransformData.hh"
+#include "TransformFwd.hh"
 
 namespace celeritas
 {
@@ -21,14 +26,31 @@ namespace celeritas
  *
  * The input translation is specified by translating the daughter's coordinate
  * into the parent.
+ *
+ * The precision \c T and ownership \c W (see \c RecordHolder and \ref
+ * orange_transform_data ) selects the precision and whether the instance owns
+ * a copy of the data or references a record in params data. Only owning
+ * instances can be constructed from values, exported, compared, or inverted.
+ * The \c TranslationVal alias is the owning type with the default real type.
+ *
+ * The return values for the rotate functions are by value to match the
+ * transform interface and avoid exposing a reference to the input. \c Real3
+ * is a small fixed-size value, and these force-inlined functions let the
+ * compiler eliminate the copy when possible.
  */
+template<class T, Ownership W>
 class Translation
 {
   public:
-    //@{
+    //!@{
     //! \name Type aliases
-    using StorageSpan = LdgSpan<real_type const, 3>;
-    //@}
+    using real_type = T;
+    using Real3 = Array<real_type, 3>;
+    using RecordT = TranslationRecord<real_type>;
+    //!@}
+
+    //! Whether this instance owns its data
+    static constexpr bool is_owning = W == Ownership::value;
 
     //! Transform type identifier
     static CELER_CONSTEXPR_FUNCTION TransformType transform_type()
@@ -37,25 +59,37 @@ class Translation
     }
 
   public:
-    //! Construct with an identity translation
-    explicit CELER_FUNCTION Translation() : tra_{0, 0, 0} {}
+    //! Construct from a record (copy or reference, depending on policy)
+    template<class R, class = std::enable_if_t<std::is_same_v<R, RecordT>>>
+    explicit CELER_FUNCTION Translation(R const& record) : data_{record}
+    {
+    }
 
-    //! Construct with the translation vector
-    explicit CELER_FUNCTION Translation(Real3 const& trans) : tra_(trans) {}
+    //! Construct with an identity translation (owning only)
+    explicit CELER_FUNCTION Translation() : Translation{Real3{0, 0, 0}} {}
 
-    // Construct inline from storage
-    explicit inline CELER_FUNCTION Translation(StorageSpan s);
+    //! Construct with the translation vector (owning only)
+    explicit CELER_FUNCTION Translation(Real3 const& trans)
+        : data_{RecordT{trans}}
+    {
+        static_assert(is_owning,
+                      "only owning transforms can be built by value");
+    }
 
     //// ACCESSORS ////
 
-    //! Translation vector
-    CELER_FORCEINLINE_FUNCTION Real3 const& translation() const
+    //! Translation vector (reference if owning, loaded value otherwise)
+    CELER_FORCEINLINE_FUNCTION decltype(auto) translation() const
     {
-        return tra_;
+        return data_.get(&RecordT::translation);
     }
 
-    //! Get a view to the data for type-deleted storage
-    CELER_FUNCTION StorageSpan data() const { return {&tra_[0], 3}; }
+    //! Get the record for type-deleted storage (owning only)
+    CELER_FUNCTION RecordT const& record() const
+    {
+        static_assert(is_owning, "only owning transforms can export records");
+        return data_.record();
+    }
 
     //// CALCULATION ////
 
@@ -72,14 +106,17 @@ class Translation
     inline CELER_FUNCTION Real3 rotate_down(Real3 const& d) const;
 
     //! Calculate the inverse during preprocessing
-    Translation calc_inverse() const { return Translation{negate(tra_)}; }
+    Translation<real_type, Ownership::value> calc_inverse() const
+    {
+        return Translation<real_type, Ownership::value>{
+            negate(this->translation())};
+    }
 
     //!@{
     //! Host-only comparators
     friend bool operator==(Translation const& a, Translation const& b)
     {
-        auto a_data = a.data();
-        return std::equal(a_data.begin(), a_data.end(), b.data().begin());
+        return a.translation() == b.translation();
     }
     friend bool operator!=(Translation const& a, Translation const& b)
     {
@@ -88,48 +125,40 @@ class Translation
     //!@}
 
   private:
-    Real3 tra_;
+    RecordHolder_t<W, RecordT> data_;
 };
 
 //---------------------------------------------------------------------------//
 // INLINE DEFINITIONS
 //---------------------------------------------------------------------------//
 /*!
- * Construct inline from storage.
- */
-CELER_FUNCTION Translation::Translation(StorageSpan s) : tra_{s[0], s[1], s[2]}
-{
-}
-
-//---------------------------------------------------------------------------//
-/*!
  * Transform from daughter to parent.
  */
-CELER_FORCEINLINE_FUNCTION Real3 Translation::transform_up(
-    Real3 const& pos) const
+template<class T, Ownership W>
+CELER_FORCEINLINE_FUNCTION auto Translation<T, W>::transform_up(
+    Real3 const& pos) const -> Real3
 {
-    return pos + tra_;
+    return pos + this->translation();
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Transform from parent to daughter.
  */
-CELER_FORCEINLINE_FUNCTION Real3 Translation::transform_down(
-    Real3 const& parent_pos) const
+template<class T, Ownership W>
+CELER_FORCEINLINE_FUNCTION auto Translation<T, W>::transform_down(
+    Real3 const& parent_pos) const -> Real3
 {
-    return parent_pos - tra_;
+    return parent_pos - this->translation();
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Rotate from daughter to parent (identity).
- *
- * Return by value to match the transform interface and avoid exposing a
- * reference to the input. \c Real3 is a small fixed-size value, and this
- * force-inlined function lets the compiler eliminate the copy when possible.
  */
-CELER_FORCEINLINE_FUNCTION Real3 Translation::rotate_up(Real3 const& d) const
+template<class T, Ownership W>
+CELER_FORCEINLINE_FUNCTION auto Translation<T, W>::rotate_up(
+    Real3 const& d) const -> Real3
 {
     return d;
 }
@@ -137,12 +166,10 @@ CELER_FORCEINLINE_FUNCTION Real3 Translation::rotate_up(Real3 const& d) const
 //---------------------------------------------------------------------------//
 /*!
  * Rotate from parent to daughter (identity).
- *
- * Return by value to match the transform interface and avoid exposing a
- * reference to the input. \c Real3 is a small fixed-size value, and this
- * force-inlined function lets the compiler eliminate the copy when possible.
  */
-CELER_FORCEINLINE_FUNCTION Real3 Translation::rotate_down(Real3 const& d) const
+template<class T, Ownership W>
+CELER_FORCEINLINE_FUNCTION auto Translation<T, W>::rotate_down(
+    Real3 const& d) const -> Real3
 {
     return d;
 }

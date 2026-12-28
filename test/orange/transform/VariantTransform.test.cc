@@ -31,10 +31,11 @@ class VariantTransformTest : public ::celeritas::test::Test
 
 TEST_F(VariantTransformTest, translator)
 {
-    Translation upper{Real3{0, 0, 1}};
+    TranslationVal upper{Real3{0, 0, 1}};
     detail::TransformTranslator apply(upper);
     {
-        Transformation lower{make_rotation(Axis::x, Turn{0.5}), Real3{3, 0, 0}};
+        TransformationVal lower{make_rotation(Axis::x, Turn{0.5}),
+                                Real3{3, 0, 0}};
         auto combined = apply(lower);
         EXPECT_VEC_SOFT_EQ((Real3{3, 0, 1}), combined.translation());
 
@@ -43,7 +44,7 @@ TEST_F(VariantTransformTest, translator)
                            combined.transform_up(pos));
     }
     {
-        Translation lower{Real3{3, 0, 0}};
+        TranslationVal lower{Real3{3, 0, 0}};
         auto combined = apply(lower);
         EXPECT_VEC_SOFT_EQ((Real3{3, 0, 1}), combined.translation());
 
@@ -55,10 +56,11 @@ TEST_F(VariantTransformTest, translator)
 
 TEST_F(VariantTransformTest, transformer)
 {
-    Transformation upper{make_rotation(Axis::z, Turn{0.25}), Real3{0, 0, 1}};
+    TransformationVal upper{make_rotation(Axis::z, Turn{0.25}), Real3{0, 0, 1}};
     detail::TransformTransformer apply(upper);
     {
-        Transformation lower{make_rotation(Axis::x, Turn{0.5}), Real3{3, 0, 0}};
+        TransformationVal lower{make_rotation(Axis::x, Turn{0.5}),
+                                Real3{3, 0, 0}};
         auto combined = apply(lower);
         EXPECT_VEC_SOFT_EQ((Real3{0, 3, 1}), combined.translation());
 
@@ -67,7 +69,7 @@ TEST_F(VariantTransformTest, transformer)
                            combined.transform_up(pos));
     }
     {
-        Translation lower{Real3{3, 0, 0}};
+        TranslationVal lower{Real3{3, 0, 0}};
         auto combined = apply(lower);
         EXPECT_VEC_SOFT_EQ((Real3{0, 3, 1}), combined.translation());
 
@@ -80,8 +82,8 @@ TEST_F(VariantTransformTest, transformer)
 TEST_F(VariantTransformTest, variant_types)
 {
     using std::holds_alternative;
-    Translation tl{Real3{0, 1, 0}};
-    Transformation tf{make_rotation(Axis::z, Turn{0.25}), Real3{0, 0, 2}};
+    TranslationVal tl{Real3{0, 1, 0}};
+    TransformationVal tf{make_rotation(Axis::z, Turn{0.25}), Real3{0, 0, 2}};
     NoTransformation nt;
 
     static_assert(std::is_same_v<Real3, decltype(nt.transform_down(Real3{}))>);
@@ -92,21 +94,23 @@ TEST_F(VariantTransformTest, variant_types)
     VariantTransform const identity;
     EXPECT_TRUE(holds_alternative<NoTransformation>(
         apply_transform(identity, identity)));
-    EXPECT_TRUE(holds_alternative<Translation>(apply_transform(identity, tl)));
     EXPECT_TRUE(
-        holds_alternative<Transformation>(apply_transform(identity, tf)));
-
-    EXPECT_TRUE(holds_alternative<Translation>(apply_transform(tl, identity)));
-    EXPECT_TRUE(holds_alternative<Translation>(apply_transform(tl, tl)));
-    EXPECT_TRUE(holds_alternative<Transformation>(apply_transform(tl, tf)));
+        holds_alternative<TranslationVal>(apply_transform(identity, tl)));
+    EXPECT_TRUE(
+        holds_alternative<TransformationVal>(apply_transform(identity, tf)));
 
     EXPECT_TRUE(
-        holds_alternative<Transformation>(apply_transform(tf, identity)));
-    EXPECT_TRUE(holds_alternative<Transformation>(apply_transform(tf, tl)));
-    EXPECT_TRUE(holds_alternative<Transformation>(apply_transform(tf, tf)));
+        holds_alternative<TranslationVal>(apply_transform(tl, identity)));
+    EXPECT_TRUE(holds_alternative<TranslationVal>(apply_transform(tl, tl)));
+    EXPECT_TRUE(holds_alternative<TransformationVal>(apply_transform(tl, tf)));
+
+    EXPECT_TRUE(
+        holds_alternative<TransformationVal>(apply_transform(tf, identity)));
+    EXPECT_TRUE(holds_alternative<TransformationVal>(apply_transform(tf, tl)));
+    EXPECT_TRUE(holds_alternative<TransformationVal>(apply_transform(tf, tf)));
 
     auto result = apply_transform(tl, tf);
-    if (auto* result_tf = std::get_if<Transformation>(&result))
+    if (auto* result_tf = std::get_if<TransformationVal>(&result))
     {
         EXPECT_EQ(result_tf->rotation(), tf.rotation());
         EXPECT_VEC_SOFT_EQ((Real3{0, 1, 2}), result_tf->translation());
@@ -116,9 +120,9 @@ TEST_F(VariantTransformTest, variant_types)
         FAIL() << "wrong type";
     }
 
-    Transformation tf2{make_rotation(Axis::x, Turn{0.3}), Real3{1, 0, 2}};
+    TransformationVal tf2{make_rotation(Axis::x, Turn{0.3}), Real3{1, 0, 2}};
     result = apply_transform(tf, tf2);
-    if (auto* result_tf = std::get_if<Transformation>(&result))
+    if (auto* result_tf = std::get_if<TransformationVal>(&result))
     {
         Real3 pos{1, 2, 3};
         EXPECT_VEC_SOFT_EQ(tf.transform_up(tf2.transform_up(pos)),
@@ -133,12 +137,12 @@ TEST_F(VariantTransformTest, variant_types)
 TEST_F(VariantTransformTest, bbox)
 {
     auto bb = apply_transform(
-        VariantTransform{std::in_place_type<Translation>, Real3{1, 2, 3}},
+        VariantTransform{std::in_place_type<TranslationVal>, Real3{1, 2, 3}},
         BBox{{1, 2, 3}, {4, 5, 6}});
     EXPECT_VEC_SOFT_EQ(Real3({2, 4, 6}), bb.lower());
     EXPECT_VEC_SOFT_EQ(Real3({5, 7, 9}), bb.upper());
 
-    bb = apply_transform(VariantTransform{std::in_place_type<Transformation>,
+    bb = apply_transform(VariantTransform{std::in_place_type<TransformationVal>,
                                           make_rotation(Axis::z, Turn{0.25}),
                                           Real3{0, 0, 2}},
                          BBox{{1, 2, 3}, {4, 5, 6}});
@@ -147,9 +151,9 @@ TEST_F(VariantTransformTest, bbox)
 
     // IntersectionShapeTest.we_need_to_go_deeper
     bb = BBox{{-3, -3, -3}, {3, 3, 3}};  // a_sphere
-    bb = apply_transform(Translation{{1, 1, 0}}, bb);  // placed_meta
+    bb = apply_transform(TranslationVal{{1, 1, 0}}, bb);  // placed_meta
     bb = apply_transform(
-        Transformation{make_rotation(Axis::x, Turn{0.25}), {0, 0, 10}},
+        TransformationVal{make_rotation(Axis::x, Turn{0.25}), {0, 0, 10}},
         bb);  // final bbox
     EXPECT_VEC_SOFT_EQ(Real3({-2, -3, 8}), bb.lower());
     EXPECT_VEC_SOFT_EQ(Real3({4, 3, 14}), bb.upper());
@@ -163,8 +167,9 @@ TEST_F(VariantTransformTest, hash)
     NoTransformation const nt{};
     SignedPermutation const sp{
         SignedAxes{{{'-', Axis::y}, {'-', Axis::z}, {'+', Axis::x}}}};
-    Translation const tl{Real3{0, 1, 0}};
-    Transformation const tf{make_rotation(Axis::z, Turn{0.25}), Real3{0, 0, 2}};
+    TranslationVal const tl{Real3{0, 1, 0}};
+    TransformationVal const tf{make_rotation(Axis::z, Turn{0.25}),
+                               Real3{0, 0, 2}};
 
     EXPECT_EQ(calc_hash(nt), calc_hash(nt));
     EXPECT_EQ(calc_hash(sp), calc_hash(sp));
@@ -174,10 +179,10 @@ TEST_F(VariantTransformTest, hash)
     // Compare against different values
     EXPECT_NE(calc_hash(nt), calc_hash(SignedPermutation{}));
     EXPECT_NE(calc_hash(sp), calc_hash(SignedPermutation{}));
-    EXPECT_NE(calc_hash(tl), calc_hash(Translation{Real3{0, 1.1, 0}}));
+    EXPECT_NE(calc_hash(tl), calc_hash(TranslationVal{Real3{0, 1.1, 0}}));
     EXPECT_NE(calc_hash(tf),
-              calc_hash(Transformation{make_rotation(Axis::z, Turn{0.5}),
-                                       Real3{1, 0, 2}}));
+              calc_hash(TransformationVal{make_rotation(Axis::z, Turn{0.5}),
+                                          Real3{1, 0, 2}}));
 }
 
 //---------------------------------------------------------------------------//

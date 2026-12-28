@@ -290,7 +290,7 @@ TEST_F(ConeTest, almost_cyl)
 
 TEST_F(ConeTest, translated)
 {
-    auto result = this->test(Cone({1.0, 0.5}, 2.0), Translation{{1, 2, 3}});
+    auto result = this->test(Cone({1.0, 0.5}, 2.0), TranslationVal{{1, 2, 3}});
 
     IntersectTestResult ref;
     ref.node = "all(+0, -1, -2)";
@@ -305,8 +305,8 @@ TEST_F(ConeTest, transformed)
 {
     auto result = this->test(
         Cone({1.0, 0.5}, 2.0),
-        Transformation{make_rotation(Axis::z, Turn{0.125}),  // 45deg
-                       Real3{0, 0, 2.0}});
+        TransformationVal{make_rotation(Axis::z, Turn{0.125}),  // 45deg
+                          Real3{0, 0, 2.0}});
 
     IntersectTestResult ref;
     ref.node = "all(+0, -1, -2)";
@@ -390,7 +390,7 @@ TEST_F(CylinderTest, standard)
 
 TEST_F(CylinderTest, translated)
 {
-    auto result = this->test(Cylinder(0.75, 0.9), Translation{{1, 2, 3}});
+    auto result = this->test(Cylinder(0.75, 0.9), TranslationVal{{1, 2, 3}});
 
     IntersectTestResult ref;
     ref.node = "all(+0, -1, -2)";
@@ -404,9 +404,10 @@ TEST_F(CylinderTest, translated)
 
 TEST_F(CylinderTest, transformed)
 {
-    auto result = this->test(
-        Cylinder(0.75, 0.9),
-        Transformation{make_rotation(Axis::x, Turn{0.25}), Real3{0, 0, 1.0}});
+    auto result
+        = this->test(Cylinder(0.75, 0.9),
+                     TransformationVal{make_rotation(Axis::x, Turn{0.25}),
+                                       Real3{0, 0, 1.0}});
 
     IntersectTestResult ref;
     ref.node = "all(-0, +1, -2)";

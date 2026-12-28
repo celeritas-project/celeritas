@@ -141,7 +141,7 @@ TEST_F(SoftSurfaceEqualTest, simple_quadric)
         return SimpleQuadric{second, Real3{0, 0, 0}, zeroth};
     };
     auto translated = [](auto&& s, Real3 const& center) {
-        SurfaceTranslator translate{Translation{center}};
+        SurfaceTranslator translate{TranslationVal{center}};
         return translate(s);
     };
 
@@ -185,10 +185,10 @@ TEST_F(SoftSurfaceEqualTest, general_quadric)
                        {-11.964745962156, -9.1328585544429, -65.69134295109},
                        77.652245962156};
 
-    EXPECT_TRUE(
-        softeq_(ref, SurfaceTranslator(Translation{{small, 0, small}})(ref)));
+    EXPECT_TRUE(softeq_(
+        ref, SurfaceTranslator(TranslationVal{{small, 0, small}})(ref)));
     EXPECT_FALSE(
-        softeq_(ref, SurfaceTranslator(Translation{{large, 0, 0}})(ref)));
+        softeq_(ref, SurfaceTranslator(TranslationVal{{large, 0, 0}})(ref)));
 }
 
 TEST_F(SoftSurfaceEqualTest, involute)

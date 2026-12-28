@@ -67,7 +67,7 @@ list(APPEND SOURCES
   orangeinp/detail/ProtoMap.cc
   orangeinp/detail/SenseEvaluator.cc
   orangeinp/detail/SurfaceGridHash.cc
-  orangeinp/detail/TransformInserter.cc
+  orangeinp/detail/TransformDeduplicator.cc
   orangeinp/detail/VolumeBuilder.cc
   surf/ConeAligned.cc
   surf/CylAligned.cc
@@ -89,6 +89,7 @@ list(APPEND SOURCES
   transform/RotationCounter.cc
   transform/SignedPermutation.cc
   transform/TransformHasher.cc
+  transform/TransformInserter.cc
   transform/TransformIO.cc
   transform/TransformSimplifier.cc
   transform/Transformation.cc

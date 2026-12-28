@@ -19,7 +19,7 @@ namespace celeritas
 /*!
  * Calculate the bounding box of a translated box.
  */
-BBox calc_transform(Translation const& tr, BBox const& a)
+BBox calc_transform(TranslationVal const& tr, BBox const& a)
 {
     CELER_EXPECT(a);
     return {tr.transform_up(a.lower()), tr.transform_up(a.upper())};
@@ -40,7 +40,7 @@ BBox calc_transform(Translation const& tr, BBox const& a)
  * sign. Without the complication, floating point arithmetic results in NaN
  * from multiplying zeroes (in the matrix) by the infinite values.
  */
-BBox calc_transform(Transformation const& tr, BBox const& a)
+BBox calc_transform(TransformationVal const& tr, BBox const& a)
 {
     CELER_EXPECT(a);
     using real_type = BBox::real_type;

@@ -26,7 +26,7 @@ class SurfaceTransformer
 {
   public:
     //! Construct with the transformation to apply
-    explicit SurfaceTransformer(Transformation const& trans) : tr_{trans} {}
+    explicit SurfaceTransformer(TransformationVal const& trans) : tr_{trans} {}
 
     //// SURFACE FUNCTIONS ////
 
@@ -57,7 +57,7 @@ class SurfaceTransformer
     Toroid operator()(Toroid const&) const;
 
   private:
-    Transformation tr_;
+    TransformationVal tr_;
 };
 
 //---------------------------------------------------------------------------//
