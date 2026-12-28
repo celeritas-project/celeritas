@@ -188,6 +188,8 @@ class SolidBase : public ObjectInterface
    // The -x,-y,+z octant of a sphere
    Solid s{"oct", Sphere{10.0}, {}, EA{T{0.5}, T{0.75}}, EP{T{0.0}, T{0.25}})
  * \endcode
+ *
+ * \todo Replace template with unique_ptr<IntersectRegionInterface>
  */
 template<class T>
 class Solid final : public SolidBase

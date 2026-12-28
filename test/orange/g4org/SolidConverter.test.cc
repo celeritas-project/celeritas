@@ -1155,7 +1155,7 @@ TEST_F(SolidConverterTest, scaledsolid)
     else
     {
         this->build_and_test(ss,
-                             R"json(null)json",
+                             R"json(not implemented)json",
                              {
                                  {0.49, 0, 0},
                                  {0.51, 0, 0},
@@ -1183,27 +1183,83 @@ TEST_F(SolidConverterTest, tet)
 
 TEST_F(SolidConverterTest, torus)
 {
-    G4Torus torus("testTorus", 10 * cm, 20 * cm, 50 * cm, 0 * deg, 270 * deg);
-    if constexpr (!CELERITAS_ORANGE_TORUS)
+    bool const fake_torus = SolidConverter::use_fake_torus();
+
     {
-        // Throw a not-implemented error to prevent downstream throw in
-        // SurfaceRecordBuilder
-        SolidConverter convert{scale_, transform_};
-        EXPECT_THROW(convert(torus), RuntimeError);
+        G4Torus torus(
+            "testTorus", 10 * cm, 20 * cm, 50 * cm, 0 * deg, 270 * deg);
+        if (!fake_torus)
+        {
+            this->build_and_test(
+                torus,
+                R"json({"_type":"solid","enclosed_azi":{"stop":0.75,"start":0.0},"excluded":{"_type":"torus","minor_radius":10.0,"major_radius":50.0},"interior":{"_type":"torus","minor_radius":20.0,"major_radius":50.0},"label":"testTorus"})json",
+                {
+                    {0, 50, 0},
+                    {0, 50, -15},
+                    {0, 50, 15},
+                    {0, 50, 25},
+                    {0, -50, 15},
+                    {0.1, -50, 15},
+                });
+        }
+        else
+        {
+            auto obj = SolidConverter{scale_, transform_}(torus);
+            CELER_ASSERT(obj);
+            EXPECT_JSON_EQ(
+                R"json({"_type":"solid","enclosed_azi":{"start":0.0,"stop":0.75},"excluded":{"_type":"pseudotorus","major_radius":50.0,"minor_radius":10.0},"interior":{"_type":"pseudotorus","major_radius":50.0,"minor_radius":20.0},"label":"testTorus"})json",
+                to_string(*obj));
+        }
     }
-    else
     {
-        this->build_and_test(
-            torus,
-            R"json({"_type":"solid","enclosed_azi":{"stop":0.75,"start":0.0},"excluded":{"_type":"torus","minor_radius":10.0,"major_radius":50.0},"interior":{"_type":"torus","minor_radius":20.0,"major_radius":50.0},"label":"testTorus"})json",
-            {
-                {0, 50, 0},
-                {0, 50, -15},
-                {0, 50, 15},
-                {0, 50, 25},
-                {0, -50, 15},
-                {0.1, -50, 15},
-            });
+        G4Torus torus(
+            "HGTDCoolingTubeFluid", 0, 0.15 * cm, 13 * cm, 0 * deg, 360 * deg);
+        if (!fake_torus)
+        {
+            this->build_and_test(
+                torus,
+                R"json({"_type":"shape","interior":{"_type":"torus","major_radius":13.0,"minor_radius":0.15},"label":"HGTDCoolingTubeFluid"})json",
+                {
+                    {13.0, 0, 0},
+                    {-13.2, 0, 0},
+                    {0, 13.0, 0.15},
+                });
+        }
+        else
+        {
+            auto obj = SolidConverter{scale_, transform_}(torus);
+            CELER_ASSERT(obj);
+            EXPECT_JSON_EQ(
+                R"json({"_type":"shape","interior":{"_type":"pseudotorus","major_radius":13.0,"minor_radius":0.15},"label":"HGTDCoolingTubeFluid"})json",
+                to_string(*obj));
+        }
+    }
+    {
+        G4Torus torus("HGTDCoolingTube",
+                      0.15 * cm,
+                      0.20 * cm,
+                      13 * cm,
+                      0 * deg,
+                      360 * deg);
+        if (!fake_torus)
+        {
+            this->build_and_test(
+                torus,
+                R"json({"_type":"solid","excluded":{"_type":"torus","major_radius":13.0,"minor_radius":0.15},"interior":{"_type":"torus","major_radius":13.0,"minor_radius":0.2},"label":"HGTDCoolingTube"})json",
+                {
+                    {13.0, 0, 0},
+                    {-13.2, 0, 0},
+                    {0, 13.0, 0.15},
+                });
+        }
+        else
+        {
+            auto obj = SolidConverter{scale_, transform_}(torus);
+            CELER_ASSERT(obj);
+            EXPECT_JSON_EQ(
+                R"json({"_type":"solid","excluded":{"_type":"pseudotorus","major_radius":13.0,"minor_radius":0.15},"interior":{"_type":"pseudotorus","major_radius":13.0,"minor_radius":0.2},"label":"HGTDCoolingTube"})json",
+                to_string(*obj));
+        }
     }
 }
 
