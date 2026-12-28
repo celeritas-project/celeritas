@@ -12,7 +12,7 @@
 
 #include "CsgUnit.hh"
 #include "LocalSurfaceInserter.hh"
-#include "TransformInserter.hh"
+#include "TransformDeduplicator.hh"
 #include "../CsgTypes.hh"
 
 namespace celeritas
@@ -107,7 +107,7 @@ class CsgUnitBuilder
     Tol tol_;
     BBox bbox_;
     LocalSurfaceInserter insert_surface_;
-    TransformInserter insert_transform_;
+    TransformDeduplicator dedupe_transform_;
 
     // Get a variant surface from a node ID
     VariantSurface const& get_surface_impl(NodeId nid) const;

@@ -40,14 +40,14 @@ class SurfaceTransformerTest : public ::celeritas::test::Test
     }
 
     // Rotate 60 degrees about X, then 30 degrees about Z, then translate
-    SurfaceTransformer const transform{Transformation{
+    SurfaceTransformer const transform{TransformationVal{
         make_rotation(
             Axis::z, Turn{1.0 / 12.0}, make_rotation(Axis::x, Turn{1.0 / 6.0})),
         {1, 2, 3}}};
 
     // Reflect across the YZ plane
     SurfaceTransformer const reflect{
-        Transformation{make_reflection(Axis::x), Real3{0, 0, 0}}};
+        TransformationVal{make_reflection(Axis::x), Real3{0, 0, 0}}};
 };
 
 TEST_F(SurfaceTransformerTest, plane_aligned)

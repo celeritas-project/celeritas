@@ -48,27 +48,16 @@ class OrientedBoundingZone
   public:
     //!@{
     //! \name Type aliases
-    template<class T>
-    using StorageItems
-        = Collection<T, Ownership::const_reference, MemSpace::native>;
-
     using FastReal3 = OrientedBoundingZoneRecord::Real3;
     using fast_real_type = FastReal3::value_type;
-
-    struct StoragePointers
-    {
-        StorageItems<TransformRecord> const* transforms;
-        StorageItems<real_type> const* reals;
-
-        operator bool() const { return transforms && reals; }
-    };
+    using TransformsRef = NativeCRef<TransformParamsData>;
     //!@}
 
   public:
-    // Construct from an OBZ record and corresponding storage
+    // Construct from an OBZ record and transform data
     inline CELER_FUNCTION OrientedBoundingZone(
         OrientedBoundingZoneRecord const& obz_record,
-        StoragePointers const& sp);
+        TransformsRef const& transforms);
 
     // Calculate the safety distance for any position inside the outer box
     inline CELER_FUNCTION real_type calc_safety_inside(Real3 const& pos);
@@ -100,7 +89,7 @@ class OrientedBoundingZone
 
     // >> DATA
     OrientedBoundingZoneRecord const& obz_record_;
-    StoragePointers sp_;
+    TransformsRef const& transforms_;
 
     //// HELPER METHODS ////
 
@@ -126,14 +115,15 @@ class OrientedBoundingZone
 
 //---------------------------------------------------------------------------//
 /*!
- * Construct from an OBZ record and corresponding storage.
+ * Construct from an OBZ record and transform data.
  */
 CELER_FUNCTION OrientedBoundingZone::OrientedBoundingZone(
-    OrientedBoundingZoneRecord const& obz_record, StoragePointers const& sp)
-    : obz_record_(obz_record), sp_(sp)
+    OrientedBoundingZoneRecord const& obz_record,
+    TransformsRef const& transforms)
+    : obz_record_(obz_record), transforms_(transforms)
 {
     CELER_EXPECT(obz_record_);
-    CELER_EXPECT(sp_);
+    CELER_EXPECT(transforms_);
 }
 
 //---------------------------------------------------------------------------//
@@ -264,7 +254,7 @@ CELER_FUNCTION SignedSense OrientedBoundingZone::calc_sense(Real3 const& pos)
  */
 CELER_FUNCTION Real3 OrientedBoundingZone::translate(Real3 const& pos)
 {
-    TransformVisitor apply_transform(*sp_.transforms, *sp_.reals);
+    TransformVisitor apply_transform(transforms_);
     auto transform_down = [&pos](auto&& t) { return t.transform_down(pos); };
 
     return apply_transform(transform_down, obz_record_.trans_id);
@@ -279,7 +269,7 @@ CELER_FUNCTION Real3 OrientedBoundingZone::translate(Real3 const& pos)
 CELER_FUNCTION auto OrientedBoundingZone::apply_offset(
     Real3 const& trans_pos, BBoxType bbt) -> OffsetPos
 {
-    TransformVisitor apply_transform(*sp_.transforms, *sp_.reals);
+    TransformVisitor apply_transform(transforms_);
     auto transform_down
         = [&trans_pos](auto&& t) { return t.transform_down(trans_pos); };
 

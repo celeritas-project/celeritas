@@ -25,7 +25,7 @@ namespace celeritas
  * hashed based on their exact values; there is no notion of soft equivalence.
  *
  * \todo Merge rotations that are soft equal (see similar todo in
- * \c TransformInserter ).
+ * \c TransformDeduplicator ).
  */
 class RotationCounter
 {

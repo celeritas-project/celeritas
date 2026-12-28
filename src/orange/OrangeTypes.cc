@@ -185,6 +185,7 @@ char const* to_cstring(TransformType value)
     static EnumStringMapper<TransformType> const to_cstring_impl{
         "no_transformation",
         "translation",
+        "rotation",
         "transformation",
     };
     return to_cstring_impl(value);

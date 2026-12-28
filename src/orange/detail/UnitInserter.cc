@@ -354,7 +354,7 @@ UnitInserter::UnitInserter(UniverseInserter* insert_universe,
                            ConstructionOptions const* opts)
     : orange_data_(orange_data)
     , build_bvh_tree_{&orange_data_->bvh_tree_data, opts->bvh_options}
-    , insert_transform_{&orange_data_->transforms, &orange_data_->reals}
+    , insert_transform_{orange_data_->transforms}
     , build_surfaces_{&orange_data_->surface_types,
                       &orange_data_->real_ids,
                       &orange_data_->reals}
@@ -624,9 +624,9 @@ void UnitInserter::process_obz_record(
 
     // Set offsets
     auto inner_offset_id = insert_transform_(VariantTransform{
-        std::in_place_type<Translation>, calc_center(obz_input.inner)});
+        std::in_place_type<TranslationVal>, calc_center(obz_input.inner)});
     auto outer_offset_id = insert_transform_(VariantTransform{
-        std::in_place_type<Translation>, calc_center(obz_input.outer)});
+        std::in_place_type<TranslationVal>, calc_center(obz_input.outer)});
     obz_record.offset_ids = {inner_offset_id, outer_offset_id};
 
     // Set transformation

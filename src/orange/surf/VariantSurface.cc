@@ -24,15 +24,21 @@ struct VariantTransformDispatcher
     VariantSurface operator()(NoTransformation const&) const { return right; }
 
     //! Apply a translation
-    VariantSurface operator()(Translation const& left) const
+    VariantSurface operator()(TranslationVal const& left) const
     {
         CELER_ASSUME(!right.valueless_by_exception());
         return std::visit(
             return_as<VariantSurface>(detail::SurfaceTranslator{left}), right);
     }
 
+    //! Apply a rotation
+    VariantSurface operator()(RotationVal const& left) const
+    {
+        return (*this)(TransformationVal{left});
+    }
+
     //! Apply a transformation
-    VariantSurface operator()(Transformation const& left) const
+    VariantSurface operator()(TransformationVal const& left) const
     {
         CELER_ASSUME(!right.valueless_by_exception());
         return std::visit(

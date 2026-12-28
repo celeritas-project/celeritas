@@ -51,7 +51,7 @@ TEST_F(TransformedTest, notran)
 TEST_F(TransformedTest, single)
 {
     auto sphshape = std::make_shared<SphereShape>("sph", Sphere{1.0});
-    this->build_volume(Transformed{sphshape, Translation{{0, 0, 1.0}}});
+    this->build_volume(Transformed{sphshape, TranslationVal{{0, 0, 1.0}}});
 
     static char const* const expected_surface_strings[]
         = {"Sphere: r=1 at {0,0,1}"};
@@ -73,12 +73,12 @@ TEST_F(TransformedTest, several)
     this->build_volume(*sphshape);
     this->build_volume(*cylshape);
 
-    this->build_volume(Transformed{sphshape, Translation{{3, 0, 0}}});
-    this->build_volume(Transformed{cylshape, Translation{{0, 0, 4}}});
+    this->build_volume(Transformed{sphshape, TranslationVal{{3, 0, 0}}});
+    this->build_volume(Transformed{cylshape, TranslationVal{{0, 0, 4}}});
 
     this->build_volume(Transformed{
         cylshape,
-        Transformation{make_rotation(Axis::x, Turn{0.25}), {0, 5, 0}}});
+        TransformationVal{make_rotation(Axis::x, Turn{0.25}), {0, 5, 0}}});
 
     static char const* const expected_surface_strings[] = {
         "Sphere: r=2",
@@ -128,10 +128,12 @@ TEST_F(TransformedTest, several)
 TEST_F(TransformedTest, stacked)
 {
     auto sph = std::make_shared<SphereShape>("sph", Sphere{1.0});
-    auto trsph = std::make_shared<Transformed>(sph, Translation{{2, 0, 0}});
+    auto trsph = std::make_shared<Transformed>(sph, TranslationVal{{2, 0, 0}});
     auto tr2sph = std::make_shared<Transformed>(
-        trsph, Transformation{make_rotation(Axis::z, Turn{0.25}), {1, 0, 0}});
-    auto tr3sph = std::make_shared<Transformed>(tr2sph, Translation{{0, 0, 3}});
+        trsph,
+        TransformationVal{make_rotation(Axis::z, Turn{0.25}), {1, 0, 0}});
+    auto tr3sph
+        = std::make_shared<Transformed>(tr2sph, TranslationVal{{0, 0, 3}});
 
     this->build_volume(*tr3sph);
     this->build_volume(*tr2sph);
@@ -168,7 +170,7 @@ TEST_F(TransformedTest, inverse)
     // Transformed: top face is at y=3, bottom at y=1
     auto transformed = std::make_shared<Transformed>(
         cylshape,
-        Transformation{make_rotation(Axis::x, Turn{-0.25}), {0, 2, 0}});
+        TransformationVal{make_rotation(Axis::x, Turn{-0.25}), {0, 2, 0}});
 
     // Build original, transformed, and anti-transformed
     this->build_volume(*cylshape);
@@ -178,7 +180,7 @@ TEST_F(TransformedTest, inverse)
             &celeritas::world_logger()};
         this->build_volume(Transformed{
             transformed,
-            Transformation{make_rotation(Axis::x, Turn{0.25}), {0, 0, -2}}});
+            TransformationVal{make_rotation(Axis::x, Turn{0.25}), {0, 0, -2}}});
         EXPECT_TRUE(scoped_log_.empty()) << scoped_log_;
     }
 
@@ -220,8 +222,9 @@ TEST_F(TransformedTest, inverse)
 
 TEST_F(TransformedTest, deduplicated_inverse)
 {
-    Transformation const tr{make_rotation(Axis::x, Turn{-0.25}), {0, 2, 0}};
-    Transformation const inv_tr{make_rotation(Axis::x, Turn{0.25}), {0, 0, -2}};
+    TransformationVal const tr{make_rotation(Axis::x, Turn{-0.25}), {0, 2, 0}};
+    TransformationVal const inv_tr{make_rotation(Axis::x, Turn{0.25}),
+                                   {0, 0, -2}};
 
     auto sph_inner = std::make_shared<SphereShape>("sphi", Sphere{1.0});
     auto sph_outer = std::make_shared<SphereShape>("spho", Sphere{2.0});

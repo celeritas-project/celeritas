@@ -9,6 +9,7 @@
 #include "corecel/cont/VariantUtils.hh"
 
 #include "NoTransformation.hh"
+#include "Rotation.hh"
 #include "SignedPermutation.hh"
 #include "TransformTypeTraits.hh"
 #include "Transformation.hh"

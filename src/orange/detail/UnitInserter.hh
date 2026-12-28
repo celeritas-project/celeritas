@@ -12,11 +12,11 @@
 
 #include "BvhBuilder.hh"
 #include "SurfacesRecordBuilder.hh"
-#include "TransformRecordInserter.hh"
 #include "../BoundingBoxUtils.hh"
 #include "../OrangeData.hh"
 #include "../OrangeInput.hh"
 #include "../OrangeTypes.hh"
+#include "../transform/TransformInserter.hh"
 
 namespace celeritas
 {
@@ -55,7 +55,7 @@ class UnitInserter
   private:
     Data* orange_data_{nullptr};
     BvhBuilder build_bvh_tree_;
-    TransformRecordInserter insert_transform_;
+    TransformInserter insert_transform_;
     SurfacesRecordBuilder build_surfaces_;
     UniverseInserter* insert_universe_;
 

@@ -59,7 +59,7 @@ template<class T>
         }
         real_type const hz = (zhi - zlo) / 2;
         auto scoped_transform
-            = vb.make_scoped_transform(Translation{{0, 0, zlo + hz}});
+            = vb.make_scoped_transform(TranslationVal{{0, 0, zlo + hz}});
 
         // Build outer shape
         NodeId segment_node;
@@ -214,7 +214,7 @@ auto PolyCone::or_solid(std::string&& label,
     if (real_type dz = (zhi + zlo) / 2; dz != 0)
     {
         result = std::make_shared<Transformed>(std::move(result),
-                                               Translation{{0, 0, dz}});
+                                               TranslationVal{{0, 0, dz}});
     }
 
     return result;

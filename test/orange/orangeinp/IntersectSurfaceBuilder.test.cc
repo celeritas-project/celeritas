@@ -142,7 +142,7 @@ TEST_F(IntersectSurfaceBuilderTest, no_transform)
 TEST_F(IntersectSurfaceBuilderTest, translate)
 {
     auto inf = std::numeric_limits<real_type>::infinity();
-    transform_ = Translation{Real3{1, 2, 3}};
+    transform_ = TranslationVal{Real3{1, 2, 3}};
     {
         SCOPED_TRACE("slab");
         auto css = this->make_state();
@@ -183,7 +183,7 @@ TEST_F(IntersectSurfaceBuilderTest, translate)
         EXPECT_VEC_SOFT_EQ(expected_global_bz, flattened(css.global_bzone));
         EXPECT_VEC_EQ(expected_nodes, to_vec_int(css.nodes));
     }
-    transform_ = Translation{Real3{2, 0, 0}};
+    transform_ = TranslationVal{Real3{2, 0, 0}};
     {
         SCOPED_TRACE("slab shared");
         auto css = this->make_state();
@@ -223,8 +223,8 @@ TEST_F(IntersectSurfaceBuilderTest, translate)
 
 TEST_F(IntersectSurfaceBuilderTest, transform)
 {
-    transform_
-        = Transformation{make_rotation(Axis::x, Turn{0.25}), Real3{0, 0, 1}};
+    transform_ = TransformationVal{make_rotation(Axis::x, Turn{0.25}),
+                                   Real3{0, 0, 1}};
     {
         SCOPED_TRACE("hemi");
         auto css = this->make_state();

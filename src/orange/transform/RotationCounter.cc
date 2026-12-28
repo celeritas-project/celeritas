@@ -13,6 +13,9 @@
 #include "corecel/math/HashUtils.hh"
 #include "orange/MatrixUtils.hh"
 
+#include "Rotation.hh"
+#include "Transformation.hh"
+
 namespace celeritas
 {
 //---------------------------------------------------------------------------//
@@ -36,13 +39,21 @@ void RotationCounter::count(VariantTransform const& transform)
 {
     static SquareMatrixReal3 const identity = make_identity();
 
-    auto const* tr = std::get_if<Transformation>(&transform);
-    if (!tr || tr->rotation() == identity)
+    SquareMatrixReal3 const* rot = nullptr;
+    if (auto const* r = std::get_if<RotationVal>(&transform))
+    {
+        rot = &r->rotation();
+    }
+    else if (auto const* tr = std::get_if<TransformationVal>(&transform))
+    {
+        rot = &tr->rotation();
+    }
+    if (!rot || *rot == identity)
     {
         ++num_identity_;
         return;
     }
-    ++counts_[tr->rotation()];
+    ++counts_[*rot];
 }
 
 //---------------------------------------------------------------------------//

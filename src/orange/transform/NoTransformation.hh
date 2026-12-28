@@ -7,7 +7,7 @@
 #pragma once
 
 #include "corecel/Macros.hh"
-#include "corecel/cont/LdgSpan.hh"
+#include "corecel/cont/Array.hh"
 #include "orange/OrangeTypes.hh"
 
 namespace celeritas
@@ -25,11 +25,6 @@ namespace celeritas
 class NoTransformation
 {
   public:
-    //@{
-    //! \name Type aliases
-    using StorageSpan = LdgSpan<real_type const, 0>;
-    //@}
-
     //! Transform type identifier
     static CELER_CONSTEXPR_FUNCTION TransformType transform_type()
     {
@@ -39,14 +34,6 @@ class NoTransformation
   public:
     //! Construct with an identity NoTransformation
     NoTransformation() = default;
-
-    //! Construct inline from storage
-    explicit CELER_FUNCTION NoTransformation(StorageSpan) {}
-
-    //// ACCESSORS ////
-
-    //! Get a view to the data for type-deleted storage
-    CELER_FUNCTION StorageSpan data() const { return {}; }
 
     //// CALCULATION ////
 

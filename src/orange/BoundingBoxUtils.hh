@@ -16,13 +16,10 @@
 #include "geocel/BoundingBox.hh"
 
 #include "OrangeTypes.hh"
+#include "transform/TransformFwd.hh"
 
 namespace celeritas
 {
-//---------------------------------------------------------------------------//
-class Translation;
-class Transformation;
-
 //---------------------------------------------------------------------------//
 /*!
  * Check if a bounding box spans (-inf, inf) in every direction.
@@ -443,9 +440,11 @@ class BoundingBoxBumper
 
 //---------------------------------------------------------------------------//
 // Calculate the bounding box of a transformed box
-BBox calc_transform(Translation const& tr, BBox const& a);
+BBox calc_transform(TranslationVal const& tr, BBox const& a);
 
-BBox calc_transform(Transformation const& tr, BBox const& a);
+BBox calc_transform(RotationVal const& tr, BBox const& a);
+
+BBox calc_transform(TransformationVal const& tr, BBox const& a);
 
 //---------------------------------------------------------------------------//
 }  // namespace celeritas
