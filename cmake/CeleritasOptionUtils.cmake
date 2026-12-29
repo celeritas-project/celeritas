@@ -135,6 +135,8 @@ set(CELERITAS_COMPONENTS)
 set(CELERITAS_ENABLED_COMPONENTS)
 # List of forced packages
 set(CELERITAS_FORCED_PACKAGE_VARS)
+# List of CELERITAS_USE_X variables for optional components (for export)
+set(CELERITAS_COMPONENT_VARS)
 # List of configurable options
 set(CELERITAS_OPTION_VARS)
 # List of variables configured via `celeritas_set_default`
@@ -166,6 +168,7 @@ macro(celeritas_optional_language lang)
 
   # Create option
   option("${_var}" "Enable the ${lang} language" "${_val}" )
+  list(APPEND CELERITAS_COMPONENT_VARS "${_var}")
   # Append to list of components
   _celeritas_append_optional_component("${lang}" "${${_var}}")
 endmacro()
@@ -249,6 +252,7 @@ macro(celeritas_optional_package package)
 
   # Create option
   option("${_var}" "${_docstring}" "${_val}")
+  list(APPEND CELERITAS_COMPONENT_VARS "${_var}")
   # Append to list of components
   _celeritas_append_optional_component(${package} "${${_var}}")
 endmacro()

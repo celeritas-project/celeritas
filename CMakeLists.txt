@@ -926,14 +926,10 @@ foreach(_key IN LISTS _cachevar_keys)
     celeritas_export_var(${_key})
   endif()
 endforeach()
-# Also export component flags that are set as normal (non-cache) variables,
-# e.g. by a parent project defining CELERITAS_USE_X locally
-foreach(_comp IN LISTS CELERITAS_COMPONENTS)
-  set(_key "CELERITAS_USE_${_comp}")
-  # (forced packages are exported separately below)
-  if(DEFINED ${_key}
-      AND NOT "${_key}" IN_LIST _cachevar_keys
-      AND NOT "${_key}" IN_LIST CELERITAS_FORCED_PACKAGE_VARS)
+# Also export optional component flags that were set as normal (non-cache)
+# variables, e.g. by a parent project defining CELERITAS_USE_X locally
+foreach(_key IN LISTS CELERITAS_COMPONENT_VARS)
+  if(NOT "${_key}" IN_LIST _cachevar_keys)
     celeritas_export_var(${_key})
   endif()
 endforeach()
