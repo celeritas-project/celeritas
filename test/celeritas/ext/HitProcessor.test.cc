@@ -23,6 +23,7 @@
 
 #include "corecel/data/Ref.hh"
 #include "corecel/sys/Device.hh"
+#include "geocel/GeantGeoParams.hh"
 #include "geocel/UnitUtils.hh"
 #include "geocel/VolumeParams.hh"  // IWYU pragma: keep
 #include "geocel/VolumePathAccumulator.hh"
@@ -218,7 +219,8 @@ auto SimpleCmsTest::make_hit_processor() -> HitProcessor
     return HitProcessor{this->make_detector_volumes(),
                         this->make_particles(),
                         selection_,
-                        locate_touchable_};
+                        locate_touchable_,
+                        ::celeritas::global_geant_geo().lock()};
 }
 
 auto SimpleCmsTest::get_hits(std::string const& name) const

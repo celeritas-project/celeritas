@@ -20,7 +20,7 @@
 
 #include "GeantTrackReconstruction.hh"
 
-#include "detail/TouchableUpdaterInterface.hh"
+#include "detail/LevelTouchableUpdater.hh"
 
 class G4LogicalVolume;
 class G4ParticleDefinition;
@@ -31,6 +31,7 @@ class G4VSensitiveDetector;
 
 namespace celeritas
 {
+class GeantGeoParams;
 struct StepSelection;
 struct DetectorStepOutput;
 
@@ -73,14 +74,17 @@ class HitProcessor final
         = std::shared_ptr<std::vector<G4LogicalVolume const*> const>;
     using VecParticle = std::vector<G4ParticleDefinition const*>;
     using StepPointBool = EnumArray<StepPoint, bool>;
+    using SPConstGeantGeo = std::shared_ptr<GeantGeoParams const>;
     //!@}
 
   public:
-    // Construct from volumes that have SDs and step selection
+    // Construct from volumes that have SDs and step selection; the geometry
+    // is required if any touchables are located
     HitProcessor(SPConstVecLV detector_volumes,
                  VecParticle const& particles,
                  StepSelection const& selection,
-                 StepPointBool const& locate_touchable);
+                 StepPointBool const& locate_touchable,
+                 SPConstGeantGeo geo = nullptr);
 
     CELER_DELETE_COPY_MOVE(HitProcessor);
 
@@ -120,7 +124,7 @@ class HitProcessor final
     //! Geant4 reference-counted pointer to a G4VTouchable
     EnumArray<StepPoint, G4TouchableHandle> touch_handle_;
     //! Navigator for finding points
-    std::unique_ptr<detail::TouchableUpdaterInterface> update_touchable_;
+    std::unique_ptr<detail::LevelTouchableUpdater> update_touchable_;
     //! Whether geometry-related step status can be updated
     bool step_post_status_{false};
 };

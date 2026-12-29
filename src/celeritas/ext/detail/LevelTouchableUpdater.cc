@@ -13,7 +13,6 @@
 #include "geocel/GeantGeoParams.hh"
 #include "geocel/VolumeParams.hh"
 #include "geocel/VolumePathFinder.hh"
-#include "celeritas/user/DetectorSteps.hh"
 
 namespace celeritas
 {
@@ -43,19 +42,14 @@ LevelTouchableUpdater::~LevelTouchableUpdater() = default;
 
 //---------------------------------------------------------------------------//
 /*!
- * Update from a particular detector step.
+ * Update from a unique volume instance.
  */
-bool LevelTouchableUpdater::operator()(DetectorStepOutput const& out,
-                                       size_type i,
-                                       StepPoint step_point,
-                                       GeantTouchableBase* touchable)
+bool LevelTouchableUpdater::operator()(VolumeUniqueInstanceId uid,
+                                       GeantTouchableBase& touchable)
 {
-    CELER_EXPECT(i < out.size());
-    CELER_EXPECT(i < out.points[step_point].volume_unique_instance.size());
-
     // An invalid unique instance indicates "outside"
     SpanVolInst path;
-    if (auto uid = out.points[step_point].volume_unique_instance[i])
+    if (uid)
     {
         auto const& vols = *geo_->volumes();
         auto scratch = make_span(path_buffer_);
@@ -76,15 +70,13 @@ bool LevelTouchableUpdater::operator()(DetectorStepOutput const& out,
  * An empty input indicates "outside".
  */
 bool LevelTouchableUpdater::operator()(SpanVolInst ids,
-                                       GeantTouchableBase* touchable)
+                                       GeantTouchableBase& touchable)
 {
-    CELER_EXPECT(touchable);
-
     // Use the volume instances to reconstruct a nav history
     update_history_(ids, nav_hist_.get());
 
     // Copy to the given touchable
-    touchable->UpdateYourself(nav_hist_->GetTopVolume(), nav_hist_.get());
+    touchable.UpdateYourself(nav_hist_->GetTopVolume(), nav_hist_.get());
     return true;
 }
 

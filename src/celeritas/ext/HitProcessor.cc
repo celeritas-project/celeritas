@@ -90,7 +90,8 @@ G4StepStatus get_step_status(DetectorStepOutput const& out,
 HitProcessor::HitProcessor(SPConstVecLV detector_volumes,
                            VecParticle const& particles,
                            StepSelection const& selection,
-                           StepPointBool const& locate_touchable)
+                           StepPointBool const& locate_touchable,
+                           SPConstGeantGeo geo)
     : detector_volumes_(std::move(detector_volumes))
     , ss_{selection}
     , step_post_status_{ss_.points[StepPoint::pre].volume_unique_instance
@@ -138,12 +139,11 @@ HitProcessor::HitProcessor(SPConstVecLV detector_volumes,
                 if (!update_touchable_)
                 {
                     CELER_EXPECT(ss_.points[sp].volume_unique_instance);
-                    // FIXME: pass geant geo into this constructor
-                    auto ggeo = ::celeritas::global_geant_geo().lock();
-                    CELER_ASSERT(ggeo);
+                    CELER_VALIDATE(geo,
+                                   << "geometry is required to locate "
+                                      "touchables");
                     update_touchable_
-                        = std::make_unique<detail::LevelTouchableUpdater>(
-                            std::move(ggeo));
+                        = std::make_unique<detail::LevelTouchableUpdater>(geo);
                 }
             }
         }
@@ -212,8 +212,10 @@ void HitProcessor::operator()(DetectorStepOutput const& out, size_type i) const
         if (auto& touch_handle = touch_handle_[sp])
         {
             CELER_ASSERT(update_touchable_);
+            CELER_ASSERT(i < out.points[sp].volume_unique_instance.size());
             // Update navigation state
-            bool success = (*update_touchable_)(out, i, sp, touch_handle());
+            bool success = (*update_touchable_)(
+                out.points[sp].volume_unique_instance[i], *touch_handle());
 
             if (CELER_UNLIKELY(!success))
             {

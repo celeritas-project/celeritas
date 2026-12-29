@@ -106,7 +106,8 @@ TestResult LevelTouchableUpdaterTest::run(Span<IListSView const> names)
         auto vi_stack = find_vi_stack(level_names);
         try
         {
-            EXPECT_TRUE(update(make_span(vi_stack), this->touchable_history()));
+            EXPECT_TRUE(
+                update(make_span(vi_stack), *this->touchable_history()));
         }
         catch (celeritas::RuntimeError const& e)
         {

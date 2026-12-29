@@ -9,11 +9,9 @@
 #include <memory>
 #include <vector>
 
+#include "geocel/GeantGeoUtils.hh"
 #include "geocel/g4/GeantNavHistoryUpdater.hh"
 #include "celeritas/Types.hh"
-#include "celeritas/user/DetectorSteps.hh"
-
-#include "TouchableUpdaterInterface.hh"
 
 class G4Navigator;
 class G4LogicalVolume;
@@ -33,7 +31,7 @@ namespace detail
  * Detector steps store a single \c VolumeUniqueInstanceId per step point:
  * the path from the world volume is reconstructed with \c VolumePathFinder .
  */
-class LevelTouchableUpdater final : public TouchableUpdaterInterface
+class LevelTouchableUpdater final
 {
   public:
     //!@{
@@ -47,16 +45,13 @@ class LevelTouchableUpdater final : public TouchableUpdaterInterface
     explicit LevelTouchableUpdater(SPConstGeantGeo);
 
     // Destroy pointers
-    ~LevelTouchableUpdater() final;
+    ~LevelTouchableUpdater();
 
-    // Update from a particular detector step
-    bool operator()(DetectorStepOutput const& out,
-                    size_type step_index,
-                    StepPoint step_point,
-                    GeantTouchableBase* touchable) final;
+    // Update from a unique volume instance (invalid means "outside")
+    bool operator()(VolumeUniqueInstanceId uid, GeantTouchableBase& touchable);
 
     // Initialize from a span of volume instances
-    bool operator()(SpanVolInst ids, GeantTouchableBase* touchable);
+    bool operator()(SpanVolInst ids, GeantTouchableBase& touchable);
 
   private:
     SPConstGeantGeo geo_;

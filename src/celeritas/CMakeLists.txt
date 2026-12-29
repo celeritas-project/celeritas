@@ -275,10 +275,8 @@ if(CELERITAS_USE_Geant4)
     ext/detail/GeantScintillationLoader.cc
     ext/detail/GeantSurfacePhysicsLoader.cc
     ext/detail/LevelTouchableUpdater.cc
-    ext/detail/NaviTouchableUpdater.cc
     ext/detail/NullGeantProcess.cc
     ext/detail/SensDetInserter.cc
-    ext/detail/TouchableUpdaterInterface.cc
   )
 
   if(Geant4_VERSION VERSION_GREATER_EQUAL 11.0)

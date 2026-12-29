@@ -132,8 +132,11 @@ auto GeantSd::make_local_processor(StreamId sid) -> SPProcessor
  */
 auto GeantSd::make_hit_processor() const -> UPHitProcessor
 {
-    return std::make_unique<HitProcessor>(
-        geant_vols_, particles_, selection_, locate_touchable_);
+    return std::make_unique<HitProcessor>(geant_vols_,
+                                          particles_,
+                                          selection_,
+                                          locate_touchable_,
+                                          global_geant_geo().lock());
 }
 
 //---------------------------------------------------------------------------//
