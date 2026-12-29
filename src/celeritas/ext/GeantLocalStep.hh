@@ -64,8 +64,7 @@ class GeantLocalStep
 
   private:
     std::unique_ptr<G4Step> step_;
-    EnumArray<StepPoint, G4TouchableHandle> handle_;
-    EnumArray<StepPoint, G4TouchableHistory*> touchable_{{nullptr, nullptr}};
+    EnumArray<StepPoint, G4TouchableHandle> touchable_;
 };
 
 //---------------------------------------------------------------------------//

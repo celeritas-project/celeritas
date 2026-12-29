@@ -42,8 +42,7 @@ GeantLocalStep::GeantLocalStep() : step_{std::make_unique<G4Step>()}
 
         // Create the touchable and share it with the step point
         touchable_[sp] = new G4TouchableHistory;
-        handle_[sp] = touchable_[sp];
-        g4sp.SetTouchableHandle(handle_[sp]);
+        g4sp.SetTouchableHandle(touchable_[sp]);
     }
 }
 
@@ -71,8 +70,15 @@ G4StepPoint& GeantLocalStep::step_point(StepPoint sp)
 GeantTouchableBase& GeantLocalStep::touchable(StepPoint sp)
 {
     CELER_EXPECT(sp < StepPoint::size_);
-    CELER_ENSURE(touchable_[sp]);
-    return *touchable_[sp];
+    auto* result = touchable_[sp]();
+    CELER_ENSURE(result);
+#if CELERITAS_GEANT4_VERSION >= 0x0b0200
+    return *result;
+#else
+    // Before Geant4 11.2 the handle holds the base class
+    // TODO: remove when older Geant4 versions are no longer supported
+    return static_cast<GeantTouchableBase&>(*result);
+#endif
 }
 
 //---------------------------------------------------------------------------//
