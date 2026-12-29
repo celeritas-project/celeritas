@@ -39,7 +39,8 @@ class CoreParams;
  * the distribution data post-step rather than pre-post-step because it also
  * requires the local energy deposition from the interaction.
  *
- * \sa OffloadGatherExecutor
+ * \sa OffloadPreGatherExecutor
+ * \sa OffloadPrePostGatherExecutor
  */
 template<StepActionOrder S>
 class OffloadGatherAction final : public CoreStepActionInterface,

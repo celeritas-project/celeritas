@@ -6,6 +6,8 @@
 //---------------------------------------------------------------------------//
 #include "celeritas/em/msc/UrbanMsc.hh"
 
+#include <cmath>
+
 #include "corecel/cont/Range.hh"
 #include "corecel/grid/Interpolator.hh"
 #include "corecel/math/ArrayUtils.hh"
@@ -27,6 +29,7 @@
 #include "celeritas/phys/PhysicsParams.hh"
 #include "celeritas/phys/PhysicsTrackView.hh"
 
+#include "AssertionHelper.hh"
 #include "MscTestBase.hh"
 #include "TestMacros.hh"
 #include "celeritas_test.hh"
@@ -39,7 +42,7 @@ namespace test
 TEST(Distributions, UrbanLargeAngleDistribution)
 {
     constexpr size_type num_samples{10000};
-    std::vector<std::vector<double>> angle_dist;
+    std::vector<std::vector<real_type>> angle_dist;
 
     DiagnosticRngEngine<std::mt19937> rng;
 
@@ -116,11 +119,11 @@ TEST(Details, UrbanPositronCorrector)
     }
 
     // clang-format off
-    static const double expected_h[] = {1.378751990475, 1.3787519983432,
+    static const real_type expected_h[] = {1.378751990475, 1.3787519983432,
         1.3813527280086, 1.3825378340463, 1.3834564182635, 1.3856807011387,
         1.3865656925136, 1.3865681880571, 1.3876210627429, 1.3882415266217,
         1.3882507402225, 1.3882508352478};
-    static const double expected_w[] = {0.21482671339734,
+    static const real_type expected_w[] = {0.21482671339734,
         0.4833017838367, 0.70738388881252, 0.70471228941815, 0.7026415135041,
         0.69762728474033, 0.69563878645763, 0.69577660924627, 0.75392431413533,
         0.78819102317998, 0.78869986791365, 0.78870511592834};
@@ -133,7 +136,6 @@ TEST(Details, UrbanPositronCorrector)
 // TEST HARNESS
 //---------------------------------------------------------------------------//
 
-#define UrbanMscTest TEST_IF_CELERITAS_USE_ROOT(UrbanMscTest)
 class UrbanMscTest : public ::celeritas::test::MscTestBase
 {
   protected:
@@ -182,6 +184,49 @@ std::ostream& operator<<(std::ostream& os, LabeledValue<T> const& lv)
     return os;
 }
 
+struct StepLimitResult
+{
+    static constexpr char class_str[] = "StepLimitResult";
+
+    std::vector<real_type> mean_step;
+    std::vector<real_type> range_init;
+    std::vector<real_type> range_factor;
+    std::vector<real_type> limit_min;
+
+    friend std::ostream& operator<<(std::ostream& os,
+                                    StepLimitResult const& result)
+    {
+        return os << '{' << CELER_REPR_ATTR(result, mean_step) << ", "
+                  << CELER_REPR_ATTR(result, range_init) << ", "
+                  << CELER_REPR_ATTR(result, range_factor) << ", "
+                  << CELER_REPR_ATTR(result, limit_min) << '}';
+    }
+
+    friend bool is_ref_eq(::celeritas::test::AssertionHelper& helper,
+                          StepLimitResult const& expected,
+                          StepLimitResult const& actual,
+                          real_type tol)
+    {
+        ::celeritas::test::RefComparer<StepLimitResult> compare{
+            helper, expected, actual};
+        CELER_INVOKE_TYPE_ATTR_TOL(
+            compare.is_soft_eq, StepLimitResult, mean_step, tol);
+        CELER_INVOKE_TYPE_ATTR_TOL(
+            compare.is_soft_eq, StepLimitResult, range_init, tol);
+        CELER_INVOKE_TYPE_ATTR_TOL(
+            compare.is_soft_eq, StepLimitResult, range_factor, tol);
+        CELER_INVOKE_TYPE_ATTR_TOL(
+            compare.is_soft_eq, StepLimitResult, limit_min, tol);
+        return static_cast<bool>(compare);
+    }
+    friend bool is_ref_eq(::celeritas::test::AssertionHelper& helper,
+                          StepLimitResult const& expected,
+                          StepLimitResult const& actual)
+    {
+        return is_ref_eq(helper, expected, actual, UrbanMscTest::fine_eps);
+    }
+};
+
 //---------------------------------------------------------------------------//
 // TESTS
 //---------------------------------------------------------------------------//
@@ -190,8 +235,12 @@ TEST_F(UrbanMscTest, coeff_data)
 {
     auto const& params = msc_params_->host_ref();
 
-    EXPECT_SOFT_EQ(1e-4, value_as<MevEnergy>(params.params.low_energy_limit));
-    EXPECT_SOFT_EQ(1e2, value_as<MevEnergy>(params.params.high_energy_limit));
+    ASSERT_EQ(2, params.energy_limits.size());
+    for (auto const& limits : params.energy_limits[AllItems<MscEnergyLimits>{}])
+    {
+        EXPECT_SOFT_EQ(1e-4, value_as<MevEnergy>(limits[Bound::lo]));
+        EXPECT_SOFT_EQ(1e2, value_as<MevEnergy>(limits[Bound::hi]));
+    }
     {
         // Check steel material data
         auto mid = this->material()->find_material("G4_STAINLESS-STEEL");
@@ -222,15 +271,15 @@ TEST_F(UrbanMscTest, helper)
         par, "G4_STAINLESS-STEEL", this->physics()->host_ref());
     UrbanMscHelper helper(msc_params_->host_ref(), par, phys);
 
-    EXPECT_SOFT_EQ(0.90681578671073682, to_cm(phys.dedx_range()));
-    EXPECT_SOFT_EQ(1.0897296072933604,
+    EXPECT_SOFT_EQ(0.90681583665075, to_cm(phys.dedx_range()));
+    EXPECT_SOFT_EQ(1.0897294764069,
                    to_cm(helper.calc_msc_mfp(MevEnergy{10.01})));
-    EXPECT_SOFT_EQ(0.90820266262324023,
+    EXPECT_SOFT_EQ(0.90820246943484,
                    to_cm(helper.calc_msc_mfp(MevEnergy{9.01})));
     EXPECT_SOFT_EQ(
-        11.039692546604346,
+        11.039691763373,
         value_as<MevEnergy>(helper.calc_inverse_range(from_cm(1.0))));
-    EXPECT_SOFT_EQ(4.5491422239586035,
+    EXPECT_SOFT_EQ(4.5491466393259,
                    value_as<MevEnergy>(helper.calc_end_energy(from_cm(0.5))));
 }
 
@@ -251,7 +300,7 @@ TEST_F(UrbanMscTest, step_conversion)
         real_type range = phys.dedx_range();
         real_type lambda = helper.calc_msc_mfp(energy);
         MscStepToGeo calc_geom_path(
-            msc_params_->host_ref(), helper, energy, lambda, range);
+            msc_params_->host_ref(), helper, par, lambda, range);
 
         LogInterp calc_pstep({0, 0.9_r * params.min_step},
                              {static_cast<real_type>(pstep_points), range});
@@ -323,18 +372,21 @@ TEST_F(UrbanMscTest, step_conversion)
 
     for (char const* mat : {"G4_STAINLESS-STEEL", "G4_Galactic"})
     {
+        SCOPED_TRACE(mat);
         for (auto ptype : {pdg::electron(), pdg::positron()})
         {
-            for (real_type energy : {99.999,
-                                     51.0231,
-                                     10.0564,
-                                     5.05808,
-                                     1.01162,
-                                     0.501328,
-                                     0.102364,
-                                     0.0465336,
-                                     0.00708839,
-                                     1e-5})
+            for (real_type energy : {
+                     99.999,
+                     51.0231,
+                     10.0564,
+                     5.05808,
+                     1.01162,
+                     0.501328,
+                     0.102364,
+                     0.0465336,
+                     0.00708839,
+                     1e-5,
+                 })
             {
                 test_one(mat, ptype, MevEnergy{energy});
             }
@@ -342,23 +394,13 @@ TEST_F(UrbanMscTest, step_conversion)
     }
 }
 
-TEST_F(UrbanMscTest, TEST_IF_CELERITAS_DOUBLE(step_limit))
+TEST_F(UrbanMscTest, step_limit)
 {
     using Algorithm = MscStepLimitAlgorithm;
 
-    struct Result
-    {
-        using VecReal = std::vector<real_type>;
-
-        VecReal mean_step;
-        VecReal range_init;
-        VecReal range_factor;
-        VecReal limit_min;
-    };
-
     auto sample = [&](Algorithm alg, bool on_boundary) {
         RandomEngine& rng = this->rng();
-        Result result;
+        StepLimitResult result;
 
         real_type const num_samples = 100;
         real_type const safety = 0;
@@ -423,95 +465,89 @@ TEST_F(UrbanMscTest, TEST_IF_CELERITAS_DOUBLE(step_limit))
     {
         // "Minimal" algorithm, first step and not on boundary
         // step = phys_step
-        static double const expected_mean_step[] = {5.4443542524765e-05,
-                                                    0.0026634570717113,
-                                                    0.07706894630323,
-                                                    0.90591081547834,
-                                                    8.8845468955896};
-        static double const expected_range_init[] = {inf, inf, inf, inf, inf};
-        static double const expected_range_factor[] = {0.2, 0.2, 0.2, 0.2, 0.2};
-        static double const expected_limit_min[]
-            = {1e-08, 1e-08, 1e-08, 1e-08, 1e-08};
-
         auto result = sample(Algorithm::minimal, false);
-        EXPECT_VEC_SOFT_EQ(expected_mean_step, result.mean_step);
-        EXPECT_VEC_EQ(expected_range_init, result.range_init);
-        EXPECT_VEC_EQ(expected_range_factor, result.range_factor);
-        EXPECT_VEC_EQ(expected_limit_min, result.limit_min);
+        real_type tol = (CELERITAS_REAL_TYPE == CELERITAS_REAL_TYPE_FLOAT
+                             ? 2e-6f
+                             : 1e-11);
+        StepLimitResult ref{{5.44435804604223e-05,
+                             0.00266345700372686,
+                             0.0770689427261431,
+                             0.905910865214988,
+                             8.8845420282735},
+                            {infr, infr, infr, infr, infr},
+                            {0.2, 0.2, 0.2, 0.2, 0.2},
+                            {1e-08, 1e-08, 1e-08, 1e-08, 1e-08}};
+        EXPECT_REF_NEAR(ref, result, tol);
     }
     {
         // "Minimal" algorithm, first step and on boundary
-        static double const expected_mean_step[] = {1.0947992605048e-05,
-                                                    0.00052916041217278,
-                                                    0.015353327646933,
-                                                    0.21986948123587,
-                                                    8.8845468955896};
-        static double const expected_range_init[] = {1.0888708504953e-05,
-                                                     0.00053269141434226,
-                                                     0.015413789260646,
-                                                     0.21762788543933,
-                                                     15.553546812173};
-        static double const expected_range_factor[] = {0.2, 0.2, 0.2, 0.2, 0.2};
-        static double const expected_limit_min[]
-            = {1e-08, 1e-08, 1e-08, 1e-08, 1e-08};
-
         auto result = sample(Algorithm::minimal, true);
-        EXPECT_VEC_SOFT_EQ(expected_mean_step, result.mean_step);
-        EXPECT_VEC_SOFT_EQ(expected_range_init, result.range_init);
-        EXPECT_VEC_EQ(expected_range_factor, result.range_factor);
-        EXPECT_VEC_EQ(expected_limit_min, result.limit_min);
+        StepLimitResult ref{{1.09480002335259e-05,
+                             0.000529160398666024,
+                             0.0153533269343214,
+                             0.219869451862697,
+                             8.8845420282735},
+                            {1.08887160920845e-05,
+                             0.000532691400745371,
+                             0.0154137885452287,
+                             0.217627856365615,
+                             15.5535508756649},
+                            {0.2, 0.2, 0.2, 0.2, 0.2},
+                            {1e-08, 1e-08, 1e-08, 1e-08, 1e-08}};
+        if (Test::is_reference_rng)
+        {
+            EXPECT_REF_EQ(ref, result);
+        }
     }
     {
         // "Use safety" algorithm
-        static double const expected_mean_step[] = {2.1774398678028e-06,
-                                                    0.00010553667369532,
-                                                    0.0030850804312135,
-                                                    0.15209571378504,
-                                                    8.8845468955896};
-        static double const expected_range_init[] = {5.4443542524765e-05,
-                                                     0.0026634570717113,
-                                                     0.07706894630323,
-                                                     1.0881394271966,
-                                                     77.767734060865};
-        static double const expected_range_factor[]
-            = {0.04, 0.04, 0.04, 0.13881394271966, 7.8067734060865};
-        static double const expected_limit_min[] = {1.9688399316472e-06,
-                                                    1.0522532283188e-05,
-                                                    3.1432398888924e-05,
-                                                    4.0583539826243e-05,
-                                                    3.6094312868035e-05};
-
         auto result = sample(Algorithm::safety, true);
-        EXPECT_VEC_SOFT_EQ(expected_mean_step, result.mean_step);
-        EXPECT_VEC_SOFT_EQ(expected_range_init, result.range_init);
-        EXPECT_VEC_SOFT_EQ(expected_range_factor, result.range_factor);
-        EXPECT_VEC_SOFT_EQ(expected_limit_min, result.limit_min);
+        StepLimitResult ref{
+            {2.1774413846934e-06,
+             0.000105536670798936,
+             0.00308508028799881,
+             0.152095677538243,
+             8.8845420282735},
+            {5.44435804604224e-05,
+             0.00266345700372686,
+             0.0770689427261433,
+             1.08813928182807,
+             77.7677543783246},
+            {0.04, 0.04, 0.04, 0.138813928182807, 7.80677543783246},
+            {1.96884107827611e-06,
+             1.05225125955292e-05,
+             3.14324281186771e-05,
+             4.05835344045381e-05,
+             3.60943222979714e-05}};
+        if (Test::is_reference_rng)
+        {
+            EXPECT_REF_EQ(ref, result);
+        }
     }
     {
         // "Use safety plus" algorithm
-        static double const expected_mean_step[] = {2.1762412527058e-06,
-                                                    0.00010784096017973,
-                                                    0.0030577621335327,
-                                                    0.094075756535309,
-                                                    3.1108913402956};
-        static double const expected_range_init[] = {5.4443542524765e-05,
-                                                     0.0026634570717113,
-                                                     0.07706894630323,
-                                                     0.90591081547834,
-                                                     8.8845468955896};
-        static double const expected_range_factor[]
-            = {0.04, 0.04, 0.04, 0.10324092334058, 5.0107349798953};
-        static double const expected_limit_min[] = {1.9688399316472e-06,
-                                                    1.0522532283188e-05,
-                                                    3.1432398888924e-05,
-                                                    4.0583539826243e-05,
-                                                    3.6094312868035e-05};
-
         auto result = sample(Algorithm::safety_plus, true);
-        EXPECT_VEC_SOFT_EQ(expected_mean_step, result.mean_step);
-        EXPECT_VEC_SOFT_EQ(expected_range_init, result.range_init);
-        EXPECT_VEC_SOFT_EQ(expected_range_factor, result.range_factor);
-        EXPECT_VEC_SOFT_EQ(expected_limit_min, result.limit_min);
+        StepLimitResult ref{
+            {2.17624276746883e-06,
+             0.000107840957690564,
+             0.00305776199186075,
+             0.0940757532226486,
+             3.11088963673495},
+            {5.44435804604224e-05,
+             0.00266345700372686,
+             0.0770689427261433,
+             0.905910865214987,
+             8.88454202827351},
+            {0.04, 0.04, 0.04, 0.103240914036997, 5.01073628021277},
+            {1.96884107827611e-06,
+             1.05225125955292e-05,
+             3.14324281186771e-05,
+             4.05835344045381e-05,
+             3.60943222979714e-05}};
+        if (Test::is_reference_rng)
+        {
+            EXPECT_REF_EQ(ref, result);
+        }
     }
 }
 
@@ -519,6 +555,58 @@ TEST_F(UrbanMscTest, TEST_IF_CELERITAS_DOUBLE(step_limit))
 // lambda handling
 constexpr int num_samples = 10000;
 constexpr real_type step_is_range = -1;
+
+TEST_F(UrbanMscTest, long_step)
+{
+    int const num_samples = 10000;
+    RandomEngine& rng = this->rng();
+    auto const& msc_params = msc_params_->host_ref();
+
+    for (real_type energy : {0.01, 0.1})
+    {
+        auto par = this->make_par_view(pdg::electron(), MevEnergy{energy});
+        SCOPED_TRACE((StreamableParticle{par, *this->particle()}));
+        auto phys = this->make_phys_view(
+            par, "G4_STAINLESS-STEEL", this->physics()->host_ref());
+        auto geo = this->make_geo_view(from_cm(1));
+        MaterialView mat = this->material()->get(phys.material_id());
+        UrbanMscHelper helper(msc_params, par, phys);
+
+        // Step over most of the range (but not range-limited) for a
+        // low-energy electron: many transport MFPs
+        real_type const true_path = real_type(0.95) * phys.dedx_range();
+        {
+            real_type const lambda = helper.msc_mfp();
+            real_type const lambda_end
+                = helper.calc_msc_mfp(helper.calc_end_energy(true_path));
+            real_type const tau = true_path * std::log(lambda / lambda_end)
+                                  / (lambda - lambda_end);
+            ASSERT_GT(tau, msc_params.params.tau_big);
+        }
+        MscStepToGeo calc_geom_path(
+            msc_params, helper, par, helper.msc_mfp(), phys.dedx_range());
+        auto gp = calc_geom_path(true_path);
+        MscStep step;
+        step.true_path = true_path;
+        step.geom_path = gp.step;
+        step.alpha = gp.alpha;
+        step.is_displaced = false;
+
+        UrbanMscScatter scatter(
+            msc_params, helper, par, phys, mat, geo.dir(), 0, step);
+
+        // Exiting direction should be isotropic
+        real_type avg_costheta = 0;
+        for ([[maybe_unused]] int i : range(num_samples))
+        {
+            MscInteraction interaction = scatter(rng);
+            EXPECT_EQ(Action::scattered, interaction.action);
+            avg_costheta += dot_product(geo.dir(), interaction.direction);
+        }
+        avg_costheta /= num_samples;
+        EXPECT_NEAR(0, avg_costheta, 0.03);
+    }
+}
 
 TEST_F(UrbanMscTest, msc_scattering)
 {
@@ -579,9 +667,9 @@ TEST_F(UrbanMscTest, msc_scattering)
     std::vector<real_type> alpha_over_mfp;
 
     // Binned scattering results
-    std::vector<std::vector<double>> angle;
+    std::vector<std::vector<real_type>> angle;
     std::vector<real_type> displace_frac;  // fraction of safety
-    std::vector<std::vector<double>> action;
+    std::vector<std::vector<real_type>> action;
 
     // Average RNG per scatter
     std::vector<real_type> avg_engine_samples;
@@ -635,15 +723,13 @@ TEST_F(UrbanMscTest, msc_scattering)
         tstep_frac.push_back(true_path / this_pstep);
 
         // Reset RNG from the one sample
-        avg_engine_samples.push_back(static_cast<double>(rng.exchange_count()));
+        avg_engine_samples.push_back(
+            static_cast<real_type>(rng.exchange_count()));
 
         // Convert physical step limit to geometrical step
         MscStep step_result = [&] {
-            MscStepToGeo calc_geom_path(msc_params,
-                                        helper,
-                                        par.energy(),
-                                        helper.msc_mfp(),
-                                        phys.dedx_range());
+            MscStepToGeo calc_geom_path(
+                msc_params, helper, par, helper.msc_mfp(), phys.dedx_range());
             // Note: alpha units are 1/len, so we multiply by mfp
             auto gp = calc_geom_path(true_path);
             gstep_frac.push_back(gp.step / true_path);
@@ -683,10 +769,12 @@ TEST_F(UrbanMscTest, msc_scattering)
         }
 
         EXPECT_FALSE(bin_angle.underflow() || bin_angle.overflow());
-        angle.push_back(bin_angle.calc_density());
+        auto angle_density = bin_angle.calc_density();
+        angle.emplace_back(angle_density.begin(), angle_density.end());
         displace_frac.push_back(avg_displacement / num_samples);
         EXPECT_FALSE(bin_action.underflow() || bin_action.overflow());
-        action.push_back(bin_action.calc_density());
+        auto action_density = bin_action.calc_density();
+        action.emplace_back(action_density.begin(), action_density.end());
         avg_engine_samples.push_back(
             static_cast<real_type>(rng.exchange_count())
             / static_cast<real_type>(num_samples));
@@ -703,94 +791,84 @@ TEST_F(UrbanMscTest, msc_scattering)
         }
     }
 
-    if (CELERITAS_REAL_TYPE == CELERITAS_REAL_TYPE_FLOAT)
+    if (!Test::is_reference_rng)
     {
-        PRINT_EXPECTED(lambda_cm);
-        PRINT_EXPECTED(pstep_mfp);
-        PRINT_EXPECTED(range_mfp);
-
-        PRINT_EXPECTED(msc_range_mfp);
-        PRINT_EXPECTED(tstep_frac);
-        PRINT_EXPECTED(gstep_frac);
-        PRINT_EXPECTED(alpha_over_mfp);
-
-        PRINT_EXPECTED(angle);
-        PRINT_EXPECTED(displace_frac);
-        PRINT_EXPECTED(action);
-
-        PRINT_EXPECTED(avg_engine_samples);
-
-        GTEST_SKIP() << "Not tested for single precision";
+        GTEST_SKIP() << "Not using reference RNG";
     }
 
-    static double const expected_lambda_cm[] = {
-        20.538835907703,     20.538835907703,     20.538835907703,
-        1.0971140774006,     1.0971140774006,     1.0971140774006,
-        1.0881394271966,     1.0881394271966,     1.0881394271966,
-        0.33351871980427,    0.33351871980427,    0.33351871980427,
-        0.025445778924487,   0.025445778924487,   0.025445778924487,
-        0.025382026214404,   0.025382026214404,   0.025382026214404,
-        0.025382026214404,   0.025382026214404,   0.025382026214404,
-        0.0087509389402756,  0.0087509389402756,  0.0087509389402756,
-        0.00066694512451,    0.00066694512451,    0.00066694512451,
-        0.00017137575823624, 0.00017137575823624, 0.00017137575823624,
-        6.8484179743242e-06, 6.8484179743242e-06, 6.8484179743242e-06,
-        20.538835907703,     20.538835907703,     20.538835907703,
-        1.2024899663097,     1.2024899663097,     1.2024899663097,
-        1.1946931635418,     1.1946931635418,     1.1946931635418,
-        0.36938283004206,    0.36938283004206,    0.36938283004206,
-        0.028834889384336,   0.028834889384336,   0.028834889384336,
-        0.0287633310895,     0.0287633310895,     0.0287633310895,
-        0.0287633310895,     0.0287633310895,     0.0287633310895,
-        0.0099285992018056,  0.0099285992018056,  0.0099285992018056,
-        0.00075519594407854, 0.00075519594407854, 0.00075519594407854,
-        0.0001990403696419,  0.0001990403696419,  0.0001990403696419,
-        9.8568978271595e-06, 9.8568978271595e-06, 9.8568978271595e-06,
+    static real_type const expected_lambda_cm[] = {
+        20.5388540815787,     20.5388540815787,     20.5388540815787,
+        1.09711401406403,     1.09711401406403,     1.09711401406403,
+        1.08813928182807,     1.08813928182807,     1.08813928182807,
+        0.333518817938779,    0.333518817938779,    0.333518817938779,
+        0.0254458013699421,   0.0254458013699421,   0.0254458013699421,
+        0.0253820487721655,   0.0253820487721655,   0.0253820487721655,
+        0.0253820487721655,   0.0253820487721655,   0.0253820487721655,
+        0.00875092824602337,  0.00875092824602337,  0.00875092824602337,
+        0.000666943864843848, 0.000666943864843848, 0.000666943864843848,
+        0.000171375610473188, 0.000171375610473188, 0.000171375610473188,
+        6.8484170517043e-06,  6.8484170517043e-06,  6.8484170517043e-06,
+        20.5388540815787,     20.5388540815787,     20.5388540815787,
+        1.2024900724861,      1.2024900724861,      1.2024900724861,
+        1.19469317292586,     1.19469317292586,     1.19469317292586,
+        0.369382892516938,    0.369382892516938,    0.369382892516938,
+        0.0288348729197461,   0.0288348729197461,   0.0288348729197461,
+        0.0287633147228955,   0.0287633147228955,   0.0287633147228955,
+        0.0287633147228955,   0.0287633147228955,   0.0287633147228955,
+        0.00992858588155442,  0.00992858588155442,  0.00992858588155442,
+        0.000755197954901456, 0.000755197954901456, 0.000755197954901456,
+        0.000199040610558353, 0.000199040610558353, 0.000199040610558353,
+        9.85690048612464e-06, 9.85690048612464e-06, 9.85690048612464e-06,
     };
-    static double const expected_pstep_mfp[] = {
-        0.00013592250371663, 0.00013592250371663, 0.00013592250371663,
-        0.37584332248929,    0.37584332248929,    0.37584332248929,
-        0.83253192820357,    0.83253192820357,    0.83253192820357,
-        0.11286143105278,    0.11286143105278,    0.11286143105278,
-        3.0717812835123,     3.0717812835123,     3.0717812835123,
-        0.0039397957891655,  0.0039397957891655,  0.0039397957891655,
-        3.9397957891655e-06, 3.9397957891655e-06, 3.9397957891655e-06,
-        3.6138548768849,     3.6138548768849,     3.6138548768849,
-        4.1671931173025,     4.1671931173025,     4.1671931173025,
-        4.3305799858826,     4.3305799858826,     4.3305799858826,
-        4.5504361595664,     4.5504361595664,     4.5504361595664,
-        0.00013592250371663, 0.00013592250371663, 0.00013592250371663,
-        0.34290764293478,    0.34290764293478,    0.34290764293478,
-        0.77700919805933,    0.77700919805933,    0.77700919805933,
-        0.10190349127953,    0.10190349127953,    0.10190349127953,
-        2.7320418309273,     2.7320418309273,     2.7320418309273,
-        0.0034766487820496,  0.0034766487820496,  0.0034766487820496,
-        3.4766487820496e-06, 3.4766487820496e-06, 3.4766487820496e-06,
-        3.1528702589869,     3.1528702589869,     3.1528702589869,
-        3.444827371237,      3.444827371237,      3.444827371237,
-        3.3962551216488,     3.3962551216488,     3.3962551216488,
-        2.6426830904199,     2.6426830904199,     2.6426830904199,
+    static real_type const expected_pstep_mfp[] = {
+        0.000135922383445134, 0.000135922383445134, 0.000135922383445134,
+        0.375843344186773,    0.375843344186773,    0.375843344186773,
+        0.832532085132573,    0.832532085132573,    0.832532085132573,
+        0.112861397844452,    0.112861397844452,    0.112861397844452,
+        3.07177840295386,     3.07177840295386,     3.07177840295386,
+        0.00393979228775504,  0.00393979228775504,  0.00393979228775504,
+        3.93979228775504e-06, 3.93979228775504e-06, 3.93979228775504e-06,
+        3.61386010854969,     3.61386010854969,     3.61386010854969,
+        4.16720103167306,     4.16720103167306,     4.16720103167306,
+        4.33058455456937,     4.33058455456937,     4.33058455456937,
+        4.55043386344972,     4.55043386344972,     4.55043386344972,
+        0.000135922383445134, 0.000135922383445134, 0.000135922383445134,
+        0.34290761265704,     0.34290761265704,     0.34290761265704,
+        0.777010400901118,    0.777010400901118,    0.777010400901118,
+        0.101903474044278,    0.101903474044278,    0.101903474044278,
+        2.73204200257567,     2.73204200257567,     2.73204200257567,
+        0.00347665076029643,  0.00347665076029643,  0.00347665076029643,
+        3.47665076029643e-06, 3.47665076029643e-06, 3.47665076029643e-06,
+        3.15287251646581,     3.15287251646581,     3.15287251646581,
+        3.44481390551772,     3.44481390551772,     3.44481390551772,
+        3.39624889963953,     3.39624889963953,     3.39624889963953,
+        2.642683729665,       2.642683729665,       2.642683729665,
     };
-    static double const expected_range_mfp[] = {
-        0.22220936675071, 0.22220936675071, 0.22220936675071, 0.83037386174787,
-        0.83037386174787, 0.83037386174787, 0.83253192820357, 0.83253192820357,
-        0.83253192820357, 1.3608709008006,  1.3608709008006,  1.3608709008006,
-        3.0717812835123,  3.0717812835123,  3.0717812835123,  3.073482730317,
-        3.073482730317,   3.073482730317,   3.073482730317,   3.073482730317,
-        3.073482730317,   3.6138548768849,  3.6138548768849,  3.6138548768849,
-        4.1671931173025,  4.1671931173025,  4.1671931173025,  4.3305799858826,
-        4.3305799858826,  4.3305799858826,  4.5504361595664,  4.5504361595664,
-        4.5504361595664,  0.22422024425078, 0.22422024425078, 0.22422024425078,
-        0.77626225573414, 0.77626225573414, 0.77626225573414, 0.77700919805933,
-        0.77700919805933, 0.77700919805933, 1.267604442164,   1.267604442164,
-        1.267604442164,   2.7320418309273,  2.7320418309273,  2.7320418309273,
-        2.7333853405003,  2.7333853405003,  2.7333853405003,  2.7333853405003,
-        2.7333853405003,  2.7333853405003,  3.1528702589869,  3.1528702589869,
-        3.1528702589869,  3.444827371237,   3.444827371237,   3.444827371237,
-        3.3962551216488,  3.3962551216488,  3.3962551216488,  2.6426830904199,
-        2.6426830904199,  2.6426830904199,
+    static real_type const expected_range_mfp[] = {
+        0.222209184229394, 0.222209184229394, 0.222209184229394,
+        0.830373956064985, 0.830373956064985, 0.830373956064985,
+        0.832532085132573, 0.832532085132573, 0.832532085132573,
+        1.3608695199494,   1.3608695199494,   1.3608695199494,
+        3.07177840295386,  3.07177840295386,  3.07177840295386,
+        3.07347983166837,  3.07347983166837,  3.07347983166837,
+        3.07347983166837,  3.07347983166837,  3.07347983166837,
+        3.61386010854969,  3.61386010854969,  3.61386010854969,
+        4.16720103167306,  4.16720103167306,  4.16720103167306,
+        4.33058455456937,  4.33058455456937,  4.33058455456937,
+        4.55043386344972,  4.55043386344972,  4.55043386344972,
+        0.224220140889537, 0.224220140889537, 0.224220140889537,
+        0.776263397177781, 0.776263397177781, 0.776263397177781,
+        0.777010400901118, 0.777010400901118, 0.777010400901118,
+        1.26760641751696,  1.26760641751696,  1.26760641751696,
+        2.73204200257567,  2.73204200257567,  2.73204200257567,
+        2.7333854949307,   2.7333854949307,   2.7333854949307,
+        2.7333854949307,   2.7333854949307,   2.7333854949307,
+        3.15287251646581,  3.15287251646581,  3.15287251646581,
+        3.44481390551772,  3.44481390551772,  3.44481390551772,
+        3.39624889963953,  3.39624889963953,  3.39624889963953,
+        2.642683729665,    2.642683729665,    2.642683729665,
     };
-    static double const expected_msc_range_mfp[] = {
+    static real_type const expected_msc_range_mfp[] = {
         1.7375156528881e-06,
         -1,
         -1,
@@ -858,54 +936,21 @@ TEST_F(UrbanMscTest, msc_scattering)
         0.10585921743233,
         -1,
     };
-    static double const expected_tstep_frac[] = {
+    static real_type const expected_tstep_frac[] = {
         1,
         1,
         1,
-        0.42818528370817,
+        0.428185239577015,
         1,
         1,
-        0.13149182096846,
+        0.1314917824137,
         1,
         1,
-        0.81290883531309,
+        0.812908375522931,
         1,
         1,
-        0.030487038712218,
-        0.23758713960221,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        0.038635618762528,
-        0.16306418435324,
-        1,
-        0.04222137550473,
-        0.15389074354047,
-        1,
-        0.03711207636575,
-        0.13020806080187,
-        1,
-        0.049701193400867,
-        0.12778216243367,
-        1,
-        1,
-        1,
-        1,
-        0.41900712918057,
-        1,
-        1,
-        0.1858976449189,
-        1,
-        1,
-        0.82822166142046,
-        1,
-        1,
-        0.036194051101378,
-        0.20393678514156,
+        0.0304870388031327,
+        0.237587362399411,
         1,
         1,
         1,
@@ -913,87 +958,92 @@ TEST_F(UrbanMscTest, msc_scattering)
         1,
         1,
         1,
-        0.041205130690638,
-        0.17629883432799,
+        0.0386356187222668,
+        0.163063948290657,
         1,
-        0.043144964461046,
-        0.1857764715861,
+        0.0422213759538138,
+        0.153890451270342,
         1,
-        0.048534823151177,
-        0.18337917281357,
+        0.037112075572536,
+        0.130207923434767,
         1,
-        0.040057477120919,
-        0.23001362050101,
+        0.0497012184797361,
+        0.127782226911646,
+        1,
+        1,
+        1,
+        1,
+        0.419007195787467,
+        1,
+        1,
+        0.18589735830935,
+        1,
+        1,
+        0.828223169442488,
+        1,
+        1,
+        0.0361940511001021,
+        0.203936772328651,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0.041205130699986,
+        0.176298708096789,
+        1,
+        0.0431449637527839,
+        0.185777197783189,
+        1,
+        0.0485348209523478,
+        0.183379508768606,
+        1,
+        0.0400574674313191,
+        0.230013564862459,
         1,
     };
-    static double const expected_gstep_frac[] = {
-        0.99993204182719, 0.99993204182719, 0.99993204182719, 0.9149832761553,
-        0.78950804632155, 0.78950804632155, 0.9431472456918,  0.54569308431111,
-        0.54569308431111, 0.95390209023009, 0.94323702606103, 0.94323702606103,
-        0.95460335692577, 0.68724333161564, 0.24559275913204, 0.99803268655784,
-        0.99803268655784, 0.99803268655784, 0.99999803010469, 0.99999803010469,
-        0.99999803010469, 0.93332704289517, 0.74451829500646, 0.21673850320042,
-        0.91696792030158, 0.72726011451891, 0.19352866775029, 0.92377901839277,
-        0.75583209294663, 0.18759684736903, 0.89498283406445, 0.74979249304054,
-        0.18016602141734, 0.99993204182719, 0.99993204182719, 0.99993204182719,
-        0.92400720850874, 0.80628421156603, 0.80628421156603, 0.92352120903801,
-        0.56274328860655, 0.56274328860655, 0.95751458288491, 0.94863624356558,
-        0.94863624356558, 0.95214832929963, 0.75033857465424, 0.26794983692654,
-        0.99826368837371, 0.99826368837371, 0.99826368837371, 0.99999826167762,
-        0.99999826167762, 0.99999826167762, 0.93776670670548, 0.75546138776458,
-        0.24079731309592, 0.92923535389169, 0.72526458967012, 0.22498061600122,
-        0.92192956951975, 0.73133464761437, 0.22746632584529, 0.94888968703467,
-        0.73291272677833, 0.27452292037975,
+    static real_type const expected_gstep_frac[] = {
+        0.999932041887322, 0.999932041887322, 0.999932041887322,
+        0.914983284361232, 0.789508087489774, 0.789508087489774,
+        0.943147254795729, 0.545693037580652, 0.545693037580652,
+        0.953902131208786, 0.943237044604046, 0.943237044604046,
+        0.954603398056897, 0.687243309162238, 0.245592932875363,
+        0.998032688303953, 0.998032688303953, 0.998032688303953,
+        0.999998030106443, 0.999998030106443, 0.999998030106443,
+        0.933326950829759, 0.744518312241102, 0.216738257440219,
+        0.916967770754019, 0.727260136632899, 0.193528371331087,
+        0.923778943718814, 0.755832102450769, 0.187596686585302,
+        0.89498283406445,  0.749792488512173, 0.180166095948845,
+        0.999932041887322, 0.999932041887322, 0.999932041887322,
+        0.924007207431449, 0.806284290015465, 0.806284290015465,
+        0.923521215266624, 0.562742907690862, 0.562742907690862,
+        0.957514515874093, 0.948636257619268, 0.948636257619268,
+        0.952148326392318, 0.750338600525416, 0.267949824602684,
+        0.998263687386877, 0.998263687386877, 0.998263687386877,
+        0.99999826167762,  0.99999826167762,  0.99999826167762,
+        0.937766664020675, 0.755461396798857, 0.24079718219981,
+        0.929235618245816, 0.725264533203252, 0.224981297587874,
+        0.921929708249074, 0.731334621899844, 0.22746664777829,
+        0.94888968703467,  0.732912731170593, 0.274522872204435,
     };
-    static double const expected_alpha_over_mfp[] = {
+    static real_type const expected_alpha_over_mfp[] = {
         0,
         0,
         0,
-        1.9277474758756,
-        1.7131733429566,
-        1.7131733429566,
-        1.9720311051209,
-        1.2011551342635,
-        1.2011551342635,
-        1.1554033248142,
-        1.1506479671636,
-        1.1506479671636,
+        1.9277467073457,
+        1.71317191957781,
+        1.71317191957781,
+        1.97202984665246,
+        1.2011549078505,
+        1.2011549078505,
+        1.1554025416541,
+        1.15064718558483,
+        1.15064718558483,
         0,
-        0.38647414398987,
-        0.3255440110165,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0.27671282717971,
-        0.27671282717971,
-        0,
-        0.23996968027422,
-        0.23996968027422,
-        0,
-        0.23091595196485,
-        0.23091595196485,
-        0,
-        0.21975915383357,
-        0.21975915383357,
-        0,
-        0,
-        0,
-        2.0653101912806,
-        1.8433611195965,
-        1.8433611195965,
-        2.0784963895716,
-        1.2869860517708,
-        1.2869860517708,
-        1.2333984353282,
-        1.2290495735821,
-        1.2290495735821,
-        0,
-        0.42942115017057,
-        0.36602660643032,
+        0.386474485626039,
+        0.325544316295208,
         0,
         0,
         0,
@@ -1001,19 +1051,52 @@ TEST_F(UrbanMscTest, msc_scattering)
         0,
         0,
         0,
-        0.31717131307564,
-        0.31717131307564,
+        0.276712426591775,
+        0.276712426591775,
         0,
-        0.29029030840547,
-        0.29029030840547,
+        0.239969224522513,
+        0.239969224522513,
         0,
-        0.29444195567809,
-        0.29444195567809,
+        0.230915708352782,
+        0.230915708352782,
         0,
-        0.37840329914137,
-        0.37840329914137,
+        0.219759264722483,
+        0.219759264722483,
+        0,
+        0,
+        0,
+        2.0653091054094,
+        1.84335933124654,
+        1.84335933124654,
+        2.07849483045561,
+        1.28698405946726,
+        1.28698405946726,
+        1.23339548906847,
+        1.22904666675899,
+        1.22904666675899,
+        0,
+        0.429420539932074,
+        0.36602658343365,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0.317171085978745,
+        0.317171085978745,
+        0,
+        0.290291443145377,
+        0.290291443145377,
+        0,
+        0.2944424951028,
+        0.2944424951028,
+        0,
+        0.378403207608488,
+        0.378403207608488,
     };
-    static std::vector<double> const expected_angle[] = {
+    static std::vector<real_type> const expected_angle[] = {
         {0, 0, 0, 0, 0, 0, 0, 4},
         {0, 0, 0, 0, 0, 0, 0, 4},
         {0, 0, 0, 0, 0, 0, 0, 4},
@@ -1081,75 +1164,75 @@ TEST_F(UrbanMscTest, msc_scattering)
         {0.098, 0.1088, 0.128, 0.2176, 0.3584, 0.6104, 0.9688, 1.51},
         {0, 0, 0, 0, 0, 0, 0, 4},
     };
-    static double const expected_displace_frac[] = {
-        1.1567584797188e-05,
+    static real_type const expected_displace_frac[] = {
+        1.15675694441662e-05,
         0,
         0,
-        0.47401939442723,
+        0.474019351076487,
         0,
         0,
-        0.26561408940866,
+        0.265614040950649,
         0,
         0,
-        0.20100287631749,
+        0.20100261625224,
         0,
         0,
-        0.20364304493707,
-        0.38701538357109,
+        0.20364276446685,
+        0.387015394888293,
         0,
-        0.0018031615824536,
-        0.00018031615824542,
-        0,
-        0,
+        0.00180315918051119,
+        0.000180315918051118,
         0,
         0,
-        0.36593922352404,
-        0.2871903335796,
         0,
-        0.51242374432424,
-        0.32131587609593,
         0,
-        0.44926132990794,
-        0.26952098004841,
+        0.365939996842403,
+        0.28719032531138,
+        0,
+        0.51242516444572,
+        0.321315865126536,
+        0,
+        0.449262005620767,
+        0.269520975532346,
         0,
         0.73650464453294,
-        0.2808597866398,
+        0.280859788817916,
         0,
-        1.1567584797188e-05,
-        0,
-        0,
-        0.40106150935751,
+        1.15675694441662e-05,
         0,
         0,
-        0.4044286412699,
+        0.401061540429533,
         0,
         0,
-        0.17767689446857,
+        0.404428627994976,
         0,
         0,
-        0.22062379940867,
-        0.26887011219501,
-        0,
-        0.0014949405240841,
-        0.00014949405240842,
+        0.177677325011647,
         0,
         0,
+        0.220623819800052,
+        0.268870100251206,
+        0,
+        0.00149494179917608,
+        0.000149494179917594,
         0,
         0,
-        0.3293384162944,
-        0.26585679389823,
         0,
-        0.40088629967887,
-        0.32163715148727,
         0,
-        0.4661102348845,
-        0.3100769740721,
+        0.329338761494588,
+        0.265856789671445,
+        0,
+        0.400884004722678,
+        0.321637179277189,
+        0,
+        0.466108962533707,
+        0.31007698660838,
         0,
         0.24389305748632,
-        0.30188146067728,
+        0.301881458577672,
         0,
     };
-    static std::vector<double> const expected_action[] = {
+    static std::vector<int> const expected_action[] = {
         {0, 0, 1}, {0, 1, 0}, {0, 1, 0}, {0, 0, 1}, {0, 1, 0}, {0, 1, 0},
         {0, 0, 1}, {1, 0, 0}, {1, 0, 0}, {0, 0, 1}, {0, 1, 0}, {0, 1, 0},
         {0, 0, 1}, {0, 0, 1}, {1, 0, 0}, {0, 0, 1}, {0, 0, 1}, {0, 1, 0},
@@ -1162,7 +1245,7 @@ TEST_F(UrbanMscTest, msc_scattering)
         {0, 0, 1}, {0, 0, 1}, {1, 0, 0}, {0, 0, 1}, {0, 0, 1}, {1, 0, 0},
         {0, 0, 1}, {0, 0, 1}, {1, 0, 0}, {0, 0, 1}, {0, 0, 1}, {1, 0, 0},
     };
-    static double const expected_avg_engine_samples[] = {
+    static real_type const expected_avg_engine_samples[] = {
         0, 12,      0, 8,  0, 7.9998,  4, 12, 0, 6,  0, 6,       4, 12,
         0, 0,       0, 0,  4, 12,      0, 8,  0, 8,  4, 12,      4, 10,
         0, 0,       0, 12, 0, 12,      0, 8,  0, 8,  0, 8,       0, 8,
@@ -1184,8 +1267,8 @@ TEST_F(UrbanMscTest, msc_scattering)
     EXPECT_VEC_SOFT_EQ(expected_gstep_frac, gstep_frac);
     EXPECT_VEC_SOFT_EQ(expected_alpha_over_mfp, alpha_over_mfp);
 
-    EXPECT_VEC_NEAR(expected_angle, angle, 2e-12);
-    EXPECT_VEC_NEAR(expected_displace_frac, displace_frac, 1e-12);
+    EXPECT_VEC_NEAR(expected_angle, angle, 2e-12_r);
+    EXPECT_VEC_NEAR(expected_displace_frac, displace_frac, 1e-12_r);
     EXPECT_VEC_EQ(expected_action, action);
     EXPECT_VEC_EQ(expected_avg_engine_samples, avg_engine_samples);
 }

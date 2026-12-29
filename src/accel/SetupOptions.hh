@@ -213,7 +213,7 @@ struct SetupOptions
     size_type max_steps = no_max_steps();
     //! Limit on number of step iterations before aborting
     size_type max_step_iters = no_max_steps();
-    //! Maximum number of track initializers (primaries+secondaries)
+    //! Initial track initializer buffer capacity (primaries+secondaries)
     size_type initializer_capacity{};
     //! At least the average number of secondaries per track slot
     real_type secondary_stack_factor{};
@@ -249,6 +249,16 @@ struct SetupOptions
 
     //! Do not use Celeritas physics for the given Geant4 process names
     VecString ignore_processes;
+    /*!
+     * Return host-only interactions (gamma-nuclear) to Geant4.
+     *
+     * This is EXPERIMENTAL: onloaded tracks are not yet processed by Geant4.
+     * Only the gamma-nuclear process inside \c G4GammaGeneralProcess is
+     * supported (not a standalone \c photonNuclear process), which requires
+     * Geant4 11.2 or later and a physics list that uses the general gamma
+     * process, such as \c FTFP_BERT .
+     */
+    bool onload{false};
     //! Only offload a subset of particles
     std::optional<VecG4PD> offload_particles;
     //! Physics grid interpolation options

@@ -40,7 +40,7 @@ TEST_F(UniformLogGridCalculatorTest, simple)
 {
     // Energy from 1 to 1e5 MeV with 6 grid points; XS = E
     inp::UniformGrid grid;
-    grid.x = {1, 1e5};
+    grid.x = {std::log(1), std::log(1e5)};
     grid.y = {1, 10, 1e2, 1e3, 1e4, 1e5};
     this->build(grid);
 
@@ -73,7 +73,7 @@ TEST_F(UniformLogGridCalculatorTest, spline)
 {
     real_type const tol = 1e-4;
     inp::UniformGrid grid;
-    grid.x = {1e-2, 1e2};
+    grid.x = {std::log(1e-2), std::log(1e2)};
     grid.y = {100, 10, 1, 10, 100};
     grid.interpolation.type = InterpolationType::cubic_spline;
     grid.interpolation.bc = BC::not_a_knot;
@@ -98,7 +98,7 @@ TEST_F(UniformLogGridCalculatorTest, spline)
 TEST_F(UniformLogGridCalculatorTest, spline_deriv)
 {
     inp::UniformGrid grid;
-    grid.x = {1e-2, 1e2};
+    grid.x = {std::log(1e-2), std::log(1e2)};
     grid.y = {100, 10, 1, 10, 100};
     grid.interpolation.type = InterpolationType::cubic_spline;
     grid.interpolation.bc = BC::not_a_knot;

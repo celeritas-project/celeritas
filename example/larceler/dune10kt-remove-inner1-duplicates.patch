@@ -1,0 +1,110 @@
+--- a/dune10kt_v6_refactored_1x2x6_optical.gdml
++++ b/dune10kt_v6_refactored_1x2x6_optical.gdml
+@@ -96946,7 +96946,7 @@
+         <rotationref ref="rPlus180AboutXPlus180AboutY"/>
+       </physvol>
+       <physvol>
+-        <volumeref ref="volTPCInner1"/>
++        <volumeref ref="volTPCInner0"/>
+         <position name="posTPC-1" unit="cm"
+         x="182.95455"
+         y="-324.664375"
+@@ -97489,7 +97489,7 @@
+         <rotationref ref="rPlus180AboutY"/>
+       </physvol>
+       <physvol>
+-        <volumeref ref="volTPCInner1"/>
++        <volumeref ref="volTPCInner0"/>
+         <position name="posTPC-3" unit="cm"
+         x="182.95455"
+         y="283.164375"
+@@ -98032,7 +98032,7 @@
+         <rotationref ref="rPlus180AboutXPlus180AboutY"/>
+       </physvol>
+       <physvol>
+-        <volumeref ref="volTPCInner1"/>
++        <volumeref ref="volTPCInner0"/>
+         <position name="posTPC-5" unit="cm"
+         x="182.95455"
+         y="-324.664375"
+@@ -98575,7 +98575,7 @@
+         <rotationref ref="rPlus180AboutY"/>
+       </physvol>
+       <physvol>
+-        <volumeref ref="volTPCInner1"/>
++        <volumeref ref="volTPCInner0"/>
+         <position name="posTPC-7" unit="cm"
+         x="182.95455"
+         y="283.164375"
+@@ -99118,7 +99118,7 @@
+         <rotationref ref="rPlus180AboutXPlus180AboutY"/>
+       </physvol>
+       <physvol>
+-        <volumeref ref="volTPCInner1"/>
++        <volumeref ref="volTPCInner0"/>
+         <position name="posTPC-9" unit="cm"
+         x="182.95455"
+         y="-324.664375"
+@@ -99661,7 +99661,7 @@
+         <rotationref ref="rPlus180AboutY"/>
+       </physvol>
+       <physvol>
+-        <volumeref ref="volTPCInner1"/>
++        <volumeref ref="volTPCInner0"/>
+         <position name="posTPC-11" unit="cm"
+         x="182.95455"
+         y="283.164375"
+@@ -100204,7 +100204,7 @@
+         <rotationref ref="rPlus180AboutXPlus180AboutY"/>
+       </physvol>
+       <physvol>
+-        <volumeref ref="volTPCInner1"/>
++        <volumeref ref="volTPCInner0"/>
+         <position name="posTPC-13" unit="cm"
+         x="182.95455"
+         y="-324.664375"
+@@ -100747,7 +100747,7 @@
+         <rotationref ref="rPlus180AboutY"/>
+       </physvol>
+       <physvol>
+-        <volumeref ref="volTPCInner1"/>
++        <volumeref ref="volTPCInner0"/>
+         <position name="posTPC-15" unit="cm"
+         x="182.95455"
+         y="283.164375"
+@@ -101290,7 +101290,7 @@
+         <rotationref ref="rPlus180AboutXPlus180AboutY"/>
+       </physvol>
+       <physvol>
+-        <volumeref ref="volTPCInner1"/>
++        <volumeref ref="volTPCInner0"/>
+         <position name="posTPC-17" unit="cm"
+         x="182.95455"
+         y="-324.664375"
+@@ -101833,7 +101833,7 @@
+         <rotationref ref="rPlus180AboutY"/>
+       </physvol>
+       <physvol>
+-        <volumeref ref="volTPCInner1"/>
++        <volumeref ref="volTPCInner0"/>
+         <position name="posTPC-19" unit="cm"
+         x="182.95455"
+         y="283.164375"
+@@ -102376,7 +102376,7 @@
+         <rotationref ref="rPlus180AboutXPlus180AboutY"/>
+       </physvol>
+       <physvol>
+-        <volumeref ref="volTPCInner1"/>
++        <volumeref ref="volTPCInner0"/>
+         <position name="posTPC-21" unit="cm"
+         x="182.95455"
+         y="-324.664375"
+@@ -102919,7 +102919,7 @@
+         <rotationref ref="rPlus180AboutY"/>
+       </physvol>
+       <physvol>
+-        <volumeref ref="volTPCInner1"/>
++        <volumeref ref="volTPCInner0"/>
+         <position name="posTPC-23" unit="cm"
+         x="182.95455"
+         y="283.164375"

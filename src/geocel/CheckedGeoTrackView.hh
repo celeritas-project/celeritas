@@ -41,9 +41,8 @@ class VolumeParams;
  * - \c debug also prints initialization and post-crossing state, as well as
  *   function trace (in case an error is thrown)
  *
- * Two flags can alter the error checking:
- * - \c check_normal will validate the normal calculation when on a boundary
- * - \c check_failure will throw before and after a call
+ * The \c check_failure flag will throw before and after a call if the track
+ * view is in a failed state.
  *
  * The only nontrivial function that can be called from an outside or failed
  * state is initialization (with \c operator= ).
@@ -101,11 +100,6 @@ class CheckedGeoTrackView final : public GeoTrackInterface<real_type>
     size_type safety_count() const { return count_.safety; }
     //! Reset the counters
     void reset_count() { count_ = {}; }
-
-    //! Enable/disable normal checking
-    void check_normal(bool value) { check_normal_ = value; }
-    //! Whether normal checking is enabled
-    bool check_normal() const { return check_normal_; }
 
     //! Enable/disable failure state checking
     void check_failure(bool value) { check_failure_ = value; }
@@ -190,6 +184,8 @@ class CheckedGeoTrackView final : public GeoTrackInterface<real_type>
     // Cross from one side of the current surface to the other
     void cross_boundary() final;
 
+    friend std::ostream& operator<<(std::ostream&, CheckedGeoTrackView const&);
+
   private:
     UPTrack t_;
     Logger log_;
@@ -200,7 +196,6 @@ class CheckedGeoTrackView final : public GeoTrackInterface<real_type>
     UnitLength unit_length_;
 
     // Configuration flags
-    bool check_normal_{true};
     bool check_failure_{true};
     bool check_next_safety_{true};
     bool check_safety_{true};
@@ -231,12 +226,6 @@ class CheckedGeoError : public RuntimeError
   public:
     CheckedGeoError(RuntimeErrorDetails&& r) : RuntimeError(std::move(r)) {}
 };
-
-//---------------------------------------------------------------------------//
-// FREE FUNCTIONS
-//---------------------------------------------------------------------------//
-
-std::ostream& operator<<(std::ostream&, CheckedGeoTrackView const&);
 
 //---------------------------------------------------------------------------//
 }  // namespace celeritas

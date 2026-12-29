@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #include "NeutronXsReader.hh"
 
+#include <filesystem>
 #include <fstream>
 #include <vector>
 
@@ -30,7 +31,7 @@ NeutronXsReader::NeutronXsReader(NeutronXsType type) : type_(type)
     CELER_VALIDATE(!dir.empty(),
                    << "environment variable G4PARTICLEXSDATA is not defined "
                       "(needed to locate neutron cross section data)");
-    path_ = dir + "/neutron";
+    path_ = std::filesystem::path(dir) / "neutron";
 }
 
 //---------------------------------------------------------------------------//
@@ -41,10 +42,6 @@ NeutronXsReader::NeutronXsReader(NeutronXsType type, char const* path)
     : type_(type), path_(path)
 {
     CELER_EXPECT(!path_.empty());
-    if (path_.back() == '/')
-    {
-        path_.pop_back();
-    }
 }
 
 //---------------------------------------------------------------------------//
@@ -64,10 +61,10 @@ NeutronXsReader::result_type NeutronXsReader::operator()(
 
     // Read neutron elastic cross section data for the given atomic_number
     {
-        std::string filename = path_ + "/" + to_cstring(type_) + z_str;
+        auto filename = path_ / (to_cstring(type_) + z_str);
         std::ifstream infile(filename);
         CELER_VALIDATE(infile,
-                       << "failed to open '" << filename
+                       << "failed to open '" << filename.string()
                        << "' (should contain cross section data)");
 
         // Read tabulated energies and cross sections

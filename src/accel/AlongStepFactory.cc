@@ -92,7 +92,7 @@ auto UniformAlongStepFactory::operator()(
             field,
             celeritas::UrbanMscParams::from_import(
                 *input.particle, *input.material, *input.imported),
-            input.imported->em_params.energy_loss_fluct);
+            input.imported->em_options.eloss.fluctuations);
     }
     else
     {
@@ -103,7 +103,7 @@ auto UniformAlongStepFactory::operator()(
             *input.particle,
             celeritas::UrbanMscParams::from_import(
                 *input.particle, *input.material, *input.imported),
-            input.imported->em_params.energy_loss_fluct);
+            input.imported->em_options.eloss.fluctuations);
     }
 }
 
@@ -153,7 +153,7 @@ auto RZMapFieldAlongStepFactory::operator()(
         get_fieldmap_(),
         celeritas::UrbanMscParams::from_import(
             *input.particle, *input.material, *input.imported),
-        input.imported->em_params.energy_loss_fluct);
+        input.imported->em_options.eloss.fluctuations);
 }
 
 //---------------------------------------------------------------------------//
@@ -193,7 +193,7 @@ auto CylMapFieldAlongStepFactory::operator()(
         get_fieldmap_(),
         celeritas::UrbanMscParams::from_import(
             *input.particle, *input.material, *input.imported),
-        input.imported->em_params.energy_loss_fluct);
+        input.imported->em_options.eloss.fluctuations);
 }
 
 //---------------------------------------------------------------------------//
@@ -234,7 +234,7 @@ auto CartMapFieldAlongStepFactory::operator()(
         get_fieldmap_(),
         celeritas::UrbanMscParams::from_import(
             *input.particle, *input.material, *input.imported),
-        input.imported->em_params.energy_loss_fluct);
+        input.imported->em_options.eloss.fluctuations);
 }
 
 //---------------------------------------------------------------------------//

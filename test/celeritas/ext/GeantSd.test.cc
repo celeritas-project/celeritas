@@ -23,7 +23,7 @@
 #include "geocel/VolumeParams.hh"
 #include "celeritas/SimpleCmsTestBase.hh"
 #include "celeritas/ext/GeantSdOutput.hh"
-#include "celeritas/ext/detail/HitProcessor.hh"
+#include "celeritas/ext/HitProcessor.hh"
 #include "celeritas/geo/CoreGeoParams.hh"
 #include "celeritas/global/Stepper.hh"
 #include "celeritas/inp/Scoring.hh"
@@ -31,6 +31,7 @@
 #include "celeritas/phys/ParticleParams.hh"
 #include "celeritas/phys/Primary.hh"
 #include "celeritas/user/StepCollector.hh"
+#include "celeritas/user/StepProcessor.hh"
 
 #include "SensDetTestBase.hh"
 #include "SimpleSensitiveDetector.hh"
@@ -106,6 +107,8 @@ class SimpleCmsTest : public SensDetTestBase, public SimpleCmsTestBase
         {
             processor_ = result.make_local_processor(StreamId{0});
             EXPECT_TRUE(processor_);
+            hit_processor_ = result.make_hit_processor();
+            EXPECT_TRUE(hit_processor_);
         }
 
         return result;
@@ -136,6 +139,7 @@ class SimpleCmsTest : public SensDetTestBase, public SimpleCmsTestBase
     ::celeritas::test::ScopedLogStorer scoped_log_{&celeritas::world_logger()};
     static G4LogicalVolume const* detached_lv;
     GeantSd::SPProcessor processor_;
+    GeantSd::UPHitProcessor hit_processor_;
 };
 
 G4LogicalVolume const* SimpleCmsTest::detached_lv{nullptr};
@@ -172,38 +176,28 @@ void SimpleCmsTest::test_step_lifecycle()
         EXPECT_FALSE(step.has_outstanding_result());
         ASSERT_FALSE(processor_->has_pending_steps());
         EXPECT_EQ(0, this->num_hits());
-        EXPECT_EQ(0, processor_->exchange_hits());
     }
 
     size_type consumed_hits{};
     auto complete_step = [&] {
         step.wait();
         EXPECT_TRUE(step.ready());
-        EXPECT_EQ(M == MemSpace::device, processor_->has_pending_steps());
-        if constexpr (M == MemSpace::device)
-        {
-            // Neither executing the actions nor waiting delivers device hits.
-            EXPECT_EQ(consumed_hits, this->num_hits());
-        }
-
-        auto const hits_before_get = this->num_hits();
         auto result = step.get();
         EXPECT_FALSE(step.has_outstanding_result());
-        EXPECT_EQ(M == MemSpace::device, processor_->has_pending_steps());
-        EXPECT_EQ(hits_before_get, this->num_hits());
+        // Executing the actions, waiting, and getting never deliver hits.
+        EXPECT_TRUE(processor_->has_pending_steps());
+        EXPECT_EQ(consumed_hits, this->num_hits());
 
         processor_->copy_pending_steps();
-        processor_->process_copied_steps();
+        auto num_processed = processor_->process_copied_steps(*hit_processor_);
         EXPECT_FALSE(processor_->has_pending_steps());
-        EXPECT_EQ(this->num_hits() - consumed_hits,
-                  processor_->exchange_hits());
+        EXPECT_EQ(this->num_hits() - consumed_hits, num_processed);
         consumed_hits = this->num_hits();
 
         // Processing again must not deliver the same batch twice.
         processor_->copy_pending_steps();
-        processor_->process_copied_steps();
+        EXPECT_EQ(0, processor_->process_copied_steps(*hit_processor_));
         EXPECT_EQ(consumed_hits, this->num_hits());
-        EXPECT_EQ(0, processor_->exchange_hits());
         return result;
     };
 
@@ -282,7 +276,7 @@ TEST_F(SimpleCmsTest, no_change)
 TEST_F(SimpleCmsTest, recreate_local_processor)
 {
     GeantSd man = this->make_hit_manager();
-    std::weak_ptr<GeantSd::HitProcessor> previous = processor_;
+    std::weak_ptr<GeantSd::Processor> previous = processor_;
 
     // In production the processor is created only by the LocalTransporter
     // constructor, and IntegrationSingleton guards against initializing a

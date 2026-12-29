@@ -112,6 +112,7 @@ char const* to_cstring(StepActionOrder value)
         "sort_pre_post",
         "post",
         "user_post",
+        "user_onload",
         "end",
     };
     return to_cstring_impl(value);

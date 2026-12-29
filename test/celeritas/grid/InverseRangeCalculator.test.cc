@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #include "celeritas/grid/InverseRangeCalculator.hh"
 
+#include <cmath>
 #include <vector>
 
 #include "corecel/math/SoftEqual.hh"
@@ -31,7 +32,7 @@ TEST_F(InverseRangeCalculatorTest, simple)
 {
     // Note: these are all the same values as the RangeCalculator test.
     inp::UniformGrid grid;
-    grid.x = {10, 1e4};
+    grid.x = {std::log(10), std::log(1e4)};
     grid.y = {0.5, 5, 50, 500};
     this->build(grid);
 
@@ -60,7 +61,7 @@ TEST_F(InverseRangeCalculatorTest, interpolation)
 {
     // Trimmed range table values
     inp::UniformGrid grid;
-    grid.x = {1e-4, 1e8};
+    grid.x = {std::log(1e-4), std::log(1e8)};
     grid.y = {
         2.38189279375507e-07,  6.207241798978842e-07, 3.33777980009005e-06,
         2.615550398212273e-05, 0.0002582189103050969, 0.00266345694155107,

@@ -9,7 +9,7 @@
 #include <atomic>
 #include <thread>
 
-#include "corecel/data/DeviceVector.hh"
+#include "corecel/data/DeviceValue.hh"
 #include "corecel/sys/Device.hh"
 #include "corecel/sys/Stream.hh"
 
@@ -92,9 +92,7 @@ TEST(AsyncSnapshotTest, TEST_IF_CELER_DEVICE(device))
     device().create_streams(1);
     StreamId const sid{0};
 
-    Counts const init{5, 6};
-    DeviceVector<Counts> src(1, sid);
-    src.copy_to_device({&init, 1});
+    DeviceValue<Counts> src{Counts{5, 6}, sid};
 
     AsyncSnapshot<Counts> snapshot;
     snapshot.load_async(make_observer(src), sid);
@@ -103,10 +101,9 @@ TEST(AsyncSnapshotTest, TEST_IF_CELER_DEVICE(device))
     EXPECT_EQ(5, snapshot.value().first);
     EXPECT_EQ(6, snapshot.value().second);
 
-    // Reloading re-records the same event
-    Counts const update{7, 8};
-    src.copy_to_device({&update, 1});
-    snapshot.load_async(make_observer(src), sid);
+    // Reloading (directly from the device value) re-records the same event
+    src.assign(Counts{7, 8});
+    snapshot.load_async(src);
     snapshot.sync();
     EXPECT_EQ(7, snapshot.value().first);
 }
@@ -116,9 +113,7 @@ TEST(AsyncSnapshotTest, TEST_IF_CELER_DEVICE(device_pending))
     device().create_streams(1);
     StreamId const sid{0};
 
-    Counts const init{5, 6};
-    DeviceVector<Counts> src(1, sid);
-    src.copy_to_device({&init, 1});
+    DeviceValue<Counts> src{Counts{5, 6}, sid};
 
     AsyncSnapshot<Counts> snapshot;
     {

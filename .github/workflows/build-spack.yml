@@ -32,6 +32,7 @@ jobs:
       matrix:
         geometry: ["vecgeom"]
         geant: ["10.5", "10.6", "10.7", "11.0", "11.1", "11.2", "11.3", "11.4"]
+        special: [""]
         include:
           - geometry: "orange"
             geant: "11.3"
@@ -42,10 +43,8 @@ jobs:
             special: "static"
             geant: "11.3"
           - geometry: "vecgeom"
+            geant: "11.3"
             special: "clhep"
-            geant: "11.3"
-          - geometry: "vecgeom1" # VecGeom 1.x compatibility
-            geant: "11.3"
           - geometry: "geant4"
             geant: "11.3"
           - geometry: "geant4"
@@ -71,9 +70,6 @@ jobs:
     steps:
       - name: Check out Celeritas
         uses: actions/checkout@v7
-        with:
-          fetch-tags: true # to get version information
-
       - name: Set up Spack environment
         uses: ./.github/actions/setup-spack
         with:
@@ -84,10 +80,9 @@ jobs:
                && 'root' || 'hepmc3~rootio'
             }}
             ${{format('geant4@{0}', matrix.geant) || ''}}
-            ${{matrix.geometry == 'vecgeom1' && 'vecgeom@1.2.11'
-               || contains(matrix.geometry, 'vecgeom') && 'vecgeom@2.2.0'
-               || contains(matrix.geant, 'vecgeom') && 'vecgeom@2.2.0'
-               || ''
+            ${{(contains(matrix.geometry, 'vecgeom')
+                || contains(matrix.geant, 'vecgeom'))
+               && 'vecgeom@2.2.0' || ''
             }}
             ${{ contains(matrix.geometry, 'vecgeom') && 'g4vg' || '' }}
 
@@ -110,15 +105,6 @@ jobs:
 
       ### TEST ###
 
-      - name: Regenerate ROOT test data
-        if: >-
-          ${{
-            matrix.geant == '11.3'
-            && matrix.special != 'static'
-          }}
-        working-directory: build
-        run: |
-          ninja -v -k0 update-root-test-data
       - name: Run tests
         id: test
         if: ${{matrix.special != 'static'}} # static disables tests due to build size
@@ -127,7 +113,12 @@ jobs:
           name: ${{env.CELER_RUN_NAME}}
           preset: spack
           split-app: true
-          strict: ${{matrix.geant == '11.3'}}
+          strict: >-
+            ${{ matrix.geant == '11.3'
+             && matrix.geometry != 'geant4'
+             && matrix.special != 'float'
+             && matrix.special != 'clhep'
+             }}
           filter-unit: >-
             ${{
               matrix.special == 'static' && 'none'
@@ -149,7 +140,7 @@ jobs:
         uses: ./.github/actions/install-and-check
         with:
           binaries: orange-update celer-geo celer-export-geant celer-sim celer-g4
-      - name: Build and run examples"
+      - name: Build and run examples
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           export G4VERSION_NUMBER=$(echo "${{matrix.geant}}" | awk '{printf "%.0f", $1 * 100}')

@@ -314,7 +314,7 @@ Propagation CheckedGeoTrackView::find_next_step(real_type distance)
         if (check_zero_distance_)
         {
             // TODO: replace zero-distance from reentering geometry (ORANGE and
-            // VecGeom 2+) with a different propagation status
+            // VecGeom) with a different propagation status
             CGTV_LOG(info) << "Returning zero distance: " << *this;
         }
         if (t_->is_on_boundary() != started_on_boundary)
@@ -485,9 +485,9 @@ void CheckedGeoTrackView::cross_boundary()
     CELER_VALIDATE(t_->is_on_boundary(),
                    << "cannot cross boundary without being on boundary");
 
-    // Capture pre-crossing normal if checking is enabled
+    // Capture pre-crossing normal
     std::optional<Real3> pre_norm;
-    if (check_normal_ && !t_->is_outside())
+    if (!t_->is_outside())
     {
         pre_norm = t_->normal();
     }

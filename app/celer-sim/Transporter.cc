@@ -160,8 +160,7 @@ auto Transporter<M>::operator()(SpanConstPrimary primaries)
     auto track_counts = step(primaries);
     append_track_counts(track_counts);
 
-    GeneratorCounters optical_counts;
-    while (track_counts || !optical_counts.empty())
+    while (track_counts)
     {
         if (CELER_UNLIKELY(--remaining_steps == 0))
         {
@@ -179,12 +178,12 @@ auto Transporter<M>::operator()(SpanConstPrimary primaries)
 
         track_counts = step();
         append_track_counts(track_counts);
+    }
 
-        if (optical_)
-        {
-            auto& aux = stepper_->sp_state()->aux();
-            optical_counts = optical_->buffer_counts(aux);
-        }
+    if (!track_counts)
+    {
+        // Complete deferred work such as transporting buffered optical photons
+        step.end_transport();
     }
 
     CELER_LOG(status) << "Run complete";
@@ -205,7 +204,7 @@ auto Transporter<M>::operator()(SpanConstPrimary primaries)
     // Get optical counters
     if (optical_)
     {
-        auto& aux = stepper_->sp_state()->aux();
+        auto& aux = stepper_->state().aux();
         auto counters = optical_->exchange_counters(aux);
         CELER_ASSERT(counters.generators.size() == 1);
 
@@ -215,7 +214,7 @@ auto Transporter<M>::operator()(SpanConstPrimary primaries)
             << counters.step_iters << " step iterations over "
             << counters.flushes << " flushes";
 
-        auto const& buffer_counts = optical_->buffer_counts(aux);
+        auto const& buffer_counts = optical_->sync_buffer_counts(aux);
         if (!buffer_counts.empty())
         {
             CELER_LOG_LOCAL(warning)
@@ -238,11 +237,11 @@ auto Transporter<M>::operator()(SpanConstPrimary primaries)
 template<MemSpace M>
 void Transporter<M>::accum_action_times(MapStrDouble* result) const
 {
-    // Get kernel timing if synchronization is enabled
-    auto const& step = *stepper_;
-    auto const& action_seq = step.actions();
+    // Flush and add action times if timers are enabled
+    auto const& action_seq = stepper_->actions();
+    auto& aux = stepper_->state().aux();
 
-    auto times = action_seq.get_action_times(step.state().aux());
+    auto times = action_seq.get_action_times(aux);
     for (auto&& [label, time] : times)
     {
         (*result)[label] += time;
@@ -251,7 +250,7 @@ void Transporter<M>::accum_action_times(MapStrDouble* result) const
     if (optical_)
     {
         // Save optical loop action times
-        auto optical_times = optical_->get_action_times(step.state().aux());
+        auto optical_times = optical_->get_action_times(aux);
         for (auto&& [label, time] : optical_times)
         {
             // Prefix label to distinguish from core actions

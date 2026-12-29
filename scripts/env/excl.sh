@@ -28,13 +28,12 @@ _apptainer_fnal() {
 
   # BEGIN_DOC_APPTAINER
   APPTAINER_DIR=/usr
-  IMAGE_DIR=/cvmfs/singularity.opensciencegrid.org/fermilab
-  IMAGE=${1:-fnal-dev-el9:devel}
+  IMAGE=${1:-/cvmfs/singularity.opensciencegrid.org/fermilab/fnal-dev-el9:devel}
   exec $APPTAINER_DIR/bin/apptainer \
     shell --shell=/bin/bash \
     -B /cvmfs,$SCRATCHDIR,${HOME},${CELER_APPTAINER_FWD}, \
     --nv --ipc --pid  \
-    ${IMAGE_DIR}/${IMAGE}
+    ${IMAGE}
   # END_DOC_APPTAINER
 }
 alias apptainer-fnal=_apptainer_fnal
@@ -106,6 +105,10 @@ CELER_SCRATCHDIR=/scratch/celeritas
 export CELER_APPTAINER_FWD=${CELER_SCRATCHDIR},/auto/projects/celeritas/spack-cache
 
 
+if [ -n "$CELER_SPACK_ENV" ]; then
+  celerlog info "Skipping spack setup in excl scratch: CELER_SPACK_ENV=$CELER_SPACK_ENV"
+  return 0
+fi
 CELER_SPACK_ENV="celeritas-${SYSTEM_NAME:-excl}-scratch"
 CELER_SPACK_VIEW=${CELER_SCRATCHDIR}/view
 if ! [ -d "${CELER_SPACK_VIEW}" ]; then

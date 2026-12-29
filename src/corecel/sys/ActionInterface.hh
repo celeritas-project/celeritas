@@ -40,6 +40,7 @@ enum class StepActionOrder
     sort_pre_post,  //! Sort track slots after selecting discrete interaction
     post,  //!< After step
     user_post,  //!< User actions after boundary crossing, collision
+    user_onload,  //!< Hand tracks to the host after all user post-step actions
     end,  //!< Processing secondaries, including replacing primaries
     size_
 };
@@ -182,6 +183,30 @@ class StepActionInterface : public ActionTypeTraits<P, S>,
     virtual void step(P const&, S<MemSpace::host>&) const = 0;
     //! Execute the action with device data
     virtual void step(P const&, S<MemSpace::device>&) const = 0;
+};
+
+//---------------------------------------------------------------------------//
+/*!
+ * Interface for completing deferred work once a stepping loop has finished.
+ *
+ * Actions that buffer work across steps based on asynchronously copied
+ * counters (for example, launching a secondary stepping loop once enough
+ * work has accumulated) cannot reliably detect the last step of a stepping
+ * loop. The driver of the loop calls this once all tracks have been
+ * transported so that the remaining buffered work is completed.
+ *
+ * \tparam P Core param class
+ * \tparam S Core state class
+ */
+template<class P, template<MemSpace M> class S>
+class EndTransportActionInterface : public ActionTypeTraits<P, S>,
+                                    virtual public ActionInterface
+{
+  public:
+    //! Complete buffered work with host data
+    virtual void end_transport(P const&, S<MemSpace::host>&) const = 0;
+    //! Complete buffered work with device data
+    virtual void end_transport(P const&, S<MemSpace::device>&) const = 0;
 };
 
 //---------------------------------------------------------------------------//

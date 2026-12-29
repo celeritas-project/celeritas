@@ -29,8 +29,7 @@ jobs:
     steps:
       - name: Check out Celeritas
         uses: actions/checkout@v7
-        with:
-          fetch-tags: true # to get version information
+
       - name: Set up Spack environment
         uses: ./.github/actions/setup-spack
         with:
@@ -43,6 +42,7 @@ jobs:
         with:
           preset: ${{env.CELER_CMAKE_PRESET}}
           presets-file: "ci-ubuntu-github.json"
+          version-string: "-dev+regression"
           # NOTE: this wraps calls to accel integration tests with the 'run-output-regression' script,
           # and forces the files to update (and an artifact to be generated) if calling directly from GHA
           args: >-
@@ -61,6 +61,7 @@ jobs:
           targets: test_accel_integration
           ccache-max-size: 128Mi
 
+      # Note: this also uploads test-results-$CELER_RUN_NAME which is used by PR output
       - name: Run regression tests
         id: test
         uses: ./.github/actions/run-ctest
@@ -74,7 +75,8 @@ jobs:
         if: >-
           ${{ !cancelled()
              && (steps.test.outputs.outcome == 'failure'
-                 || (steps.test.outputs.outcome == 'success' && github.event_name == 'workflow_dispatch')
+                 || (steps.test.outputs.outcome == 'success'
+                     && github.event_name == 'workflow_dispatch')
                 )
           }}
         uses: actions/upload-artifact@v7

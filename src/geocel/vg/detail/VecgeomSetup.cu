@@ -6,12 +6,10 @@
 //---------------------------------------------------------------------------//
 #include "VecgeomSetup.hh"
 
-#include <VecGeom/base/Version.h>
 #include <VecGeom/management/BVHManager.h>
+#include <VecGeom/management/DeviceGlobals.h>
 
-#if VECGEOM_VERSION >= 0x020000
-#    include <VecGeom/management/DeviceGlobals.h>
-#endif
+#include "corecel/Config.hh"
 
 #if CELER_VGNAV == CELER_VGNAV_TUPLE
 #    include <VecGeom/navigation/NavStateTuple.h>
@@ -19,7 +17,7 @@
 
 #include "corecel/Assert.hh"
 #include "corecel/Macros.hh"
-#include "corecel/data/DeviceVector.hh"
+#include "corecel/data/DeviceValue.hh"
 #include "corecel/sys/KernelLauncher.device.hh"
 #include "corecel/sys/ThreadId.hh"
 
@@ -33,7 +31,7 @@ namespace
 //! Copy the BVH pointer address to global memory
 struct BvhGetter
 {
-    using pointer_type = CudaBVH_t const*;
+    using pointer_type = DeviceBVH_t const*;
     static constexpr char const label[] = "bvh";
 
     pointer_type* dest{nullptr};
@@ -41,7 +39,7 @@ struct BvhGetter
     __device__ void operator()(ThreadId tid)
     {
         CELER_EXPECT(tid == ThreadId{0});
-        *dest = vecgeom::cuda::BVHManager::GetBVH(0);
+        *dest = vgdevice::BVHManager::GetBVH(0);
     }
 };
 
@@ -65,7 +63,7 @@ struct NavIndexGetter
 //! Copy the logical volume pointer table
 struct LogicalVolumesGetter
 {
-    using pointer_type = vecgeom::cuda::LogicalVolume const*;
+    using pointer_type = VgLogicalVolume<MemSpace::device> const*;
     static constexpr char const label[] = "logical-volumes";
 
     pointer_type* dest{nullptr};
@@ -73,11 +71,7 @@ struct LogicalVolumesGetter
     __device__ void operator()(ThreadId tid)
     {
         CELER_EXPECT(tid == ThreadId{0});
-#if VECGEOM_VERSION >= 0x020000
         *dest = vecgeom::globaldevicegeomdata::gDeviceLogicalVolumes;
-#else
-        *dest = nullptr;
-#endif
     }
 };
 
@@ -85,7 +79,7 @@ struct LogicalVolumesGetter
 //! Copy the placed volume pointer table
 struct PlacedVolumesGetter
 {
-    using pointer_type = vecgeom::cuda::VPlacedVolume const*;
+    using pointer_type = VgPlacedVolume<MemSpace::device> const*;
     static constexpr char const label[] = "placed-volumes";
 
     pointer_type* dest{nullptr};
@@ -93,11 +87,7 @@ struct PlacedVolumesGetter
     __device__ void operator()(ThreadId tid)
     {
         CELER_EXPECT(tid == ThreadId{0});
-#if VECGEOM_VERSION >= 0x020000
         *dest = vecgeom::globaldevicegeomdata::gCompactPlacedVolBuffer;
-#else
-        *dest = nullptr;
-#endif
     }
 };
 
@@ -109,7 +99,7 @@ auto get_device_pointer()
     using pointer_type = typename GetterT::pointer_type;
 
     // Copy address from inside kernel to GPU global memory
-    DeviceVector<pointer_type> temp_global{1, StreamId{}};
+    DeviceValue<pointer_type> temp_global{StreamId{}};
     GetterT execute_thread{temp_global.data()};
     static KernelLauncher<decltype(execute_thread)> const launch_kernel(
         "vecgeom-get-" + std::string{GetterT::label});
@@ -117,9 +107,7 @@ auto get_device_pointer()
     CELER_DEVICE_API_CALL(DeviceSynchronize());
 
     // Copy address to host
-    pointer_type result;
-    temp_global.copy_to_host({&result, 1});
-    return result;
+    return temp_global.copy_to_host();
 }
 
 template<class T>
@@ -136,9 +124,9 @@ struct InplaceNew
 /*!
  * Get pointers to the device BVH after setup, for consistency checking.
  */
-CudaPointers<CudaBVH_t const> bvh_pointers_device()
+DevicePointers<DeviceBVH_t const> bvh_pointers_device()
 {
-    CudaPointers<CudaBVH_t const> result;
+    DevicePointers<DeviceBVH_t const> result;
 
     // Copy from kernel using 1-thread launch
     result.kernel = get_device_pointer<BvhGetter>();
@@ -146,13 +134,8 @@ CudaPointers<CudaBVH_t const> bvh_pointers_device()
     // Copy from symbol using runtime API
     CELER_DEVICE_API_CALL(
         MemcpyFromSymbol(static_cast<void*>(&result.symbol),
-#if VECGEOM_VERSION >= 0x020000
-                         vecgeom::cuda::dBVH<vgbvh_real_type>,
-                         sizeof(vecgeom::cuda::dBVH<vgbvh_real_type>),
-#else
-                         vecgeom::cuda::dBVH,
-                         sizeof(vecgeom::cuda::dBVH),
-#endif
+                         vgdevice::dBVH<vgbvh_real_type>,
+                         sizeof(vgdevice::dBVH<vgbvh_real_type>),
                          0,
                          CELER_DEVICE_API_SYMBOL(MemcpyDeviceToHost)));
     CELER_DEVICE_API_CALL(DeviceSynchronize());
@@ -164,9 +147,9 @@ CudaPointers<CudaBVH_t const> bvh_pointers_device()
 /*!
  * Get pointers to the device BVH after setup, for consistency checking.
  */
-CudaPointers<VgNavIndex const> navindex_pointers_device()
+DevicePointers<VgNavIndex const> navindex_pointers_device()
 {
-    CudaPointers<VgNavIndex const> result;
+    DevicePointers<VgNavIndex const> result;
 
     // Copy from kernel using 1-thread launch
     result.kernel = get_device_pointer<NavIndexGetter>();
@@ -185,14 +168,11 @@ CudaPointers<VgNavIndex const> navindex_pointers_device()
 
 void check_other_device_pointers()
 {
-    if constexpr (VECGEOM_VERSION >= 0x020000)
-    {
-        CELER_VALIDATE(get_device_pointer<LogicalVolumesGetter>() != nullptr,
-                       << "failed to copy VG logical volumes to GPU");
+    CELER_VALIDATE(get_device_pointer<LogicalVolumesGetter>() != nullptr,
+                   << "failed to copy VG logical volumes to GPU");
 
-        CELER_VALIDATE(get_device_pointer<PlacedVolumesGetter>() != nullptr,
-                       << "failed to copy VG placed volumes to GPU");
-    }
+    CELER_VALIDATE(get_device_pointer<PlacedVolumesGetter>() != nullptr,
+                   << "failed to copy VG placed volumes to GPU");
 }
 
 #if CELER_VGNAV == CELER_VGNAV_TUPLE

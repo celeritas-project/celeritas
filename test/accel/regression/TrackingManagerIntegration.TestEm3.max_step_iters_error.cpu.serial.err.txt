@@ -104,11 +104,15 @@ debug@UnitProto.cc: Building 'layer': 0 daughters and 3 materials...
 debug@UnitProto.cc: - Merged 'Absorber1@px','Absorber2@mx' into 'Absorber2'
 debug@UnitProto.cc: - Logic simplification hard-coded 16 nodes of 20 CSG nodes
 debug@UnitProto.cc: - Eliminated 6 of 7 surfaces
-debug@UnitProto.cc: Building 'world': 50 daughters and 2 materials...
-debug@UnitProto.cc: - Logic simplification hard-coded 2 nodes and pruned 3 unused nodes of 176 CSG nodes
-debug@UnitProto.cc: - Eliminated 0 of 61 surfaces
+debug@UnitProto.cc: Building 'calorimeter': 50 daughters and 0 materials...
+debug@UnitProto.cc: - Merged 'Layer@mx','Layer@px' into 'Layer'
+debug@UnitProto.cc: - Logic simplification hard-coded 13 nodes of 161 CSG nodes
+debug@UnitProto.cc: - Eliminated 6 of 55 surfaces
+debug@UnitProto.cc: Building 'world': 1 daughters and 1 materials...
+debug@UnitProto.cc: - Logic simplification hard-coded 2 nodes and pruned 1 unused nodes of 25 CSG nodes
+debug@UnitProto.cc: - Eliminated 0 of 12 surfaces
 debug@OrangeParams.cc: Merging runtime data
-debug@OrangeParams.cc: Allocating labels for 2 universes with 57 impl volumes and 62 impl surfaces
+debug@OrangeParams.cc: Allocating labels for 3 universes with 59 impl volumes and 62 impl surfaces
 debug@Model.cc: No surfaces are defined
 warning@Problem.cc: Geometry contains surfaces that are incompatible with the current ORANGE simple safety algorithm: multiple scattering may result in arbitrarily small steps without displacement
 debug@GeoMaterialParams.cc: Building geometry->physics map using VolumeParams (5 volumes) and import data (5 volumes)
@@ -143,7 +147,6 @@ debug@IntegrationTestBase.cc: Environment variables after setup: {
   ORANGE_BVH_MAX_LEAF_SIZE: '',
   ORANGE_BVH_DEPTH_LIMIT: '',
   ORANGE_BVH_PART_CANDS: '',
-  ORANGE_MAX_FACE_INTERSECT: '',
   ORANGE_BVH_STRUCTURE: '0',
   ORANGE_UNIV_STRUCTURE: '0',
 }
@@ -153,8 +156,7 @@ status@LocalTransporter.cc: Executing the first Celeritas stepping loop
 debug@CoreState.cc: Deallocating host core state (stream 0)
 debug@GeantTrackReconstruction.cc: Deallocating track reconstruction
 warning@GeantTrackReconstruction.cc: Geant4 track data was not cleared during the event
-debug@ScopedGeantExceptionHandler.cc: Handling exception: Geant4 error / Celeritas runtime error / number of step iterations exceeded the allowed maximum (1) / LocalTransporter.cc: 'celer.track.push' failed
-critical@ScopedGeantExceptionHandler.cc: Aborting run due to exception (celer.track.push)
+critical@ScopedGeantExceptionHandler.cc: Aborting run due to exception (celer.track.push): Geant4 error / Celeritas runtime error / number of step iterations exceeded the allowed maximum (1) / LocalTransporter.cc: 'celer.track.push' failed
 debug@IntegrationTestBase.cc: EventAction::EndOfEventAction
 debug@IntegrationTestBase.cc: RunAction::EndOfRunAction
 debug@IntegrationSingleton.cc: Local Celeritas state already finalized on thread 0
@@ -185,7 +187,6 @@ debug@TestMainImpl.cc: Environment variables accessed by Celeritas code: {
   ORANGE_BVH_MAX_LEAF_SIZE: '',
   ORANGE_BVH_DEPTH_LIMIT: '',
   ORANGE_BVH_PART_CANDS: '',
-  ORANGE_MAX_FACE_INTERSECT: '',
   ORANGE_BVH_STRUCTURE: '0',
   ORANGE_UNIV_STRUCTURE: '0',
   CELER_DISABLE_SIGNALS: '0',

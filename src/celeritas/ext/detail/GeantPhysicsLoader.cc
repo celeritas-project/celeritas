@@ -6,14 +6,18 @@
 //---------------------------------------------------------------------------//
 #include "GeantPhysicsLoader.hh"
 
+#include <algorithm>
 #include <typeindex>
 #include <unordered_map>
 #include <G4Cerenkov.hh>
+#include <G4Decay.hh>
+#include <G4DecayTable.hh>
 #include <G4ElementData.hh>
 #include <G4Material.hh>
 #include <G4MaterialPropertiesTable.hh>
 #include <G4MuPairProduction.hh>
 #include <G4MuPairProductionModel.hh>
+#include <G4MuonDecayChannel.hh>
 #include <G4MuonMinusAtomicCapture.hh>
 #include <G4OpAbsorption.hh>
 #include <G4OpBoundaryProcess.hh>
@@ -21,6 +25,7 @@
 #include <G4OpRayleigh.hh>
 #include <G4OpWLS.hh>
 #include <G4Scintillation.hh>
+#include <G4VDecayChannel.hh>
 #include <G4VProcess.hh>
 #include <G4Version.hh>
 
@@ -48,6 +53,7 @@
 #include "celeritas/io/ImportOpticalMaterial.hh"
 #include "celeritas/io/ImportOpticalModel.hh"
 #include "celeritas/optical/Types.hh"
+#include "celeritas/phys/PDGNumber.hh"
 
 #include "GeantMaterialPropertyGetter.hh"
 #include "GeantOpticalMatHelper.hh"
@@ -178,14 +184,6 @@ GeantPhysicsLoader::GeantPhysicsLoader(ImportData& imported,
  */
 bool GeantPhysicsLoader::operator()(G4VProcess const& p)
 {
-    if (!visited_.insert(&p).second)
-    {
-        // Already inserted
-        CELER_LOG(debug) << "Already loaded process \"" << p.GetProcessName()
-                         << "\"";
-        return true;
-    }
-
     using MemberFuncPtr = size_type (GeantPhysicsLoader::*)(G4VProcess const&);
     using PairNameMfptr = std::pair<char const*, MemberFuncPtr>;
     using TypeHandlerMap = std::unordered_map<std::type_index, PairNameMfptr>;
@@ -232,8 +230,21 @@ bool GeantPhysicsLoader::operator()(G4VProcess const& p)
     }
     if (name == nullptr)
     {
-        // Not the correct type *or* name: let other importer code handle it
+        // The loader does not handle the process (neither its type nor its
+        // name matched): let other importer code handle it
         return false;
+    }
+
+    // From here on, the process is one this loader handles. Only handled
+    // processes are marked as visited, so that a process not handled by this
+    // loader but which is shared by several particles (e.g., decay) is still
+    // passed to the other loaders for each particle.
+    if (!visited_.insert(&p).second)
+    {
+        // Already loaded: a process may be shared by several particles
+        CELER_LOG(debug) << "Already loaded process \"" << p.GetProcessName()
+                         << "\"";
+        return true;
     }
 
     size_type result{0};
@@ -270,6 +281,7 @@ bool GeantPhysicsLoader::operator()(GeantParticleView const& particle,
 
     // clang-format off
     static TypeHandlerMap const type_to_handler{
+        GPL_TYPE_FUNC(G4Decay,            decay),
         GPL_TYPE_FUNC(G4MuPairProduction, mu_pair_production),
     };
     // clang-format on
@@ -325,10 +337,17 @@ size_type GeantPhysicsLoader::muon_minus_atomic_capture(G4VProcess const&)
 }
 
 //---------------------------------------------------------------------------//
-//! Load optical scintillation
+/*!
+ * Load optical scintillation.
+ *
+ * Material properties are loaded by \c GeantScintillationLoader. Settings from
+ * the Geant4 process then override them: as in Geant4, the rise times are
+ * ignored unless finite rise time is enabled.
+ */
 size_type GeantPhysicsLoader::scintillation(G4VProcess const& p)
 {
-    CELER_VALIDATE(dynamic_cast<G4Scintillation const*>(&p),
+    auto const* g4scint = dynamic_cast<G4Scintillation const*>(&p);
+    CELER_VALIDATE(g4scint,
                    << "process " << TypeDemangler<G4VProcess>{}(p)
                    << " is not actually scintillation");
 
@@ -345,6 +364,19 @@ size_type GeantPhysicsLoader::scintillation(G4VProcess const& p)
                          handle);
     }
     log_and_rethrow(std::move(handle));
+
+    // Override material properties with Geant4 process settings
+    if (!g4scint->GetFiniteRiseTime())
+    {
+        // Clear rise times since Geant4 ignores them
+        for (auto& [opt_id, mat] : s.materials)
+        {
+            for (auto& comp : mat.components)
+            {
+                comp.rise_time = 0;
+            }
+        }
+    }
 
     auto num_mats = s.materials.size();
     if (num_mats == 0)
@@ -589,6 +621,40 @@ size_type GeantPhysicsLoader::op_wls2(G4VProcess const&)
 #else
     CELER_ASSERT_UNREACHABLE();
 #endif
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Load per-particle decay channels.
+ *
+ * Only muon decay through a single \c G4MuonDecayChannel is supported: it is
+ * enabled for the particle if found. Decay of any other particle or through
+ * any other channel is skipped with a warning.
+ */
+size_type GeantPhysicsLoader::decay(GeantParticleView const& particle,
+                                    G4VProcess const&)
+{
+    PDGNumber const pdg = particle.pdg();
+    G4DecayTable const* table = particle.definition().GetDecayTable();
+
+    bool const is_supported = [&] {
+        if (!table || !(pdg == pdg::mu_minus() || pdg == pdg::mu_plus()))
+        {
+            return false;
+        }
+        return table->entries() == 1
+               && dynamic_cast<G4MuonDecayChannel const*>(
+                   table->GetDecayChannel(0));
+    }();
+    if (!is_supported)
+    {
+        CELER_LOG(warning) << "Ignoring unsupported decay of particle '"
+                           << particle.name() << "'";
+        return 0;
+    }
+
+    imported_.decay_physics.muon.parents.insert(pdg);
+    return 1;
 }
 
 //---------------------------------------------------------------------------//

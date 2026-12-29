@@ -99,6 +99,12 @@ CELER_CTAD_FUNCTION InteractionApplier(F&&) -> InteractionApplier<F>;
  *
  * The given track *must* be an active track with the correct step limit action
  * ID.
+ *
+ * An interaction whose final state is sampled on the host
+ * (\c Interaction::Action::onloaded ) leaves the track state unchanged and
+ * marks the track \c TrackStatus::onload_interaction : the onload action then
+ * hands its post-step state, i.e. the interaction point with the
+ * pre-interaction energy and direction, to Geant4.
  */
 template<class F>
 CELER_FUNCTION void InteractionApplierBaseImpl<F>::operator()(
@@ -115,6 +121,12 @@ CELER_FUNCTION void InteractionApplierBaseImpl<F>::operator()(
         // but for now use the "failure" action in the physics and set the step
         // limit to zero since it needs to interact again at this location.
         sim.step_limit({0, phys.scalars().failure_action()});
+        return;
+    }
+    else if (result.action == Interaction::Action::onloaded)
+    {
+        // Final state is sampled on the host: keep the track state as is
+        sim.status(TrackStatus::onload_interaction);
         return;
     }
     else if (!result.changed())
@@ -153,8 +165,9 @@ CELER_FUNCTION void InteractionApplierBaseImpl<F>::operator()(
             {
                 // Secondary is an electron, positron or gamma with energy
                 // below the production cut -- deposit the energy locally
-                // and clear the secondary
-                deposition += value_as<Energy>(secondary.energy) * sim.weight();
+                // and clear the secondary. Like all energy deposition, this
+                // is unweighted: the track weight is applied during scoring.
+                deposition += value_as<Energy>(secondary.energy);
                 auto sec_par = track.particle_record(secondary.particle_id);
                 if (sec_par.is_antiparticle())
                 {

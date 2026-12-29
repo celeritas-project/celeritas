@@ -15,6 +15,7 @@
 #include "corecel/OpaqueId.hh"
 #include "corecel/io/Logger.hh"
 #include "corecel/io/StreamUtils.hh"  // IWYU pragma: keep
+#include "corecel/sys/Version.hh"
 
 //---------------------------------------------------------------------------//
 // MACROS
@@ -154,6 +155,12 @@ namespace celeritas
 //---------------------------------------------------------------------------//
 // Print a warning about a deprecated input option
 void warn_deprecated_json_option(char const* old_name, char const* new_name);
+
+// Get the Celeritas version used for JSON output
+Version json_celer_version();
+
+// Reset the JSON Celeritas version to 0.0.0 (for testing only)
+void reset_for_testing_json_celer_version();
 
 // Save a format and version marker
 void save_format(nlohmann::json& j, std::string const& format);

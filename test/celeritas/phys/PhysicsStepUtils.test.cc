@@ -40,7 +40,7 @@ class PhysicsStepUtilsTest : public MockTestBase
 
     using MevEnergy = units::MevEnergy;
 
-    PhysicsOptions build_physics_options() const override { return {}; }
+    inp::EmPhysicsOptions build_physics_options() const override { return {}; }
 
     void SetUp() override
     {
@@ -394,13 +394,18 @@ TEST_F(PhysicsStepUtilsTest,
 
 class StepLimiterTest : public PhysicsStepUtilsTest
 {
-    PhysicsOptions build_physics_options() const override
+    inp::EmPhysicsOptions build_physics_options() const override
     {
-        PhysicsOptions opts;
+        inp::EmPhysicsOptions opts;
 
-        opts.light.min_range = inf;  // Use analytic range instead of scaled
-        opts.fixed_step_limiter = 1e-3 * units::centimeter;
+        // Use analytic range instead of scaled
+        opts.eloss.light.min_range = inf;
         return opts;
+    }
+
+    real_type fixed_step_limiter() const override
+    {
+        return 1e-3 * units::centimeter;
     }
 };
 

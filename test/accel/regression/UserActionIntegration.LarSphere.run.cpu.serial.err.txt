@@ -131,7 +131,6 @@ debug@IntegrationTestBase.cc: Environment variables after setup: {
   ORANGE_BVH_MAX_LEAF_SIZE: '',
   ORANGE_BVH_DEPTH_LIMIT: '',
   ORANGE_BVH_PART_CANDS: '',
-  ORANGE_MAX_FACE_INTERSECT: '',
   ORANGE_BVH_STRUCTURE: '0',
   ORANGE_UNIV_STRUCTURE: '0',
 }
@@ -139,18 +138,15 @@ debug@PGPrimaryGeneratorAction.cc: Generated 10 primaries for event 0
 debug@IntegrationTestBase.cc: EventAction::BeginOfEventAction
 debug@IntegrationTestBase.cc: EventAction::EndOfEventAction
 status@LocalTransporter.cc: Executing the first Celeritas stepping loop
-debug@LocalTransporter.cc: Reconstituted 96 hits for event 0
 debug@PGPrimaryGeneratorAction.cc: Generated 10 primaries for event 1
 debug@IntegrationTestBase.cc: EventAction::BeginOfEventAction
 debug@IntegrationTestBase.cc: EventAction::EndOfEventAction
-debug@LocalTransporter.cc: Reconstituted 110 hits for event 1
 debug@PGPrimaryGeneratorAction.cc: Generated 10 primaries for event 2
 debug@IntegrationTestBase.cc: EventAction::BeginOfEventAction
 debug@IntegrationTestBase.cc: EventAction::EndOfEventAction
-debug@LocalTransporter.cc: Reconstituted 111 hits for event 2
 debug@IntegrationTestBase.cc: RunAction::EndOfRunAction
 debug@IntegrationSingleton.cc: Destroying local state
-info@LocalTransporter.cc: Finalizing Celeritas after 1029 steps from 3 flushes with 30 offloaded tracks over 3 events, generating 317 hits
+info@LocalTransporter.cc: Finalizing Celeritas after 1082 steps from 3 flushes with 30 offloaded tracks over 3 events, generating 367 hits
 debug@CoreState.cc: Deallocating host core state (stream 0)
 debug@GeantTrackReconstruction.cc: Deallocating track reconstruction
 status@IntegrationSingleton.cc: Finalizing Celeritas
@@ -178,7 +174,6 @@ debug@System.cc: Celeritas environment variables: {
   ORANGE_BVH_MAX_LEAF_SIZE: '',
   ORANGE_BVH_DEPTH_LIMIT: '',
   ORANGE_BVH_PART_CANDS: '',
-  ORANGE_MAX_FACE_INTERSECT: '',
   ORANGE_BVH_STRUCTURE: '0',
   ORANGE_UNIV_STRUCTURE: '0',
   CELER_DISABLE_SIGNALS: '0',
@@ -250,7 +245,6 @@ debug@IntegrationTestBase.cc: Environment variables after setup: {
   ORANGE_BVH_MAX_LEAF_SIZE: '',
   ORANGE_BVH_DEPTH_LIMIT: '',
   ORANGE_BVH_PART_CANDS: '',
-  ORANGE_MAX_FACE_INTERSECT: '',
   ORANGE_BVH_STRUCTURE: '0',
   ORANGE_UNIV_STRUCTURE: '0',
   CELER_DISABLE_SIGNALS: '0',
@@ -259,7 +253,6 @@ debug@PGPrimaryGeneratorAction.cc: Generated 10 primaries for event 0
 debug@IntegrationTestBase.cc: EventAction::BeginOfEventAction
 debug@IntegrationTestBase.cc: EventAction::EndOfEventAction
 status@LocalTransporter.cc: Executing the first Celeritas stepping loop
-debug@LocalTransporter.cc: Reconstituted 96 hits for event 0
 debug@IntegrationTestBase.cc: RunAction::EndOfRunAction
 debug@IntegrationSingleton.cc: Destroying local state
 info@LocalTransporter.cc: Finalizing Celeritas after 323 steps from 1 flushes with 10 offloaded tracks over 1 events, generating 96 hits
@@ -290,7 +283,6 @@ debug@TestMainImpl.cc: Environment variables accessed by Celeritas code: {
   ORANGE_BVH_MAX_LEAF_SIZE: '',
   ORANGE_BVH_DEPTH_LIMIT: '',
   ORANGE_BVH_PART_CANDS: '',
-  ORANGE_MAX_FACE_INTERSECT: '',
   ORANGE_BVH_STRUCTURE: '0',
   ORANGE_UNIV_STRUCTURE: '0',
   CELER_DISABLE_SIGNALS: '0',

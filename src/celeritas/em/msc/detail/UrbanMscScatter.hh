@@ -292,16 +292,17 @@ CELER_FUNCTION auto UrbanMscScatter::operator()(Engine& rng) -> MscInteraction
 
     // Sample polar angle cosine
     real_type costheta = [this, &rng] {
+        if (tau_ >= shared_.params.tau_big)
+        {
+            // Many mean free paths traveled (theta0 is not calculated):
+            // exiting direction is isotropic
+            UniformRealDistribution<real_type> sample_isotropic(-1, 1);
+            return sample_isotropic(rng);
+        }
         if (theta0_ <= 0)
         {
             // Very small outgoing angular distribution
             return 1_r;
-        }
-        if (tau_ >= shared_.params.tau_big)
-        {
-            // Long mean free path: exiting direction is isotropic
-            UniformRealDistribution<real_type> sample_isotropic(-1, 1);
-            return sample_isotropic(rng);
         }
         if (2 * end_energy_ < inc_energy_ || theta0_ > constants::pi / 6)
         {
@@ -506,7 +507,7 @@ CELER_FUNCTION real_type UrbanMscScatter::simple_scattering(Engine& rng) const
 CELER_FUNCTION real_type UrbanMscScatter::compute_theta0(
     ParticleTrackView const& particle) const
 {
-    real_type const mass = value_as<Mass>(shared_.electron_mass);
+    real_type const mass = value_as<Mass>(particle.mass());
     real_type true_path = max(limit_min_, true_path_);
     real_type y = true_path / material_.radiation_length();
 

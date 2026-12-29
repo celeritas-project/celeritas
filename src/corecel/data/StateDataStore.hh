@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
 //! \file corecel/data/StateDataStore.hh
+//! \sa doc/implementation/data-model/collection-groups.rst
 //---------------------------------------------------------------------------//
 #pragma once
 
@@ -38,6 +39,9 @@ namespace celeritas
         *particle_params, num_tracks);
     state_data.particle = pstates.ref();
    \endcode
+ *
+ * \internal See \rstref{the collection group
+ documentation,api_collection_groups}.
  */
 template<template<Ownership, MemSpace> class S, MemSpace M>
 class StateDataStore
@@ -95,6 +99,9 @@ class StateDataStore
 
     // Get a reference to the mutable state data
     inline Ref const& ref() const;
+
+    // Access the owned data for reallocation (update reference afterward)
+    inline Value& value();
 
   private:
     Value val_;
@@ -246,6 +253,19 @@ template<template<Ownership, MemSpace> class S, MemSpace M>
 auto StateDataStore<S, M>::ref() const -> Ref const&
 {
     return ref_;
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Access the owned state data so that it can be reallocated in place.
+ *
+ * Reallocating any collection invalidates the stored reference, so the
+ * reference must be updated before \c ref is used again.
+ */
+template<template<Ownership, MemSpace> class S, MemSpace M>
+auto StateDataStore<S, M>::value() -> Value&
+{
+    return val_;
 }
 
 //---------------------------------------------------------------------------//

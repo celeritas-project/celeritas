@@ -183,9 +183,10 @@ SetupOptionsMessenger::SetupOptionsMessenger(SetupOptions* options)
     add_cmd(&options->max_steps,
             "maxNumSteps",
             "Limit on number of steps per track before killing");
-    add_cmd(&options->initializer_capacity,
-            "maxInitializers",
-            "Maximum number of track initializers (primaries+secondaries)");
+    add_cmd(
+        &options->initializer_capacity,
+        "maxInitializers",
+        "Initial track initializer buffer capacity (primaries+secondaries)");
     add_cmd(&options->secondary_stack_factor,
             "secondaryStackFactor",
             "At least the average number of secondaries per track slot");
@@ -199,6 +200,9 @@ SetupOptionsMessenger::SetupOptionsMessenger(SetupOptions* options)
     add_cmd(&options->slot_diagnostic_prefix,
             "slotDiagnosticPrefix",
             "Filename base for slot diagnostics");
+    add_cmd(&options->onload,
+            "onload",
+            "Return host-only interactions to Geant4 (EXPERIMENTAL)");
 
     directories_.emplace_back(new CelerDirectory(
         "/celer/detector/", "Celeritas sensitive detector setup options"));

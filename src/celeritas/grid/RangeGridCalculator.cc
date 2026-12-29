@@ -51,6 +51,12 @@ inp::UniformGrid RangeGridCalculator::operator()(
         data.value = build.insert_back(dedx_grid.y.begin(), dedx_grid.y.end());
         host_ref = host_values;
 
+        // \todo Cubic spline interpolation oscillates (giving negative
+        // energy loss and a range calculation failure) when the dedx grid is
+        // coarse, so the unit test data cannot thin dedx grids. Honoring the
+        // grid's linear interpolation would avoid this but changes the range
+        // everywhere; instead, replace the uniform dedx grid with a nonuniform
+        // grid that is dense only where dedx varies quickly.
         if (dedx_grid.y.size() >= 5 && bc_ != BC::size_)
         {
             // Calculate the second derivatives for cubic spline interpolation

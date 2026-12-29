@@ -29,7 +29,7 @@ This special CMake command and its sisters wrap the CMake commands
 ``add_library``, ``set_target_properties``
 ``target_link_libraries``, ``target_include_directories``,
 ``target_compile_options``, and ``install``. They are needed in case Celeritas
-uses both CUDA and VecGeom, forwarding to the ``CudaRdcUtils`` commands if so
+uses VecGeom with CUDA or HIP, forwarding to the ``CudaRdcUtils`` commands if so
 and forwarding to native CMake commands if not. (Note that ``add_executable``
 does not need wrapping, so the regular CMake command can be used.)
 
@@ -41,15 +41,14 @@ CudaRdcUtils
    automatically, but the use of the ``celeritas_`` macros is preferred for
    readability (provenance) in the downstream application.
 
-The special ``cuda_rdc_`` commands are needed when Celeritas is built with both
-CUDA and the current version of VecGeom, which uses a special but messy feature
-called CUDA Relocatable Device Code (RDC).
-As the ``cuda_rdc_...`` functions decay to the wrapped CMake commands if CUDA
-and VecGeom are disabled, you can directly use them to safely build and link
-nearly all targets
-consuming Celeritas in your project, but the ``celeritas_`` versions will
+The special ``cuda_rdc_`` commands are needed when Celeritas is built with
+VecGeom and either CUDA or HIP. VecGeom uses a special but messy compiler
+feature called Relocatable Device Code (RDC).
+As the ``cuda_rdc_...`` functions decay to the wrapped CMake commands if the
+GPU backend and VecGeom are disabled, you can directly use them to safely build
+and link nearly all targets consuming Celeritas in your project, but the ``celeritas_`` versions will
 result in a slightly faster (and possibly safer) configuration when VecGeom or
-CUDA are disabled.
+the GPU backend are disabled.
 
 The CudaRdc commands track and propagate the appropriate sequence of linking
 for the final application::
@@ -117,7 +116,7 @@ recommended for all applications that support Geant4 11.0 or higher.
    - Find the Celeritas package.
    - Link ``Celeritas::G4`` .
    - Use ``celeritas_target_link_libraries`` instead of
-     ``target_link_libraries`` when both VecGeom and CUDA are enabled.
+     ``target_link_libraries`` when VecGeom and CUDA or HIP are enabled.
 
 2. Set up physics offloading in your "main" function.
 

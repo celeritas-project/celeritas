@@ -161,6 +161,7 @@ SupportedEmStandardPhysics::SupportedEmStandardPhysics(Options const& options)
         native_value_to<ClhepLen>(options.msc_lambda_limit).value());
 #endif
     em_params.SetMscThetaLimit(options.msc_theta_limit);
+    em_params.SetFactorForAngleLimit(options.angle_limit_factor);
     em_params.SetLowestElectronEnergy(
         value_as<Options::MevEnergy>(options.lowest_electron_energy)
         * CLHEP::MeV);

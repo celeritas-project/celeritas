@@ -68,9 +68,6 @@ UrbanMscParams::UrbanMscParams(ParticleParams const& particles,
     helper.build_ids(&host_data.ids, &host_data.pid_to_xs);
     helper.build_xs(&host_data.xs, &host_data.reals);
 
-    // Save electron mass
-    host_data.electron_mass = particles.get(host_data.ids.electron).mass();
-
     // Number of applicable particles
     host_data.num_particles = helper.particle_ids().size();
     CELER_ASSERT(host_data.num_particles >= 2);
@@ -150,11 +147,8 @@ UrbanMscParams::UrbanMscParams(ParticleParams const& particles,
         }
     }
 
-    // Get the cross section energy grid limits (this checks that the limits
-    // are the same for all particles/materials)
-    auto energy_limit = helper.energy_grid_bounds();
-    host_data.params.low_energy_limit = energy_limit[0];
-    host_data.params.high_energy_limit = energy_limit[1];
+    // Save the energy limits for each particle
+    helper.build_energy_limits(host_data.energy_limits);
 
     CELER_ASSERT(host_data);
 

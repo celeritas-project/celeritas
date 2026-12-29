@@ -7,6 +7,8 @@
 
 #include "JsonUtils.json.hh"
 
+#include "corecel/Version.hh"
+
 #include "corecel/Assert.hh"
 #include "corecel/Types.hh"
 #include "corecel/io/StreamUtils.hh"
@@ -17,6 +19,44 @@
 
 namespace celeritas
 {
+namespace
+{
+//! Whether the reported version has been zeroed for testing
+bool& use_zero_version()
+{
+    static bool result{false};
+    return result;
+}
+}  // namespace
+
+//---------------------------------------------------------------------------//
+/*!
+ * Get the Celeritas version used for JSON output.
+ */
+Version json_celer_version()
+{
+    if (use_zero_version())
+    {
+        return {0, 0, 0};
+    }
+    return {celeritas::version_major,
+            celeritas::version_minor,
+            celeritas::version_patch};
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Reset the JSON Celeritas version to 0.0.0 so that test output is independent
+ * of the release.
+ *
+ * \warning This is for use by the unit test harness \em only: never call it
+ * from library or application code.
+ */
+void reset_for_testing_json_celer_version()
+{
+    use_zero_version() = true;
+}
+
 //---------------------------------------------------------------------------//
 /*!
  * Print a warning about a deprecated input option.
@@ -39,7 +79,7 @@ void save_format(nlohmann::json& j, std::string const& format)
 {
     CELER_EXPECT(j.is_object());
     j["_format"] = format;
-    j["_version"] = stream_to_string(celer_version());
+    j["_version"] = stream_to_string(json_celer_version());
 }
 
 //---------------------------------------------------------------------------//
@@ -61,12 +101,12 @@ void check_format(nlohmann::json const& j, std::string_view format)
     if (auto iter = j.find("_version"); iter != j.end())
     {
         auto version = Version::from_string(iter->get<std::string>());
-        if (version > celer_version())
+        if (version > json_celer_version())
         {
             CELER_LOG(warning)
                 << "Input version " << version
                 << " is newer than the current Celeritas version "
-                << celer_version()
+                << json_celer_version()
                 << ": options may be missing or incompatible";
         }
     }

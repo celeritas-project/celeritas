@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "corecel/Assert.hh"
+#include "corecel/Macros.hh"
 #include "geocel/vg/VecgeomData.hh"
 
 namespace celeritas
@@ -41,10 +42,10 @@ struct VGGTestOutput
 //! Run on device and return results
 VGGTestOutput vgg_test(VGGTestInput const&);
 
-#if !CELERITAS_USE_CUDA
+#if !CELER_USE_DEVICE
 inline VGGTestOutput vgg_test(VGGTestInput const&)
 {
-    CELER_NOT_CONFIGURED("CUDA");
+    CELER_NOT_CONFIGURED("CUDA or HIP");
 }
 #endif
 

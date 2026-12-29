@@ -6,7 +6,6 @@
 //---------------------------------------------------------------------------//
 #include "LocalTransporter.hh"
 
-#include <algorithm>
 #include <csignal>
 #include <memory>
 #include <mutex>
@@ -37,13 +36,14 @@
 #include "geocel/GeantUtils.hh"
 #include "celeritas/Quantities.hh"
 #include "celeritas/Types.hh"
+#include "celeritas/ext/GeantOnloadAction.hh"
 #include "celeritas/ext/GeantSd.hh"  // IWYU pragma: keep
 #include "celeritas/ext/GeantTrackReconstruction.hh"
 #include "celeritas/ext/GeantTrackView.hh"
-#include "celeritas/ext/detail/HitProcessor.hh"
+#include "celeritas/ext/HitProcessor.hh"
+#include "celeritas/ext/OnloadProcessor.hh"
 #include "celeritas/global/ActionSequence.hh"
 #include "celeritas/global/CoreParams.hh"  // IWYU pragma: keep
-#include "celeritas/global/PrimaryCapacity.hh"
 #include "celeritas/global/Stepper.hh"
 #include "celeritas/inp/Control.hh"
 #include "celeritas/io/OffloadWriter.hh"
@@ -51,7 +51,12 @@
 #include "celeritas/optical/OpticalCollector.hh"
 #include "celeritas/phys/ParticleParams.hh"  // IWYU pragma: keep
 #include "celeritas/phys/Primary.hh"
+#include "celeritas/user/DetectorSteps.hh"
+#include "celeritas/user/OnloadData.hh"
+#include "celeritas/user/OnloadSteps.hh"
 #include "celeritas/user/StepCollector.hh"
+#include "celeritas/user/StepData.hh"
+#include "celeritas/user/StepProcessor.hh"
 
 #include "SetupOptions.hh"
 #include "SharedParams.hh"
@@ -148,6 +153,20 @@ void trace(StepperResult const& track_counts)
 }  // namespace
 
 //---------------------------------------------------------------------------//
+//! Construct in an invalid state
+LocalTransporter::LocalTransporter() = default;
+
+//! Default destructor
+LocalTransporter::~LocalTransporter() = default;
+
+//! Default move constructor
+LocalTransporter::LocalTransporter(LocalTransporter&&) noexcept = default;
+
+//! Default move assignment
+LocalTransporter& LocalTransporter::operator=(LocalTransporter&&) noexcept
+    = default;
+
+//---------------------------------------------------------------------------//
 /*!
  * Construct with shared (MT) params.
  */
@@ -173,11 +192,12 @@ LocalTransporter::LocalTransporter(SetupOptions const& options,
     validate_geant_threading(params.Params()->sizes().streams);
 
     // Create hit processor on the local thread so that it's deallocated when
-    // this object is destroyed
+    // this object is destroyed: it uses thread-local Geant4 objects
     auto stream_id = id_cast<StreamId>(get_geant_thread_id());
     if (auto const& hit_manager = params.hit_manager())
     {
-        hit_processor_ = hit_manager->make_local_processor(stream_id);
+        hit_steps_ = hit_manager->make_local_processor(stream_id);
+        hit_processor_ = hit_manager->make_hit_processor();
         track_reconstruction_ = hit_processor_->track_reconstruction();
     }
     if (!track_reconstruction_)
@@ -198,18 +218,31 @@ LocalTransporter::LocalTransporter(SetupOptions const& options,
     if (celeritas::device())
     {
         step_ = std::make_shared<Stepper<MemSpace::device>>(std::move(inp));
-        if (hit_processor_)
+        if (hit_steps_)
         {
             // Allocate pinned hit output now rather than while stepping
             auto const& step_collector = params.problem_loaded().step_collector;
             CELER_ASSERT(step_collector);
-            hit_processor_->reserve(
+            hit_steps_->reserve(
                 step_collector->step_state<MemSpace::device>(step_->state()));
         }
     }
     else
     {
         step_ = std::make_shared<Stepper<MemSpace::host>>(std::move(inp));
+    }
+
+    if (auto const& onload_action = params.onload_action())
+    {
+        // The step processor is created with (and owned by) the stepper
+        // state, and on device its pinned output is already reserved. Share
+        // ownership of the whole stepper, since the state must destroy the
+        // processor before the step data it copies. The consumer uses
+        // thread-local Geant4 objects like the hit processor.
+        onload_steps_
+            = {step_, &onload_action->processor(step_->state().aux())};
+        onload_processor_ = std::make_unique<OnloadProcessor>(
+            onload_action->geant_particles());
     }
 
     // Save optical pointers if available, for diagnostics
@@ -265,8 +298,11 @@ void LocalTransporter::InitializeEvent(int id)
  * Geant4 \c Push calls. It does not start GPU transport: same-stream ordering
  * guarantees that when stepping begins later, kernels observe the copied
  * primaries. Only one staged batch is currently supported.
+ *
+ * Primaries are admitted regardless of the current initializer capacity: the
+ * stepper grows the initializer buffer as needed before the next step.
  */
-void LocalTransporter::stage_buffered_primaries(StepperResult const& prior)
+void LocalTransporter::stage_buffered_primaries()
 {
     CELER_EXPECT(*this);
     CELER_EXPECT(step_->num_buffered_primaries() > 0);
@@ -274,41 +310,8 @@ void LocalTransporter::stage_buffered_primaries(StepperResult const& prior)
     CELER_EXPECT(step_->staged_primaries().empty());
     CELER_EXPECT(staged_accum_.empty());
 
-    CELER_VALIDATE(step_->num_buffered_primaries()
-                       <= this->available_primary_capacity(prior),
-                   << "primary buffer of size "
-                   << step_->num_buffered_primaries()
-                   << " exceeds available initializer capacity "
-                   << step_->initializer_capacity() << " with " << prior.queued
-                   << " queued and " << prior.alive << " alive tracks");
-
     step_->stage_primaries();
     staged_accum_ = std::exchange(buffered_accum_, {});
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Calculate primary capacity after initialization and secondary reservation.
- *
- * Primaries and queued initializers are processed before secondaries are
- * appended. Primaries that fill vacant track slots therefore need no queue
- * space at the end of the step. Any remaining primaries must leave room for
- * the secondary stack, capped at the initializer capacity so configurations
- * with a larger secondary allocation can still admit primaries that fill
- * vacant track slots.
- */
-size_type LocalTransporter::available_primary_capacity(
-    StepperResult const& prior) const
-{
-    CELER_EXPECT(*this);
-
-    detail::PrimaryCapacityInput input;
-    input.track_slots = step_->state().size();
-    input.initializer_capacity = step_->initializer_capacity();
-    input.secondary_capacity = step_->secondary_capacity();
-    input.queued = prior.queued;
-    input.alive = prior.alive;
-    return detail::calc_primary_capacity(input);
 }
 
 //---------------------------------------------------------------------------//
@@ -384,17 +387,29 @@ auto LocalTransporter::complete_step() -> StepperResult
     CELER_EXPECT(*this);
     CELER_EXPECT(step_->has_outstanding_result());
 
-    if (hit_processor_)
+    if (hit_steps_)
     {
-        // Process hits from the previous step while this one runs
-        hit_processor_->process_copied_steps();
+        // On device, process hits from the previous step while this one runs;
+        // on host, process hits from this step, which is already complete
+        run_accum_.hits += hit_steps_->process_copied_steps(*hit_processor_);
+    }
+    if (onload_steps_)
+    {
+        // Onloaded steps of the same step follow its hits
+        run_accum_.onloads
+            += onload_steps_->process_copied_steps(*onload_processor_);
     }
     auto result = step_->get();
-    if (hit_processor_)
+    if (hit_steps_)
     {
         // Hits were compacted on device during the step: enqueue their copy
         // to the host, which the next step's compaction waits for
-        hit_processor_->copy_pending_steps();
+        hit_steps_->copy_pending_steps();
+    }
+    if (onload_steps_)
+    {
+        // Same for onloaded steps
+        onload_steps_->copy_pending_steps();
     }
     ++step_iters_;
     transport_active_ = static_cast<bool>(result);
@@ -440,10 +455,18 @@ void LocalTransporter::advance_if_ready()
 {
     CELER_EXPECT(*this);
 
-    if (hit_processor_)
+    if (hit_steps_)
     {
         // Process lagged hits whose copy to the host has completed
-        hit_processor_->process_copied_steps_if_ready();
+        run_accum_.hits
+            += hit_steps_->process_copied_steps_if_ready(*hit_processor_);
+    }
+    if (onload_steps_ && !(hit_steps_ && hit_steps_->has_unprocessed_steps()))
+    {
+        // Process lagged onloaded steps only once the copied hits of the same
+        // step have been processed
+        run_accum_.onloads += onload_steps_->process_copied_steps_if_ready(
+            *onload_processor_);
     }
 
     if (!step_->has_outstanding_result())
@@ -484,53 +507,6 @@ auto LocalTransporter::advance_transport() -> StepperResult
 
 //---------------------------------------------------------------------------//
 /*!
- * Advance transport until the producer buffer fits in the initializer queue.
- *
- * Active tracks may remain when this returns. The completed result guarantees
- * that start-of-step initialization will reduce the existing initializer queue
- * and producer buffer enough to preserve the maximum usable capacity for
- * secondaries generated by the next step.
- */
-auto LocalTransporter::wait_for_initializer_capacity() -> StepperResult
-{
-    CELER_EXPECT(*this);
-    CELER_EXPECT(step_->has_outstanding_result());
-    CELER_EXPECT(step_->num_buffered_primaries() > 0);
-    CELER_EXPECT(step_->staged_primaries().empty());
-
-    ScopedSignalHandler interrupted{SIGINT, SIGUSR2};
-
-    // Consume the current result, then advance only as far as needed to admit
-    // the producer while retaining secondary capacity after initialization.
-    auto track_counts = this->complete_step();
-    size_type const init_capacity = step_->initializer_capacity();
-    size_type const secondary_capacity = step_->secondary_capacity();
-    auto primaries_fit = [this](StepperResult const& result) {
-        return step_->num_buffered_primaries()
-               <= this->available_primary_capacity(result);
-    };
-    while (!primaries_fit(track_counts))
-    {
-        CELER_VALIDATE(
-            track_counts,
-            << "primary buffer of size " << step_->num_buffered_primaries()
-            << " exceeds available initializer capacity " << init_capacity
-            << " with " << track_counts.queued << " queued and "
-            << track_counts.alive << " alive tracks while reserving up to "
-            << std::min(secondary_capacity, init_capacity)
-            << " initializers for secondaries");
-
-        // A false result means the queue is already empty: failure above then
-        // avoids looping when the producer cannot fit an empty core state.
-        track_counts = this->advance_transport();
-        CELER_VALIDATE_OR_KILL_ACTIVE(
-            !interrupted(), << "caught interrupt signal", *step_);
-    }
-    return track_counts;
-}
-
-//---------------------------------------------------------------------------//
-/*!
  * Complete all transport without consuming the producer buffer.
  */
 void LocalTransporter::drain_transport()
@@ -555,6 +531,9 @@ void LocalTransporter::drain_transport()
         CELER_VALIDATE_OR_KILL_ACTIVE(
             !interrupted(), << "caught interrupt signal", *step_);
     }
+
+    // Complete deferred work such as transporting buffered optical photons
+    step_->end_transport();
 }
 
 //---------------------------------------------------------------------------//
@@ -574,7 +553,7 @@ void LocalTransporter::launch_pending_primaries()
             // step. This records whether any active tracks remain so
             // launch_step can distinguish between continuing transport and
             // starting a new batch
-            static_cast<void>(this->complete_step());
+            this->complete_step();
         }
         this->launch_step();
     }
@@ -582,14 +561,12 @@ void LocalTransporter::launch_pending_primaries()
     // Stage and launch any batch remaining in the producer buffer
     if (step_->num_buffered_primaries() > 0)
     {
-        StepperResult track_counts;
         if (step_->has_outstanding_result())
         {
-            // Advance transport only as far as needed to make room for the
-            // buffered primaries while preserving space for secondaries
-            track_counts = this->wait_for_initializer_capacity();
+            // Retrieve the previous step result as above
+            this->complete_step();
         }
-        this->stage_buffered_primaries(track_counts);
+        this->stage_buffered_primaries();
         this->launch_step();
     }
 }
@@ -620,8 +597,7 @@ void LocalTransporter::reset_local_state()
     {
         // Geant4 navigation states *MUST* be deallocated on the thread in
         // which they're allocated
-        auto state = std::dynamic_pointer_cast<CoreState<MemSpace::host>>(
-            step_->sp_state());
+        auto* state = dynamic_cast<CoreState<MemSpace::host>*>(&step_->state());
         CELER_ASSERT(state);
 #if CELERITAS_CORE_GEO == CELERITAS_CORE_GEO_GEANT4
         state->ref().geometry.reset();
@@ -745,12 +721,15 @@ void LocalTransporter::flush_impl()
 
     bool const has_buffered = step_->num_buffered_primaries() > 0;
     bool const has_staged = !step_->staged_primaries().empty();
-    bool const has_hits = hit_processor_ && hit_processor_->has_pending_steps();
+    bool const has_hits = hit_steps_ && hit_steps_->has_pending_steps();
+    bool const has_onloads = onload_steps_
+                             && onload_steps_->has_pending_steps();
 
     // Rejected primaries have no Stepper state but still need loss accounting,
-    // and hits from a completed step may still need processing.
+    // and hits or onloaded steps from a completed step may still need
+    // processing.
     if (!step_->has_outstanding_result() && !has_staged && !has_buffered
-        && !has_hits && buffered_accum_.lost_primaries == 0)
+        && !has_hits && !has_onloads && buffered_accum_.lost_primaries == 0)
     {
         return;
     }
@@ -780,18 +759,16 @@ void LocalTransporter::flush_impl()
         buffered_accum_ = {};
     }
 
-    // Record the number of hits processed during this flush
-    if (hit_processor_)
+    if (hit_steps_)
     {
         // Process hits from the final step
-        hit_processor_->process_copied_steps();
-        auto num_hits = hit_processor_->exchange_hits();
-        if (num_hits > 0)
-        {
-            CELER_LOG_LOCAL(debug) << "Reconstituted " << num_hits
-                                   << " hits for event " << event_id_;
-            run_accum_.hits += num_hits;
-        }
+        run_accum_.hits += hit_steps_->process_copied_steps(*hit_processor_);
+    }
+    if (onload_steps_)
+    {
+        // Process onloaded steps from the final step, after its hits
+        run_accum_.onloads
+            += onload_steps_->process_copied_steps(*onload_processor_);
     }
 
     // Release reconstruction data now that all offloaded tracks are complete
@@ -888,6 +865,11 @@ void LocalTransporter::Finalize()
             << run_accum_.primaries << " offloaded tracks over "
             << run_accum_.events << " events, generating " << run_accum_.hits
             << " hits";
+        if (onload_steps_)
+        {
+            msg << " and returning " << run_accum_.onloads
+                << " onloaded tracks to the host (not yet processed)";
+        }
     }
     if (run_accum_.lost_primaries > 0)
     {
@@ -920,11 +902,12 @@ auto LocalTransporter::GetActionTime() const -> MapStrDbl
     CELER_EXPECT(*this);
 
     auto const& action_seq = step_->actions();
-    MapStrDbl result = action_seq.get_action_times(step_->state().aux());
+    auto& aux = step_->state().aux();
+    MapStrDbl result = action_seq.get_action_times(aux);
     if (optical_)
     {
         // Save optical loop action times
-        auto optical_times = optical_->get_action_times(step_->state().aux());
+        auto optical_times = optical_->get_action_times(aux);
         for (auto&& [label, time] : optical_times)
         {
             // Prefix label to distinguish from core actions
@@ -953,9 +936,7 @@ CoreStateInterface& LocalTransporter::GetState()
 {
     CELER_EXPECT(*this);
 
-    // NOTE: the Stepper will be removed in the near term in a major refactor
-    // of the shared params and state, so we allow this as a convenience hack
-    return const_cast<CoreStateInterface&>(step_->state());
+    return step_->state();
 }
 
 //---------------------------------------------------------------------------//

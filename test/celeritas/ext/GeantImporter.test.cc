@@ -6,12 +6,15 @@
 //---------------------------------------------------------------------------//
 #include "celeritas/ext/GeantImporter.hh"
 
+#include <map>
+#include <vector>
+
 #include "corecel/Config.hh"
 
 #include "corecel/ScopedLogStorer.hh"
+#include "corecel/cont/Range.hh"
 #include "corecel/inp/Distributions.hh"
 #include "corecel/io/Logger.hh"
-#include "corecel/io/Repr.hh"
 #include "corecel/math/Quantity.hh"
 #include "corecel/sys/Version.hh"
 #include "geocel/UnitUtils.hh"
@@ -76,20 +79,58 @@ class GeantImporterTest : public GeantTestBase
 
     struct ImportSummary
     {
+        static constexpr char class_str[] = "ImportSummary";
+
         std::vector<std::string> particles;
         std::vector<std::string> processes;
         std::vector<std::string> models;
 
-        void print_expected() const;
+        friend std::ostream& operator<<(std::ostream& os,
+                                        ImportSummary const& ref)
+        {
+            return os << '{' << CELER_REPR_ATTR(ref, particles) << ", "
+                      << CELER_REPR_ATTR(ref, processes) << ", "
+                      << CELER_REPR_ATTR(ref, models) << '}';
+        }
+
+        friend bool is_ref_eq(AssertionHelper& helper,
+                              ImportSummary const& expected,
+                              ImportSummary const& actual)
+        {
+            RefComparer<ImportSummary> compare{helper, expected, actual};
+            CELER_INVOKE_TYPE_ATTR(compare.is_eq, ImportSummary, particles);
+            CELER_INVOKE_TYPE_ATTR(compare.is_eq, ImportSummary, processes);
+            CELER_INVOKE_TYPE_ATTR(compare.is_eq, ImportSummary, models);
+            return static_cast<bool>(compare);
+        }
     };
 
     struct ImportXsSummary
     {
-        std::vector<size_type> size;  //!< Number of micro XS in each material
-        std::vector<real_type> energy;
-        std::vector<real_type> xs;
+        static constexpr char class_str[] = "ImportXsSummary";
 
-        void print_expected() const;
+        std::vector<size_type> size;  //!< Number of micro XS in each material
+        std::vector<double> energy;
+        std::vector<double> xs;
+
+        friend std::ostream& operator<<(std::ostream& os,
+                                        ImportXsSummary const& ref)
+        {
+            return os << '{' << CELER_REPR_ATTR(ref, size) << ", "
+                      << CELER_REPR_ATTR(ref, energy) << ", "
+                      << CELER_REPR_ATTR(ref, xs) << '}';
+        }
+
+        friend bool is_ref_eq(AssertionHelper& helper,
+                              ImportXsSummary const& expected,
+                              ImportXsSummary const& actual)
+        {
+            RefComparer<ImportXsSummary> compare{helper, expected, actual};
+            CELER_INVOKE_TYPE_ATTR(compare.is_eq, ImportXsSummary, size);
+            CELER_INVOKE_TYPE_ATTR(compare.is_soft_eq, ImportXsSummary, energy);
+            CELER_INVOKE_TYPE_ATTR(compare.is_soft_eq, ImportXsSummary, xs);
+            return static_cast<bool>(compare);
+        }
     };
 
     ImportSummary summarize(ImportData const& data) const;
@@ -181,21 +222,6 @@ auto GeantImporterTest::summarize(ImportData const& data) const -> ImportSummary
     return s;
 }
 
-void GeantImporterTest::ImportSummary::print_expected() const
-{
-    cout << "/*** ADD THE FOLLOWING UNIT TEST CODE ***/\n"
-            "static const char* expected_particles[] = "
-         << repr(this->particles) << ";\n"
-         << "EXPECT_VEC_EQ(expected_particles, summary.particles);\n"
-            "static const char* expected_processes[] = "
-         << repr(this->processes) << ";\n"
-         << "EXPECT_VEC_EQ(expected_processes, summary.processes);\n"
-            "static const char* expected_models[] = "
-         << repr(this->models) << ";\n"
-         << "EXPECT_VEC_EQ(expected_models, summary.models);\n"
-            "/*** END CODE ***/\n";
-}
-
 auto GeantImporterTest::summarize(VecModelMaterial const& materials) const
     -> ImportXsSummary
 {
@@ -228,21 +254,6 @@ auto GeantImporterTest::summarize(VecModelMaterial const& materials) const
     return result;
 }
 
-void GeantImporterTest::ImportXsSummary::print_expected() const
-{
-    cout << "/*** ADD THE FOLLOWING UNIT TEST CODE ***/\n"
-         << "static size_type const expected_size[] = " << repr(this->size)
-         << ";\n"
-         << "EXPECT_VEC_EQ(expected_size, result.size);\n"
-         << "static real_type const expected_e[] = " << repr(this->energy)
-         << ";\n"
-         << "EXPECT_VEC_SOFT_EQ(expected_e, result.energy);\n"
-         << "static real_type const expected_xs[] = " << repr(this->xs)
-         << ";\n"
-         << "EXPECT_VEC_SOFT_EQ(expected_xs, result.xs);\n"
-         << "/*** END CODE ***/\n";
-}
-
 //---------------------------------------------------------------------------//
 class FourSteelSlabsEmStandard : public GeantImporterTest
 {
@@ -255,12 +266,14 @@ class FourSteelSlabsEmStandard : public GeantImporterTest
     {
         GeantPhysicsOptions opts;
         opts.relaxation = RelaxationSelection::all;
+        opts.angle_limit_factor = 0.5;
         opts.muon = [] {
             GeantMuonPhysicsOptions m;
             m.ionization = true;
             m.bremsstrahlung = true;
             m.pair_production = true;
             m.msc = MscModelSelection::none;
+            m.decay = false;
             return m;
         }();
         opts.verbose = true;
@@ -269,9 +282,31 @@ class FourSteelSlabsEmStandard : public GeantImporterTest
             nlohmann::json out = opts;
             out.erase("_version");
             EXPECT_JSON_EQ(
-                R"json({"_format":"geant-physics","_units":"cgs","angle_limit_factor":1.0,"annihilation":true,"apply_cuts":false,"brems":"all","compton_scattering":true,"coulomb_scattering":false,"default_cutoff":0.1,"electro_nuclear":false,"eloss_fluctuation":true,"em_bins_per_decade":7,"form_factor":"exponential","gamma_conversion":true,"gamma_general":false,"gamma_nuclear":false,"integral_approach":true,"ionization":true,"linear_loss_limit":0.01,"lowest_electron_energy":[0.001,"MeV"],"lowest_muhad_energy":[0.001,"MeV"],"lpm":true,"max_energy":[100000000.0,"MeV"],"min_energy":[0.0001,"MeV"],"msc":"urban","msc_displaced":true,"msc_lambda_limit":0.1,"msc_muhad_displaced":false,"msc_muhad_range_factor":0.2,"msc_muhad_step_algorithm":"minimal","msc_range_factor":0.04,"msc_safety_factor":0.6,"msc_step_algorithm":"safety","msc_theta_limit":3.141592653589793,"mucf_physics":false,"muon":{"bremsstrahlung":true,"coulomb":false,"ionization":true,"msc":"none","pair_production":true},"optical":null,"photoelectric":true,"rayleigh_scattering":true,"relaxation":"all","seltzer_berger_limit":[1000.0,"MeV"],"verbose":true})json",
+                R"json({"_format":"geant-physics","_units":"cgs","angle_limit_factor":0.5,"annihilation":true,"apply_cuts":false,"brems":"all","compton_scattering":true,"coulomb_scattering":false,"default_cutoff":0.1,"electro_nuclear":false,"eloss_fluctuation":true,"em_bins_per_decade":7,"form_factor":"exponential","gamma_conversion":true,"gamma_general":false,"gamma_nuclear":false,"integral_approach":true,"ionization":true,"linear_loss_limit":0.01,"lowest_electron_energy":[0.001,"MeV"],"lowest_muhad_energy":[0.001,"MeV"],"lpm":true,"max_energy":[100000000.0,"MeV"],"min_energy":[0.0001,"MeV"],"msc":"urban","msc_displaced":true,"msc_lambda_limit":0.1,"msc_muhad_displaced":false,"msc_muhad_range_factor":0.2,"msc_muhad_step_algorithm":"minimal","msc_range_factor":0.04,"msc_safety_factor":0.6,"msc_step_algorithm":"safety","msc_theta_limit":3.141592653589793,"mucf_physics":false,"muon":{"bremsstrahlung":true,"coulomb":false,"decay":false,"ionization":true,"msc":"none","pair_production":true},"optical":null,"photoelectric":true,"rayleigh_scattering":true,"relaxation":"all","seltzer_berger_limit":[1000.0,"MeV"],"verbose":true})json",
                 std::string(out.dump()));
         }
+        return opts;
+    }
+};
+
+//---------------------------------------------------------------------------//
+class MuDecaySlabs : public GeantImporterTest
+{
+  protected:
+    std::string_view gdml_basename() const override
+    {
+        return "four-steel-slabs"sv;
+    }
+
+    GeantPhysicsOptions build_geant_options() const override
+    {
+        GeantPhysicsOptions opts;
+        opts.muon = [] {
+            GeantMuonPhysicsOptions m;
+            m.msc = MscModelSelection::none;
+            m.decay = true;
+            return m;
+        }();
         return opts;
     }
 };
@@ -399,6 +434,27 @@ class LarSphereExtramat : public LarSphere
 };
 
 //---------------------------------------------------------------------------//
+/*!
+ * Test materials whose elements are not in order of increasing index.
+ *
+ * The GDML file defines oxygen before hydrogen, but the water material lists
+ * hydrogen first.
+ */
+class OpNovice : public GeantImporterTest
+{
+  protected:
+    std::string_view gdml_basename() const override { return "op-novice"sv; }
+
+    GeantPhysicsOptions build_geant_options() const override
+    {
+        GeantPhysicsOptions opts;
+        opts.rayleigh_scattering = true;
+        opts.verbose = false;
+        return opts;
+    }
+};
+
+//---------------------------------------------------------------------------//
 class OpticalSurfaces : public GeantImporterTest
 {
   protected:
@@ -474,38 +530,32 @@ TEST_F(FourSteelSlabsEmStandard, em_particles)
     auto&& imported = this->imported_data();
     auto summary = this->summarize(imported);
 
-    static char const* expected_particles[]
-        = {"e+", "e-", "gamma", "mu+", "mu-"};
-    EXPECT_VEC_EQ(expected_particles, summary.particles);
-    static char const* expected_processes[] = {
-        "e_ioni",
-        "e_brems",
-        "photoelectric",
-        "compton",
-        "conversion",
-        "rayleigh",
-        "annihilation",
-        "mu_ioni",
-        "mu_brems",
-        "mu_pair_prod",
-    };
-    EXPECT_VEC_EQ(expected_processes, summary.processes);
-    static char const* expected_models[] = {
-        "urban_msc",
-        "icru_73_qo",
-        "bragg",
-        "moller_bhabha",
-        "e_brems_sb",
-        "e_brems_lpm",
-        "e_plus_to_gg",
-        "livermore_photoelectric",
-        "klein_nishina",
-        "bethe_heitler_lpm",
-        "livermore_rayleigh",
-        "mu_bethe_bloch",
-        "mu_brems",
-        "mu_pair_prod",
-    };
+    ImportSummary ref;
+    ref.particles = {"e+", "e-", "gamma", "mu+", "mu-"};
+    ref.processes = {"e_ioni",
+                     "e_brems",
+                     "photoelectric",
+                     "compton",
+                     "conversion",
+                     "rayleigh",
+                     "annihilation",
+                     "mu_ioni",
+                     "mu_brems",
+                     "mu_pair_prod"};
+    ref.models = {"urban_msc",
+                  "icru_73_qo",
+                  "bragg",
+                  "moller_bhabha",
+                  "e_brems_sb",
+                  "e_brems_lpm",
+                  "e_plus_to_gg",
+                  "livermore_photoelectric",
+                  "klein_nishina",
+                  "bethe_heitler_lpm",
+                  "livermore_rayleigh",
+                  "mu_bethe_bloch",
+                  "mu_brems",
+                  "mu_pair_prod"};
     if (geant4_version < Version(11, 1, 0))
     {
         // Older versions of Geant4 use the Bethe-Bloch model for muon
@@ -515,7 +565,7 @@ TEST_F(FourSteelSlabsEmStandard, em_particles)
         EXPECT_TRUE(iter != summary.models.end());
         summary.models.erase(iter, iter + 1);
     }
-    EXPECT_VEC_EQ(expected_models, summary.models);
+    EXPECT_REF_EQ(ref, summary);
 }
 
 //---------------------------------------------------------------------------//
@@ -527,38 +577,32 @@ TEST_F(FourSteelSlabsEmStandard, em_hadronic)
     auto&& imported = this->imported_data();
     auto summary = this->summarize(imported);
 
-    static char const* expected_particles[]
-        = {"e+", "e-", "gamma", "mu+", "mu-", "proton"};
-    EXPECT_VEC_EQ(expected_particles, summary.particles);
-    static char const* expected_processes[] = {
-        "e_ioni",
-        "e_brems",
-        "photoelectric",
-        "compton",
-        "conversion",
-        "rayleigh",
-        "annihilation",
-        "mu_ioni",
-        "mu_brems",
-        "mu_pair_prod",
-    };
-    EXPECT_VEC_EQ(expected_processes, summary.processes);
-    static char const* expected_models[] = {
-        "urban_msc",
-        "icru_73_qo",
-        "bragg",
-        "moller_bhabha",
-        "e_brems_sb",
-        "e_brems_lpm",
-        "e_plus_to_gg",
-        "livermore_photoelectric",
-        "klein_nishina",
-        "bethe_heitler_lpm",
-        "livermore_rayleigh",
-        "mu_bethe_bloch",
-        "mu_brems",
-        "mu_pair_prod",
-    };
+    ImportSummary ref;
+    ref.particles = {"e+", "e-", "gamma", "mu+", "mu-", "proton"};
+    ref.processes = {"e_ioni",
+                     "e_brems",
+                     "photoelectric",
+                     "compton",
+                     "conversion",
+                     "rayleigh",
+                     "annihilation",
+                     "mu_ioni",
+                     "mu_brems",
+                     "mu_pair_prod"};
+    ref.models = {"urban_msc",
+                  "icru_73_qo",
+                  "bragg",
+                  "moller_bhabha",
+                  "e_brems_sb",
+                  "e_brems_lpm",
+                  "e_plus_to_gg",
+                  "livermore_photoelectric",
+                  "klein_nishina",
+                  "bethe_heitler_lpm",
+                  "livermore_rayleigh",
+                  "mu_bethe_bloch",
+                  "mu_brems",
+                  "mu_pair_prod"};
     if (geant4_version < Version(11, 1, 0))
     {
         // Older versions of Geant4 use the Bethe-Bloch model for muon
@@ -568,7 +612,7 @@ TEST_F(FourSteelSlabsEmStandard, em_hadronic)
         EXPECT_TRUE(iter != summary.models.end());
         summary.models.erase(iter, iter + 1);
     }
-    EXPECT_VEC_EQ(expected_models, summary.models);
+    EXPECT_REF_EQ(ref, summary);
 }
 
 //---------------------------------------------------------------------------//
@@ -841,18 +885,15 @@ TEST_F(FourSteelSlabsEmStandard, ebrems)
         EXPECT_EQ(2, model.materials.size());
 
         auto result = summarize(model.materials);
-        static size_type const expected_size[] = {7ul, 5ul};
-        EXPECT_VEC_EQ(expected_size, result.size);
-        static real_type const expected_e[]
-            = {0.001, 1000, 0.020822442086622, 1000};
-        EXPECT_VEC_SOFT_EQ(expected_e, result.energy);
-        static real_type const expected_xs[] = {19.90859573288,
-                                                77.272184544415,
-                                                16.869369978465,
-                                                66.694254412524,
-                                                23.221614672926,
-                                                88.397283181803};
-        EXPECT_VEC_SOFT_EQ(expected_xs, result.xs);
+        ImportXsSummary ref{{7ul, 5ul},
+                            {0.001, 1000, 0.020822442086622, 1000},
+                            {19.90859573288,
+                             77.272184544415,
+                             16.869369978465,
+                             66.694254412524,
+                             23.221614672926,
+                             88.397283181803}};
+        EXPECT_REF_EQ(ref, result);
     }
     {
         // Check relativistic brems electron micro xs
@@ -861,26 +902,24 @@ TEST_F(FourSteelSlabsEmStandard, ebrems)
         EXPECT_EQ(2, model.materials.size());
 
         auto result = summarize(model.materials);
-        static size_type const expected_size[] = {6ul, 6ul};
-        EXPECT_VEC_EQ(expected_size, result.size);
-        static real_type const expected_e[]
-            = {1000, 100000000, 1000, 100000000};
-        EXPECT_VEC_SOFT_EQ(expected_e, result.energy);
-        std::vector<real_type> expected_xs = {
-            77.086886023111,
-            14.346968386977,
-            66.448046061979,
-            12.347652116819,
-            88.449439286966,
-            16.486040161073,
-        };
+        ImportXsSummary ref{{6ul, 6ul},
+                            {1000, 100000000, 1000, 100000000},
+                            {77.086886023111,
+                             14.346968386977,
+                             66.448046061979,
+                             12.347652116819,
+                             88.449439286966,
+                             16.486040161073}};
         if (geant4_version >= Version{11, 4})
         {
-            expected_xs[1] = 13.8230751340639;
-            expected_xs[3] = 11.8968157228843;
-            expected_xs[5] = 15.8839849148429;
+            ref.xs = {77.086886023111,
+                      13.8230751340639,
+                      66.448046061979,
+                      11.8968157228843,
+                      88.449439286966,
+                      15.8839849148429};
         }
-        EXPECT_VEC_SOFT_EQ(expected_xs, result.xs);
+        EXPECT_REF_EQ(ref, result);
     }
 }
 
@@ -902,26 +941,24 @@ TEST_F(FourSteelSlabsEmStandard, conv)
 
         auto result = summarize(model.materials);
 
-        static size_type const expected_size[] = {9ul, 9ul};
-        EXPECT_VEC_EQ(expected_size, result.size);
-        static real_type const expected_e[]
-            = {1.02199782, 100000000, 1.02199782, 100000000};
-        EXPECT_VEC_SOFT_EQ(expected_e, result.energy);
-        std::vector<real_type> expected_xs = {
-            1.4603666285612,
-            4.4976609946794,
-            1.250617083013,
-            3.8760336885145,
-            1.6856988385825,
-            5.1617257552977,
-        };
+        ImportXsSummary ref{{9ul, 9ul},
+                            {1.02199782, 100000000, 1.02199782, 100000000},
+                            {1.4603666285612,
+                             4.4976609946794,
+                             1.250617083013,
+                             3.8760336885145,
+                             1.6856988385825,
+                             5.1617257552977}};
         if (geant4_version >= Version{11, 4})
         {
-            expected_xs[1] = 4.49213367238703;
-            expected_xs[3] = 3.87127465292614;
-            expected_xs[5] = 5.1553769178412;
+            ref.xs = {1.4603666285612,
+                      4.49213367238703,
+                      1.250617083013,
+                      3.87127465292614,
+                      1.6856988385825,
+                      5.1553769178412};
         }
-        EXPECT_VEC_SOFT_EQ(expected_xs, result.xs);
+        EXPECT_REF_EQ(ref, result);
     }
 }
 
@@ -939,12 +976,8 @@ TEST_F(FourSteelSlabsEmStandard, anni)
 
     EXPECT_EQ(2, model.materials.size());
     auto result = summarize(model.materials);
-    static double const expected_energy[]
-        = {0.0001, 100000000, 0.0001, 100000000};
-    static unsigned int const expected_size[] = {0, 0};
-    EXPECT_VEC_EQ(expected_size, result.size);
-    EXPECT_VEC_SOFT_EQ(expected_energy, result.energy);
-    EXPECT_TRUE(result.xs.empty());
+    ImportXsSummary ref{{0, 0}, {0.0001, 100000000, 0.0001, 100000000}, {}};
+    EXPECT_REF_EQ(ref, result);
 }
 
 //---------------------------------------------------------------------------//
@@ -966,11 +999,8 @@ TEST_F(FourSteelSlabsEmStandard, muioni)
         EXPECT_EQ(ImportModelClass::icru_73_qo, model.model_class);
 
         auto result = summarize(model.materials);
-        EXPECT_TRUE(result.xs.empty());
-        static unsigned int const expected_size[] = {0, 0};
-        EXPECT_VEC_EQ(expected_size, result.size);
-        static double const expected_energy[] = {0.0001, 0.2, 0.0001, 0.2};
-        EXPECT_VEC_SOFT_EQ(expected_energy, result.energy);
+        ImportXsSummary ref{{0, 0}, {0.0001, 0.2, 0.0001, 0.2}, {}};
+        EXPECT_REF_EQ(ref, result);
     }
     if (geant4_version < Version(11, 1, 0))
     {
@@ -978,32 +1008,24 @@ TEST_F(FourSteelSlabsEmStandard, muioni)
         EXPECT_EQ(ImportModelClass::bethe_bloch, model.model_class);
 
         auto result = summarize(model.materials);
-        EXPECT_TRUE(result.xs.empty());
-        static unsigned int const expected_size[] = {0, 0};
-        EXPECT_VEC_EQ(expected_size, result.size);
-        static double const expected_energy[] = {0.2, 1000, 0.2, 1000};
-        EXPECT_VEC_SOFT_EQ(expected_energy, result.energy);
+        ImportXsSummary ref{{0, 0}, {0.2, 1000, 0.2, 1000}, {}};
+        EXPECT_REF_EQ(ref, result);
     }
     {
         auto const& model = mu_minus.models.back();
         EXPECT_EQ(ImportModelClass::mu_bethe_bloch, model.model_class);
 
         auto result = summarize(model.materials);
-        EXPECT_TRUE(result.xs.empty());
-        static unsigned int const expected_size[] = {0, 0};
-        EXPECT_VEC_EQ(expected_size, result.size);
+        ImportXsSummary ref{{0, 0}, {}, {}};
         if (geant4_version < Version(11, 1, 0))
         {
-            static double const expected_energy[]
-                = {1000, 100000000, 1000, 100000000};
-            EXPECT_VEC_SOFT_EQ(expected_energy, result.energy);
+            ref.energy = {1000, 100000000, 1000, 100000000};
         }
         else
         {
-            static double const expected_energy[]
-                = {0.2, 100000000, 0.2, 100000000};
-            EXPECT_VEC_SOFT_EQ(expected_energy, result.energy);
+            ref.energy = {0.2, 100000000, 0.2, 100000000};
         }
+        EXPECT_REF_EQ(ref, result);
     }
 
     EXPECT_TRUE(mu_minus.dedx);
@@ -1096,22 +1118,23 @@ TEST_F(FourSteelSlabsEmStandard, em_parameters)
 {
     auto&& import_data = this->imported_data();
 
-    auto const& em_params = import_data.em_params;
-    EXPECT_EQ(true, em_params.energy_loss_fluct);
-    EXPECT_EQ(true, em_params.lpm);
-    EXPECT_EQ(true, em_params.integral_approach);
-    EXPECT_DOUBLE_EQ(0.01, em_params.linear_loss_limit);
-    EXPECT_DOUBLE_EQ(0.001, em_params.lowest_electron_energy);
-    EXPECT_EQ(true, em_params.auger);
-    EXPECT_EQ(MscStepLimitAlgorithm::safety, em_params.msc_step_algorithm);
-    EXPECT_DOUBLE_EQ(0.04, em_params.msc_range_factor);
-    EXPECT_DOUBLE_EQ(0.6, em_params.msc_safety_factor);
-    EXPECT_REAL_EQ(0.1, to_cm(em_params.msc_lambda_limit));
+    auto const& em = import_data.em_options;
+    EXPECT_EQ(true, em.eloss.fluctuations);
+    EXPECT_EQ(true, em.enable_lpm);
+    EXPECT_EQ(true, em.use_integral_xs);
+    EXPECT_DOUBLE_EQ(0.8, em.min_eprime_over_e);
+    EXPECT_DOUBLE_EQ(0.01, em.eloss.linear_loss_limit);
+    EXPECT_DOUBLE_EQ(0.001, em.eloss.light.tracking_cut.value());
+    EXPECT_EQ(RelaxationSelection::all, em.relaxation);
+    EXPECT_EQ(MscStepLimitAlgorithm::safety, em.msc.light.step_limit_algorithm);
+    EXPECT_DOUBLE_EQ(0.04, em.msc.light.range_factor);
+    EXPECT_DOUBLE_EQ(0.6, em.msc.safety_factor);
+    EXPECT_REAL_EQ(0.1, to_cm(em.msc.lambda_limit));
     EXPECT_DOUBLE_EQ(static_cast<double>(constants::pi),
-                     em_params.msc_theta_limit);
-    EXPECT_EQ(false, em_params.apply_cuts);
-    EXPECT_EQ(1, em_params.screening_factor);
-    EXPECT_EQ(1, em_params.angle_limit_factor);
+                     em.coulomb_scattering.polar_angle_limit);
+    EXPECT_EQ(false, em.apply_cuts);
+    EXPECT_EQ(1, em.coulomb_scattering.screening_factor);
+    EXPECT_DOUBLE_EQ(0.5, em.coulomb_scattering.angle_limit_factor);
 }
 
 //---------------------------------------------------------------------------//
@@ -1119,12 +1142,12 @@ TEST_F(FourSteelSlabsEmStandard, trans_parameters)
 {
     auto&& import_data = this->imported_data();
 
-    EXPECT_EQ(1000, import_data.trans_params.max_substeps);
-    EXPECT_EQ(5, import_data.trans_params.looping.size());
-    for (auto const& kv : import_data.trans_params.looping)
+    EXPECT_EQ(1000, import_data.looping.max_field_substeps);
+    EXPECT_EQ(5, import_data.looping.thresholds.size());
+    for (auto const& kv : import_data.looping.thresholds)
     {
-        EXPECT_EQ(10, kv.second.threshold_trials);
-        EXPECT_EQ(250, kv.second.important_energy);
+        EXPECT_EQ(10, kv.second.max_trials);
+        EXPECT_EQ(250, kv.second.threshold_energy.value());
     }
 }
 
@@ -1172,6 +1195,20 @@ TEST_F(FourSteelSlabsEmStandard, sb_data)
     EXPECT_VEC_EQ(expected_sb_table_x, sb_table_x);
     EXPECT_VEC_EQ(expected_sb_table_y, sb_table_y);
     EXPECT_VEC_EQ(expected_sb_table_value, sb_table_value);
+}
+
+//---------------------------------------------------------------------------//
+TEST_F(MuDecaySlabs, decay)
+{
+    auto&& imported = this->imported_data();
+
+    std::vector<int> parents;
+    for (PDGNumber pdg : imported.decay_physics.muon.parents)
+    {
+        parents.push_back(pdg.get());
+    }
+    static int const expected_parents[] = {-13, 13};
+    EXPECT_VEC_EQ(expected_parents, parents);
 }
 
 //---------------------------------------------------------------------------//
@@ -1557,14 +1594,10 @@ TEST_F(OneSteelSphere, physics)
         EXPECT_EQ(2, model.materials.size());
 
         auto result = summarize(model.materials);
-        static unsigned int const expected_size[] = {7u, 0u};
-        EXPECT_VEC_EQ(expected_size, result.size);
-        static double const expected_energy[]
-            = {0.001, 1000, 9549.6516356879, 1000};
-        EXPECT_VEC_SOFT_EQ(expected_energy, result.energy);
         // Gamma production cut in steel is higher than the SB model upper
         // energy limit, so there will be no micro xs
-        EXPECT_TRUE(result.xs.empty());
+        ImportXsSummary ref{{7u, 0u}, {0.001, 1000, 9549.6516356879, 1000}, {}};
+        EXPECT_REF_EQ(ref, result);
     }
     {
         // Check relativistic brems electron micro xs
@@ -1573,23 +1606,18 @@ TEST_F(OneSteelSphere, physics)
         EXPECT_EQ(2, model.materials.size());
 
         auto result = summarize(model.materials);
-        static size_type const expected_size[] = {6u, 5u};
-        EXPECT_VEC_EQ(expected_size, result.size);
-        static double const expected_energy[]
-            = {1000, 100000000, 9549.6516356879, 100000000};
-        EXPECT_VEC_SOFT_EQ(expected_energy, result.energy);
-        std::vector<double> expected_xs = {
-            16.197663688566,
-            14.176435287746,
-            13.963271396942,
-            12.201090525228,
-            18.583905773638,
-            16.289792829097,
-        };
+        ImportXsSummary ref{{6u, 5u},
+                            {1000, 100000000, 9549.6516356879, 100000000},
+                            {16.197663688566,
+                             14.176435287746,
+                             13.963271396942,
+                             12.201090525228,
+                             18.583905773638,
+                             16.289792829097}};
 
         if (geant4_version >= Version{11, 4})
         {
-            expected_xs = {
+            ref.xs = {
                 16.1976636765356,
                 13.6730593453982,
                 13.9632713865697,
@@ -1598,7 +1626,7 @@ TEST_F(OneSteelSphere, physics)
                 15.7112542979618,
             };
         }
-        EXPECT_VEC_SOFT_EQ(expected_xs, result.xs);
+        EXPECT_REF_EQ(ref, result);
     }
     {
         // Check the bremsstrahlung macro xs
@@ -1682,26 +1710,25 @@ TEST_F(OneSteelSphereGG, physics)
     auto&& imported = this->imported_data();
     auto summary = this->summarize(imported);
 
-    static char const* expected_particles[] = {"e+", "e-", "gamma"};
-    EXPECT_VEC_EQ(expected_particles, summary.particles);
-    static char const* expected_processes[] = {"e_ioni",
-                                               "e_brems",
-                                               "photoelectric",
-                                               "compton",
-                                               "conversion",
-                                               "rayleigh",
-                                               "annihilation"};
-    EXPECT_VEC_EQ(expected_processes, summary.processes);
-    static char const* expected_models[] = {"urban_msc",
-                                            "moller_bhabha",
-                                            "e_brems_sb",
-                                            "e_brems_lpm",
-                                            "e_plus_to_gg",
-                                            "livermore_photoelectric",
-                                            "klein_nishina",
-                                            "bethe_heitler_lpm",
-                                            "livermore_rayleigh"};
-    EXPECT_VEC_EQ(expected_models, summary.models);
+    ImportSummary ref;
+    ref.particles = {"e+", "e-", "gamma"};
+    ref.processes = {"e_ioni",
+                     "e_brems",
+                     "photoelectric",
+                     "compton",
+                     "conversion",
+                     "rayleigh",
+                     "annihilation"};
+    ref.models = {"urban_msc",
+                  "moller_bhabha",
+                  "e_brems_sb",
+                  "e_brems_lpm",
+                  "e_plus_to_gg",
+                  "livermore_photoelectric",
+                  "klein_nishina",
+                  "bethe_heitler_lpm",
+                  "livermore_rayleigh"};
+    EXPECT_REF_EQ(ref, summary);
 
     {
         // Check Urban MSC bounds
@@ -1798,20 +1825,21 @@ TEST_F(LarSphere, optical)
         components.push_back(to_sec(comp.rise_time));
         components.push_back(to_sec(comp.fall_time));
     }
+    // Rise times are ignored since finite rise time is disabled by default
     static double const expected_components[] = {
         0.6,
         1.28e-05,
         1e-06,
-        1e-08,
+        0,
         6e-09,
         0.2,
         1.28e-05,
         1e-06,
-        1e-08,
+        0,
         1.5e-06,
         0.2,
         51,
-        1e-08,
+        0,
         3e-06,
     };
     EXPECT_VEC_NEAR(expected_components, components, tol);
@@ -1981,6 +2009,62 @@ TEST_F(LarSphereExtramat, optical)
 
 //---------------------------------------------------------------------------//
 
+TEST_F(OpNovice, micro_xs_element_order)
+{
+    using VecInt = std::vector<int>;
+
+    selection_.particles = DataSelection::em_basic;
+    selection_.processes = DataSelection::em_basic;
+    selection_.reader_data = false;
+
+    auto const& imported = this->imported_data();
+    ImportProcess const& proc = this->find_process(
+        celeritas::pdg::gamma(), ImportProcessClass::rayleigh);
+    ASSERT_EQ(1, proc.models.size());
+    ImportModel const& model = proc.models.front();
+    EXPECT_EQ(ImportModelClass::livermore_rayleigh, model.model_class);
+    ASSERT_EQ(imported.phys_materials.size(), model.materials.size());
+
+    // Map atomic numbers of each material's components to its micro xs
+    std::map<VecInt, ImportModelMaterial const*> materials;
+    for (auto mat_idx : range(model.materials.size()))
+    {
+        auto geo_mat_idx = imported.phys_materials[mat_idx].geo_material_id;
+        ASSERT_LT(geo_mat_idx, imported.geo_materials.size());
+        VecInt atomic_numbers;
+        for (auto const& comp : imported.geo_materials[geo_mat_idx].elements)
+        {
+            ASSERT_LT(comp.element_id, imported.elements.size());
+            atomic_numbers.push_back(
+                imported.elements[comp.element_id].atomic_number);
+        }
+        ASSERT_EQ(atomic_numbers.size(),
+                  model.materials[mat_idx].micro_xs.size());
+        materials[atomic_numbers] = &model.materials[mat_idx];
+    }
+
+    // Components are sorted by element index: hydrogen is last in water
+    auto air = materials.find(VecInt{7, 8});
+    ASSERT_NE(air, materials.end());
+    auto water = materials.find(VecInt{8, 1});
+    ASSERT_NE(water, materials.end());
+
+    // The Rayleigh cross section of oxygen is independent of the material.
+    // Compare in barns since native values are below the absolute tolerance.
+    auto to_barns = [](inp::UniformGrid const& grid) {
+        std::vector<double> result;
+        for (double xs : grid.y)
+        {
+            result.push_back(xs / barn);
+        }
+        return result;
+    };
+    EXPECT_VEC_SOFT_EQ(to_barns(air->second->micro_xs[1]),
+                       to_barns(water->second->micro_xs[0]));
+}
+
+//---------------------------------------------------------------------------//
+
 TEST_F(Solids, volumes_only)
 {
     selection_.reader_data = false;
@@ -2046,12 +2130,11 @@ TEST_F(Solids, physics)
     auto&& imported = this->imported_data();
     auto summary = this->summarize(imported);
 
-    static char const* expected_particles[] = {"e+", "e-", "gamma"};
-    EXPECT_VEC_EQ(expected_particles, summary.particles);
-    static char const* expected_processes[] = {"e_brems"};
-    EXPECT_VEC_EQ(expected_processes, summary.processes);
-    static char const* expected_models[] = {"e_brems_sb"};
-    EXPECT_VEC_EQ(expected_models, summary.models);
+    ImportSummary ref;
+    ref.particles = {"e+", "e-", "gamma"};
+    ref.processes = {"e_brems"};
+    ref.models = {"e_brems_sb"};
+    EXPECT_REF_EQ(ref, summary);
 }
 
 //---------------------------------------------------------------------------//

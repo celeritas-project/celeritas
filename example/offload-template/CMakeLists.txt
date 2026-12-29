@@ -14,7 +14,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/..")
 
 #-----------------------------------------------------------------------------#
 # Find packages
-find_package(Celeritas 0.7 REQUIRED)
+find_package(Celeritas 0.8 REQUIRED)
 find_package(Geant4)
 
 if(NOT Celeritas_FOUND)
@@ -65,8 +65,9 @@ target_include_directories(run-offload PRIVATE
 )
 
 # Use special linking macros to support CUDA+VecGeom when used
-celeritas_target_link_libraries(run-offload
+celeritas_target_link_libraries(run-offload PRIVATE
   ${Geant4_LIBRARIES}
   Celeritas::celeritas # for user action
   Celeritas::G4
+  Celeritas::ExtStdFilesystem # for std::filesystem in run-offload.cc
 )

@@ -64,7 +64,7 @@ ProcessBuilder::ProcessBuilder(ImportData const& data,
     : data_{data}
     , input_{std::move(material), std::move(particle), nullptr}
     , user_build_map_(std::move(user_build))
-    , enable_lpm_(data.em_params.lpm)
+    , enable_lpm_(data.em_options.enable_lpm)
 {
     CELER_EXPECT(input_.material);
     CELER_EXPECT(input_.particle);

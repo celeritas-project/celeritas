@@ -9,6 +9,7 @@
 #include <optional>
 
 #include "celeritas/Quantities.hh"
+#include "celeritas/Types.hh"
 
 #include "GeantOpticalPhysicsOptions.hh"
 
@@ -37,16 +38,6 @@ enum class MscModelSelection
 };
 
 //---------------------------------------------------------------------------//
-//! Atomic relaxation options
-enum class RelaxationSelection
-{
-    none,
-    radiative,
-    all,
-    size_
-};
-
-//---------------------------------------------------------------------------//
 /*!
  * Construction options for Geant muon EM physics (use \c std::nullopt to
  * disable).
@@ -64,6 +55,8 @@ struct GeantMuonPhysicsOptions
     //! Enable multiple coulomb scattering and select a model.
     //! Muon MSC currently requires MSC enabled for electrons and positrons
     MscModelSelection msc{MscModelSelection::urban};
+    //! Enable muon decay
+    bool decay{true};
 };
 
 //! Equality operator
@@ -75,7 +68,8 @@ constexpr bool operator==(GeantMuonPhysicsOptions const& a,
            && a.ionization == b.ionization
            && a.bremsstrahlung == b.bremsstrahlung
            && a.coulomb == b.coulomb
-           && a.msc == b.msc;
+           && a.msc == b.msc
+           && a.decay == b.decay;
     // clang-format on
 }
 
@@ -145,9 +139,12 @@ struct GeantPhysicsOptions
     bool eloss_fluctuation{true};
     //! Apply relativistic corrections for select models
     bool lpm{true};
-    //! See \c PhysicsParamsOptions::disable_integral_xs
+    //! See \c inp::EmPhysicsOptions::use_integral_xs
     bool integral_approach{true};
     //!@}
+
+    //! Reduce number of grid points for micro xs: see GeantModelImporter
+    static constexpr double micro_xs_bin_coarseness{6.0};
 
     //!@{
     //! \name Cutoff options
@@ -156,7 +153,7 @@ struct GeantPhysicsOptions
     MevEnergy min_energy{0.1 * 1e-3};  // 0.1 keV
     //! Highest energy of any EM physics process
     MevEnergy max_energy{100 * 1e6};  // 100 TeV
-    //! See \c PhysicsParamsOptions::linear_loss_limit
+    //! See \c inp::EnergyLossOptions::linear_loss_limit
     double linear_loss_limit{0.01};
     //! Tracking cutoff kinetic energy for e-/e+
     MevEnergy lowest_electron_energy{0.001};  // 1 keV
@@ -241,14 +238,20 @@ struct GeantPhysicsOptions
         opt.mucf_physics = false;
         return opt;
     }
-};
 
-//! Equality operator, mainly for test harness
-// TODO: when we require C++20, use `friend bool operator==(...) = default;`
-constexpr bool operator==(GeantPhysicsOptions const& a,
-                          GeantPhysicsOptions const& b)
-{
-    // clang-format off
+    // Helper to write the options to a file or stream.
+    friend std::ostream& operator<<(std::ostream& os,
+                                    GeantPhysicsOptions const&);
+
+    // Helper to read the options from a file or stream.
+    friend std::istream& operator>>(std::istream& is, GeantPhysicsOptions&);
+
+    //! Equality operator, mainly for test harness
+    // TODO: when we require C++20, use `friend bool operator==(...) = default;`
+    friend constexpr bool operator==(GeantPhysicsOptions const& a,
+                                     GeantPhysicsOptions const& b)
+    {
+        // clang-format off
     return a.compton_scattering == b.compton_scattering
         && a.photoelectric == b.photoelectric
         && a.rayleigh_scattering == b.rayleigh_scattering
@@ -295,8 +298,9 @@ constexpr bool operator==(GeantPhysicsOptions const& a,
         && a.form_factor == b.form_factor
         && a.verbose == b.verbose
         && a.optical == b.optical;
-    // clang-format on
-}
+        // clang-format on
+    }
+};
 
 //---------------------------------------------------------------------------//
 // FREE FUNCTIONS
@@ -304,15 +308,6 @@ constexpr bool operator==(GeantPhysicsOptions const& a,
 
 char const* to_cstring(BremsModelSelection value);
 char const* to_cstring(MscModelSelection value);
-char const* to_cstring(RelaxationSelection value);
-
-//---------------------------------------------------------------------------//
-// Helper to read the options from a file or stream.
-std::istream& operator>>(std::istream& is, GeantPhysicsOptions&);
-
-//---------------------------------------------------------------------------//
-// Helper to write the options to a file or stream.
-std::ostream& operator<<(std::ostream& os, GeantPhysicsOptions const&);
 
 //---------------------------------------------------------------------------//
 }  // namespace celeritas

@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <filesystem>
 #include <string>
 
 #include "corecel/inp/Grid.hh"
@@ -57,7 +58,7 @@ class NeutronXsReader
   private:
     // Type and directory containing the neutron elastic cross section data
     NeutronXsType type_;
-    std::string path_;
+    std::filesystem::path path_;
 };
 
 //---------------------------------------------------------------------------//

@@ -124,7 +124,7 @@ void physics_from(inp::PhysicsFromGeantFiles const& pfgf, ImportData& imported)
         // TODO: delete interpolation parameter; see PhysicsFromGeant docs
         inp::LivermorePhotoModel lp_model;
         lp_model.atomic_xs
-            = load_data(LivermorePEReader{imported.em_params.interpolation});
+            = load_data(LivermorePEReader{imported.em_options.interpolation});
         imported.livermore_photo = std::move(lp_model);
     }
 
@@ -138,17 +138,12 @@ void physics_from(inp::PhysicsFromGeantFiles const& pfgf, ImportData& imported)
 
     //// ATOMIC RELAXATION ////
 
-    if (imported.em_params.fluorescence)
+    if (imported.em_options.relaxation != RelaxationSelection::none)
     {
         // TODO: split loading between fluorescence and auger
         inp::AtomicRelaxation ar_process;
         ar_process.atomic_xs = load_data(AtomicRelaxationReader{});
         imported.atomic_relaxation = std::move(ar_process);
-    }
-    else if (imported.em_params.auger)
-    {
-        CELER_LOG(warning) << "Auger emission is ignored because fluorescent "
-                              "atomic relaxation is disabled";
     }
 }
 

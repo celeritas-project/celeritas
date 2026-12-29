@@ -13,7 +13,7 @@
 
 #include "corecel/Macros.hh"
 #include "corecel/Types.hh"
-#include "corecel/data/DeviceVector.hh"
+#include "corecel/data/DeviceValue.hh"
 #include "celeritas/Types.hh"
 #include "celeritas/field/FieldDriverOptions.hh"
 
@@ -40,9 +40,9 @@ template<>
 struct CartMapFieldParamsData<Ownership::value, MemSpace::host>
     : CartMapFieldParamsDataBase<MemSpace::host>
 {
-    CELER_FUNCTION view_t get_view() const { return view_t(*field); }
+    view_t get_view() const { return view_t(*field); }
 
-    CELER_FUNCTION explicit operator bool() const { return field.get(); }
+    explicit operator bool() const { return field.get(); }
 
     std::unique_ptr<field_t> field;
 };
@@ -61,14 +61,11 @@ template<>
 struct CartMapFieldParamsData<Ownership::value, MemSpace::device>
     : CartMapFieldParamsDataBase<MemSpace::device>
 {
-    CELER_FUNCTION view_t const& get_view() const
-    {
-        return field_view.device_ref()[0];
-    }
+    view_t const& get_view() const { return *field_view.data(); }
 
-    CELER_FUNCTION explicit operator bool() const
+    explicit operator bool() const
     {
-        return field.get() && field_view.size() == 1;
+        return field.get() && static_cast<bool>(field_view);
     }
 
     template<class other_t>
@@ -92,8 +89,7 @@ struct CartMapFieldParamsData<Ownership::value, MemSpace::device>
             {
                 field = std::make_unique<field_t>(*other.field);
             }
-            field_view = DeviceVector<view_t>{1};
-            field_view.copy_to_device(make_span<view_t const>({{*field}}));
+            field_view = DeviceValue<view_t>{view_t{*field}};
         }
         else
         {
@@ -104,7 +100,7 @@ struct CartMapFieldParamsData<Ownership::value, MemSpace::device>
     }
 
     std::unique_ptr<field_t> field;
-    DeviceVector<view_t> field_view;
+    DeviceValue<view_t> field_view;
 };
 template<>
 struct CartMapFieldParamsData<Ownership::const_reference, MemSpace::device>
@@ -117,7 +113,7 @@ struct CartMapFieldParamsData<Ownership::const_reference, MemSpace::device>
     CartMapFieldParamsData& operator=(
         CartMapFieldParamsData<Ownership::value, MemSpace::device> const& other)
     {
-        field_view = &other.field_view.device_ref()[0];
+        field_view = other.field_view.data();
         options = other.options;
         return *this;
     }

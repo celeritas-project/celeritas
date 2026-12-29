@@ -123,6 +123,10 @@ TEST(ToroidTest, normal)
 {
     Real3 origin{1, 2, 3};
     Toroid tor{origin, 5, 1, 2};
+    auto gradient = tor.calc_gradient(origin + Real3{5, 0, 2});
+    EXPECT_EQ(4, decltype(gradient)::unit_type::value());
+    EXPECT_VEC_SOFT_EQ((Real3{0, 0, 100}), native_value_from(gradient));
+
     EXPECT_VEC_SOFT_EQ((Real3{0, 0, 1}),
                        tor.calc_normal(origin + Real3{5, 0, 2}));
     EXPECT_VEC_SOFT_EQ((Real3{0, 0, -1}),
@@ -171,7 +175,7 @@ TEST(ToroidTest, intersect)
         {1.1022820700552722, 11.093380864669665, 9.1154137268987121}));
     EXPECT_VEC_NEAR(expected,
                     sorted(tor.calc_intersections(s, u, off)),
-                    1e-4);  // Not a precision test, that comes later
+                    1e-4_r);  // Not a precision test, that comes later
 
     // Ray above torus shouldn't hit torus below it
     s = origin + Real3{0.2, 5.1, 2.1};

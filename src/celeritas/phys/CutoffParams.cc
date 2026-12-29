@@ -59,7 +59,7 @@ std::shared_ptr<CutoffParams> CutoffParams::from_import(
         }
         input.cutoffs.insert({pdg, mat_cutoffs});
     }
-    input.apply_post_interaction = data.em_params.apply_cuts;
+    input.apply_post_interaction = data.em_options.apply_cuts;
 
     return std::make_shared<CutoffParams>(input);
 }

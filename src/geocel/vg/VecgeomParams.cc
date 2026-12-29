@@ -9,8 +9,6 @@
 #include <cstddef>
 #include <vector>
 #include <VecGeom/base/Config.h>
-#include <VecGeom/base/Cuda.h>
-#include <VecGeom/base/Version.h>
 #include <VecGeom/management/ABBoxManager.h>
 #include <VecGeom/management/BVHManager.h>
 #include <VecGeom/management/GeoManager.h>
@@ -22,8 +20,13 @@
 #include "corecel/DeviceRuntimeApi.hh"
 
 #include "corecel/Assert.hh"
-#ifdef VECGEOM_ENABLE_CUDA
-#    include <VecGeom/management/CudaManager.h>
+#include "corecel/Macros.hh"
+#if CELER_USE_DEVICE
+#    if CELERITAS_VECGEOM_VERSION >= 0x020300
+#        include <VecGeom/management/DeviceManager.h>
+#    else
+#        include <VecGeom/management/CudaManager.h>
+#    endif
 #endif
 #ifdef VECGEOM_GDML
 #    include <VecGeom/gdml/Frontend.h>
@@ -33,8 +36,6 @@
 #    include <G4VG.hh>
 #endif
 
-#include "corecel/Assert.hh"
-#include "corecel/Macros.hh"
 #include "corecel/cont/Range.hh"
 #include "corecel/data/CollectionBuilder.hh"
 #include "corecel/data/StateDataStore.hh"
@@ -43,7 +44,6 @@
 #include "corecel/io/StringUtils.hh"
 #include "corecel/sys/Device.hh"
 #include "corecel/sys/Environment.hh"
-#include "corecel/sys/ScopedLimitSaver.hh"
 #include "corecel/sys/ScopedProfiling.hh"
 #include "geocel/GeantGeoParams.hh"
 #include "geocel/VolumeVisitor.hh"
@@ -59,7 +59,14 @@
 static_assert(std::is_same_v<celeritas::real_type, vecgeom::Precision>,
               "Celeritas and VecGeom real types do not match");
 
-using vecgeom::cxx::BVHManager;
+using vecgeom::BVHManager;
+#if CELER_USE_DEVICE
+#    if CELERITAS_VECGEOM_VERSION >= 0x020300
+using VgDeviceManager = vecgeom::DeviceManager;
+#    else
+using VgDeviceManager = vecgeom::cxx::CudaManager;
+#    endif
+#endif
 
 namespace celeritas
 {
@@ -67,24 +74,20 @@ namespace
 {
 //---------------------------------------------------------------------------//
 // MACROS
-// VecGeom interfaces change based on whether CUDA is available.
+// VecGeom interfaces change based on whether a device backend is available.
 //---------------------------------------------------------------------------//
 
-#ifdef VECGEOM_ENABLE_CUDA
-#    define VG_CUDA_CALL(CODE) CODE
+#if CELER_USE_DEVICE
+#    define VG_DEVICE_CALL(CODE) CODE
 #else
-#    define VG_CUDA_CALL(CODE) ::celeritas::unreachable()
+#    define VG_DEVICE_CALL(CODE) ::celeritas::unreachable()
 #endif
 
 //---------------------------------------------------------------------------//
 // HELPER TYPES
 //---------------------------------------------------------------------------//
 
-#if VECGEOM_VERSION >= 0x020000
 using ABBoxManager_t = vecgeom::ABBoxManager<vecgeom::Precision>;
-#else
-using ABBoxManager_t = vecgeom::ABBoxManager;
-#endif
 
 //---------------------------------------------------------------------------//
 // HELPER CLASSES
@@ -229,12 +232,7 @@ vecgeom::VPlacedVolume const& get_placed_volume(vecgeom::GeoManager const& geo,
 {
     CELER_EXPECT(ivi_id);
 
-#if VECGEOM_VERSION >= 0x020000
-#    define VG_GETPLACEDVOLUME GetPlacedVolume
-#else
-#    define VG_GETPLACEDVOLUME FindPlacedVolume
-#endif
-    auto* vgpv = const_cast<vecgeom::GeoManager&>(geo).VG_GETPLACEDVOLUME(
+    auto* vgpv = const_cast<vecgeom::GeoManager&>(geo).GetPlacedVolume(
         ivi_id.unchecked_get());
     CELER_ENSURE(vgpv);
     return *vgpv;
@@ -271,30 +269,23 @@ void check_bvh_device_pointers()
 {
     auto ptrs = detail::bvh_pointers_device();
 
-    detail::CudaBVH_t const* bvh_symbol_ptr{nullptr};
-#ifdef VECGEOM_BVHMANAGER_DEVICE
-    bvh_symbol_ptr = BVHManager::GetDeviceBVH();
-#endif
+    detail::DeviceBVH_t const* bvh_symbol_ptr = BVHManager::GetDeviceBVH();
     if (ptrs.kernel == nullptr || ptrs.kernel != ptrs.symbol
         || (bvh_symbol_ptr && (ptrs.kernel != bvh_symbol_ptr)))
     {
         // It's very bad if the kernel-viewed BVH pointer is null or
-        // inconsistent with the VecGeom-provided BVH pointer (only
-        // available in very recent VecGeom). It's bad (but not really
-        // necessary?) if cudaMemcpyFromSymbol fails when accessed from
+        // inconsistent with the VecGeom-provided BVH pointer. It's bad (but
+        // not really necessary?) if MemcpyFromSymbol fails when accessed from
         // Celeritas
         CELER_LOG(error)
-            << "VecGeom CUDA may not be correctly linked or initialized ("
+            << "VecGeom device code may not be correctly linked or "
+               "initialized ("
                "BVH device pointers are null or inconsistent: "
             << StreamablePointer{ptrs.kernel}
             << " from Celeritas device kernel, "
             << StreamablePointer{ptrs.symbol}
             << " from Celeritas runtime symbol, "
-#ifdef VECGEOM_BVHMANAGER_DEVICE
             << StreamablePointer{bvh_symbol_ptr}
-#else
-            << "unavailable"
-#endif
             << " from VecGeom runtime symbol)";
     }
 }
@@ -309,7 +300,8 @@ void check_navindex_device_pointers()
     if (ptrs.kernel == nullptr || ptrs.kernel != ptrs.symbol)
     {
         CELER_LOG(error)
-            << "VecGeom CUDA may not be correctly linked or initialized ("
+            << "VecGeom device code may not be correctly linked or "
+               "initialized ("
                "navigation index table is null or inconsistent: "
             << StreamablePointer{ptrs.kernel}
             << " from Celeritas device kernel, "
@@ -471,9 +463,9 @@ VecgeomParams::VecgeomParams(vecgeom::GeoManager const& geo,
 
         if (celeritas::device())
         {
-#ifdef VECGEOM_ENABLE_CUDA
-            auto& cuda_manager = vecgeom::cxx::CudaManager::Instance();
-            host_data.scalars.device_world = cuda_manager.world_gpu();
+#if CELER_USE_DEVICE
+            auto& device_manager = VgDeviceManager::Instance();
+            host_data.scalars.device_world = device_manager.world_gpu();
 #endif
             CELER_ENSURE(host_data.scalars.device_world);
         }
@@ -571,7 +563,7 @@ VecgeomParams::~VecgeomParams()
         CELER_LOG(debug) << "Clearing VecGeom volume GPU data";
         try
         {
-            VG_CUDA_CALL(vecgeom::CudaManager::Instance().Clear());
+            VG_DEVICE_CALL(VgDeviceManager::Instance().Clear());
         }
         catch (std::exception const& e)
         {
@@ -649,10 +641,10 @@ inp::Model VecgeomParams::make_model_input() const
 /*!
  * After loading solids, set up VecGeom tracking data and copy to GPU.
  *
- * After instantiating the CUDA manager, which changes the stack limits, we
- * adjust the stack size based on a user variable due to VecGeom recursive
- * virtual function calls. This is necessary for deeply nested geometry such as
- * CMS, as well as certain cases with debug symbols and assertions.
+ * After instantiating the device manager, we adjust the stack size based on a
+ * user variable due to VecGeom recursive virtual function calls. This is
+ * necessary for deeply nested geometry such as CMS, as well as certain cases
+ * with debug symbols and assertions.
  *
  * See https://github.com/celeritas-project/celeritas/issues/614
  */
@@ -670,12 +662,7 @@ void VecgeomParams::build_volume_tracking()
 
     if (celeritas::device())
     {
-        {
-            // NOTE: this *MUST* be the first time the CUDA manager is called,
-            // otherwise we can't restore limits.
-            ScopedLimitSaver save_cuda_limits;
-            VG_CUDA_CALL(vecgeom::cxx::CudaManager::Instance());
-        }
+        VG_DEVICE_CALL(VgDeviceManager::Instance());
 
         // Set custom stack and heap size now that it's been initialized
         if (std::string var = celeritas::getenv("CUDA_STACK_SIZE");
@@ -702,25 +689,25 @@ void VecgeomParams::build_volume_tracking()
             set_cuda_heap_size(heap_size);
         }
 
-#ifdef VECGEOM_ENABLE_CUDA
-        auto& cuda_manager = vecgeom::cxx::CudaManager::Instance();
-        cuda_manager.set_verbose(vecgeom_verbosity());
+#if CELER_USE_DEVICE
+        auto& device_manager = VgDeviceManager::Instance();
+        device_manager.set_verbose(vecgeom_verbosity());
 #endif
         {
-            CELER_LOG(debug) << "Converting to CUDA geometry";
+            CELER_LOG(debug) << "Converting to device geometry";
             ScopedTimeAndRedirect time_and_output_(
-                "vecgeom::CudaManager.LoadGeometry");
+                "vecgeom::DeviceManager.LoadGeometry");
 
-            VG_CUDA_CALL(cuda_manager.LoadGeometry());
+            VG_DEVICE_CALL(device_manager.LoadGeometry());
             CELER_DEVICE_API_CALL(DeviceSynchronize());
         }
         {
             CELER_LOG(debug) << "Transferring geometry to GPU";
             ScopedTimeAndRedirect time_and_output_(
-                "vecgeom::CudaManager.Synchronize");
+                "vecgeom::DeviceManager.Synchronize");
             void const* world_top_devptr{nullptr};
-            VG_CUDA_CALL(
-                world_top_devptr = cuda_manager.Synchronize().GetPtr());
+            VG_DEVICE_CALL(
+                world_top_devptr = device_manager.Synchronize().GetPtr());
             CELER_DEVICE_API_CALL(PeekAtLastError());
             CELER_VALIDATE(world_top_devptr != nullptr,
                            << "VecGeom failed to copy geometry to GPU");
@@ -729,16 +716,12 @@ void VecgeomParams::build_volume_tracking()
             CELER_LOG(debug) << "Initializing BVH on GPU";
             ScopedTimeAndRedirect time_and_output_(
                 "vecgeom::BVHManager::DeviceInit");
-#if defined(VECGEOM_BVHMANAGER_DEVICE)
             auto* bvh_ptr = BVHManager::DeviceInit();
             auto* bvh_symbol_ptr = BVHManager::GetDeviceBVH();
             CELER_VALIDATE(bvh_ptr && bvh_ptr == bvh_symbol_ptr,
                            << "inconsistent BVH device pointer: allocated "
                            << bvh_ptr << " but copy-from-symbol returned "
                            << bvh_symbol_ptr);
-#elif defined(VECGEOM_ENABLE_CUDA)
-            BVHManager::DeviceInit();
-#endif
             CELER_DEVICE_API_CALL(PeekAtLastError());
         }
 

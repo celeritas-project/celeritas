@@ -40,7 +40,7 @@ TEST_F(XsCalculatorTest, simple)
     // Energy from 1 to 1e5 MeV with 6 grid points; XS = E
     // *No* magical 1/E scaling
     inp::XsGrid grid;
-    grid.lower.x = {1, 1e5};
+    grid.lower.x = {std::log(1), std::log(1e5)};
     grid.lower.y = {1, 10, 1e2, 1e3, 1e4, 1e5};
     this->build(grid);
 
@@ -68,7 +68,7 @@ TEST_F(XsCalculatorTest, scaled_lowest)
 {
     // Energy from .1 to 1e4 MeV with 6 grid points and values of 1
     inp::XsGrid grid;
-    grid.upper.x = {0.1, 1e4};
+    grid.upper.x = {std::log(0.1), std::log(1e4)};
     grid.upper.y = {1, 1, 1, 1, 1, 1};
     this->build(grid);
 
@@ -98,9 +98,9 @@ TEST_F(XsCalculatorTest, scaled_middle)
 {
     // Energy from .1 to 1e4 MeV with 6 grid points
     inp::XsGrid grid;
-    grid.lower.x = {0.1, 10};
+    grid.lower.x = {std::log(0.1), std::log(10)};
     grid.lower.y = {3, 3, 3};
-    grid.upper.x = {grid.lower.x[Bound::hi], 1e4};
+    grid.upper.x = {grid.lower.x[Bound::hi], std::log(1e4)};
     grid.upper.y = {3, 3, 3, 3};
     this->build(grid);
 
@@ -137,9 +137,9 @@ TEST_F(XsCalculatorTest, scaled_linear)
     };
 
     inp::XsGrid grid;
-    grid.lower.x = {1e-3, 1};
+    grid.lower.x = {std::log(1e-3), std::log(1)};
     grid.lower.y = {xs(1e-3), xs(1e-2), xs(1e-1), xs(1)};
-    grid.upper.x = {grid.lower.x[Bound::hi], 1e3};
+    grid.upper.x = {grid.lower.x[Bound::hi], std::log(1e3)};
     grid.upper.y = {xs(1), xs(1e1), xs(1e2), xs(1e3)};
     this->build(grid);
 
@@ -155,9 +155,9 @@ TEST_F(XsCalculatorTest, scaled_highest)
 {
     // values of 1, 10, 100 --> actual xs = {1, 10, 1}
     inp::XsGrid grid;
-    grid.lower.x = {1, 100};
+    grid.lower.x = {std::log(1), std::log(100)};
     grid.lower.y = {1, 10, 1};
-    grid.upper.x = {grid.lower.x[Bound::hi], 100};
+    grid.upper.x = {grid.lower.x[Bound::hi], std::log(100)};
     grid.upper.y = {1, 1};
 
     // Can't have a single scaled value; only the lower grid is built

@@ -83,7 +83,7 @@ elseif(CELERITAS_USE_HIP)
   set(_gpu_arch "${CMAKE_HIP_ARCHITECTURES}")
 endif()
 # Arch variable may be ;-separated list; replace with plus as in vecgeom below
-string(REPLACE ";" "+" _gpu_arch "${_gpu_arch}")
+string(REPLACE ";" "," _gpu_arch "${_gpu_arch}")
 celeritas_append_cmake_string("gpu_architectures" "${_gpu_arch}")
 
 list(APPEND CELERITAS_CMAKE_STRINGS "")
@@ -173,11 +173,18 @@ foreach(_opt NAV BACKEND)
     list(APPEND _vecgeom_opts "${VecGeom_${_opt}}")
   endif()
 endforeach()
-if(VecGeom_CUDA_ARCHITECTURES)
-  string(REPLACE ";" "+" _cuda_arch "${VecGeom_CUDA_ARCHITECTURES}")
-  list(APPEND _vecgeom_opts "cuda=${_cuda_arch}")
-  unset(_cuda_arch)
-endif()
+foreach(_lang CUDA HIP)
+  if(VecGeom_${_lang}_ARCHITECTURES)
+    set(_gpu_arch "${VecGeom_${_lang}_ARCHITECTURES}")
+    if(_gpu_arch MATCHES ";")
+      # Write multiple arch as bracket-enclosed list
+      string(REPLACE ";" "," _gpu_arch "[${_gpu_arch}]")
+    endif()
+    string(TOLOWER "${_lang}" _lower_lang)
+    list(APPEND _vecgeom_opts "${_lower_lang}:${_gpu_arch}")
+    unset(_gpu_arch)
+  endif()
+endforeach()
 if(NOT VecGeom_VECTOR STREQUAL "empty")
   list(APPEND _vecgeom_opts "${VecGeom_VECTOR}")
 endif()
@@ -287,6 +294,7 @@ list(APPEND SOURCES
   sys/Environment.cc
   # Stream.cc must be listed before KernelRegistry.cc for ordering in Unity builds.
   sys/Stream.cc
+  sys/StreamTimer.cc
   sys/KernelRegistry.cc
   sys/KernelRegistryIO.json.cc
   sys/ScopedSignalHandler.cc
@@ -363,13 +371,22 @@ if(CELERITAS_USE_CUDA OR CELERITAS_USE_HIP)
 endif()
 
 if(CELERITAS_USE_CUDA)
-  # Note: we currently assume the CUDA install includes the nvtx header
-  list(APPEND SOURCES
+  # NVTX is header-only and only used by these sources: add its include
+  # directory privately so that downstream projects don't need to find it
+  celeritas_add_object_library(corecel_nvtx_obj
     sys/detail/NvtxUtils.cc
     sys/detail/TraceCounterImpl.cuda.cc
-    sys/ScopedLimitSaver.cuda.cc
     sys/ScopedProfiling.cuda.cc
   )
+  target_include_directories(corecel_nvtx_obj
+    SYSTEM PRIVATE ${NVTX_INCLUDE_DIRS}
+  )
+  # NVTX uses dlopen, which requires `-ldl` before glibc 2.34
+  celeritas_target_link_libraries(corecel_nvtx_obj
+    PRIVATE Celeritas::ExtDeviceApi Celeritas::BuildFlags ${CMAKE_DL_LIBS}
+  )
+  list(APPEND SOURCES $<TARGET_OBJECTS:corecel_nvtx_obj>)
+  list(APPEND PRIVATE_DEPS corecel_nvtx_obj)
 endif()
 
 if(CELERITAS_USE_HIP)
@@ -379,11 +396,6 @@ if(CELERITAS_USE_HIP)
   if(roctracer_FOUND)
     list(APPEND PRIVATE_DEPS roctracer::roctx)
   endif()
-  # Build some files as HIP due to rocThrust
-  set_source_files_properties(
-    sys/Stream.cc
-    PROPERTIES LANGUAGE HIP
-  )
 endif()
 
 #-----------------------------------------------------------------------------#

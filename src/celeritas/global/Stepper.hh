@@ -131,7 +131,6 @@ class StepperInterface
     using Input = StepperInput;
     using SpanConstPrimary = Span<Primary const>;
     using result_type = StepperResult;
-    using SPState = std::shared_ptr<CoreStateInterface>;
     //!@}
 
   public:
@@ -162,7 +161,7 @@ class StepperInterface
     //! Fixed capacity of each stepper-owned primary buffer
     virtual size_type primary_capacity() const noexcept = 0;
 
-    //! Fixed capacity of the track initializer queue
+    //! Current capacity of the track initializer queue
     virtual size_type initializer_capacity() const noexcept = 0;
 
     //! Fixed capacity of the per-step secondary stack
@@ -193,6 +192,9 @@ class StepperInterface
     // Kill all tracks in flight to debug "stuck" tracks
     virtual void kill_active() = 0;
 
+    // Complete buffered work once all tracks have been transported
+    virtual void end_transport() = 0;
+
     // Reseed the RNGs at the start of an event for reproducibility
     virtual void reseed(UniqueEventId event_id) = 0;
 
@@ -205,8 +207,8 @@ class StepperInterface
     //! Get the core state interface
     virtual CoreStateInterface const& state() const = 0;
 
-    //! Get a shared pointer to the state (TEMPORARY)
-    virtual SPState sp_state() = 0;
+    //! Get the core state interface (mutable)
+    virtual CoreStateInterface& state() = 0;
 
   protected:
     StepperInterface() = default;
@@ -222,9 +224,9 @@ class StepperInterface
  *
  * Device steps have separate start and result phases. Calling \c async
  * enqueues the action sequence, a counter snapshot, and a completion event on
- * the state stream. Diagnostic action or step timing can still synchronize the
- * stream. Other synchronization within the action sequence is being removed
- * separately.
+ * the state stream. Diagnostic action or step timing and a few other actions
+ * (see \c async ) can still synchronize the stream. Work that actions defer
+ * across steps is completed by \c end_transport after the last step.
  *
  * The two primary buffers are reserved to \c primary_capacity at construction,
  * so accumulating and staging primaries within capacity does not reallocate.
@@ -364,7 +366,7 @@ class Stepper final : public StepperInterface
         return primary_capacity_;
     }
 
-    // Fixed capacity of the track initializer queue
+    // Current capacity of the track initializer queue
     size_type initializer_capacity() const noexcept final;
 
     //! Fixed capacity of the per-step secondary stack
@@ -400,6 +402,9 @@ class Stepper final : public StepperInterface
     // Kill all tracks in flight to debug "stuck" tracks
     void kill_active() final;
 
+    // Complete buffered work once all tracks have been transported
+    void end_transport() final;
+
     // Reseed the RNGs at the start of an event for reproducibility
     void reseed(UniqueEventId event_id) final;
 
@@ -415,11 +420,11 @@ class Stepper final : public StepperInterface
     //! Get the core state interface for diagnostic output
     CoreStateInterface const& state() const final { return *state_; }
 
+    //! Get the core state interface (mutable)
+    CoreStateInterface& state() final { return *state_; }
+
     // Reset the core state counters and data so it can be reused
     void reset_state();
-
-    //! Get a shared pointer to the state (TEMPORARY, DO NOT USE)
-    SPState sp_state() final { return state_; }
 
   private:
     enum class PrimaryPhase

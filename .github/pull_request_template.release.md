@@ -9,7 +9,7 @@ Target: upstream/develop (always, even if backporting!)
 
 - [ ] Ensure all CI jobs on the branch to be released (develop or backports/vX.Y) pass.
 - [ ] If releasing from develop, tag the develop branch with ``vX.Y.Z-rc.N`` where N starts with 1, and increment for every time you return to this step due to new pull requests.
-- [ ] Run performance regression tests on Perlmutter, Frontier, and an additional machine with debug assertions enabled (e.g., Wildstyle).
+- [ ] Run performance regression tests on Perlmutter, Frontier, and an additional machine with debug assertions enabled
 - [ ] Update documentation with release notes from all pull requests newly included in the release.
 - [ ] Ensure PDF documentation builds without error.
 
@@ -34,3 +34,5 @@ Target: upstream/develop (always, even if backporting!)
 
 - [ ] Update the Spack recipe for Celeritas with the new version and the sha256 value returned by the release script. Submit a [pull request to the Spack project](https://github.com/spack/spack-packages/pull/).
 - [ ] Mark the GitHub [release milestone](https://github.com/celeritas-project/celeritas/milestones) as completed.
+
+@github-actions type documentation

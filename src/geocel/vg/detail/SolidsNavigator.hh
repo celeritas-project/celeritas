@@ -12,6 +12,7 @@
 
 #include "corecel/Macros.hh"
 #include "corecel/Types.hh"
+#include "corecel/math/Algorithms.hh"
 #include "geocel/vg/VecgeomTypes.hh"
 
 namespace celeritas
@@ -20,13 +21,16 @@ namespace detail
 {
 //---------------------------------------------------------------------------//
 /*!
- * Adapt VecGeom's solid navigation to Celeritas navigation state.
+ * Adapt VecGeom's solid model navigation to Celeritas navigation state.
  *
  * Host and device queries use VecGeom's IndexedBVH-backed BVHNavigator
  * directly on the stored VecGeom navigation state, which retains the boundary
  * flag between calls. The last exited volume is retained only from
  * \c ComputeStepAndNextVolume until it is used and cleared by
  * \c RelocateToNextVolume .
+ *
+ * \deprecated This is the only supported navigation model and will be
+ * replaced by using \c VgView.
  */
 class SolidsNavigator
 {
@@ -61,8 +65,8 @@ class SolidsNavigator
     {
         // VecGeom treats sub-tolerance step limits as boundary crossings.
         // Query beyond its boundary push, then apply the physics limit here.
-        auto query_limit = vecCore::math::Max(
-            step_limit, 2 * vecgeom::BVHNavigator::kBoundaryPush);
+        auto query_limit
+            = max(step_limit, 2 * vecgeom::BVHNavigator::kBoundaryPush);
         auto step = vecgeom::BVHNavigator::ComputeStepAndNextVolume(
             glpos, gldir, query_limit, in_state, out_state);
         if (step > step_limit)
@@ -84,7 +88,7 @@ class SolidsNavigator
     {
         real_type result
             = vecgeom::BVHNavigator::ComputeSafety(glpos, curr, safety);
-        result = vecCore::math::Min(result, safety);
+        result = min(result, safety);
 
         return result;
     }
@@ -104,6 +108,17 @@ class SolidsNavigator
         // later crossing (e.g., after reflection) may reenter it, and so that
         // entering a daughter never inherits an unrelated excluded volume
         out_state.SetLastExited(decltype(out_state.GetLastExitedState()){});
+    }
+
+    //-----------------------------------------------------------------------//
+    // Compute the global boundary normal pointing from current to next state.
+    CELER_FUNCTION static bool ComputeNextNormal(VgReal3 const& globalpoint,
+                                                 NavState const& current,
+                                                 NavState const& next,
+                                                 VgReal3& normal)
+    {
+        return vecgeom::BVHNavigator::ComputeNextNormal(
+            globalpoint, current, next, normal);
     }
 };
 

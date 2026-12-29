@@ -58,7 +58,7 @@ class ProcessBuilder
     //!@{
     //! \name Type aliases
     using IPC = ImportProcessClass;
-    using SPProcess = std::shared_ptr<Process>;
+    using SPProcess = std::shared_ptr<InteractionProcess>;
     using SPConstParticle = std::shared_ptr<ParticleParams const>;
     using SPConstMaterial = std::shared_ptr<MaterialParams const>;
     using SPConstImported = std::shared_ptr<ImportedProcesses const>;
@@ -119,7 +119,6 @@ class ProcessBuilder
     auto build_mubrems() -> SPProcess;
     auto build_muioni() -> SPProcess;
     auto build_mupairprod() -> SPProcess;
-    auto build_msc() -> SPProcess;
     auto build_neutron_elastic() -> SPProcess;
     auto build_photoelectric() -> SPProcess;
     auto build_rayleigh() -> SPProcess;

@@ -193,7 +193,7 @@ and the full list of packages used by Celeritas is:
 With this environment (with CUDA enabled), all Celeritas tests should be
 enabled and all should pass.
 Celeritas is build-compatible with older versions of some dependencies (e.g.,
-Geant4@10.6 and VecGeom@1.2.7), but some tests may fail, indicating a change in
+Geant4@10.6), but some tests may fail, indicating a change in
 behavior or a bug fix in that package.
 
 Once the Celeritas Spack environment has been installed, set your shell's
@@ -277,16 +277,20 @@ CMake variables
 
 :samp:`CELERITAS_BUILTIN_{package}`
   Force a package to be built from an internally downloaded copy (when true/on)
-  or externally installed code (when false/off).
+  or externally installed code (when false/off). This automatically defaults based
+  on whether the package is found externally.
 
-:samp:`CELERITAS_BUILD_{DOCS|TESTS}`
-  Build optional documentation and/or tests.
+:samp:`CELERITAS_BUILD_{APPS|DOCS|TESTS}`
+  Build applications, documentations, and/or unit tests.
+
+:samp:`CELERITAS_ENABLE_TESTING`
+  Activate CTest testing.
 
 ``CELERITAS_CORE_GEO``
   Select the geometry package used by the Celeritas stepping loop. Valid
   options include VecGeom, Geant4, and ORANGE. There are limits on
   compatibility: Geant4 is not compatible with GPU-enabled or OpenMP builds,
-  and VecGeom is not compatible with HIP.
+  and VecGeom with HIP has :ref:`additional requirements <vecgeom_hip>`.
 
 ``CELERITAS_CORE_RNG``
   Select the pseudorandom number generator. Current options are
@@ -331,6 +335,25 @@ can be changed with standard `CMake variables`_ such as ``BUILD_SHARED_LIBS`` to
 enable shared libraries, ``CMAKE_POSITION_INDEPENDENT_CODE``, etc.
 
 .. _CMake variables: https://cmake.org/cmake/help/latest/manual/cmake-variables.7.html
+
+.. _vecgeom_hip:
+
+VecGeom on GPUs
+^^^^^^^^^^^^^^^
+
+When Celeritas is built with both VecGeom and a GPU backend, VecGeom must be
+built for the same backend and GPU architecture. VecGeom 2.3 and higher select
+the backend with the ``VECGEOM_DEVICE_BACKEND`` CMake option (``CUDA`` or
+``HIP``).
+
+Using VecGeom with HIP additionally requires:
+
+- VecGeom 2.3 or higher,
+- CMake 3.31 or higher,
+- static Celeritas libraries (``BUILD_SHARED_LIBS=OFF``), although VecGeom can
+  be static or shared, and
+- the ROCm ``clang++`` as the C++ compiler (``CMAKE_CXX_COMPILER``), which is a
+  current limitation of VecGeom's HIP support.
 
 .. _cmake_presets:
 
@@ -413,6 +436,15 @@ The ``--ipc --pid`` options ask Apptainer to give the container isolated
 interprocess communication and process ID namespaces for VM-like process
 isolation.
 Scratch and code directories are forwarded with ``-B``.
+
+.. note::
+
+   On ExCL systems without CVMFS, the spack view's ``dunesw-cuda-env.sh``
+   script must be sourced (not just the view added to ``PATH``) to run LArSoft
+   workflows such as the :file:`example/larceler` example: it sets
+   ``FHICL_FILE_PATH`` and a ``FW_SEARCH_PATH`` that mirrors the GENIE flux and
+   data files normally found on CVMFS. :file:`scripts/env/claude-excl.sh` does
+   this automatically.
 
 .. _milan2: https://docs.excl.ornl.gov/system-overview/milan
 

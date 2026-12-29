@@ -23,17 +23,22 @@ class G4Track;
 namespace celeritas
 {
 //---------------------------------------------------------------------------//
-namespace detail
-{
+struct DetectorStepOutput;
 class HitProcessor;
-}  // namespace detail
-
+class OnloadProcessor;
+struct OnloadStepOutput;
+template<Ownership W, MemSpace M>
+struct OnloadStateData;
 struct SetupOptions;
+template<Ownership W, MemSpace M>
+struct StepStateData;
 class CoreStateInterface;
 class OffloadWriter;
 class OpticalCollector;
 class ParticleParams;
 class SharedParams;
+template<class OutputT, template<Ownership, MemSpace> class StateT>
+class StepProcessor;
 class StepperInterface;
 struct StepperResult;
 
@@ -67,26 +72,22 @@ struct StepperResult;
  *
  * At most one step result, one staged batch, and one producer batch can be
  * pending. Before reusing a full producer buffer, \c Push submits any staged
- * batch. It then applies backpressure by consuming and advancing the current
- * result only until start-of-step initialization can consume enough queued
- * tracks and primaries to preserve room for the secondary stack. Active tail
- * tracks may remain when a new batch is staged and launched. Calls to \c
- * stage_primaries and \c async can still block on synchronization internal to
- * the current Stepper implementation.
+ * batch. It then consumes the current result and stages and launches the
+ * producer batch alongside any active tail tracks. Primaries are admitted
+ * regardless of the current initializer capacity: the Stepper grows the
+ * initializer buffer as needed before each step. Calls to \c stage_primaries
+ * and \c async can still block on synchronization internal to the current
+ * Stepper implementation.
  * Before accepting each subsequent track, \c Push polls a pending step. If it
  * is ready, its result is consumed and another step is launched whenever
  * existing transport remains or another batch is staged. This allows device
- * transport to progress while Geant4 continues producing primaries. A full
- * producer batch is staged only when it fits alongside queued initializers and
- * leaves the maximum usable initializer capacity for secondaries after vacant
- * track slots have been filled.
+ * transport to progress while Geant4 continues producing primaries.
  *
  * \par Event completion
  *
  * At event end, \c Flush first submits any staged batch. If a partially filled
- * producer buffer remains, it advances the current transport until that batch
- * satisfies the same initializer and secondary-capacity admission rule, then
- * stages and launches the producer batch. It finally steps all transport
+ * producer buffer remains, it stages and launches it after consuming the
+ * current result. It finally steps all transport
  * synchronously to completion. Selection and compaction of device-generated
  * Geant SD data are enqueued on the device during the action launch, so a step
  * is not ready until they complete. When the completed step result is
@@ -102,7 +103,8 @@ struct StepperResult;
  *
  * Host mode has the same buffering interface but no asynchronous overlap: a
  * full producer buffer calls \c Flush and is transported to completion before
- * \c Push returns.
+ * \c Push returns. Each step's hits are copied by the step actions and
+ * reconstructed immediately after them, before the next step.
  *
  * \internal
  *
@@ -133,10 +135,21 @@ class LocalTransporter final : public TrackOffloadInterface
 {
   public:
     // Construct in an invalid state
-    LocalTransporter() = default;
+    LocalTransporter();
 
     // Initialized with shared (across threads) params
     LocalTransporter(SetupOptions const& options, SharedParams& params);
+
+    // Default destructor
+    ~LocalTransporter() final;
+
+    //!@{
+    //! Move only: hit processor is uniquely owned
+    LocalTransporter(LocalTransporter const&) = delete;
+    LocalTransporter& operator=(LocalTransporter const&) = delete;
+    LocalTransporter(LocalTransporter&&) noexcept;
+    LocalTransporter& operator=(LocalTransporter&&) noexcept;
+    //!@}
 
     //!@{
     //! \name LocalOffload interface
@@ -200,19 +213,18 @@ class LocalTransporter final : public TrackOffloadInterface
         std::size_t steps{0};
         std::size_t lost_primaries{0};
         std::size_t hits{0};
+        std::size_t onloads{0};
     };
 
     //// HELPER FUNCTIONS ////
 
     void flush_impl();
     void push_impl(G4Track&);
-    void stage_buffered_primaries(StepperResult const&);
-    size_type available_primary_capacity(StepperResult const&) const;
+    void stage_buffered_primaries();
     void launch_step();
     StepperResult complete_step();
     void advance_if_ready();
     StepperResult advance_transport();
-    StepperResult wait_for_initializer_capacity();
     void drain_transport();
     void reset_local_state();
     void launch_pending_primaries();
@@ -236,7 +248,12 @@ class LocalTransporter final : public TrackOffloadInterface
     bool transport_active_{false};
 
     // Thread-local Geant4 integration data
-    std::shared_ptr<detail::HitProcessor> hit_processor_;
+    std::shared_ptr<StepProcessor<DetectorStepOutput, StepStateData>> hit_steps_;
+    std::unique_ptr<HitProcessor> hit_processor_;
+    // Onloaded steps: part of (and sharing ownership of) the stepper
+    std::shared_ptr<StepProcessor<OnloadStepOutput, OnloadStateData>>
+        onload_steps_;
+    std::unique_ptr<OnloadProcessor> onload_processor_;
     std::shared_ptr<GeantTrackReconstruction> track_reconstruction_;
     std::shared_ptr<OpticalCollector const> optical_;
 

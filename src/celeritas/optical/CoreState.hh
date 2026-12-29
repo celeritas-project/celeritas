@@ -7,9 +7,10 @@
 #pragma once
 
 #include "corecel/cont/Span.hh"
+#include "corecel/data/AsyncSnapshot.hh"
 #include "corecel/data/AuxInterface.hh"
 #include "corecel/data/AuxStateVec.hh"
-#include "corecel/data/DeviceVector.hh"
+#include "corecel/data/DeviceValue.hh"
 #include "corecel/data/ObserverPtr.hh"
 #include "corecel/data/StateDataStore.hh"
 #include "corecel/random/params/RngParamsFwd.hh"
@@ -177,6 +178,15 @@ class CoreState final : public CoreStateBase
     // Clear the generated, cut, and errored counts for a new loop
     void clear_tallies();
 
+    // Asynchronously copy counters to host-accessible storage
+    void async_copy_counters();
+
+    //! Access the host counters, which are copied asynchronously
+    AsyncSnapshot<CoreStateCounters> const& host_counters() const
+    {
+        return host_counters_;
+    }
+
     //// CORE DATA ////
 
     //! Get a reference to the mutable state data
@@ -202,10 +212,13 @@ class CoreState final : public CoreStateBase
     StateDataStore<CoreStateData, M> states_;
 
     // Copy of state ref in device memory, if M == MemSpace::device
-    DeviceVector<Ref> device_ref_vec_;
+    DeviceValue<Ref> device_ref_value_;
 
     // Native pointer to ref or
     Ptr ptr_;
+
+    // Host copy of the counters
+    AsyncSnapshot<CoreStateCounters> host_counters_;
 };
 
 //---------------------------------------------------------------------------//

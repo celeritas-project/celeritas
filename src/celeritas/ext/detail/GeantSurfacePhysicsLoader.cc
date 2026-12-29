@@ -6,6 +6,8 @@
 //---------------------------------------------------------------------------//
 #include "GeantSurfacePhysicsLoader.hh"
 
+#include <sstream>
+#include <string>
 #include <G4LogicalSurface.hh>
 #include <G4OpticalSurface.hh>
 #include <G4Version.hh>
@@ -213,6 +215,12 @@ GeantSurfacePhysicsLoader::GeantSurfacePhysicsLoader(
 //---------------------------------------------------------------------------//
 /*!
  * Populate surface physics data for a given \c SurfaceId .
+ *
+ * On return, \c current_surface_ is the first physics surface ID not yet
+ * used. This also holds if loading the surface throws: the counter is moved
+ * past any data the failed surface already inserted, so that the caller,
+ * which collects the errors from all surfaces before rethrowing, can load the
+ * next surface without a spurious duplicate-ID assertion.
  */
 void GeantSurfacePhysicsLoader::operator()(SurfaceId sid)
 {
@@ -232,6 +240,7 @@ void GeantSurfacePhysicsLoader::operator()(SurfaceId sid)
     auto const model = surf.GetModel();
     try
     {
+        this->check_unimplemented_properties(helper);
         switch (model)
         {
             case G4OSM::glisur:
@@ -252,6 +261,10 @@ void GeantSurfacePhysicsLoader::operator()(SurfaceId sid)
                          << to_cstring(surf.GetType())
                          << " finish/type and model '"
                          << to_cstring(surf.GetModel()) << "'";
+        // Move past any data this surface already inserted (e.g. roughness
+        // before a reflectivity error) so that the next surface's data does
+        // not collide with it and its own error is reported
+        ++current_surface_;
         throw;
     }
 
@@ -273,13 +286,18 @@ void GeantSurfacePhysicsLoader::check_unimplemented_properties(
     GeantSurfacePhysicsHelper const& helper) const
 {
     inp::Grid temp;
-    for (std::string name : {"GROUPVEL"})
+    // Geant4 calculates the reflectivity of metals from a complex refractive
+    // index. (GROUPVEL is not checked: Geant4 adds it whenever RINDEX is
+    // given, as for back-painted surfaces.)
+    for (std::string name : {"REALRINDEX", "IMAGINARYRINDEX"})
     {
         // Check if the property exists on the surface
         if (helper.get_property(temp, name))
         {
-            CELER_NOT_IMPLEMENTED(
-                "unsupported optical '" + name + "' surface property");
+            std::ostringstream os;
+            os << "unsupported optical '" << name << "' surface property on "
+               << helper;
+            CELER_NOT_IMPLEMENTED(os.str());
         }
     }
 }
@@ -385,7 +403,13 @@ void GeantSurfacePhysicsLoader::insert_unified(
 
 //---------------------------------------------------------------------------//
 /*!
- * Insert both grid and analytic reflectivity modes into \c models_ .
+ * Insert grid or analytic reflectivity into \c models_ .
+ *
+ * If none of \c REFLECTIVITY, \c TRANSMITTANCE, or \c EFFICIENCY is given,
+ * use the analytic (Fresnel) model. Otherwise use the grid model, which
+ * requires \c REFLECTIVITY: without it Geant4's \c G4OpBoundaryProcess uses a
+ * reflectivity of unity, so \c TRANSMITTANCE and \c EFFICIENCY alone are
+ * ambiguous. \c TRANSMITTANCE defaults to zero.
  */
 void GeantSurfacePhysicsLoader::insert_reflectivity(
     GeantSurfacePhysicsHelper const& helper)
@@ -400,18 +424,14 @@ void GeantSurfacePhysicsLoader::insert_reflectivity(
 
     if (has_refl || has_trans || has_eff)
     {
-        // Create default grids for reflectivity / transmittance
-        if (has_refl && !has_trans)
+        CELER_VALIDATE(has_refl,
+                       << "optical surface " << helper
+                       << " is missing REFLECTIVITY, which the "
+                          "grid-reflectivity model requires when "
+                          "TRANSMITTANCE or EFFICIENCY is given");
+        if (!has_trans)
         {
-            refl_grid.transmittance = inp::Grid::from_constant(0);
-        }
-        else if (has_trans && !has_refl)
-        {
-            refl_grid.reflectivity = inp::Grid::from_constant(0);
-        }
-        else if (!has_trans && !has_refl)
-        {
-            refl_grid.reflectivity = inp::Grid::from_constant(0);
+            // Default to no transmission
             refl_grid.transmittance = inp::Grid::from_constant(0);
         }
 

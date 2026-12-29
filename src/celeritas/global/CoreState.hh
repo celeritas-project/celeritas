@@ -12,7 +12,7 @@
 #include "corecel/data/AuxState.hh"
 #include "corecel/data/AuxStateVec.hh"
 #include "corecel/data/Collection.hh"
-#include "corecel/data/DeviceVector.hh"
+#include "corecel/data/DeviceValue.hh"
 #include "corecel/data/Ref.hh"
 #include "corecel/data/StateDataStore.hh"
 #include "corecel/sys/ThreadId.hh"
@@ -132,6 +132,15 @@ class CoreState final : public CoreStateInterface
     //! Reset the state data
     void reset();
 
+    //! Current capacity of the track initializer buffer
+    size_type initializer_capacity() const
+    {
+        return this->ref().init.initializers.size();
+    }
+
+    // Grow the track initializer buffer to hold at least this many
+    void reserve_initializers(size_type min_capacity);
+
     //// COUNTERS ////
 
     //! Synchronize and copy track initialization counters from device to host
@@ -191,7 +200,7 @@ class CoreState final : public CoreStateInterface
     StateDataStore<CoreStateData, M> states_;
 
     // Copy of state ref in device memory, if M == MemSpace::device
-    DeviceVector<Ref> device_ref_vec_;
+    DeviceValue<Ref> device_ref_value_;
 
     // Native pointer to ref data
     Ptr ptr_;

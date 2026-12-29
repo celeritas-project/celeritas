@@ -9,8 +9,7 @@ if(CELERITAS_REAL_TYPE STREQUAL "double")
 else()
   # Test relies on "gold" data; don't bother updating
   set(_needs_double DISABLE)
-  # Test has legitimate errors and we should fix if we support
-  # single-precision in the long term
+  # Test has legitimate errors and we should fix to reduce edge cases
   set(_fixme_single DISABLE)
 endif()
 
@@ -65,17 +64,21 @@ else()
   set(_fixme_cgs DISABLE)
 endif()
 
+# Associate helper targets with test targets for IDEs
+set(CMAKE_FOLDER test/celeritas)
+
 #-----------------------------------------------------------------------------#
 # LIBRARY
 #-----------------------------------------------------------------------------#
 
 set(_sources
+  FourSteelSlabsData.cc
+  FourSteelSlabsTestBase.cc
   GeantTestBase.cc
   GlobalTestBase.cc
   ImportedDataTestBase.cc
   InvalidOrangeTestBase.cc
   MockTestBase.cc
-  RootTestBase.cc
   SimpleTestBase.cc
   em/MscTestBase.cc
   field/FieldTestBase.cc
@@ -148,6 +151,8 @@ celeritas_add_test(Json.test.cc LINK_LIBRARIES nlohmann_json::nlohmann_json)
 #-----------------------------------------------------------------------------#
 # Decay
 
+celeritas_add_test(decay/DecayProcess.test.cc)
+
 # Muon
 celeritas_add_test(decay/MuDecay.test.cc ${_needs_double})
 
@@ -184,15 +189,14 @@ celeritas_add_test(em/LivermorePE.test.cc ${_needs_double})
 celeritas_add_test(em/MollerBhabha.test.cc ${_needs_double})
 celeritas_add_test(em/MuBetheBloch.test.cc ${_needs_double})
 celeritas_add_test(em/MuBremsstrahlung.test.cc ${_needs_double})
-celeritas_add_test(em/MuPairProduction.test.cc ${_needs_double} ${_needs_root})
+celeritas_add_test(em/MuPairProduction.test.cc ${_needs_double})
 celeritas_add_test(em/Rayleigh.test.cc ${_needs_double})
 celeritas_add_test(em/RelativisticBrem.test.cc ${_needs_double})
 celeritas_add_test(em/SeltzerBerger.test.cc ${_needs_double})
 celeritas_add_test(em/CoulombScattering.test.cc ${_fixme_single})
 
-celeritas_add_test(em/UrbanMsc.test.cc ${_optional_geant4_env})
-celeritas_add_test(em/WentzelVIMsc.test.cc ${_needs_root}
-  ${_optional_geant4_env})
+celeritas_add_test(em/UrbanMsc.test.cc ${_needs_geant4})
+celeritas_add_test(em/WentzelVIMsc.test.cc ${_needs_geant4})
 
 #-----------------------------------------------------------------------------#
 if(CELERITAS_USE_Geant4)
@@ -209,8 +213,10 @@ set(_import_filter
   "FourSteelSlabs*"
   "LarSphere.*"
   "LarSphereExtramat.*"
+  "MuDecaySlabs.*"
   "OneSteelSphere.*"
   "OneSteelSphereGG.*"
+  "OpNovice.*"
   "Solids.*"
   "TestEm3*"
 )
@@ -230,16 +236,27 @@ celeritas_add_test(ext/RootImporter.test.cc ${_needs_root})
 celeritas_add_test(ext/RootJsonDumper.test.cc ${_needs_root})
 
 if(CELERITAS_USE_Geant4)
+  celeritas_add_test(ext/GeantOnloadAction.test.cc GPU
+    LINK_LIBRARIES testcel_celeritas_g4
+    ENVIRONMENT "${CELER_G4ENV}")
   celeritas_add_test(ext/GeantSd.test.cc GPU
     LINK_LIBRARIES testcel_celeritas_g4
     ENVIRONMENT "${CELER_G4ENV}")
-  celeritas_add_test(ext/detail/HitProcessor.test.cc GPU
+  celeritas_add_test(ext/HitProcessor.test.cc GPU
     LINK_LIBRARIES testcel_celeritas_g4 ${_g4_run_lib}
+    ENVIRONMENT "${CELER_G4ENV}")
+  celeritas_add_test(ext/OnloadProcessor.test.cc GPU
+    LINK_LIBRARIES testcel_celeritas_g4
     ENVIRONMENT "${CELER_G4ENV}")
   celeritas_add_test(ext/GeantTrackReconstruction.test.cc
     LINK_LIBRARIES testcel_celeritas_g4
     ENVIRONMENT "${CELER_G4ENV}")
+  celeritas_add_test(ext/HadronicInteractor.test.cc
+    LINK_LIBRARIES testcel_celeritas_g4
+    ENVIRONMENT "${CELER_G4ENV}")
 
+  celeritas_add_test(ext/detail/GeantScintillationLoader.test.cc
+    LINK_LIBRARIES testcel_celeritas_g4)
   celeritas_add_test(ext/detail/LevelTouchableUpdater.test.cc
     LINK_LIBRARIES testcel_celeritas_g4)
   if(CELERITAS_REAL_TYPE STREQUAL "double")
@@ -253,7 +270,8 @@ endif()
 #-----------------------------------------------------------------------------#
 # Field
 
-if(CELERITAS_CORE_GEO STREQUAL "VecGeom" AND CELERITAS_USE_CUDA)
+if(CELERITAS_CORE_GEO STREQUAL "VecGeom"
+   AND (CELERITAS_USE_CUDA OR CELERITAS_USE_HIP))
   # VecGeom cannot rebuild the geometry
   set(_fieldprop_filter
     FILTER
@@ -286,7 +304,7 @@ celeritas_add_test(field/MagFieldEquation.test.cc)
 #-----------------------------------------------------------------------------#
 # Geo
 
-celeritas_add_test(geo/Geometry.test.cc  GPU ${_needs_double} ${_fixme_cgs}
+celeritas_add_test(geo/Geometry.test.cc  GPU ${_fixme_cgs} ${_fixme_single}
   FILTER "SimpleCms*" "TestEm3*" "ThreeSpheres*")
 
 if(NOT (CELERITAS_USE_Geant4 OR CELERITAS_USE_ROOT))
@@ -341,6 +359,7 @@ if(CELERITAS_USE_Geant4)
     "TestEm3Msc.*"
     "TestEm3MscNofluct.*"
     "TestEm3MscNoIntegral.*"
+    "TestEm3MuDecay.*"
     "TestEm15FieldMsc.*"
   )
   if(Geant4_VERSION VERSION_LESS 11.0)
@@ -372,7 +391,6 @@ celeritas_add_test(global/StepperGeant.test.cc
   GPU NT 4
   FILTER ${_stepper_filter}
 )
-celeritas_add_test(global/PrimaryCapacity.test.cc)
 
 #-----------------------------------------------------------------------------#
 # Grid
@@ -393,6 +411,7 @@ celeritas_add_test(grid/XsCalculator.test.cc)
 #-----------------------------------------------------------------------------#
 # IO
 celeritas_add_test(io/EventIO.test.cc ${_needs_hepmc})
+celeritas_add_test(io/ImportData.test.cc)
 celeritas_add_test(io/ImportUnits.test.cc)
 celeritas_add_test(io/JsonEventIO.test.cc)
 celeritas_add_test(io/OpticalDistributionIO.test.cc)
@@ -402,19 +421,17 @@ celeritas_add_test(io/SeltzerBergerReader.test.cc ${_needs_geant4})
 #-----------------------------------------------------------------------------#
 # Optical
 
-function(celeritas_standalone_add_tests basename suite test backend)
+function(add_g4_optical_test basename suite test backend)
   string(REPLACE "/" "_" _output_name "${basename}")
   set(_target "${CELERITASTEST_DIR}_${_output_name}")
 
-  if(NOT CELERITAS_USE_Geant4 OR CELERITAS_CORE_GEO STREQUAL "Geant4")
-    list(APPEND _test_props DISABLED TRUE)
-  endif()
-
   if(NOT TARGET "${_target}")
     add_executable(${_target} "${basename}.test.cc")
-    set_property(TARGET ${_target} PROPERTY OUTPUT_NAME "${_output_name}")
+    set_target_properties("${_target}" PROPERTIES
+      OUTPUT_NAME "${_output_name}"
+    )
 
-    celeritas_target_link_libraries(${_target}
+    celeritas_target_link_libraries(${_target} PRIVATE
       ${CELERITASTEST_LINK_LIBRARIES}
       ${_g4_libs}
       testcel_harness
@@ -427,56 +444,55 @@ function(celeritas_standalone_add_tests basename suite test backend)
     COMMAND "$<TARGET_FILE:${_target}>" "--gtest_filter=${suite}.${test}"
   )
 
-  set(_env ${CELER_G4ENV})
-  set(_labels "unit")
-
-  if(backend STREQUAL "cpu")
-    if(CELERITAS_USE_CUDA OR CELERITAS_USE_HIP)
-      list(APPEND _env "CELER_DISABLE_DEVICE=1")
-    endif()
-  elseif(backend STREQUAL "gpu")
-    # Set option to disable GPU environment
-    celeritas_get_disable_device(CELER_DISABLE_DEVICE)
-
-    list(APPEND _test_props RESOURCE_LOCK gpu)
-    list(APPEND _labels gpu)
-    if(CELER_DISABLE_DEVICE)
-      list(APPEND _test_props DISABLED TRUE)
-    endif()
-  else()
-    message(SEND_ERROR "Invalid backend type ${backend}")
+  if(NOT CELERITAS_USE_Geant4)
+    # No Geant4: mark disabled and return early
+    set_tests_properties("${_test_name}" PROPERTIES
+      LABELS unit
+      DISABLED TRUE
+    )
+    return()
   endif()
 
-  set_tests_properties("${_test_name}" PROPERTIES
-    ENVIRONMENT "${_env}"
-    LABELS "${_labels}"
-    ${_test_props}
+  set(_disabled "")
+  if(CELERITAS_CORE_GEO STREQUAL "Geant4")
+    # FIXME: GeantSetup teardown destroys g4 geo
+    set(_disabled "DISABLED")
+  endif()
+
+  celeritas_g4_set_tests_properties(
+    "${_test_name}" unit "${backend}" "serial" "${_disabled}"
   )
 endfunction()
 
-function(celeritas_add_standalone_tests basename suite test)
+function(add_g4_optical_tests basename suite test)
   foreach(_backend IN ITEMS cpu gpu)
-    celeritas_standalone_add_tests(${basename} ${suite} ${test}
-      ${_backend})
+    add_g4_optical_test(${basename} ${suite} ${test} ${_backend})
   endforeach()
 endfunction()
 
-celeritas_add_standalone_tests(optical/Generator LArSphereGeneratorTest primary)
-celeritas_add_standalone_tests(optical/Generator LArSphereGeneratorTest cut_multiple_flushes)
-celeritas_add_standalone_tests(optical/Generator LArSphereGeneratorTest direct)
-celeritas_add_standalone_tests(optical/Generator LArSphereGeneratorTest offload)
-celeritas_add_standalone_tests(optical/Generator DuneGeneratorTest offload)
-celeritas_add_standalone_tests(optical/Generator WlsGeneratorTest primary)
-celeritas_add_standalone_tests(optical/Detector DetectorTest simple)
-celeritas_add_standalone_tests(optical/Detector DetectorTest stress)
+add_g4_optical_tests(optical/Generator LArSphereGeneratorTest primary)
+add_g4_optical_tests(optical/Generator LArSphereGeneratorTest cut_multiple_flushes)
+add_g4_optical_tests(optical/Generator LArSphereGeneratorTest direct)
+add_g4_optical_tests(optical/Generator LArSphereGeneratorTest offload)
+add_g4_optical_tests(optical/Generator DuneGeneratorTest offload)
+add_g4_optical_tests(optical/Generator WlsGeneratorTest primary)
+add_g4_optical_tests(optical/Generator WlsGeneratorTest abort_early)
+add_g4_optical_tests(optical/Detector DetectorTest simple)
+add_g4_optical_tests(optical/Detector DetectorTest stress)
+add_g4_optical_tests(optical/GeneratorCounters LarSphereGeneratorCountersTest offload)
+add_g4_optical_tests(optical/GeneratorCounters LarSphereGeneratorCountersTest direct)
+add_g4_optical_tests(optical/GeneratorCounters WlsSlabGeneratorCountersTest primary)
+add_g4_optical_tests(optical/GeneratorCounters WlsSlabGeneratorCountersTest primary_grow_wls)
 
 celeritas_add_test(optical/Absorption.test.cc)
 celeritas_add_test(optical/Cherenkov.test.cc)
 celeritas_add_test(optical/GroupVelocityCalculator.test.cc)
 celeritas_add_test(optical/Mie.test.cc)
-celeritas_add_test(optical/OpticalCollector.test.cc GPU ${_needs_geant4})
+celeritas_add_test(optical/OpticalCollector.test.cc
+  GPU ${_needs_geant4})
 celeritas_add_test(optical/OpticalUtils.test.cc GPU)
 celeritas_add_test(optical/Rayleigh.test.cc)
+celeritas_add_test(optical/ResponseTally.test.cc)
 celeritas_add_test(optical/RayleighMfpCalculator.test.cc)
 celeritas_add_test(optical/RoughnessCalculator.test.cc)
 celeritas_add_test(optical/Scintillation.test.cc)
@@ -489,11 +505,18 @@ celeritas_add_test(optical/ReflectionFormSampler.test.cc)
 celeritas_add_test(optical/Fresnel.test.cc)
 celeritas_add_test(optical/SurfacePhysicsUtils.test.cc)
 celeritas_add_test(optical/TrivialSurfaceInteractor.test.cc)
-celeritas_add_test(optical/SurfacePhysicsInteractionIntegration.test.cc ${_needs_geant4})
+celeritas_add_test(optical/SurfacePhysicsInteractionIntegration.test.cc
+  ${_needs_geant4})
 celeritas_add_test(optical/SurfacePhysicsRoughnessIntegration.test.cc
   ${_needs_geant4})
-celeritas_add_test(optical/SurfacePhysicsReflectivityIntegration.test.cc ${_needs_geant4})
-celeritas_add_test(optical/SurfaceImporter.test.cc ${_needs_geant4})
+celeritas_add_test(optical/SurfacePhysicsReflectivityIntegration.test.cc
+  ${_needs_geant4})
+celeritas_add_test(optical/SurfaceImporter.test.cc ${_needs_geant4}
+  FILTER
+    "SurfaceImporterTest.*"
+    "InvalidSurfaceImporterTest.*"
+)
+celeritas_add_test(optical/gen/GeneratorCounterState.test.cc)
 
 #-----------------------------------------------------------------------------#
 # Mat
@@ -514,12 +537,12 @@ celeritas_add_device_test(phys/Particle
   LINK_LIBRARIES Celeritas::ExtThrust)
 celeritas_add_device_test(phys/Physics
   LINK_LIBRARIES nlohmann_json::nlohmann_json)
+celeritas_add_test(phys/InteractionApplier.test.cc)
 celeritas_add_test(phys/InteractionUtils.test.cc)
 celeritas_add_test(phys/PhysicsStepUtils.test.cc)
 celeritas_add_test(phys/PrimaryGenerator.test.cc
   LINK_LIBRARIES nlohmann_json::nlohmann_json)
-celeritas_add_test(phys/ProcessBuilder.test.cc ${_needs_root}
-  ${_optional_geant4_env})
+celeritas_add_test(phys/ProcessBuilder.test.cc ${_optional_geant4_env})
 celeritas_add_test(phys/SurfacePhysicsMap.test.cc
   LINK_LIBRARIES testcel_geocel)
 
@@ -559,61 +582,19 @@ if(CELERITAS_CORE_GEO STREQUAL "Geant4")
 endif()
 
 celeritas_add_test(user/DetectorSteps.test.cc GPU)
+celeritas_add_test(user/OnloadSteps.test.cc GPU)
 celeritas_add_test(user/Diagnostic.test.cc
-  GPU NT 1 ${_optional_geant4_env} ${_fails_g4geo} ${_needs_double}
+  GPU NT 1 ${_optional_geant4_env} ${_fails_g4geo}
   FILTER ${_diagnostic_filter}
 )
 celeritas_add_test(user/SlotDiagnostic.test.cc
-  GPU NT 1 ${_needs_geant4} ${_needs_double}
+  GPU NT 1 ${_needs_geant4}
   LINK_LIBRARIES nlohmann_json::nlohmann_json
 )
 celeritas_add_test(user/StepCollector.test.cc
   GPU NT 1 ${_optional_geant4_env} ${_fixme_single}
   FILTER ${_step_filter}
 )
-
-#-----------------------------------------------------------------------------#
-# DATA UPDATE
-#-----------------------------------------------------------------------------#
-
-add_custom_target(update-root-test-data
-  COMMENT "Regenerate ROOT test data"
-)
-
-add_custom_target(debug-root-test-data
-  COMMENT "Debug ROOT test data"
-)
-
-if(CELERITAS_USE_Geant4 AND CELERITAS_USE_ROOT AND CELERITAS_BUILD_APPS)
-  foreach(_filename "four-steel-slabs" "simple-cms")
-    set(_gdml "${PROJECT_SOURCE_DIR}/test/geocel/data/${_filename}.gdml")
-    set(_basename "${CMAKE_CURRENT_SOURCE_DIR}/data/${_filename}")
-    set(_output "${_basename}.root")
-    add_custom_command(
-      TARGET update-root-test-data
-      POST_BUILD
-      COMMAND
-        "${CMAKE_COMMAND}" "-E" "env" ${CELER_G4ENV}
-        "$<TARGET_FILE:celer-export-geant>"
-        "${_gdml}"
-        "${_basename}.geant.json"
-        "${_output}"
-        "--gen-test"
-      VERBATIM
-    )
-    add_custom_command(
-      TARGET debug-root-test-data
-      POST_BUILD
-      COMMAND
-        "${CMAKE_COMMAND}" "-E" "env" ${CELER_G4ENV}
-        "$<TARGET_FILE:celer-export-geant>"
-        "${_gdml}"
-        "${_basename}.geant.json"
-        "${_basename}.json"
-        "--gen-test"
-      VERBATIM
-    )
-  endforeach()
-endif()
+celeritas_add_test(user/StepProcessor.test.cc GPU)
 
 #-----------------------------------------------------------------------------#

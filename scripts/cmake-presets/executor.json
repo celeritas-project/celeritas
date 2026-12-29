@@ -17,7 +17,7 @@
       "binaryDir": "${sourceDir}/build-${presetName}",
       "cacheVariables": {
         "BUILD_SHARED_LIBS": { "type": "BOOL", "value": "ON" },
-        "BUILD_TESTING": { "type": "BOOL", "value": "ON" },
+        "CELERITAS_ENABLE_TESTING": { "type": "BOOL", "value": "ON" },
         "CELERITAS_USE_CUDA": { "type": "BOOL", "value": "OFF" },
         "CELERITAS_USE_DD4hep": { "type": "BOOL", "value": "OFF" },
         "CELERITAS_USE_Geant4": { "type": "BOOL", "value": "ON" },
@@ -67,7 +67,7 @@
       "inherits": [".ccache", ".spackbase", ".debug", "default"],
       "binaryDir": "${sourceDir}/build",
       "cacheVariables": {
-        "CELERITAS_USE_ROOT": { "type": "BOOL", "value": "ON" },
+        "CELERITAS_USE_ROOT": { "type": "BOOL", "value": "OFF" },
         "CELERITAS_BUILD_DOCS": { "type": "BOOL", "value": "ON" },
         "CELERITAS_PYTHONPATH": "/Users/seth/Code/py-breathe:/Users/seth/Code/py-sphinxcontrib-bibtex/src",
         "CELERITAS_PYTHONWARNINGS": "ignore:::urllib3,ignore:::breathe.project,ignore::UserWarning:pybtex.plugin",
@@ -150,6 +150,15 @@
       "cacheVariables": {
         "Geant4_DIR": "/Users/seth/Code/geant4-dev/build",
         "CELERITAS_USE_ROOT": { "type": "BOOL", "value": "OFF" }
+      }
+    },
+    {
+      "name": "track",
+      "displayName": "executor: reseed by track",
+      "inherits": [".ccache", ".spackbase", ".debug", "default"],
+      "binaryDir": "${sourceDir}/build-track",
+      "cacheVariables": {
+        "CELERITAS_RESEED": "track"
       }
     },
     {

@@ -292,8 +292,7 @@ CoreParams::CoreParams(Input input) : input_(std::move(input))
     {
         device_ref_ = build_params_refs<MemSpace::device>(input_, scalars);
         // Copy device ref to device global memory
-        device_ref_vec_ = DeviceVector<DeviceRef>(1);
-        device_ref_vec_.copy_to_device({&device_ref_, 1});
+        device_ref_value_ = DeviceValue<DeviceRef>{device_ref_};
     }
 
     // Save system diagnostic information

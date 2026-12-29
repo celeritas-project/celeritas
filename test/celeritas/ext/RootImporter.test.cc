@@ -7,11 +7,13 @@
 #include "celeritas/ext/RootImporter.hh"
 
 #include <algorithm>
+#include <cstdio>
 #include <unordered_map>
 
 #include "corecel/Types.hh"
 #include "corecel/cont/Range.hh"
-#include "celeritas/RootTestBase.hh"
+#include "celeritas/FourSteelSlabsData.hh"
+#include "celeritas/ext/RootExporter.hh"
 #include "celeritas/ext/ScopedRootErrorHandler.hh"
 #include "celeritas/io/ImportData.hh"
 #include "celeritas/io/ImportPhysicsTable.hh"
@@ -30,44 +32,35 @@ namespace test
 // TEST HARNESS
 //---------------------------------------------------------------------------//
 /*!
- * The \e four-steel-slabs.root is created by the \e app/celer-export-geant
- * using the \e four-steel-slabs.gdml example file available in \e app/data .
+ * Round-trip the hardcoded four-steel-slabs data through a ROOT file.
  *
- * In order to keep the \e four-steel-slabs.root file small, the stored file in
- * test/celeritas/data is exported using
- * GeantImporter::DataSelection::reader_data = false
- * in \e app/celer-export-geant .
+ * The ROOT file is written with \c RootExporter into a temporary location and
+ * read back with \c RootImporter .
  *
  * This test only checks if the loaded ROOT file is minimally correct. Detailed
  * verification of the imported data is done by \c GeantImporter.test .
  */
-class RootImporterTest : public RootTestBase
+class RootImporterTest : public ::celeritas::test::Test
 {
   protected:
-    std::string_view gdml_basename() const override
+    void SetUp() override
     {
-        return "four-steel-slabs"sv;
+        std::string const filename = this->make_unique_filename(".root");
+        ScopedRootErrorHandler scoped_root_error;
+        {
+            RootExporter export_root(filename.c_str());
+            export_root(four_steel_slabs_import_data());
+        }
+        RootImporter import_root(filename.c_str());
+        data_ = import_root();
+        scoped_root_error.throw_if_errors();
+        std::remove(filename.c_str());
     }
 
-    void fixup_data(ImportData& imported) const override
-    {
-        // Delete processes that need geant4 data files
-        auto needs_data = [](ImportProcessClass ipc) {
-            return ipc == ImportProcessClass::e_brems
-                   || ipc == ImportProcessClass::photoelectric;
-        };
+    ImportData const& imported_data() const { return data_; }
 
-        auto& processes = imported.processes;
-        processes.erase(std::remove_if(processes.begin(),
-                                       processes.end(),
-                                       [needs_data](ImportProcess const& ip) {
-                                           return needs_data(ip.process_class);
-                                       }),
-                        processes.end());
-
-        imported.em_params.fluorescence = false;
-        imported.em_params.auger = false;
-    }
+  private:
+    ImportData data_;
 };
 
 //---------------------------------------------------------------------------//
@@ -87,7 +80,7 @@ TEST_F(RootImporterTest, particles)
         loaded_pdgs.push_back(particle.pdg.get());
     }
 
-    // Particle ordering is the same as in the ROOT file
+    // Particle ordering is preserved by the ROOT round trip
     static char const* expected_loaded_names[]
         = {"e+", "e-", "gamma", "mu+", "mu-"};
     static int const expected_loaded_pdgs[] = {-11, 11, 22, -13, 13};
@@ -148,7 +141,7 @@ TEST_F(RootImporterTest, phys_materials)
 TEST_F(RootImporterTest, processes)
 {
     auto const& processes = this->imported_data().processes;
-    EXPECT_EQ(14, processes.size());
+    EXPECT_EQ(17, processes.size());
 
     auto find_process = [&processes](PDGNumber pdg, ImportProcessClass ipc) {
         return std::find_if(processes.begin(),

@@ -32,7 +32,6 @@ done
 for G4_VERSION in 10.6 10.5; do
   CXXSTD=17 ENV_CI=base build_spack_env vecgeom@2.2.0 geant4@${G4_VERSION} g4vg hepmc3~rootio
 done
-CXXSTD=20 ENV_CI=base build_spack_env vecgeom@1.2.11 geant4@11.3 g4vg root
 
 # UNUSED (will add to CI later)
 CXXSTD=20 ENV_CI=base build_spack_env vecgeom@2.2.0 geant4@11.4 g4vg root dd4hep

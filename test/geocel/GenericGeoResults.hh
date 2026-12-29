@@ -6,6 +6,8 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <cstddef>
+#include <iosfwd>
 #include <string>
 #include <vector>
 #include <gtest/gtest.h>
@@ -28,6 +30,7 @@ struct Model;
 
 namespace test
 {
+class AssertionHelper;
 class GenericGeoTestInterface;
 
 //---------------------------------------------------------------------------//
@@ -50,7 +53,7 @@ struct GenericGeoTrackingResult
     std::vector<real_type> dot_normal;  //!< [cos theta]
     std::vector<real_type> halfway_safeties;  //!< [cm]
     // Locations the particle had a very tiny distance in a volume
-    std::vector<real_type> bumps;  //!< [cm * 3]
+    std::vector<Real3> bumps;  //!< [cm]
 
     //// STATIC HELPER FUNCTIONS ////
 
@@ -63,47 +66,35 @@ struct GenericGeoTrackingResult
     // Delete dot_normals that are all 1
     void clear_boring_normals();
 
-    // Replace dot-normals with a sentinel value
-    void disable_surface_normal();
-
-    // Whether surface normals are disabled
-    bool disabled_surface_normal() const;
-
     //! Add a failure sentinel at the end
     void fail() { this->fail_at(volumes.size()); }
 
     // Add a failure sentinel at a certain index
     void fail_at(std::size_t index);
 
-    // Print expected expression to cout
-    void print_expected() const;
+    //// REFERENCE COMPARISON ////
+
+    static constexpr char class_str[] = "GenericGeoTrackingResult";
+
+    //! Loosen strictness for tracking comparison
+    struct Tol
+    {
+        real_type distance{0};
+        real_type normal{0};
+        real_type safety{0};
+    };
+    friend std::ostream& operator<<(std::ostream&,
+                                    GenericGeoTrackingResult const&);
+    friend bool is_ref_eq(AssertionHelper&,
+                          GenericGeoTrackingResult const&,
+                          GenericGeoTrackingResult const&,
+                          Tol const&);
+    friend bool is_ref_eq(AssertionHelper&,
+                          GenericGeoTrackingResult const&,
+                          GenericGeoTrackingResult const&);
 };
 
-//! Loosen strictness for tracking comparison
-struct GenericGeoTrackingTolerance
-{
-    real_type distance{0};
-    real_type normal{0};
-    real_type safety{0};
-};
-
-// Compare tracking results
-::testing::AssertionResult IsRefEq(char const* expected_expr,
-                                   char const* actual_expr,
-                                   char const* tol_expr,
-                                   GenericGeoTrackingResult const& expected,
-                                   GenericGeoTrackingResult const& actual,
-                                   GenericGeoTrackingTolerance const& tol);
-
-//! Compare tracking results with default tolerance
-inline ::testing::AssertionResult IsRefEq(
-    char const* expected_expr,
-    char const* actual_expr,
-    GenericGeoTrackingResult const& expected,
-    GenericGeoTrackingResult const& actual)
-{
-    return IsRefEq(expected_expr, actual_expr, "default", expected, actual, {});
-}
+using GenericGeoTrackingTolerance = GenericGeoTrackingResult::Tol;
 
 //---------------------------------------------------------------------------//
 // STACK RESULT
@@ -118,16 +109,19 @@ struct GenericGeoVolumeStackResult
 
     static GenericGeoVolumeStackResult from_span(LabelMap const&,
                                                  Span<VolumeInstanceId const>);
-    void print_expected() const;
-
     //! Add a failure sentinel at the end
     void fail();
-};
 
-::testing::AssertionResult IsRefEq(char const* expected_expr,
-                                   char const* actual_expr,
-                                   GenericGeoVolumeStackResult const& expected,
-                                   GenericGeoVolumeStackResult const& actual);
+    //// REFERENCE COMPARISON ////
+
+    static constexpr char class_str[] = "GenericGeoVolumeStackResult";
+
+    friend std::ostream& operator<<(std::ostream&,
+                                    GenericGeoVolumeStackResult const&);
+    friend bool is_ref_eq(AssertionHelper&,
+                          GenericGeoVolumeStackResult const&,
+                          GenericGeoVolumeStackResult const&);
+};
 
 //---------------------------------------------------------------------------//
 // MODEL INPUT RESULT
@@ -155,15 +149,16 @@ struct GenericGeoModelInp
     } detector;
 
     static GenericGeoModelInp from_model_input(inp::Model const& in);
-    void print_expected() const;
+
+    //// REFERENCE COMPARISON ////
+
+    static constexpr char class_str[] = "GenericGeoModelInp";
+
+    friend std::ostream& operator<<(std::ostream&, GenericGeoModelInp const&);
+    friend bool is_ref_eq(AssertionHelper&,
+                          GenericGeoModelInp const&,
+                          GenericGeoModelInp const&);
 };
-
-//---------------------------------------------------------------------------//
-
-::testing::AssertionResult IsRefEq(char const* expected_expr,
-                                   char const* actual_expr,
-                                   GenericGeoModelInp const& expected,
-                                   GenericGeoModelInp const& actual);
 
 //---------------------------------------------------------------------------//
 }  // namespace test

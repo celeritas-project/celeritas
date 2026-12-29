@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
 //! \file corecel/data/ParamsDataStore.hh
+//! \sa doc/implementation/data-model/collection-groups.rst
 //---------------------------------------------------------------------------//
 #pragma once
 
@@ -46,6 +47,9 @@ namespace celeritas
  *     ParamsDataStore<FooData> data_;
  * };
  * \endcode
+ *
+ * \internal See \rstref{the collection group
+ * documentation,api_collection_groups}.
  */
 template<template<Ownership, MemSpace> class P>
 class ParamsDataStore final : public ParamsDataInterface<P>
