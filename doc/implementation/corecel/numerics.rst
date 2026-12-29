@@ -73,6 +73,11 @@ These operate on fixed-size arrays of data (see :ref:`api_containers`), usually
 .. doxygenfunction:: celeritas::from_spherical
 .. doxygenfunction:: celeritas::rotate
 
+Complex math
+^^^^^^^^^^^^
+
+.. doxygenclass:: celeritas::Complex
+
 Soft equivalence
 ^^^^^^^^^^^^^^^^
 
