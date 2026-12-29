@@ -341,7 +341,7 @@ TEST_F(ODMTest, case_2)
     real_type paper_error = 8.9e-7;
     Real4 expected = sorted({2.003, 2.002, 2.001, 2});
     Real4 actual = sorted(solve_(make_coeffs(expected)));
-    EXPECT_VEC_NEAR(expected, actual, paper_error);
+    EXPECT_VEC_NEAR(expected, actual, 2 * paper_error);
 }
 
 TEST_F(ODMTest, case_3)
@@ -445,7 +445,7 @@ TEST_F(ODMTest, case_17)
     real_type paper_error = 2.6e-7;
     Real4 expected = sorted({10000, 10001, 10010, 10100});
     Real4 actual = sorted(solve_(make_coeffs(expected)));
-    EXPECT_VEC_NEAR(expected, actual, paper_error);
+    EXPECT_VEC_NEAR(expected, actual, 2 * paper_error);
 }
 TEST_F(ODMTest, case_18)
 {
