@@ -28,7 +28,9 @@ namespace celeritas
  * returns a (possibly shorter) span of the result.
  *
  * \c VolumeUniqueInstanceId{0} (or \c world_unique_instance ) always denotes
- * the world volume itself (empty path), and \c VolumeUniqueInstanceId{}
+ * the world volume itself (empty path). The world volume's own instance is
+ * *not* part of the result, so the path is relative to the world; and \c
+ VolumeUniqueInstanceId{}
  * (null/invalid) is rejected with a precondition failure.
  * The valid range is \f$[0,\, N_\text{unique})\f$.
  *
@@ -45,13 +47,20 @@ namespace celeritas
  * Successive calls reuse the same buffer, so callers must consume the returned
  * span before the next call.
  *
+ * To get a full history that starts with the world instance (always defined
+ * for Geant4), pre-fill the world as the front entry of the buffer and pass
+ * the remaining subspan to the finder:
+ *
  * \par Example:
  * \code
    std::vector<VolumeInstanceId> buf(params.num_volume_levels());
-   VolumePathFinder find_path{params.host_ref(), make_span(buf)};
+   buf.front() = params.world_instance();
+   auto scratch = make_span(buf);
+   VolumePathFinder find_path{params.host_ref(), scratch.subspan(1)};
 
    VolumeUniqueInstanceId uid = ...;
-   auto path = find_path(uid);   // [vi_0, vi_1, ..., vi_k]
+   auto rest = find_path(uid);   // [vi_1, ..., vi_k]
+   auto full = scratch.first(1 + rest.size());   // [world, vi_1, ..., vi_k]
  * \endcode
  */
 class VolumePathFinder
