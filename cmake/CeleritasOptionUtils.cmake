@@ -255,10 +255,12 @@ endmacro()
 
 macro(celeritas_force_package package value)
   set(_var "CELERITAS_USE_${package}")
-  set(${_var} "${value}")
-  message(VERBOSE "Celeritas: forced ${_var}=${value}")
+  # Normalize to ON/OFF (e.g. an unset <package>_FOUND becomes OFF)
+  celeritas_set_onoff(_force_val "${value}")
+  set(${_var} "${_force_val}")
+  message(VERBOSE "Celeritas: forced ${_var}=${_force_val}")
   # Append to list of components
-  _celeritas_append_optional_component(${package} "${value}")
+  _celeritas_append_optional_component(${package} "${_force_val}")
   # Append to list of forced packages for export
   list(APPEND CELERITAS_FORCED_PACKAGE_VARS ${_var})
 endmacro()
