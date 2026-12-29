@@ -57,40 +57,6 @@ GeantTrackReconstruction::EventIdGetter
 
 //---------------------------------------------------------------------------//
 /*!
- * Allocate and initialize a valid Geant4 step object.
- *
- * The allocation is done like \c G4SteppingManager constructor but we reset
- * values to invalid ones.
- */
-auto GeantTrackReconstruction::make_g4step() -> SPStep
-{
-    auto step = std::make_shared<G4Step>();
-
-    // Allocate secondary vector, needed to keep some SDs from crashing
-    step->NewSecondaryVector();
-
-    // Set invalid values for unsupported SD attributes
-    step->SetNonIonizingEnergyDeposit(-std::numeric_limits<double>::infinity());
-    for (G4StepPoint* p : {step->GetPreStepPoint(), step->GetPostStepPoint()})
-    {
-        p->SetStepStatus(fUserDefinedLimit);
-        // Time since track was created
-        p->SetLocalTime(std::numeric_limits<double>::infinity());
-        // Time in rest frame since track was created
-        p->SetProperTime(std::numeric_limits<double>::infinity());
-        // Speed (TODO: use ParticleView)
-        p->SetVelocity(std::numeric_limits<double>::infinity());
-        // Safety distance
-        p->SetSafety(std::numeric_limits<double>::infinity());
-        // Polarization (default to zero)
-        p->SetPolarization(G4ThreeVector());
-    }
-
-    return step;
-}
-
-//---------------------------------------------------------------------------//
-/*!
  * Construct with particle definitions for track reconstruction.
  *
  * This must be constructed on the thread that uses it. The placeholder
@@ -98,7 +64,7 @@ auto GeantTrackReconstruction::make_g4step() -> SPStep
  * which owns it and deletes it when Geant4 clears its thread-local state.
  */
 GeantTrackReconstruction::GeantTrackReconstruction(
-    VecParticle const& particles, SPStep step)
+    VecParticle const& particles, SPLocalStep step)
     : step_(std::move(step))
     , placeholder_{new detail::NullGeantProcess{"celeritas"}}
 {
@@ -119,7 +85,7 @@ GeantTrackReconstruction::GeantTrackReconstruction(
     // Set the step for all tracks
     for (auto const& track : tracks_)
     {
-        track->SetStep(step_.get());
+        track->SetStep(&step_->step());
     }
 
     // Reset event interface used for test mocking
@@ -295,7 +261,7 @@ G4Track& GeantTrackReconstruction::view(ParticleId particle_id) const
 {
     CELER_EXPECT(particle_id < tracks_.size());
     G4Track& track = *tracks_[particle_id.unchecked_get()];
-    step_->SetTrack(&track);
+    step_->step().SetTrack(&track);
     return track;
 }
 

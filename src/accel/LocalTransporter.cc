@@ -206,7 +206,7 @@ LocalTransporter::LocalTransporter(SetupOptions const& options,
         auto const& offload = params.OffloadParticles();
         track_reconstruction_ = std::make_shared<GeantTrackReconstruction>(
             VecConstPD(offload.begin(), offload.end()),
-            GeantTrackReconstruction::make_g4step());
+            std::make_shared<GeantLocalStep>());
     }
 
     // Create stepper

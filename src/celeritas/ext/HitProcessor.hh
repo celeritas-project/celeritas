@@ -7,7 +7,6 @@
 #pragma once
 
 #include <memory>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -18,10 +17,10 @@
 #include "celeritas/user/DetectorSteps.hh"
 #include "celeritas/user/StepData.hh"
 
+#include "GeantLocalStep.hh"
 #include "GeantTrackReconstruction.hh"
 
 #include "detail/LevelTouchableUpdater.hh"
-#include "detail/StepPointTouchable.hh"
 
 class G4LogicalVolume;
 class G4ParticleDefinition;
@@ -114,16 +113,16 @@ class HitProcessor final
     //! Map detector IDs to sensitive detectors
     std::vector<G4VSensitiveDetector*> detectors_;
 
-    //! Shared step object
-    std::shared_ptr<G4Step> step_;
+    //! Shared step object, step points, and touchables
+    std::shared_ptr<GeantLocalStep> local_step_;
 
     //! Track reconstruction for hit processing
     std::shared_ptr<GeantTrackReconstruction> track_reconstruction_;
     //! Step points
     EnumArray<StepPoint, G4StepPoint*> step_points_{{nullptr, nullptr}};
 
-    //! Touchables attached to step points whose geometry is located
-    EnumArray<StepPoint, std::optional<detail::StepPointTouchable>> touchable_;
+    //! Whether to update the touchable for each step point
+    EnumArray<StepPoint, bool> locate_touchable_{{false, false}};
     //! Navigator for finding points
     std::unique_ptr<detail::LevelTouchableUpdater> update_touchable_;
     //! Whether geometry-related step status can be updated

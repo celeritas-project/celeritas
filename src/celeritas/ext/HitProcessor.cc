@@ -102,20 +102,19 @@ HitProcessor::HitProcessor(SPConstVecLV detector_volumes,
     CELER_LOG(debug) << "Setting up thread-local hit processor for "
                      << detector_volumes_->size() << " sensitive detectors";
 
-    step_ = GeantTrackReconstruction::make_g4step();
-    CELER_ASSERT(step_);
+    local_step_ = std::make_shared<GeantLocalStep>();
     if (!particles.empty())
     {
         // Reconstruct track
-        track_reconstruction_
-            = std::make_shared<GeantTrackReconstruction>(particles, step_);
+        track_reconstruction_ = std::make_shared<GeantTrackReconstruction>(
+            particles, local_step_);
     }
     CELER_ASSERT(ss_.particle_id == static_cast<bool>(track_reconstruction_)
                  && ss_.primary_id == ss_.particle_id
                  && ss_.parent_id == ss_.particle_id
                  && ss_.generation == ss_.particle_id);
 
-    GeantStepView step_view{*step_};
+    GeantStepView step_view{local_step_->step()};
 
     for (auto sp : range(StepPoint::size_))
     {
@@ -126,13 +125,11 @@ HitProcessor::HitProcessor(SPConstVecLV detector_volumes,
         }
         else
         {
-            auto point_view = step_view.step_point(sp);
-            point_view.clear_unsupported();
-            step_points_[sp] = &point_view.step_point();
+            step_points_[sp] = local_step_->step_point(sp);
+            CELER_ASSERT(step_points_[sp]);
             if (locate_touchable[sp])
             {
-                // Create touchable handle for this step point
-                touchable_[sp].emplace(*step_points_[sp]);
+                locate_touchable_[sp] = true;
                 if (!update_touchable_)
                 {
                     CELER_EXPECT(ss_.points[sp].volume_unique_instance);
@@ -188,7 +185,7 @@ void HitProcessor::operator()(DetectorStepOutput const& out, size_type i) const
     CELER_EXPECT(!out.detector_id.empty());
     CELER_EXPECT(i < out.size());
 
-    GeantStepView step_view{*step_};
+    GeantStepView step_view{local_step_->step()};
 
 #define HP_ASSIGN_STEP(VAR, TRANSFORM) \
     HP_ASSIGN_TRANSFORMED(ss_, step_view, VAR, out, TRANSFORM, i)
@@ -206,13 +203,13 @@ void HitProcessor::operator()(DetectorStepOutput const& out, size_type i) const
             continue;
         }
 
-        if (auto& touchable = touchable_[sp])
+        if (locate_touchable_[sp])
         {
             CELER_ASSERT(update_touchable_);
             CELER_ASSERT(i < out.points[sp].volume_unique_instance.size());
             // Update navigation state
             (*update_touchable_)(out.points[sp].volume_unique_instance[i],
-                                 touchable->get());
+                                 local_step_->touchable(sp));
         }
 
         GeantStepPointView sp_view{*g4sp};
@@ -263,21 +260,21 @@ void HitProcessor::operator()(DetectorStepOutput const& out, size_type i) const
                                                        out.track_id[i],
                                                        out.parent_id[i],
                                                        out.generation[i]);
-        CELER_ASSERT(&g4track == step_->GetTrack());
+        CELER_ASSERT(&g4track == local_step_->step().GetTrack());
         // Copy step information to the corresponding track
-        GeantStepView{*step_}.update_track();
+        step_view.update_track();
     }
 
     if (step_post_status_)
     {
         // Update the post-step status based on the geometry instances
-        auto* g4sp = step_->GetPostStepPoint();
+        auto* g4sp = local_step_->step().GetPostStepPoint();
         CELER_ASSERT(g4sp);
         g4sp->SetStepStatus(get_step_status(out, i));
     }
 
     // Hit sensitive detector
-    this->detector(out.detector_id[i])->Hit(step_.get());
+    this->detector(out.detector_id[i])->Hit(&local_step_->step());
 }
 
 //---------------------------------------------------------------------------//

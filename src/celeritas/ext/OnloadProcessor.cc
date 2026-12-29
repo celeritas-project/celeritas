@@ -36,7 +36,7 @@ namespace celeritas
  */
 OnloadProcessor::OnloadProcessor(VecParticle const& particles)
 {
-    step_ = GeantTrackReconstruction::make_g4step();
+    step_ = std::make_shared<GeantLocalStep>();
     CELER_ASSERT(step_);
     if (!particles.empty())
     {

@@ -256,6 +256,7 @@ if(CELERITAS_USE_Geant4)
     ext/EmPhysicsList.cc
     ext/FtfpBertPhysicsList.cc
     ext/GeantImporter.cc
+    ext/GeantLocalStep.cc
     ext/GeantOnloadAction.cc
     ext/GeantSd.cc
     ext/GeantSdOutput.cc
@@ -277,7 +278,6 @@ if(CELERITAS_USE_Geant4)
     ext/detail/LevelTouchableUpdater.cc
     ext/detail/NullGeantProcess.cc
     ext/detail/SensDetInserter.cc
-    ext/detail/StepPointTouchable.cc
   )
 
   if(Geant4_VERSION VERSION_GREATER_EQUAL 11.0)

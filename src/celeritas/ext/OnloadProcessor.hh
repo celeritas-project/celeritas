@@ -75,7 +75,7 @@ class OnloadProcessor final
 
   private:
     //! Shared step object
-    std::shared_ptr<G4Step> step_;
+    std::shared_ptr<GeantLocalStep> step_;
 
     //! Track reconstruction for step processing
     std::shared_ptr<GeantTrackReconstruction> track_reconstruction_;
