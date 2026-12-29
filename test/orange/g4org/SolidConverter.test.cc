@@ -1248,7 +1248,7 @@ TEST_F(SolidConverterTest, torus)
                 R"json({"_type":"solid","excluded":{"_type":"torus","major_radius":13.0,"minor_radius":0.15},"interior":{"_type":"torus","major_radius":13.0,"minor_radius":0.2},"label":"HGTDCoolingTube"})json",
                 {
                     {13.0, 0, 0},
-                    {-13.2, 0, 0},
+                    {-13.25, 0, 0},
                     {0, 13.0, 0.15},
                 });
         }
