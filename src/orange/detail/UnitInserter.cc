@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <iostream>
 #include <numeric>
 #include <regex>
@@ -91,6 +92,71 @@ bool supports_simple_safety(logic_int flags)
     return (flags & LocalVolumeRecord::implicit_vol)
            || ((flags & LocalVolumeRecord::simple_safety)
                && !(flags & LocalVolumeRecord::internal_surfaces));
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Pack infix logic that is a pure conjunction of the volume's faces.
+ *
+ * Accepted tokens are faces, '~face', '&' and parentheses, with one term per
+ * face, at most 12 faces, and face IDs below 16. Term k occupies bits
+ * [5k, 5k+5): the face ID in the low 4 bits and the required sense in bit 4
+ * (set for "outside", clear for a negated face). The terms are in token order
+ * so that evaluating them stops at the same face as \c InfixEvaluator .
+ */
+bool pack_pure_conjunction(
+    Span<logic_int const> logic, size_type num_faces, std::uint64_t* terms)
+{
+    if (orange_tracking_logic != LogicNotation::infix || num_faces == 0
+        || num_faces > 12)
+    {
+        return false;
+    }
+    std::uint64_t result{0};
+    size_type num_terms{0};
+    int depth{0};
+    bool negate{false};
+    bool want_term{true};  // Well-formed: term ('&' term)*, parenthesized
+    for (logic_int tok : logic)
+    {
+        if (want_term && !logic::is_operator_token(tok))
+        {
+            if (tok >= 16 || num_terms == num_faces)
+            {
+                return false;
+            }
+            std::uint64_t term = tok | (negate ? 0u : 0x10u);
+            result |= term << (5 * num_terms++);
+            negate = false;
+            want_term = false;
+        }
+        else if (want_term && !negate && tok == logic::lnot)
+        {
+            negate = true;
+        }
+        else if (want_term && !negate && tok == logic::lopen)
+        {
+            ++depth;
+        }
+        else if (!want_term && tok == logic::land)
+        {
+            want_term = true;
+        }
+        else if (!want_term && tok == logic::lclose && depth > 0)
+        {
+            --depth;
+        }
+        else
+        {
+            return false;
+        }
+    }
+    if (want_term || depth != 0 || num_terms != num_faces)
+    {
+        return false;
+    }
+    *terms = result;
+    return true;
 }
 
 //---------------------------------------------------------------------------//
@@ -582,10 +648,19 @@ LocalVolumeRecord UnitInserter::insert_volume(
         = local_surface_ids_.insert_back(v.faces.begin(), v.faces.end());
     output.logic = logic_ints_.insert_back(v.logic.begin(), v.logic.end());
     output.max_intersections = static_cast<logic_int>(max_intersections);
-    output.flags = v.flags;
+    // The pure-conjunction flag is set only below, with its packed terms
+    output.flags = v.flags
+                   & static_cast<logic_int>(
+                       ~LocalVolumeRecord::Flags::pure_conjunction);
     if (simple_safety)
     {
         output.flags |= LocalVolumeRecord::Flags::simple_safety;
+    }
+    if (pack_pure_conjunction(
+            make_span(v.logic), v.faces.size(), &output.conj_terms))
+    {
+        // Logic can be evaluated by a loop over faces (no token walk)
+        output.flags |= LocalVolumeRecord::Flags::pure_conjunction;
     }
 
     // Update global max faces/intersections/logic

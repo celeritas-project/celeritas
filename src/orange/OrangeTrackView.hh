@@ -200,6 +200,9 @@ class OrangeTrackView
     inline CELER_FUNCTION Propagation find_next_step_impl(
         detail::Intersection isect);
 
+    // Move every universe level's position along its direction
+    inline CELER_FUNCTION void move_all_levels(real_type dist);
+
     // Create local distance
     inline CELER_FUNCTION detail::TempNextFace make_temp_next() const;
 
@@ -792,18 +795,33 @@ CELER_FUNCTION void OrangeTrackView::move_to_boundary()
     CELER_EXPECT(this->has_next_surface());
 
     // Physically move next step
-    real_type const dist = this->next_step();
-    for (auto ulev_id : range(this->univ_level() + 1))
-    {
-        auto lsa = this->make_lsa(ulev_id);
-        axpy(dist, lsa.dir(), &lsa.pos());
-    }
+    this->move_all_levels(this->next_step());
 
     this->geo_status(GeoStatus::boundary_inc);
     this->surface(this->next_univ_level(), this->next_surf());
     this->clear_next();
 
     CELER_ENSURE(this->geo_status() == GeoStatus::boundary_inc);
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Move the position at every universe level along its direction.
+ *
+ * Position and direction are copied to local variables because they alias
+ * the same state arrays: writing through \c pos would otherwise force the
+ * compiler to reload \c dir after every component.
+ */
+CELER_FUNCTION void OrangeTrackView::move_all_levels(real_type dist)
+{
+    for (auto ulev_id : range(this->univ_level() + 1))
+    {
+        auto lsa = this->make_lsa(ulev_id);
+        Real3 pos = lsa.pos();
+        Real3 const dir = lsa.dir();
+        axpy(dist, dir, &pos);
+        lsa.pos() = pos;
+    }
 }
 
 //---------------------------------------------------------------------------//
@@ -831,11 +849,7 @@ CELER_FUNCTION void OrangeTrackView::move_internal(real_type dist)
     CELER_EXPECT(this->geo_status() != GeoStatus::error);
 
     // Move and update the next step
-    for (auto i : range(this->univ_level() + 1))
-    {
-        auto lsa = this->make_lsa(UnivLevelId{i});
-        axpy(dist, lsa.dir(), &lsa.pos());
-    }
+    this->move_all_levels(dist);
     this->next_step(this->next_step() - dist);
     this->clear_surface();
 

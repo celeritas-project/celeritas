@@ -6,6 +6,8 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <cstdint>
+
 #include "corecel/cont/Span.hh"
 #include "corecel/data/Collection.hh"
 #include "corecel/math/Algorithms.hh"
@@ -81,6 +83,18 @@ class LocalVolumeView
 
     // Whether the intersection is the closest interior surface
     CELER_FORCEINLINE_FUNCTION bool simple_intersection() const;
+
+    //! Whether the logic is a pure conjunction of the volume's faces
+    CELER_FORCEINLINE_FUNCTION bool pure_conjunction() const
+    {
+        return def_.flags & LocalVolumeRecord::pure_conjunction;
+    }
+
+    //! Packed conjunction terms (see LocalVolumeRecord::conj_terms)
+    CELER_FORCEINLINE_FUNCTION std::uint64_t conjunction_terms() const
+    {
+        return def_.conj_terms;
+    }
 
   private:
     ParamsRef const& params_;
