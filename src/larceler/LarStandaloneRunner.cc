@@ -340,11 +340,13 @@ void LarStandaloneRunner::hit(SpanCelerHits hits)
     for (auto& h : hits)
     {
         CELER_ASSERT(h.unique_instance);
+        // Detectors are never the world volume
+        CELER_ASSERT(h.unique_instance != world_unique_instance);
         // Reconstruct the path from the world: the last entry is the
         // most-local volume instance
         auto path = find_path(h.unique_instance);
-        // An empty path is the world volume's own instance
-        auto vi_id = path.empty() ? vols->world_instance() : path.back();
+        CELER_ASSERT(!path.empty());
+        auto vi_id = path.back();
         CELER_ASSERT(vi_id);
         auto iter = geo_to_channel_.find(vi_id);
         CELER_ASSERT(iter != geo_to_channel_.end());
