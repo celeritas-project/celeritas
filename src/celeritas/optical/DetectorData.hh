@@ -28,7 +28,6 @@ struct DetectorHit
     Energy energy;
     real_type time{};
     Real3 position{};
-    VolumeInstanceId volume_instance;
     VolumeUniqueInstanceId unique_instance;
     size_type num_steps{};
     real_type path_length{};

@@ -56,35 +56,5 @@ void assign_field(
 }
 
 //---------------------------------------------------------------------------//
-template<class DstVec, class T, class IsSelected>
-void assign_field(
-    DstVec* dst,
-    Collection<T, Ownership::reference, MemSpace::native> const& src,
-    IsSelected const& is_selected,
-    size_type size,
-    size_type per_thread)
-{
-    if (src.empty())
-    {
-        dst->clear();
-        return;
-    }
-
-    dst->resize(size * per_thread);
-    auto iter = dst->begin();
-    for (TrackSlotId tid : range(TrackSlotId{is_selected.size()}))
-    {
-        if (is_selected(tid))
-        {
-            for (size_type i = 0; i != per_thread; ++i)
-            {
-                *iter++ = src[ItemId<T>{per_thread * tid.unchecked_get() + i}];
-            }
-        }
-    }
-    CELER_ASSERT(iter == dst->end());
-}
-
-//---------------------------------------------------------------------------//
 }  // namespace detail
 }  // namespace celeritas

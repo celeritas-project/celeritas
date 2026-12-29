@@ -107,16 +107,12 @@ StepParams::StepParams(AuxId aux_id,
             CELER_ASSERT(!host_data.detector.empty());
         }
 
-        if (selection.points[StepPoint::pre].volume_instance_ids
-            || selection.points[StepPoint::post].volume_instance_ids)
+        if (selection.points[StepPoint::pre].volume_unique_instance
+            || selection.points[StepPoint::post].volume_unique_instance)
         {
-            // TODO: replace with volume params, so we can use touchable
-            // representation
-            host_data.num_volume_levels = volume_params.num_volume_levels();
-            CELER_VALIDATE(host_data.num_volume_levels > 0,
+            CELER_VALIDATE(volume_params.num_unique_instances() > 0,
                            << "geometry type does not support volume instance "
-                              "IDs: max depth is "
-                           << host_data.num_volume_levels);
+                              "IDs");
         }
 
         return host_data;

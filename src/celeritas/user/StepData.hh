@@ -33,7 +33,7 @@ struct StepPointSelection
     bool energy{false};
 
     bool volume_id{false};
-    bool volume_instance_ids{false};
+    bool volume_unique_instance{false};
 
     //! Create StepPointSelection with all options set to true
     static constexpr StepPointSelection all()
@@ -44,7 +44,8 @@ struct StepPointSelection
     //! Whether any selection is requested
     explicit CELER_FUNCTION operator bool() const
     {
-        return time || pos || dir || energy || volume_id || volume_instance_ids;
+        return time || pos || dir || energy || volume_id
+               || volume_unique_instance;
     }
 
     //! Combine the selection with another
@@ -55,7 +56,7 @@ struct StepPointSelection
         this->dir |= other.dir;
         this->energy |= other.energy;
         this->volume_id |= other.volume_id;
-        this->volume_instance_ids |= other.volume_instance_ids;
+        this->volume_unique_instance |= other.volume_unique_instance;
         return *this;
     }
 };
@@ -150,9 +151,6 @@ struct StepParamsData
     //! Filter out steps that have not deposited energy (for sensitive det)
     bool nonzero_energy_deposition{false};
 
-    //! Per-state volume instance size if volume_instance_ids selected
-    size_type num_volume_levels{0};
-
     //// METHODS ////
 
     //! Whether the data is assigned
@@ -169,7 +167,6 @@ struct StepParamsData
         selection = other.selection;
         detector = other.detector;
         nonzero_energy_deposition = other.nonzero_energy_deposition;
-        num_volume_levels = other.num_volume_levels;
         return *this;
     }
 };
@@ -202,7 +199,7 @@ struct StepPointStateData
     StateItems<Real3> pos;
     StateItems<Real3> dir;
     StateItems<ImplVolumeId> volume_id;
-    Items<VolumeInstanceId> volume_instance_ids;
+    StateItems<VolumeUniqueInstanceId> volume_unique_instance;
 
     // Physics
     StateItems<Energy> energy;
@@ -221,7 +218,7 @@ struct StepPointStateData
         pos = other.pos;
         dir = other.dir;
         volume_id = other.volume_id;
-        volume_instance_ids = other.volume_instance_ids;
+        volume_unique_instance = other.volume_unique_instance;
         energy = other.energy;
         return *this;
     }
@@ -362,9 +359,6 @@ struct StepStateData
     //! Thread IDs of active tracks that are in a detector
     StateItems<size_type> valid_id;
 
-    // Copy of params max depth for dimensioning volume_instance_ids
-    size_type num_volume_levels{0};
-
     //! Unique identifier for "thread-local" data.
     StreamId stream_id;
 
@@ -394,7 +388,6 @@ struct StepStateData
         data = other.data;
         scratch = other.scratch;
         valid_id = other.valid_id;
-        num_volume_levels = other.num_volume_levels;
         stream_id = other.stream_id;
         return *this;
     }
@@ -409,7 +402,6 @@ struct StepStateData
 template<MemSpace M>
 inline void resize(StepPointStateData<Ownership::value, M>* state,
                    StepPointSelection selection,
-                   HostCRef<StepParamsData> const& params,
                    size_type size)
 {
     CELER_EXPECT(size > 0);
@@ -426,12 +418,7 @@ inline void resize(StepPointStateData<Ownership::value, M>* state,
     SD_RESIZE_IF_SELECTED(pos);
     SD_RESIZE_IF_SELECTED(dir);
     SD_RESIZE_IF_SELECTED(volume_id);
-    if (selection.volume_instance_ids)
-    {
-        size_type const vi_depth = params.num_volume_levels;
-        CELER_ASSERT(vi_depth > 0);
-        resize(&state->volume_instance_ids, size * vi_depth);
-    }
+    SD_RESIZE_IF_SELECTED(volume_unique_instance);
     SD_RESIZE_IF_SELECTED(energy);
 
 #undef SD_RESIZE_IF_SELECTED
@@ -451,7 +438,7 @@ inline void resize(StepStateDataImpl<Ownership::value, M>* state,
 
     for (auto sp : range(StepPoint::size_))
     {
-        resize(&state->points[sp], params.selection.points[sp], params, size);
+        resize(&state->points[sp], params.selection.points[sp], size);
     }
 
 #define SD_RESIZE_IF_SELECTED(ATTR) \
@@ -494,7 +481,6 @@ inline void resize(StepStateData<Ownership::value, M>* state,
     CELER_EXPECT(state->size() == 0);
     CELER_EXPECT(size > 0);
 
-    state->num_volume_levels = params.num_volume_levels;
     state->stream_id = stream_id;
 
     resize(&state->data, params, size);

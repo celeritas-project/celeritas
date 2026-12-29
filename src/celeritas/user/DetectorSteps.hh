@@ -30,7 +30,9 @@ struct StepStateData;
  * Since the volume has a one-to-one mapping to a DetectorId, we omit it. Since
  * multiple "touchable" (multi-level geometry instance) volumes can point to
  * the same detector, and the location in that hierarchy can be important, a
- * separate "volume instance IDs" multi-D level is available.
+ * single \c VolumeUniqueInstanceId (the encoded path from the world volume)
+ * is available. Use \c VolumePathFinder to reconstruct the volume instance at
+ * each level.
  */
 struct DetectorStepPointOutput
 {
@@ -47,7 +49,7 @@ struct DetectorStepPointOutput
     PinnedVec<Real3> dir;
     PinnedVec<Energy> energy;
 
-    PinnedVec<VolumeInstanceId> volume_instance_ids;
+    PinnedVec<VolumeUniqueInstanceId> volume_unique_instance;
 };
 
 //---------------------------------------------------------------------------//
@@ -94,9 +96,6 @@ struct DetectorStepOutput
     // Additional optional data (physics)
     PinnedVec<ParticleId> particle_id;
     PinnedVec<Energy> energy_deposition;
-
-    // 2D size for volume instances
-    size_type num_volume_levels{0};
 
     //// METHODS ////
 

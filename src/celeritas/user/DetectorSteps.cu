@@ -131,14 +131,7 @@ void copy_compacted_steps_async(DetectorStepOutput* output,
         DS_ASSIGN(points[sp].pos);
         DS_ASSIGN(points[sp].dir);
         DS_ASSIGN(points[sp].energy);
-
-        // Volume instances are stored per track and level
-        auto const& vids = state.scratch.points[sp].volume_instance_ids;
-        CELER_ASSERT(state.num_volume_levels > 0 || vids.empty());
-        detail::copy_field(&(output->points[sp].volume_instance_ids),
-                           vids,
-                           num_valid * state.num_volume_levels,
-                           stream);
+        DS_ASSIGN(points[sp].volume_unique_instance);
     }
 
     DS_ASSIGN(event_id);
@@ -151,8 +144,6 @@ void copy_compacted_steps_async(DetectorStepOutput* output,
     DS_ASSIGN(weight);
     DS_ASSIGN(particle_id);
     DS_ASSIGN(energy_deposition);
-
-    output->num_volume_levels = state.num_volume_levels;
 
 #undef DS_ASSIGN
 
@@ -190,7 +181,7 @@ void reserve_compacted_steps(DetectorStepOutput* output,
         DS_RESERVE(points[sp].pos);
         DS_RESERVE(points[sp].dir);
         DS_RESERVE(points[sp].energy);
-        DS_RESERVE(points[sp].volume_instance_ids);
+        DS_RESERVE(points[sp].volume_unique_instance);
     }
 
     DS_RESERVE(event_id);

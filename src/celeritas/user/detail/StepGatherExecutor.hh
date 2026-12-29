@@ -150,48 +150,20 @@ CELER_FUNCTION void StepGatherExecutor<P>::fill(
                             geo.is_outside() ? ImplVolumeId{}
                                              : geo.impl_volume_id());
 
-        if (this->params.selection.points[P].volume_instance_ids)
+        if (this->params.selection.points[P].volume_unique_instance)
         {
-            auto dst = [this,
-                        &vid = this->state.data.points[P].volume_instance_ids,
-                        tid = track.track_slot_id()] {
-                // Destination size
-                size_type const size = this->params.num_volume_levels;
-                size_type offset = tid.unchecked_get() * size;
-                auto all_ids = vid[AllItems<VolumeInstanceId>{}];
-                return all_ids.subspan(offset, size);
-            }();
-
-            // Fill every level from the geometry
-            size_type depth = geo.is_outside()
-                                  ? 0
-                                  : geo.volume_level().unchecked_get() + 1;
-            CELER_ASSERT(depth <= dst.size());
-            if (depth != 0)
+            // Accumulate the unique instance ID along the volume path
+            VolumeUniqueInstanceId uid;
+            if (!geo.is_outside())
             {
-                if constexpr (CELERITAS_DEBUG)
-                {
-                    for (auto level : range(depth))
-                    {
-                        dst[level] = {};
-                    }
-                }
-
-                geo.volume_instance_id(dst.first(depth));
+                auto accum = track.volumes().path_accumulator();
+                geo.foreach_volume_path(
+                    [&](VolumeLevelId, VolumeInstanceId vi) {
+                        uid = accum(uid, vi);
+                    });
             }
-            if constexpr (CELERITAS_DEBUG)
-            {
-                for (auto level : range(depth))
-                {
-                    CELER_ASSERT(dst[level]);
-                }
-            }
-
-            // Fill remaining levels with empty instance IDs
-            for (auto level : range<size_type>(depth, dst.size()))
-            {
-                dst[level] = {};
-            }
+            this->state.data.points[P].volume_unique_instance
+                [track.track_slot_id()] = uid;
         }
     }
 

@@ -11,6 +11,8 @@
 #include <G4VTouchable.hh>
 
 #include "geocel/GeantGeoParams.hh"
+#include "geocel/VolumeParams.hh"
+#include "geocel/VolumePathFinder.hh"
 #include "celeritas/user/DetectorSteps.hh"
 
 namespace celeritas
@@ -27,6 +29,8 @@ LevelTouchableUpdater::LevelTouchableUpdater(SPConstGeantGeo geo)
     , update_history_{*geo_}
 {
     CELER_EXPECT(geo_);
+    CELER_EXPECT(geo_->volumes());
+    path_buffer_.resize(geo_->volumes()->num_volume_levels());
 }
 
 //---------------------------------------------------------------------------//
@@ -42,28 +46,41 @@ bool LevelTouchableUpdater::operator()(DetectorStepOutput const& out,
                                        StepPoint step_point,
                                        GeantTouchableBase* touchable)
 {
-    return (*this)(LevelTouchableUpdater::volume_instances(out, i, step_point),
-                   touchable);
+    CELER_EXPECT(i < out.size());
+    CELER_EXPECT(i < out.points[step_point].volume_unique_instance.size());
+
+    // An invalid unique instance indicates "outside"
+    SpanVolInst path;
+    if (auto uid = out.points[step_point].volume_unique_instance[i])
+    {
+        auto const& vols = *geo_->volumes();
+        auto scratch = make_span(path_buffer_);
+
+        // The path finder omits the world volume's enclosing instance (if
+        // any), which is always the first level of a navigation history
+        size_type num_prefix = 0;
+        if (auto world_inst = vols.world_instance())
+        {
+            scratch[num_prefix++] = world_inst;
+        }
+        VolumePathFinder find_path{vols.host_ref(),
+                                   scratch.subspan(num_prefix)};
+        auto remaining = find_path(uid);
+        path = SpanVolInst{scratch.data(), num_prefix + remaining.size()};
+    }
+    return (*this)(path, touchable);
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Initialize from a span of volume instances.
  *
- * Since the volume instances are allowed to be padded to better support GPU, a
- * null ID terminates the sequence. An empty input or one that starts with a
- * null ID indicates "outside".
+ * An empty input indicates "outside".
  */
 bool LevelTouchableUpdater::operator()(SpanVolInst ids,
                                        GeantTouchableBase* touchable)
 {
     CELER_EXPECT(touchable);
-
-    // Trim off trailing null volume instance IDs
-    while (!ids.empty() && !ids.back())
-    {
-        ids = ids.subspan(0, ids.size() - 1);
-    }
 
     // Use the volume instances to reconstruct a nav history
     update_history_(ids, nav_hist_.get());

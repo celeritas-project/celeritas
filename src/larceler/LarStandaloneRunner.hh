@@ -125,6 +125,8 @@ class LarStandaloneRunner
     std::shared_ptr<optical::Runner> runner_;
     // Celeritas volume instance ID for each LArSoft detector channel
     std::unordered_map<VolumeInstanceId, unsigned int> geo_to_channel_;
+    // Scratch space for reconstructing volume paths from unique instances
+    std::vector<VolumeInstanceId> path_buffer_;
     // Diagnostics written at every step
     std::shared_ptr<OutputRegistry> output_;
     std::shared_ptr<detail::LarRunnerDiagnostics> diagnostics_;

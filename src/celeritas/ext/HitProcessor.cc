@@ -64,28 +64,18 @@ namespace
 G4StepStatus get_step_status(DetectorStepOutput const& out,
                              size_type step_index)
 {
-    auto pre = detail::LevelTouchableUpdater::volume_instances(
-        out, step_index, StepPoint::pre);
-    auto post = detail::LevelTouchableUpdater::volume_instances(
-        out, step_index, StepPoint::post);
-    for (auto i : range(out.num_volume_levels))
+    auto const& pre = out.points[StepPoint::pre].volume_unique_instance;
+    auto const& post = out.points[StepPoint::post].volume_unique_instance;
+    CELER_EXPECT(step_index < pre.size() && step_index < post.size());
+    if (pre[step_index] != post[step_index])
     {
-        if (pre[i] != post[i])
+        if (!post[step_index])
         {
-            // Volume instance changed
-            if (i == 0 && post[i] == VolumeInstanceId{})
-            {
-                // Exited the geometry
-                return G4StepStatus::fWorldBoundary;
-            }
-            // Changed volumes
-            return G4StepStatus::fGeomBoundary;
+            // Exited the geometry
+            return G4StepStatus::fWorldBoundary;
         }
-        if (!pre[i])
-        {
-            // Empty volume sentinel encountered: exit
-            break;
-        }
+        // Changed volumes
+        return G4StepStatus::fGeomBoundary;
     }
     return G4StepStatus::fUserDefinedLimit;
 }
@@ -103,8 +93,8 @@ HitProcessor::HitProcessor(SPConstVecLV detector_volumes,
                            StepPointBool const& locate_touchable)
     : detector_volumes_(std::move(detector_volumes))
     , ss_{selection}
-    , step_post_status_{ss_.points[StepPoint::pre].volume_instance_ids
-                        && ss_.points[StepPoint::post].volume_instance_ids}
+    , step_post_status_{ss_.points[StepPoint::pre].volume_unique_instance
+                        && ss_.points[StepPoint::post].volume_unique_instance}
 {
     CELER_EXPECT(detector_volumes_ && !detector_volumes_->empty());
 
@@ -147,7 +137,7 @@ HitProcessor::HitProcessor(SPConstVecLV detector_volumes,
                 step_points_[sp]->SetTouchableHandle(touch_handle_[sp]);
                 if (!update_touchable_)
                 {
-                    CELER_EXPECT(ss_.points[sp].volume_instance_ids);
+                    CELER_EXPECT(ss_.points[sp].volume_unique_instance);
                     // FIXME: pass geant geo into this constructor
                     auto ggeo = ::celeritas::global_geant_geo().lock();
                     CELER_ASSERT(ggeo);

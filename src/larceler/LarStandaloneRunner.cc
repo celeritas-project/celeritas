@@ -26,6 +26,7 @@
 #include "corecel/sys/Version.hh"
 #include "geocel/DetectorParams.hh"  // IWYU pragma: keep
 #include "geocel/VolumeParams.hh"  // IWYU pragma: keep
+#include "geocel/VolumePathFinder.hh"
 #include "geocel/detail/LengthUnits.hh"
 #include "celeritas/Types.hh"
 #include "celeritas/geo/CoreGeoParams.hh"  // IWYU pragma: keep
@@ -133,6 +134,7 @@ LarStandaloneRunner::LarStandaloneRunner(Input&& i, VecReal3 const& det_coords)
     auto dets = runner_->params()->detectors();
     CELER_ASSERT(dets);
 
+    path_buffer_.resize(vols->num_volume_levels());
     geo_to_channel_.reserve(det_coords.size());
     btr_helpers_.reserve(det_coords.size());
     lite_hits_.reserve(det_coords.size());
@@ -331,10 +333,20 @@ void LarStandaloneRunner::hit(SpanCelerHits hits)
 {
     CELER_LOG_LOCAL(debug) << "Processing " << hits.size() << " hits";
 
+    auto vols = runner_->params()->volume();
+    CELER_ASSERT(vols);
+    VolumePathFinder find_path{vols->host_ref(), make_span(path_buffer_)};
+
     for (auto& h : hits)
     {
-        CELER_ASSERT(h.volume_instance);
-        auto iter = geo_to_channel_.find(h.volume_instance);
+        CELER_ASSERT(h.unique_instance);
+        // Reconstruct the path from the world: the last entry is the
+        // most-local volume instance
+        auto path = find_path(h.unique_instance);
+        // An empty path is the world volume's own instance
+        auto vi_id = path.empty() ? vols->world_instance() : path.back();
+        CELER_ASSERT(vi_id);
+        auto iter = geo_to_channel_.find(vi_id);
         CELER_ASSERT(iter != geo_to_channel_.end());
         unsigned int det_id = iter->second;
         CELER_ASSERT(det_id < lite_hits_.size()

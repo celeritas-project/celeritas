@@ -85,7 +85,7 @@ RootStepWriter::RootStepWriter(SPRootFileManager root_manager,
     // Disable selections that are not written by this class
     for (auto p : range(StepPoint::size_))
     {
-        selection_.points[p].volume_instance_ids = false;
+        selection_.points[p].volume_unique_instance = false;
     }
     selection_.generation = false;
 
