@@ -78,13 +78,12 @@ class HitProcessor final
     //!@}
 
   public:
-    // Construct from volumes that have SDs and step selection; the geometry
-    // is required if any touchables are located
+    // Construct from volumes that have SDs, step selection, and geometry
     HitProcessor(SPConstVecLV detector_volumes,
                  VecParticle const& particles,
                  StepSelection const& selection,
                  StepPointBool const& locate_touchable,
-                 SPConstGeantGeo geo = nullptr);
+                 SPConstGeantGeo geo);
 
     CELER_DELETE_COPY_MOVE(HitProcessor);
 
@@ -118,11 +117,8 @@ class HitProcessor final
 
     //! Track reconstruction for hit processing
     std::shared_ptr<GeantTrackReconstruction> track_reconstruction_;
-    //! Step points
-    EnumArray<StepPoint, G4StepPoint*> step_points_{{nullptr, nullptr}};
-
     //! Whether to update the touchable for each step point
-    EnumArray<StepPoint, bool> locate_touchable_{{false, false}};
+    StepPointBool locate_touchable_;
     //! Navigator for finding points
     std::unique_ptr<detail::LevelTouchableUpdater> update_touchable_;
     //! Whether geometry-related step status can be updated

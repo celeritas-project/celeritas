@@ -16,6 +16,7 @@
 
 class G4Step;
 class G4StepPoint;
+class G4Track;
 
 namespace celeritas
 {
@@ -34,11 +35,7 @@ namespace celeritas
  * \warning Geant4 allocates steps, step points, and touchables from
  * thread-local allocators, so this class \b must be created and destroyed on
  * the same thread (in an MT application, a worker thread).
- *
- * \note A step point may be deleted from the step by the user of this class
- * (see \c GeantStepView::delete_step_point ), so \c step_point returns
- * a pointer that can be null.
- */
+ * */
 class GeantLocalStep
 {
   public:
@@ -54,17 +51,21 @@ class GeantLocalStep
     CELER_DELETE_COPY_MOVE(GeantLocalStep);
 
     //! Access the Geant4 step
-    G4Step& step() const { return *step_; }
+    G4Step& step() { return *step_; }
 
-    // Access a step point, which is null if deleted from the step
-    G4StepPoint* step_point(StepPoint) const;
+    // Access a step point
+    G4StepPoint& step_point(StepPoint);
 
     // Access the touchable attached to a step point
-    GeantTouchableBase& touchable(StepPoint) const;
+    GeantTouchableBase& touchable(StepPoint);
+
+    // Attach a track to the step and the step to the track
+    void set_track(G4Track& track);
 
   private:
     std::unique_ptr<G4Step> step_;
-    EnumArray<StepPoint, G4TouchableHandle> touchable_;
+    EnumArray<StepPoint, G4TouchableHandle> handle_;
+    EnumArray<StepPoint, G4TouchableHistory*> touchable_{{nullptr, nullptr}};
 };
 
 //---------------------------------------------------------------------------//

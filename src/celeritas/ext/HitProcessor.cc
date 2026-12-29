@@ -92,10 +92,13 @@ HitProcessor::HitProcessor(SPConstVecLV detector_volumes,
                            SPConstGeantGeo geo)
     : detector_volumes_(std::move(detector_volumes))
     , ss_{selection}
+    , locate_touchable_{locate_touchable}
+    , update_touchable_{std::make_unique<detail::LevelTouchableUpdater>(geo)}
     , step_post_status_{ss_.points[StepPoint::pre].volume_unique_instance
                         && ss_.points[StepPoint::post].volume_unique_instance}
 {
     CELER_EXPECT(detector_volumes_ && !detector_volumes_->empty());
+    CELER_EXPECT(geo);
 
     // Even though this is created locally, all threads should be doing the
     // same thing
@@ -114,33 +117,9 @@ HitProcessor::HitProcessor(SPConstVecLV detector_volumes,
                  && ss_.parent_id == ss_.particle_id
                  && ss_.generation == ss_.particle_id);
 
-    GeantStepView step_view{local_step_->step()};
-
     for (auto sp : range(StepPoint::size_))
     {
-        if (!ss_.points[sp])
-        {
-            step_view.delete_step_point(sp);
-            CELER_ASSERT(!locate_touchable[sp]);
-        }
-        else
-        {
-            step_points_[sp] = local_step_->step_point(sp);
-            CELER_ASSERT(step_points_[sp]);
-            if (locate_touchable[sp])
-            {
-                locate_touchable_[sp] = true;
-                if (!update_touchable_)
-                {
-                    CELER_EXPECT(ss_.points[sp].volume_unique_instance);
-                    CELER_VALIDATE(geo,
-                                   << "geometry is required to locate "
-                                      "touchables");
-                    update_touchable_
-                        = std::make_unique<detail::LevelTouchableUpdater>(geo);
-                }
-            }
-        }
+        CELER_EXPECT(!locate_touchable_[sp] || ss_.points[sp]);
     }
 
     // Convert logical volumes (global) to sensitive detectors (thread local)
@@ -197,22 +176,21 @@ void HitProcessor::operator()(DetectorStepOutput const& out, size_type i) const
 
     for (auto sp : range(StepPoint::size_))
     {
-        auto* g4sp = step_points_[sp];
-        if (!g4sp)
+        if (!ss_.points[sp])
         {
             continue;
         }
+        auto& g4sp = local_step_->step_point(sp);
 
         if (locate_touchable_[sp])
         {
-            CELER_ASSERT(update_touchable_);
             CELER_ASSERT(i < out.points[sp].volume_unique_instance.size());
             // Update navigation state
             (*update_touchable_)(out.points[sp].volume_unique_instance[i],
                                  local_step_->touchable(sp));
         }
 
-        GeantStepPointView sp_view{*g4sp};
+        GeantStepPointView sp_view{g4sp};
 
 #define HP_ASSIGN_SP(VAR, TRANSFORM) \
     HP_ASSIGN_TRANSFORMED( \
@@ -268,9 +246,7 @@ void HitProcessor::operator()(DetectorStepOutput const& out, size_type i) const
     if (step_post_status_)
     {
         // Update the post-step status based on the geometry instances
-        auto* g4sp = local_step_->step().GetPostStepPoint();
-        CELER_ASSERT(g4sp);
-        g4sp->SetStepStatus(get_step_status(out, i));
+        local_step_->step_point(StepPoint::post).SetStepStatus(get_step_status(out, i));
     }
 
     // Hit sensitive detector

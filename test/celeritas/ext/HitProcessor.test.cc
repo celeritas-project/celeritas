@@ -439,8 +439,11 @@ auto SimpleCmsTest::run_threads(int num_threads, int num_steps)
             }
 
             StepProcessor<DetectorStepOutput, StepStateData> steps;
-            HitProcessor process_hits{
-                detector_volumes, {}, selection, {false, false}};
+            HitProcessor process_hits{detector_volumes,
+                                      {},
+                                      selection,
+                                      {false, false},
+                                      ::celeritas::global_geant_geo().lock()};
 
             StreamId const stream_id(thread_idx);
             HostVal<StepStateData> host_states;

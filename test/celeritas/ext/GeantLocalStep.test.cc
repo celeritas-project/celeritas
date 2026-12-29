@@ -31,15 +31,13 @@ TEST(GeantLocalStepTest, allocate)
 
     for (auto sp : range(StepPoint::size_))
     {
-        auto* g4sp = local.step_point(sp);
-        ASSERT_TRUE(g4sp);
-        EXPECT_EQ(fUserDefinedLimit, g4sp->GetStepStatus());
-        EXPECT_EQ(std::numeric_limits<double>::infinity(),
-                  g4sp->GetLocalTime());
-        EXPECT_EQ(std::numeric_limits<double>::infinity(), g4sp->GetSafety());
+        auto& g4sp = local.step_point(sp);
+        EXPECT_EQ(fUserDefinedLimit, g4sp.GetStepStatus());
+        EXPECT_EQ(std::numeric_limits<double>::infinity(), g4sp.GetLocalTime());
+        EXPECT_EQ(std::numeric_limits<double>::infinity(), g4sp.GetSafety());
 
         // Touchable is shared between the step point and the local step
-        EXPECT_EQ(g4sp->GetTouchable(), &local.touchable(sp));
+        EXPECT_EQ(g4sp.GetTouchable(), &local.touchable(sp));
     }
     EXPECT_NE(&local.touchable(StepPoint::pre),
               &local.touchable(StepPoint::post));

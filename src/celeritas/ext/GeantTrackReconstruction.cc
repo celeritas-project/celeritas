@@ -82,12 +82,6 @@ GeantTrackReconstruction::GeantTrackReconstruction(
         tracks_.emplace_back(std::move(track));
     }
 
-    // Set the step for all tracks
-    for (auto const& track : tracks_)
-    {
-        track->SetStep(&step_->step());
-    }
-
     // Reset event interface used for test mocking
     if constexpr (CELERITAS_DEBUG)
     {
@@ -261,7 +255,7 @@ G4Track& GeantTrackReconstruction::view(ParticleId particle_id) const
 {
     CELER_EXPECT(particle_id < tracks_.size());
     G4Track& track = *tracks_[particle_id.unchecked_get()];
-    step_->step().SetTrack(&track);
+    step_->set_track(track);
     return track;
 }
 
