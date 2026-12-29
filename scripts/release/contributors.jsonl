@@ -8,13 +8,11 @@
 {"user": "DoaaDeeb", "name": "Doaa Deeb", "orcid": null, "institute": null}
 {"user": "drbenmorgan", "name": "Ben Morgan", "orcid": "0000-0003-3604-0883", "institute": "U Warwick"}
 {"user": "elliottbiondo", "name": "Elliott Biondo", "orcid": "0000-0002-9088-1360", "institute": "ORNL"}
-{"user": "erica-snider", "name": "Erica Snyder", "orcid": null, "institute": "FNAL"}
 {"user": "esseivaju", "name": "Julien Esseiva", "orcid": "0009-0002-1119-4851", "institute": "LBNL"}
 {"user": "hartsw", "name": "Shane Hart", "orcid": "0000-0002-0709-2097", "institute": "ORNL"}
 {"user": "hhollenb", "name": "Hayden Hollenbeck", "orcid": "0009-0000-6359-3294", "institute": "UVA"}
 {"user": "ilkerparmaksiz", "name": "Ilker Parmaksiz", "orcid": "0009-0002-1478-3977", "institute": "Rice U"}
 {"user": "kosukekimura", "name": "Kosuke Kimura", "orcid": "0000-0001-5532-3964", "institute": null}
-{"user": "kpedro88", "name": "Kevin Pedro", "orcid": "0000-0003-2260-9151", "institute": "FNAL"}
 {"user": "lebuller", "name": "Lance Bullerwell", "orcid": "0009-0004-0708-833X", "institute": "ORNL"}
 {"user": "LSchwiebert", "name": "Loren Schwiebert", "orcid": "0000-0002-7167-7436", "institute": "Wayne State U"}
 {"user": "mdemarteau", "name": "Marcel Demarteau", "orcid": "0000-0001-9409-4308", "institute": "ORNL"}
@@ -36,6 +34,5 @@
 {"user": "tmdelellis", "name": "Tom Evans", "orcid": "0000-0001-5743-3788", "institute": "ORNL"}
 {"user": "VHLM2001", "name": "Vidor Heli Lujan Montiel", "orcid": "0009-0002-4636-0530", "institute": null}
 {"user": "vrpascuzzi", "name": "Vincent R. Pascuzzi", "orcid": "0000-0003-3167-8773", "institute": "IBM"}
-{"user": "wdconinc", "name": "Wouter Deconinck", "orcid": "0000-0003-4033-6716", "institute": "U Manitoba"}
 {"user": "whokion", "name": "Soon Yung Jun", "orcid": "0000-0003-3370-6109", "institute": "FNAL"}
 {"bot": "sethrj-bot", "user": "sethrj"}
