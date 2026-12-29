@@ -30,7 +30,11 @@ LevelTouchableUpdater::LevelTouchableUpdater(SPConstGeantGeo geo)
 {
     CELER_EXPECT(geo_);
     CELER_EXPECT(geo_->volumes());
-    path_buffer_.resize(geo_->volumes()->num_volume_levels());
+    auto const& vols = *geo_->volumes();
+    CELER_VALIDATE(vols.world_instance(),
+                   << "Geant4 geometry has no world instance");
+    path_buffer_.resize(vols.num_volume_levels());
+    path_buffer_.front() = vols.world_instance();
 }
 
 //---------------------------------------------------------------------------//
@@ -56,17 +60,11 @@ bool LevelTouchableUpdater::operator()(DetectorStepOutput const& out,
         auto const& vols = *geo_->volumes();
         auto scratch = make_span(path_buffer_);
 
-        // The path finder omits the world volume's enclosing instance (if
-        // any), which is always the first level of a navigation history
-        size_type num_prefix = 0;
-        if (auto world_inst = vols.world_instance())
-        {
-            scratch[num_prefix++] = world_inst;
-        }
-        VolumePathFinder find_path{vols.host_ref(),
-                                   scratch.subspan(num_prefix)};
+        // The path finder omits the world instance, which is the first level
+        // of a navigation history: it was pre-filled at construction
+        VolumePathFinder find_path{vols.host_ref(), scratch.subspan(1)};
         auto remaining = find_path(uid);
-        path = SpanVolInst{scratch.data(), num_prefix + remaining.size()};
+        path = SpanVolInst{scratch.data(), 1 + remaining.size()};
     }
     return (*this)(path, touchable);
 }

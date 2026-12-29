@@ -38,9 +38,12 @@ defines the terminology that the code relies on.
   one unique ID.
 - **Host (decode)**: `VolumePathFinder` inverts the accumulator. It needs a
   scratch buffer with at least `num_volume_levels - 1` entries, returns a span
-  into it, and returns an empty span for the world (`uid == 0`). Prepend
-  `world_instance()` yourself if you need a Geant4-style history. For a
-  label use `UniqueVolumeToString`.
+  into it, and returns an empty span for the world (`uid == 0`). For a Geant4-style
+  history (the world instance is always defined for Geant4) pre-fill
+  `world_instance()` as the front entry of the buffer and pass
+  `buffer.subspan(1)` to the finder, as `UniqueVolumeToString` and
+  `LevelTouchableUpdater` do. `UniqueVolumeToString` requires a world
+  instance; manually built non-Geant4 graphs may lack one.
 - Examples: optical `DetectorExecutor`, `StepGatherExecutor` (build);
   `LevelTouchableUpdater` and `LarStandaloneRunner::hit` (decode).
 

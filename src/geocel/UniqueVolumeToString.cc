@@ -38,7 +38,12 @@ UniqueVolumeToString::UniqueVolumeToString(SPVolumeParams vols)
     , path_buffer_(vols_ ? vols_->num_volume_levels() : 0)
 {
     CELER_EXPECT(vols_);
-    world_instance_ = vols_->world_instance();
+    CELER_VALIDATE(vols_->world_instance(),
+                   << "volume params have no world instance");
+    CELER_ASSERT(!path_buffer_.empty());
+
+    // The path finder omits the world instance: pre-fill it at the front
+    path_buffer_.front() = vols_->world_instance();
 }
 
 //---------------------------------------------------------------------------//
@@ -52,25 +57,16 @@ std::string UniqueVolumeToString::operator()(VolumeUniqueInstanceId uid)
         return {};
     }
 
-    // Find the volume, filling the buffer and returning a span
-    VolumePathFinder find_path{vols_->host_ref(), make_span(path_buffer_)};
-    auto path = find_path(uid);
+    // Find the volume, filling the buffer after the (pre-filled) world
+    auto scratch = make_span(path_buffer_);
+    VolumePathFinder find_path{vols_->host_ref(), scratch.subspan(1)};
+    auto remaining = find_path(uid);
 
-    // Add the world volume to the output first
+    // Print the world instance followed by all daughter instances
     auto const& labels = vols_->volume_instance_labels();
     std::ostringstream os;
-    if (world_instance_)
-    {
-        // Print the world instance: always true if Geant4, but not necessarily
-        // for manually constructed geometry graphs.
-        os << labels.at(world_instance_);
-    }
-    else
-    {
-        os << "[WORLD]";
-    }
-    // Add all daughter volumes
-    for (VolumeInstanceId vi : path)
+    os << labels.at(path_buffer_.front());
+    for (VolumeInstanceId vi : remaining)
     {
         CELER_ASSERT(vi);
         os << '/' << labels.at(vi);
