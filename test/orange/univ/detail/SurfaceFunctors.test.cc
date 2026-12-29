@@ -175,8 +175,12 @@ TEST_F(SurfaceFunctorsTest, on_surface_intersections)
     TempNextFace next_face{
         face.data(), distance.data(), isect.data(), face.size()};
 
+    // NOTE: CalcIntersections holds references to pos/dir, so they must
+    // outlive the calculator (no temporaries)
+    Real3 const sphere_pos{1, 0, 0};
+    Real3 const sphere_dir{-1, 0, 0};
     CalcIntersections sphere_calc{
-        10_r, Real3{1, 0, 0}, Real3{-1, 0, 0}, FaceId{0}, next_face};
+        10_r, sphere_pos, sphere_dir, FaceId{0}, next_face};
     sphere_calc(SphereCentered{1});
     EXPECT_EQ(1, sphere_calc.isect_idx());
     EXPECT_EQ(1, sphere_calc.face_idx());
@@ -185,8 +189,10 @@ TEST_F(SurfaceFunctorsTest, on_surface_intersections)
     if constexpr (CELERITAS_ORANGE_TORUS)
     {
         Toroid torus{Real3{0, 0, 0}, 5, 1, 1};
+        Real3 const torus_pos{6, 0, 0};
+        Real3 const torus_dir{-1, 0, 0};
         CalcIntersections torus_calc{
-            20, Real3{6, 0, 0}, Real3{-1, 0, 0}, FaceId{0}, next_face};
+            20, torus_pos, torus_dir, FaceId{0}, next_face};
         torus_calc(torus);
         ASSERT_EQ(3, torus_calc.isect_idx());
         EXPECT_SOFT_EQ(2, distance[0]);
