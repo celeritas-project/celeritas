@@ -13,6 +13,8 @@ Math
 Direct replacements for ``<cmath>`` and ``<limits>``:
 
 .. doxygenfunction:: celeritas::fma
+.. doxygenfunction:: celeritas::hypot
+.. doxygenfunction:: celeritas::copysign
 .. doxygenstruct:: celeritas::numeric_limits
    :members:
 

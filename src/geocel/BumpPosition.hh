@@ -6,12 +6,11 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
-#include <cmath>
-
 #include "corecel/Assert.hh"
 #include "corecel/Macros.hh"
 #include "corecel/Types.hh"
-#include "corecel/cont/Array.hh"
+#include "corecel/cont/Array.hh"  // IWYU pragma: keep
+#include "corecel/math/Algorithms.hh"
 
 namespace celeritas
 {
@@ -37,7 +36,7 @@ inline CELER_FUNCTION void bump_position(
     {
         if (dir[i] != 0)
         {
-            (*pos)[i] += std::copysign(dist, dir[i]);
+            (*pos)[i] += copysign(dist, dir[i]);
         }
     }
 }
