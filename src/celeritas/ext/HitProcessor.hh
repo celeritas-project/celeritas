@@ -7,9 +7,9 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
-#include <G4TouchableHandle.hh>
 
 #include "corecel/Macros.hh"
 #include "corecel/Types.hh"
@@ -21,6 +21,7 @@
 #include "GeantTrackReconstruction.hh"
 
 #include "detail/LevelTouchableUpdater.hh"
+#include "detail/StepPointTouchable.hh"
 
 class G4LogicalVolume;
 class G4ParticleDefinition;
@@ -121,8 +122,8 @@ class HitProcessor final
     //! Step points
     EnumArray<StepPoint, G4StepPoint*> step_points_{{nullptr, nullptr}};
 
-    //! Geant4 reference-counted pointer to a G4VTouchable
-    EnumArray<StepPoint, G4TouchableHandle> touch_handle_;
+    //! Touchables attached to step points whose geometry is located
+    EnumArray<StepPoint, std::optional<detail::StepPointTouchable>> touchable_;
     //! Navigator for finding points
     std::unique_ptr<detail::LevelTouchableUpdater> update_touchable_;
     //! Whether geometry-related step status can be updated

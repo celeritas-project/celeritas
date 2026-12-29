@@ -16,6 +16,7 @@
 #include "geocel/GeantGeoUtils.hh"
 #include "geocel/InstancePathFinder.hh"
 #include "geocel/VolumeParams.hh"
+#include "geocel/VolumePathAccumulator.hh"
 #include "celeritas/GlobalTestBase.hh"
 #include "celeritas/OnlyCoreTestBase.hh"
 #include "celeritas/OnlyGeoTestBase.hh"
@@ -85,6 +86,22 @@ class LevelTouchableUpdaterTest : public ::celeritas::test::OnlyGeoTestBase
 
     G4VTouchable* touchable_history() { return touch_handle_(); }
 
+    //! Unique instance ID for a path starting at the world instance
+    VolumeUniqueInstanceId find_unique_id(Span<VolumeInstanceId const> path)
+    {
+        if (path.empty())
+        {
+            return {};
+        }
+        VolumePathAccumulator accum{this->volumes()->host_ref()};
+        auto uid = world_unique_instance;
+        for (auto vi : path.subspan(1))
+        {
+            uid = accum(uid, vi);
+        }
+        return uid;
+    }
+
     TestResult run(Span<IListSView const> names);
 
   private:
@@ -106,8 +123,7 @@ TestResult LevelTouchableUpdaterTest::run(Span<IListSView const> names)
         auto vi_stack = find_vi_stack(level_names);
         try
         {
-            EXPECT_TRUE(
-                update(make_span(vi_stack), *this->touchable_history()));
+            update(make_span(vi_stack), *this->touchable_history());
         }
         catch (celeritas::RuntimeError const& e)
         {
@@ -115,6 +131,17 @@ TestResult LevelTouchableUpdaterTest::run(Span<IListSView const> names)
             result.coords.insert(result.coords.end(), {0, 0});
             result.replicas.push_back(e.details().what);
             continue;
+        }
+
+        {
+            // Updating from the unique ID must give the same touchable
+            G4TouchableHistory from_uid;
+            update(this->find_unique_id(make_span(vi_stack)), from_uid);
+            EXPECT_EQ(touch->GetHistoryDepth(), from_uid.GetHistoryDepth());
+            for (auto lev : range(touch->GetHistoryDepth() + 1))
+            {
+                EXPECT_EQ(touch->GetVolume(lev), from_uid.GetVolume(lev));
+            }
         }
 
         // Get the local-to-global x/y translation coordinates

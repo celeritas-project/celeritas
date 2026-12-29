@@ -48,10 +48,10 @@ class LevelTouchableUpdater final
     ~LevelTouchableUpdater();
 
     // Update from a unique volume instance (invalid means "outside")
-    bool operator()(VolumeUniqueInstanceId uid, GeantTouchableBase& touchable);
+    void operator()(VolumeUniqueInstanceId uid, GeantTouchableBase& touchable);
 
     // Initialize from a span of volume instances
-    bool operator()(SpanVolInst ids, GeantTouchableBase& touchable);
+    void operator()(SpanVolInst ids, GeantTouchableBase& touchable);
 
   private:
     SPConstGeantGeo geo_;

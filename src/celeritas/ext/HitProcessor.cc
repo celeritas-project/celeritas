@@ -14,8 +14,6 @@
 #include <G4Step.hh>
 #include <G4StepPoint.hh>
 #include <G4ThreeVector.hh>
-#include <G4TouchableHandle.hh>
-#include <G4TouchableHistory.hh>
 #include <G4Track.hh>
 #include <G4TransportationManager.hh>
 #include <G4VSensitiveDetector.hh>
@@ -134,8 +132,7 @@ HitProcessor::HitProcessor(SPConstVecLV detector_volumes,
             if (locate_touchable[sp])
             {
                 // Create touchable handle for this step point
-                touch_handle_[sp] = new G4TouchableHistory;
-                step_points_[sp]->SetTouchableHandle(touch_handle_[sp]);
+                touchable_[sp].emplace(*step_points_[sp]);
                 if (!update_touchable_)
                 {
                     CELER_EXPECT(ss_.points[sp].volume_unique_instance);
@@ -209,21 +206,13 @@ void HitProcessor::operator()(DetectorStepOutput const& out, size_type i) const
             continue;
         }
 
-        if (auto& touch_handle = touch_handle_[sp])
+        if (auto& touchable = touchable_[sp])
         {
             CELER_ASSERT(update_touchable_);
             CELER_ASSERT(i < out.points[sp].volume_unique_instance.size());
             // Update navigation state
-            bool success = (*update_touchable_)(
-                out.points[sp].volume_unique_instance[i], *touch_handle());
-
-            if (CELER_UNLIKELY(!success))
-            {
-                // Inconsistent touchable: skip this energy deposition
-                CELER_LOG_LOCAL(error) << "Omitting energy deposition of "
-                                       << step_view.energy_deposition();
-                return;
-            }
+            (*update_touchable_)(out.points[sp].volume_unique_instance[i],
+                                 touchable->get());
         }
 
         GeantStepPointView sp_view{*g4sp};

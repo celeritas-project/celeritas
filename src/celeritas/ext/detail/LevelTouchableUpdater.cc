@@ -44,7 +44,7 @@ LevelTouchableUpdater::~LevelTouchableUpdater() = default;
 /*!
  * Update from a unique volume instance.
  */
-bool LevelTouchableUpdater::operator()(VolumeUniqueInstanceId uid,
+void LevelTouchableUpdater::operator()(VolumeUniqueInstanceId uid,
                                        GeantTouchableBase& touchable)
 {
     // An invalid unique instance indicates "outside"
@@ -60,7 +60,7 @@ bool LevelTouchableUpdater::operator()(VolumeUniqueInstanceId uid,
         auto remaining = find_path(uid);
         path = SpanVolInst{scratch.data(), 1 + remaining.size()};
     }
-    return (*this)(path, touchable);
+    (*this)(path, touchable);
 }
 
 //---------------------------------------------------------------------------//
@@ -69,7 +69,7 @@ bool LevelTouchableUpdater::operator()(VolumeUniqueInstanceId uid,
  *
  * An empty input indicates "outside".
  */
-bool LevelTouchableUpdater::operator()(SpanVolInst ids,
+void LevelTouchableUpdater::operator()(SpanVolInst ids,
                                        GeantTouchableBase& touchable)
 {
     // Use the volume instances to reconstruct a nav history
@@ -77,7 +77,6 @@ bool LevelTouchableUpdater::operator()(SpanVolInst ids,
 
     // Copy to the given touchable
     touchable.UpdateYourself(nav_hist_->GetTopVolume(), nav_hist_.get());
-    return true;
 }
 
 //---------------------------------------------------------------------------//
