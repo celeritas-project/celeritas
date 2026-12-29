@@ -31,7 +31,7 @@ std::vector<int> extract_ids(C const& ids)
                    ids.end(),
                    result.begin(),
                    [](typename C::value_type const& v) {
-                       return v ? v.unchecked_get() : -1;
+                       return v ? static_cast<int>(v.unchecked_get()) : -1;
                    });
     return result;
 }

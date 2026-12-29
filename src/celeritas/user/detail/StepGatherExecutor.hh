@@ -158,7 +158,7 @@ CELER_FUNCTION void StepGatherExecutor<P>::fill(
             {
                 auto accum = track.volumes().path_accumulator();
                 geo.foreach_volume_path(
-                    [&](VolumeLevelId, VolumeInstanceId vi) {
+                    [&uid, accum](VolumeLevelId, VolumeInstanceId vi) {
                         uid = accum(uid, vi);
                     });
             }
