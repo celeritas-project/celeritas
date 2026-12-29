@@ -305,42 +305,17 @@ TEST_F(ConverterTest, testem3)
     auto result = convert(this->geo(), *this->volumes()).input;
     write_org_json(result, basename);
 
-    ASSERT_EQ(2, result.universes.size());
+    ASSERT_EQ(3, result.universes.size());
     if (auto* unit = std::get_if<UnitInput>(&result.universes[0]))
     {
         SCOPED_TRACE("universe 0");
         EXPECT_EQ(Label{"world"}, unit->label);
-        EXPECT_EQ(53, unit->volumes.size());
-        EXPECT_EQ(61, unit->surfaces.size());
+        EXPECT_EQ(3, unit->volumes.size());
+        EXPECT_EQ(12, unit->surfaces.size());
         EXPECT_VEC_SOFT_EQ((Real3{-24, -24, -24}), to_cm(unit->bbox.lower()));
         EXPECT_VEC_SOFT_EQ((Real3{24, 24, 24}), to_cm(unit->bbox.upper()));
 
         static char const* const expected_local_parent_map[] = {
-            "Layer@0->Calorimeter",  "Layer@1->Calorimeter",
-            "Layer@2->Calorimeter",  "Layer@3->Calorimeter",
-            "Layer@4->Calorimeter",  "Layer@5->Calorimeter",
-            "Layer@6->Calorimeter",  "Layer@7->Calorimeter",
-            "Layer@8->Calorimeter",  "Layer@9->Calorimeter",
-            "Layer@10->Calorimeter", "Layer@11->Calorimeter",
-            "Layer@12->Calorimeter", "Layer@13->Calorimeter",
-            "Layer@14->Calorimeter", "Layer@15->Calorimeter",
-            "Layer@16->Calorimeter", "Layer@17->Calorimeter",
-            "Layer@18->Calorimeter", "Layer@19->Calorimeter",
-            "Layer@20->Calorimeter", "Layer@21->Calorimeter",
-            "Layer@22->Calorimeter", "Layer@23->Calorimeter",
-            "Layer@24->Calorimeter", "Layer@25->Calorimeter",
-            "Layer@26->Calorimeter", "Layer@27->Calorimeter",
-            "Layer@28->Calorimeter", "Layer@29->Calorimeter",
-            "Layer@30->Calorimeter", "Layer@31->Calorimeter",
-            "Layer@32->Calorimeter", "Layer@33->Calorimeter",
-            "Layer@34->Calorimeter", "Layer@35->Calorimeter",
-            "Layer@36->Calorimeter", "Layer@37->Calorimeter",
-            "Layer@38->Calorimeter", "Layer@39->Calorimeter",
-            "Layer@40->Calorimeter", "Layer@41->Calorimeter",
-            "Layer@42->Calorimeter", "Layer@43->Calorimeter",
-            "Layer@44->Calorimeter", "Layer@45->Calorimeter",
-            "Layer@46->Calorimeter", "Layer@47->Calorimeter",
-            "Layer@48->Calorimeter", "Layer@49->Calorimeter",
             "Calorimeter->world_PV",
         };
         EXPECT_VEC_EQ(expected_local_parent_map, this->local_parent_map(*unit));
@@ -353,6 +328,47 @@ TEST_F(ConverterTest, testem3)
     if (auto* unit = std::get_if<UnitInput>(&result.universes[1]))
     {
         SCOPED_TRACE("universe 1");
+        EXPECT_EQ(Label{"calorimeter"}, unit->label);
+        EXPECT_VEC_SOFT_EQ((Real3{-20, -20, -20}), to_cm(unit->bbox.lower()));
+        EXPECT_VEC_SOFT_EQ((Real3{20, 20, 20}), to_cm(unit->bbox.upper()));
+
+        VecStr expected_local_parent_map = {
+            "Layer@0->[BG]@calorimeter",  "Layer@1->[BG]@calorimeter",
+            "Layer@2->[BG]@calorimeter",  "Layer@3->[BG]@calorimeter",
+            "Layer@4->[BG]@calorimeter",  "Layer@5->[BG]@calorimeter",
+            "Layer@6->[BG]@calorimeter",  "Layer@7->[BG]@calorimeter",
+            "Layer@8->[BG]@calorimeter",  "Layer@9->[BG]@calorimeter",
+            "Layer@10->[BG]@calorimeter", "Layer@11->[BG]@calorimeter",
+            "Layer@12->[BG]@calorimeter", "Layer@13->[BG]@calorimeter",
+            "Layer@14->[BG]@calorimeter", "Layer@15->[BG]@calorimeter",
+            "Layer@16->[BG]@calorimeter", "Layer@17->[BG]@calorimeter",
+            "Layer@18->[BG]@calorimeter", "Layer@19->[BG]@calorimeter",
+            "Layer@20->[BG]@calorimeter", "Layer@21->[BG]@calorimeter",
+            "Layer@22->[BG]@calorimeter", "Layer@23->[BG]@calorimeter",
+            "Layer@24->[BG]@calorimeter", "Layer@25->[BG]@calorimeter",
+            "Layer@26->[BG]@calorimeter", "Layer@27->[BG]@calorimeter",
+            "Layer@28->[BG]@calorimeter", "Layer@29->[BG]@calorimeter",
+            "Layer@30->[BG]@calorimeter", "Layer@31->[BG]@calorimeter",
+            "Layer@32->[BG]@calorimeter", "Layer@33->[BG]@calorimeter",
+            "Layer@34->[BG]@calorimeter", "Layer@35->[BG]@calorimeter",
+            "Layer@36->[BG]@calorimeter", "Layer@37->[BG]@calorimeter",
+            "Layer@38->[BG]@calorimeter", "Layer@39->[BG]@calorimeter",
+            "Layer@40->[BG]@calorimeter", "Layer@41->[BG]@calorimeter",
+            "Layer@42->[BG]@calorimeter", "Layer@43->[BG]@calorimeter",
+            "Layer@44->[BG]@calorimeter", "Layer@45->[BG]@calorimeter",
+            "Layer@46->[BG]@calorimeter", "Layer@47->[BG]@calorimeter",
+            "Layer@48->[BG]@calorimeter", "Layer@49->[BG]@calorimeter",
+        };
+        EXPECT_VEC_EQ(expected_local_parent_map, this->local_parent_map(*unit));
+    }
+    else
+    {
+        FAIL() << "wrong universe variant";
+    }
+
+    if (auto* unit = std::get_if<UnitInput>(&result.universes[2]))
+    {
+        SCOPED_TRACE("universe 2");
         EXPECT_EQ(Label{"layer"}, unit->label);
         EXPECT_EQ(4, unit->volumes.size());
         EXPECT_EQ(1, unit->surfaces.size());

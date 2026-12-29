@@ -148,7 +148,7 @@ auto ProtoConstructor::operator()(LogicalVolume const& lv) -> SPUnitProto
 
     // Heuristic: if LV has fewer than N daughters in the input, use an
     // explicit background cell
-    if (lv.children.size() <= fill_daughter_threshold())
+    if (lv.children.size() <= opts_.explicit_interior_threshold)
     {
         // Create explicit "fill" impl volume for this logical volume. The
         // special "empty volume instance" label indicates to the
@@ -285,6 +285,48 @@ auto ProtoConstructor::find_common_rotation(LogicalVolume const& lv) const
 
 //---------------------------------------------------------------------------//
 /*!
+ * Whether a physical volume can be inlined into its parent.
+ */
+bool ProtoConstructor::can_inline_pv(PhysicalVolume const& pv) const
+{
+    CELER_EXPECT(pv.lv);
+    bool result = true;
+
+    if (pv.lv.use_count() > 1)
+    {
+        // Multiple PVs point to the same LV (not a singleton)
+        result = false;
+    }
+    if (pv.lv->children.size() > opts_.explicit_interior_threshold)
+    {
+        // Volume has many children (requires background therefore cannot inline)
+        result = false;
+    }
+    if (!this->can_inline_transform(pv.transform))
+    {
+        // User requested not to inline singletons of this kind (or maybe not
+        // at all)
+        result = false;
+    }
+
+    if (opts_.inline_unions && is_union(pv.lv->solid))
+    {
+        // Must be inlined if it's a union: see #1260
+        if (!result)
+        {
+            // Union boundary but has e.g. many children
+            CELER_LOG(warning) << "Conflicting inline requirements for "
+                               << volumes_.volume_instance_labels().at(pv.id)
+                               << ": set inline_unions=false to risk tracking "
+                                  "errors for improved performance";
+        }
+        result = true;
+    }
+    return result;
+}
+
+//---------------------------------------------------------------------------//
+/*!
  * Whether we should inline a volume based on its pv's transform.
  */
 bool ProtoConstructor::can_inline_transform(VariantTransform const& vt) const
@@ -380,15 +422,12 @@ void ProtoConstructor::place_pv(VariantTransform const& parent_transform,
                       << StreamableVariant{pv.transform} << std::endl;
         }
     }
-    else if (
-        !align
-        && ((pv.lv.use_count() == 1 && this->can_inline_transform(pv.transform))
-            || (opts_.inline_unions && is_union(pv.lv->solid))))
+    else if (align == nullptr && this->can_inline_pv(pv))
     {
         // Child can be inlined into the parent because it's used only once
         // *and* it doesn't have a rotation relative to the parent
-        // OR: it must be inlined if it's a union (see #1260). Aligned volumes
-        // are never inlined.
+        // OR: it must be inlined if it's a union (see #1260).
+        // Aligned volumes are never inlined.
         add_material(this->make_explicit_background(*pv.lv, transform));
 
         if (CELER_UNLIKELY(opts_.verbose_structure))

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
 //! \file corecel/data/StateDataStore.hh
+//! \sa doc/implementation/data-model/collection-groups.rst
 //---------------------------------------------------------------------------//
 #pragma once
 
@@ -38,6 +39,9 @@ namespace celeritas
         *particle_params, num_tracks);
     state_data.particle = pstates.ref();
    \endcode
+ *
+ * \internal See \rstref{the collection group
+ documentation,api_collection_groups}.
  */
 template<template<Ownership, MemSpace> class S, MemSpace M>
 class StateDataStore

@@ -37,6 +37,10 @@ the first patch adds optical properties:
    :language: diff
 
 The second patch tags the ``volOpDetSensitive`` volumes as Geant4 sensitive detectors.
+The third patch replaces all placements of the ``volTPCInner1`` logical volume
+with the identical ``"volTPCInner0`` logical volume. This reduces the number of
+ORANGE universes in the problem by four, as ``volTPCInner1`` and its U, V, and Z
+wire plane children are no longer build, reducing runtime memory requirements.
 
 Overview
 --------

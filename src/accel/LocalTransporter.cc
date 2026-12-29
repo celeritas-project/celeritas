@@ -36,10 +36,12 @@
 #include "geocel/GeantUtils.hh"
 #include "celeritas/Quantities.hh"
 #include "celeritas/Types.hh"
+#include "celeritas/ext/GeantOnloadAction.hh"
 #include "celeritas/ext/GeantSd.hh"  // IWYU pragma: keep
 #include "celeritas/ext/GeantTrackReconstruction.hh"
 #include "celeritas/ext/GeantTrackView.hh"
 #include "celeritas/ext/HitProcessor.hh"
+#include "celeritas/ext/OnloadProcessor.hh"
 #include "celeritas/global/ActionSequence.hh"
 #include "celeritas/global/CoreParams.hh"  // IWYU pragma: keep
 #include "celeritas/global/Stepper.hh"
@@ -50,6 +52,8 @@
 #include "celeritas/phys/ParticleParams.hh"  // IWYU pragma: keep
 #include "celeritas/phys/Primary.hh"
 #include "celeritas/user/DetectorSteps.hh"
+#include "celeritas/user/OnloadData.hh"
+#include "celeritas/user/OnloadSteps.hh"
 #include "celeritas/user/StepCollector.hh"
 #include "celeritas/user/StepData.hh"
 #include "celeritas/user/StepProcessor.hh"
@@ -228,6 +232,19 @@ LocalTransporter::LocalTransporter(SetupOptions const& options,
         step_ = std::make_shared<Stepper<MemSpace::host>>(std::move(inp));
     }
 
+    if (auto const& onload_action = params.onload_action())
+    {
+        // The step processor is created with (and owned by) the stepper
+        // state, and on device its pinned output is already reserved. Share
+        // ownership of the whole stepper, since the state must destroy the
+        // processor before the step data it copies. The consumer uses
+        // thread-local Geant4 objects like the hit processor.
+        onload_steps_
+            = {step_, &onload_action->processor(step_->state().aux())};
+        onload_processor_ = std::make_unique<OnloadProcessor>(
+            onload_action->geant_particles());
+    }
+
     // Save optical pointers if available, for diagnostics
     optical_ = params.problem_loaded().optical_collector;
 
@@ -376,12 +393,23 @@ auto LocalTransporter::complete_step() -> StepperResult
         // on host, process hits from this step, which is already complete
         run_accum_.hits += hit_steps_->process_copied_steps(*hit_processor_);
     }
+    if (onload_steps_)
+    {
+        // Onloaded steps of the same step follow its hits
+        run_accum_.onloads
+            += onload_steps_->process_copied_steps(*onload_processor_);
+    }
     auto result = step_->get();
     if (hit_steps_)
     {
         // Hits were compacted on device during the step: enqueue their copy
         // to the host, which the next step's compaction waits for
         hit_steps_->copy_pending_steps();
+    }
+    if (onload_steps_)
+    {
+        // Same for onloaded steps
+        onload_steps_->copy_pending_steps();
     }
     ++step_iters_;
     transport_active_ = static_cast<bool>(result);
@@ -432,6 +460,13 @@ void LocalTransporter::advance_if_ready()
         // Process lagged hits whose copy to the host has completed
         run_accum_.hits
             += hit_steps_->process_copied_steps_if_ready(*hit_processor_);
+    }
+    if (onload_steps_ && !(hit_steps_ && hit_steps_->has_unprocessed_steps()))
+    {
+        // Process lagged onloaded steps only once the copied hits of the same
+        // step have been processed
+        run_accum_.onloads += onload_steps_->process_copied_steps_if_ready(
+            *onload_processor_);
     }
 
     if (!step_->has_outstanding_result())
@@ -687,11 +722,14 @@ void LocalTransporter::flush_impl()
     bool const has_buffered = step_->num_buffered_primaries() > 0;
     bool const has_staged = !step_->staged_primaries().empty();
     bool const has_hits = hit_steps_ && hit_steps_->has_pending_steps();
+    bool const has_onloads = onload_steps_
+                             && onload_steps_->has_pending_steps();
 
     // Rejected primaries have no Stepper state but still need loss accounting,
-    // and hits from a completed step may still need processing.
+    // and hits or onloaded steps from a completed step may still need
+    // processing.
     if (!step_->has_outstanding_result() && !has_staged && !has_buffered
-        && !has_hits && buffered_accum_.lost_primaries == 0)
+        && !has_hits && !has_onloads && buffered_accum_.lost_primaries == 0)
     {
         return;
     }
@@ -725,6 +763,12 @@ void LocalTransporter::flush_impl()
     {
         // Process hits from the final step
         run_accum_.hits += hit_steps_->process_copied_steps(*hit_processor_);
+    }
+    if (onload_steps_)
+    {
+        // Process onloaded steps from the final step, after its hits
+        run_accum_.onloads
+            += onload_steps_->process_copied_steps(*onload_processor_);
     }
 
     // Release reconstruction data now that all offloaded tracks are complete
@@ -821,6 +865,11 @@ void LocalTransporter::Finalize()
             << run_accum_.primaries << " offloaded tracks over "
             << run_accum_.events << " events, generating " << run_accum_.hits
             << " hits";
+        if (onload_steps_)
+        {
+            msg << " and returning " << run_accum_.onloads
+                << " onloaded tracks to the host (not yet processed)";
+        }
     }
     if (run_accum_.lost_primaries > 0)
     {

@@ -22,7 +22,7 @@ namespace detail
 {
 //---------------------------------------------------------------------------//
 /*!
- * Initialize the num_generated, num_cut, num_errored and num_pending counters.
+ * Initialize the num_generated, num_cut, num_errored, and num_pending counters.
  *
  * This is called for the core loop immediately before a step iteration is
  * started in Stepper<M>::async() .

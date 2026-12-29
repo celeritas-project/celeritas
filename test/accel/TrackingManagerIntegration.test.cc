@@ -12,7 +12,9 @@
 #include <map>
 #include <mutex>
 #include <regex>
+#include <string>
 #include <string_view>
+#include <FTFP_BERT.hh>
 #include <G4Electron.hh>
 #include <G4Gamma.hh>
 #include <G4MuonMinus.hh>
@@ -32,6 +34,7 @@
 #include "geocel/GeantUtils.hh"
 #include "geocel/UnitUtils.hh"
 #include "celeritas/ext/GeantParticleView.hh"
+#include "celeritas/ext/SimpleSensitiveDetector.hh"
 #include "celeritas/g4/StateDependent.hh"
 #include "celeritas/g4/Threading.hh"
 #include "celeritas/global/CoreParams.hh"
@@ -1193,6 +1196,93 @@ TEST_F(TestEm3MuDecay, run)
     rm.Initialize();
     rm.BeamOn(2);
     EXPECT_EQ(1, num_checked_);
+}
+
+//---------------------------------------------------------------------------//
+// SIMPLE CMS WITH ONLOADING
+//---------------------------------------------------------------------------//
+/*!
+ * Return gamma-nuclear interactions to Geant4.
+ *
+ * Celeritas imports the gamma-nuclear cross sections only from the general
+ * gamma process (Geant4 11.2 and later), which the default EM-only test
+ * physics does not provide. Photons are fired outward from inside the lead EM
+ * calorimeter, with an energy near the peak of the giant dipole resonance.
+ */
+class SimpleCmsOnload : public TMITestBase
+{
+  public:
+    std::string_view gdml_basename() const final { return "simple-cms"; }
+
+  protected:
+    UPPhysicsList make_physics_list() const override
+    {
+        auto physics = std::make_unique<FTFP_BERT>(/* verbosity = */ 0);
+        physics->RegisterPhysics(
+            new TrackingManagerConstructor(&TMI::Instance()));
+        return physics;
+    }
+
+    PrimaryInput make_primary_input() const override
+    {
+        PrimaryInput result;
+        result.pdg = {pdg::gamma()};
+        result.energy = inp::MonoenergeticDistribution{14};  // [MeV]
+        result.shape = inp::PointDistribution{
+            static_array_cast<double>(from_cm({130, 0, 0}))};
+        result.angle = inp::MonodirectionalDistribution{{1, 0, 0}};
+        result.num_events = 1;  // Overridden with BeamOn
+        result.primaries_per_event = 500;
+        return result;
+    }
+
+    SetupOptions make_setup_options() override
+    {
+        auto result = TMITestBase::make_setup_options();
+        // Omit single scattering, as in the examples and celer-g4
+        result.ignore_processes = {"CoulombScat"};
+        result.onload = true;
+        return result;
+    }
+
+    UPSensDet make_sens_det(std::string const& sd_name) override
+    {
+        return std::make_unique<SimpleSensitiveDetector>(sd_name);
+    }
+};
+
+/*!
+ * Check that tracks are onloaded and all of them are processed.
+ */
+TEST_F(SimpleCmsOnload, run)
+{
+    auto& rm = this->run_manager();
+    TMI::Instance().SetOptions(this->make_setup_options());
+
+    CELER_LOG(status) << "Run initialization";
+    rm.Initialize();
+    ASSERT_FALSE(this->HasFatalFailure());
+
+    CELER_LOG(status) << "Beam on";
+    ScopedLogStorer scoped_log{&self_logger(), LogLevel::info};
+    rm.BeamOn(1);
+
+    // The number of processed tracks is written when finalizing the run
+    static std::regex const onloaded_regex{
+        R"(returning (\d+) onloaded tracks)"};
+    int num_onloaded{-1};
+    for (std::string const& msg : scoped_log.messages())
+    {
+        std::smatch match;
+        if (std::regex_search(msg, match, onloaded_regex))
+        {
+            num_onloaded = std::stoi(match[1].str());
+        }
+        // Printed if the step processor is destroyed with leftover steps
+        EXPECT_EQ(std::string::npos, msg.find("unprocessed steps")) << msg;
+    }
+    EXPECT_GT(num_onloaded, 0) << "Onloaded tracks not found in logs:\n"
+                               << scoped_log;
 }
 
 //---------------------------------------------------------------------------//

@@ -26,6 +26,7 @@ class Transporter;
 
 class ActionSequence;
 class CoreParams;
+class GeantOnloadAction;
 class GeantSd;
 class OpticalDistributionWriter;
 class OffloadWriter;
@@ -52,6 +53,8 @@ struct ProblemLoaded
     std::shared_ptr<OpticalCollector> optical_collector;
     //! Geant4 SD interface
     std::shared_ptr<GeantSd> geant_sd;
+    //! Onload action: returns host-only interactions to Geant4
+    std::shared_ptr<GeantOnloadAction> onload_action;
     //! ROOT file manager
     std::shared_ptr<RootFileManager> root_manager;
     //! Action sequence

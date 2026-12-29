@@ -193,6 +193,36 @@ TEST_F(InteractionApplierTest, disabled_cuts)
     EXPECT_EQ(0, result.num_cut);
 }
 
+// An interaction sampled on the host leaves the track state unchanged
+TEST_F(InteractionApplierTest, onloaded)
+{
+    CoreState<MemSpace::host> state{*this->core(), StreamId{0}, 1};
+    CoreTrackView track{this->core()->host_ref(), state.ref(), TrackSlotId{0}};
+
+    TrackInitializer init;
+    init.sim.track_id = TrackId{0};
+    init.sim.primary_id = PrimaryId{0};
+    init.sim.event_id = EventId{0};
+    init.geo = {from_cm(Real3{0, 0, 0}), Real3{0, 0, 1}};
+    init.particle.particle_id = this->particle()->find(pdg::gamma());
+    init.particle.energy = MevEnergy{10};
+    track = init;
+    track.sim().status(TrackStatus::alive);
+    track.physics_step().reset_energy_deposition();
+    track.physics_step().secondaries({});
+
+    InteractionApplier apply{MockInteract{Interaction::from_onloaded()}};
+    apply(track);
+
+    EXPECT_EQ(TrackStatus::onload_interaction, track.sim().status());
+    EXPECT_SOFT_EQ(10, value_as<MevEnergy>(track.particle().energy()));
+    EXPECT_VEC_SOFT_EQ((Real3{0, 0, 1}), track.geometry().dir());
+    EXPECT_SOFT_EQ(
+        0, value_as<MevEnergy>(track.physics_step().energy_deposition()));
+    EXPECT_EQ(0, track.physics_step().secondaries().size());
+    EXPECT_EQ(0, track.counters().num_cut);
+}
+
 //---------------------------------------------------------------------------//
 }  // namespace test
 }  // namespace celeritas

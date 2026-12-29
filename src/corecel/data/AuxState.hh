@@ -23,7 +23,8 @@ namespace celeritas
  * \tparam M Memory space for the state
  *
  * This class is most easily used with \c make_aux_state to create a
- * "collection group"-style state (see \ref collections) associated with a
+ * "collection group"-style state (see \rstref{collection
+ groups,api_collection_groups}) associated with a
  * \c AuxParamsInterface subclass.
  *
  * The state class \c S must have a \c resize method that's constructable with

@@ -95,6 +95,7 @@ struct RunInput
     GeantPhysicsOptions physics_options;
     InterpolationType interpolation{InterpolationType::linear};
     size_type poly_spline_order{1};
+    bool onload{false};  //!< Return host-only interactions to Geant4
 
     // Field setup options
     std::string field_type{"uniform"};
