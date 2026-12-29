@@ -926,6 +926,14 @@ foreach(_key IN LISTS _cachevar_keys)
     celeritas_export_var(${_key})
   endif()
 endforeach()
+# Also export component flags that are set as normal (non-cache) variables,
+# e.g. by a parent project defining CELERITAS_USE_X locally
+foreach(_comp IN LISTS CELERITAS_COMPONENTS)
+  set(_key "CELERITAS_USE_${_comp}")
+  if(DEFINED ${_key} AND NOT "${_key}" IN_LIST _cachevar_keys)
+    celeritas_export_var(${_key})
+  endif()
+endforeach()
 
 # Save whether we need GDML requirement
 if(Geant4_gdml_FOUND OR VecGeom_GDML_FOUND)
