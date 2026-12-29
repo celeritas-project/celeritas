@@ -930,7 +930,10 @@ endforeach()
 # e.g. by a parent project defining CELERITAS_USE_X locally
 foreach(_comp IN LISTS CELERITAS_COMPONENTS)
   set(_key "CELERITAS_USE_${_comp}")
-  if(DEFINED ${_key} AND NOT "${_key}" IN_LIST _cachevar_keys)
+  # (forced packages are exported separately below)
+  if(DEFINED ${_key}
+      AND NOT "${_key}" IN_LIST _cachevar_keys
+      AND NOT "${_key}" IN_LIST CELERITAS_FORCED_PACKAGE_VARS)
     celeritas_export_var(${_key})
   endif()
 endforeach()
