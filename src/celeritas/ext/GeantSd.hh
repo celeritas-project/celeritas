@@ -117,6 +117,9 @@ class GeantSd final : public StepInterface
     //! Access mapped particles if recreating G4Tracks later
     VecParticle const& geant_particles() const { return particles_; }
 
+    //! Access the Geant4 geometry kept alive for hit processing
+    SPConstGeo const& geant_geo() const { return geant_geo_; }
+
     //! Whether detailed volume information is reconstructed
     StepPointBool const& locate_touchable() const { return locate_touchable_; }
 

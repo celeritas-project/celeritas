@@ -193,8 +193,8 @@ void GeantSd::setup_volumes(inp::GeantSd const& setup)
 
     // Helper for inserting volumes
     geant_geo_ = celeritas::global_geant_geo().lock();
-    auto const* volume_params = geant_geo_ ? geant_geo_->volumes().get()
-                                           : nullptr;
+    CELER_ASSERT(geant_geo_);
+    auto const* volume_params = geant_geo_->volumes().get();
     SensDetInserter::MapIdLv found_id_lv;
     SensDetInserter::VecLV missing_lv;
     SensDetInserter insert_volume(skip_volumes,
