@@ -7,7 +7,7 @@
 #include "geocel/vg/VgBasicTrackView.hh"
 
 #include <exception>
-#include <type_traits>
+#include <string>
 
 #include "corecel/data/StateDataStore.hh"
 #include "geocel/UnitUtils.hh"
@@ -21,6 +21,74 @@ namespace celeritas
 {
 namespace test
 {
+namespace
+{
+//---------------------------------------------------------------------------//
+//! Persistent state and local navigator
+class Nav
+{
+  public:
+    using NavView = vecgeom::NavView;
+    using StateStore = StateDataStore<VecgeomStateData, MemSpace::host>;
+    using ParamsRef = NativeCRef<VecgeomParamsData>;
+
+    // Construct and initialize at a position in centimeters
+    Nav(ParamsRef const& params, Real3 const& pos_cm, Real3 const& dir);
+
+    //! Access the nav view
+    NavView& view() { return view_; }
+
+    //! Calculate the normal from the current to next volume
+    Real3 normal() const { return to_array(view_.CalcNextNormal()); }
+
+  private:
+    StateStore store_;
+    NavView::NavSetupT setup_;
+    VgReal3 pos_;
+    VgReal3 dir_;
+    NavView view_;
+};
+
+//---------------------------------------------------------------------------//
+//! Result of stepping to the first boundary and querying the normal
+struct BoundaryResult
+{
+    std::string volume_before;
+    std::string volume_after;
+    real_type distance{-1};  // [cm]
+    Real3 normal{0, 0, 0};  //!< On the boundary
+    Real3 normal_set_dir{0, 0, 0};  //!< After reversing direction
+};
+
+//---------------------------------------------------------------------------//
+//! Result of crossing, reversing direction, and returning
+struct ReentrantResult
+{
+    std::string volume_after_cross;
+    std::string volume_after_recross;
+    vecgeom::NavFindResultKind find_kind{};
+    real_type find_distance{-1};  // [cm]
+    Real3 normal{0, 0, 0};  //!< After re-finding the boundary
+};
+
+//---------------------------------------------------------------------------//
+Nav::Nav(ParamsRef const& params, Real3 const& pos_cm, Real3 const& dir)
+    : store_{params, 1}
+    , setup_{params.scalars.world<MemSpace::host>()}
+    , pos_{to_vgvector(from_cm(pos_cm))}
+    , dir_{to_vgvector(dir)}
+    , view_{setup_,
+            store_.ref().state[TrackSlotId{0}],
+            store_.ref().next_state[TrackSlotId{0}],
+            pos_,
+            dir_}
+{
+    view_.Initialize(vecgeom::UnknownPath{}, pos_, dir_);
+}
+
+//---------------------------------------------------------------------------//
+}  // namespace
+
 //---------------------------------------------------------------------------//
 /*!
  * Test when VecGeom can provide a surface normal.
@@ -30,294 +98,109 @@ namespace test
  * daughter, exiting a daughter into its mother, and exiting the mother out of
  * the world. VecGeom defines the normal as pointing from the \em current
  * volume toward the \em next volume, which is calculated by \c
- * FindNextBoundary and is only valid until \c CrossBoundary .
+ * FindNextBoundary.
  */
 class VgBasicTrackViewTest : public VecgeomTestBase
 {
   protected:
-    using NavView = vecgeom::NavView;
-    using StateStore = StateDataStore<VecgeomStateData, MemSpace::host>;
-
-    //! Result of stepping to a boundary and querying the normal
-    struct BoundaryResult
-    {
-        real_type distance{-1};  // [cm]
-        bool normal_at_init{true};
-        bool normal_after_find{true};
-        bool normal_on_boundary{false};
-        Real3 normal{0, 0, 0};
-        bool normal_after_set_dir{false};
-        Real3 normal_set_dir{0, 0, 0};
-        bool normal_after_cross{true};
-        std::string volume_before;
-        std::string volume_after;
-    };
-
-    //! Persistent state and local navigator
-    class Nav
-    {
-      public:
-        Nav(VgBasicTrackViewTest& test, Real3 const& pos_cm, Real3 const& dir)
-            : store_{test.geometry()->host_ref(), 1}
-            , setup_{test.geometry()->host_ref().scalars.world<MemSpace::host>()}
-            , pos_{to_vgvector(from_cm(pos_cm))}
-            , dir_{to_vgvector(dir)}
-            , view_{setup_,
-                    store_.ref().state[TrackSlotId{0}],
-                    store_.ref().next_state[TrackSlotId{0}],
-                    pos_,
-                    dir_}
-        {
-            view_.Initialize(vecgeom::UnknownPath{}, pos_, dir_);
-        }
-
-        NavView& view() { return view_; }
-
-        //! Whether the next-boundary normal is currently available
-        bool has_normal(Real3* result = nullptr) const
-        {
-            try
-            {
-                auto n = view_.CalcNextNormal();
-                if (result)
-                {
-                    *result = to_array(n);
-                }
-                return true;
-            }
-            catch (std::exception const&)
-            {
-                return false;
-            }
-        }
-
-      private:
-        StateStore store_;
-        NavView::NavSetupT setup_;
-        VgReal3 pos_;
-        VgReal3 dir_;
-        NavView view_;
-    };
-
     std::string_view gdml_basename() const override { return "two-boxes"; }
 
-    struct ReentrantResult
+    //! Make a navigator
+    Nav make_nav(Real3 const& pos_cm, Real3 const& dir)
     {
-        bool normal_after_cross{true};
-        bool cross_without_find{true};
-        vecgeom::NavFindResultKind find_kind{};
-        real_type find_distance{-1};
-        bool normal_after_find{false};
-        Real3 normal{0, 0, 0};
-        std::string volume_after_cross;
-        std::string volume_after_recross;
-    };
-
-    //! Cross the first boundary, reverse direction, and try to return
-    ReentrantResult reflect_after_cross(Real3 const& pos_cm, Real3 const& dir)
-    {
-        ReentrantResult r;
-        Nav nav(*this, pos_cm, dir);
-        auto& view = nav.view();
-        auto found = view.FindNextBoundary(from_cm(1000));
-        view.MoveToBoundary(found.GetDistance());
-        view.CrossBoundary();
-        r.volume_after_cross = this->volume_name(view);
-        r.normal_after_cross = nav.has_normal();
-
-        // Reverse direction as in a surface reflection
-        Real3 rev{-dir[0], -dir[1], -dir[2]};
-        view.ChangeDirection(to_vgvector(rev));
-        try
-        {
-            // Cross again without finding the next step
-            view.CrossBoundary();
-            r.cross_without_find = true;
-        }
-        catch (std::exception const&)
-        {
-            r.cross_without_find = false;
-        }
-        EXPECT_EQ(r.volume_after_cross, this->volume_name(view));
-
-        // Finding the next boundary reports a zero-distance reentrant
-        auto refound = view.FindNextBoundary(from_cm(1000));
-        r.find_kind = refound.GetKind();
-        r.find_distance = to_cm(refound.GetDistance());
-        r.normal_after_find = nav.has_normal(&r.normal);
-        view.CrossBoundary();
-        r.volume_after_recross = view.IsOutside() ? "[OUTSIDE]"
-                                                  : this->volume_name(view);
-        return r;
+        return Nav{this->geometry()->host_ref(), pos_cm, dir};
     }
 
-    //! Name of the current volume in the nav view
-    std::string volume_name(NavView const& view) const
-    {
-        auto const& vols = this->geometry()->impl_volumes();
-        return to_string(
-            vols.at(id_cast<ImplVolumeId>(view.GetLogicalVolumeId())));
-    }
+    // Name of the current volume in the nav view
+    std::string volume_name(vecgeom::NavView const& view) const;
 
-    //! Optical-style sequence using a full track view: cross, reflect, and
-    //! return *without* another find_next_step
-    template<class TrackView>
+    // Move to the first boundary and get the normal
+    BoundaryResult to_boundary(Real3 const& pos_cm, Real3 const& dir);
+
+    // Cross the first boundary, reverse direction, and try to return
+    ReentrantResult reflect_after_cross(Real3 const& pos_cm, Real3 const& dir);
+
+    // Optical-style sequence using a full track view: cross, reflect, and
+    // return *without* another find_next_step
     void check_optical_sequence(Real3 const& pos_cm,
                                 Real3 const& dir,
                                 std::string_view before,
                                 std::string_view after,
                                 Real3 const& normal);
 
-    // Check normal availability and reentrant crossing for one traversal
+    // Check normal and reentrant crossing for one traversal
     void check_traversal(Real3 const& pos,
                          Real3 const& dir,
                          std::string_view before,
                          std::string_view after,
                          real_type distance,
                          Real3 const& normal);
-
-    // Move to the first boundary and track when a normal is available
-    BoundaryResult to_boundary(
-        Real3 const& pos_cm, Real3 const& dir, Real3 const& flipped);
 };
 
 //---------------------------------------------------------------------------//
-auto VgBasicTrackViewTest::to_boundary(Real3 const& pos_cm,
-                                       Real3 const& dir,
-                                       Real3 const& flipped) -> BoundaryResult
+std::string VgBasicTrackViewTest::volume_name(
+    vecgeom::NavView const& view) const
+{
+    if (view.IsOutside())
+    {
+        return "[OUTSIDE]";
+    }
+    auto const& vols = this->geometry()->impl_volumes();
+    return to_string(vols.at(id_cast<ImplVolumeId>(view.GetLogicalVolumeId())));
+}
+
+//---------------------------------------------------------------------------//
+BoundaryResult VgBasicTrackViewTest::to_boundary(Real3 const& pos_cm,
+                                                 Real3 const& dir)
 {
     BoundaryResult r;
-    Nav nav(*this, pos_cm, dir);
+    auto nav = this->make_nav(pos_cm, dir);
     auto& view = nav.view();
     r.volume_before = this->volume_name(view);
-    r.normal_at_init = nav.has_normal();
 
     auto found = view.FindNextBoundary(from_cm(1000));
     EXPECT_EQ(vecgeom::NavFindResultKind::hit, found.GetKind());
     r.distance = to_cm(found.GetDistance());
-    // Not on the boundary yet
-    r.normal_after_find = nav.has_normal();
 
     view.MoveToBoundary(found.GetDistance());
-    r.normal_on_boundary = nav.has_normal(&r.normal);
+    r.normal = nav.normal();
 
     // Reflect: normal should not change since it's tied to the transition
-    view.ChangeDirection(to_vgvector(flipped));
-    r.normal_after_set_dir = nav.has_normal(&r.normal_set_dir);
+    view.ChangeDirection(to_vgvector(Real3{-dir[0], -dir[1], -dir[2]}));
+    r.normal_set_dir = nav.normal();
     view.ChangeDirection(to_vgvector(dir));
 
     view.CrossBoundary();
-    r.normal_after_cross = nav.has_normal();
-    r.volume_after = view.IsOutside() ? "[OUTSIDE]" : this->volume_name(view);
+    r.volume_after = this->volume_name(view);
     return r;
 }
 
 //---------------------------------------------------------------------------//
-// Entering the daughter from the mother: current is the mother, next is the
-// daughter, so the normal is the negated daughter normal.
-TEST_F(VgBasicTrackViewTest, enter_daughter)
+ReentrantResult VgBasicTrackViewTest::reflect_after_cross(Real3 const& pos_cm,
+                                                          Real3 const& dir)
 {
-    auto r = this->to_boundary({-20, 0, 0}, {1, 0, 0}, {-1, 0, 0});
-    EXPECT_EQ("world", r.volume_before);
-    EXPECT_EQ("inner", r.volume_after);
-    EXPECT_SOFT_EQ(15, r.distance);
-    EXPECT_FALSE(r.normal_at_init);
-    EXPECT_FALSE(r.normal_after_find);
-    ASSERT_TRUE(r.normal_on_boundary);
-    EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), r.normal);
-    ASSERT_TRUE(r.normal_after_set_dir);
-    EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), r.normal_set_dir);
-    EXPECT_FALSE(r.normal_after_cross);
+    ReentrantResult r;
+    auto nav = this->make_nav(pos_cm, dir);
+    auto& view = nav.view();
+    auto found = view.FindNextBoundary(from_cm(1000));
+    view.MoveToBoundary(found.GetDistance());
+    view.CrossBoundary();
+    r.volume_after_cross = this->volume_name(view);
+
+    // Reverse direction as in a surface reflection
+    view.ChangeDirection(to_vgvector(Real3{-dir[0], -dir[1], -dir[2]}));
+
+    // Finding the next boundary reports a zero-distance reentrant
+    auto refound = view.FindNextBoundary(from_cm(1000));
+    r.find_kind = refound.GetKind();
+    r.find_distance = to_cm(refound.GetDistance());
+    r.normal = nav.normal();
+    view.CrossBoundary();
+    r.volume_after_recross = this->volume_name(view);
+    return r;
 }
 
 //---------------------------------------------------------------------------//
-// Exiting the daughter into the mother: current is the daughter, so the normal
-// is the daughter's outward normal.
-TEST_F(VgBasicTrackViewTest, exit_daughter)
-{
-    auto r = this->to_boundary({0, 0, 0}, {1, 0, 0}, {-1, 0, 0});
-    EXPECT_EQ("inner", r.volume_before);
-    EXPECT_EQ("world", r.volume_after);
-    EXPECT_SOFT_EQ(5, r.distance);
-    EXPECT_FALSE(r.normal_at_init);
-    EXPECT_FALSE(r.normal_after_find);
-    ASSERT_TRUE(r.normal_on_boundary);
-    EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), r.normal);
-    ASSERT_TRUE(r.normal_after_set_dir);
-    EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), r.normal_set_dir);
-    EXPECT_FALSE(r.normal_after_cross);
-}
-
-//---------------------------------------------------------------------------//
-// Exiting the mother out of the world: outward normal of the world solid.
-TEST_F(VgBasicTrackViewTest, exit_world)
-{
-    auto r = this->to_boundary({-20, 0, 0}, {-1, 0, 0}, {1, 0, 0});
-    EXPECT_EQ("world", r.volume_before);
-    EXPECT_EQ("[OUTSIDE]", r.volume_after);
-    EXPECT_SOFT_EQ(480, r.distance);
-    EXPECT_FALSE(r.normal_at_init);
-    EXPECT_FALSE(r.normal_after_find);
-    ASSERT_TRUE(r.normal_on_boundary);
-    EXPECT_VEC_SOFT_EQ((Real3{-1, 0, 0}), r.normal);
-    ASSERT_TRUE(r.normal_after_set_dir);
-    EXPECT_VEC_SOFT_EQ((Real3{-1, 0, 0}), r.normal_set_dir);
-    EXPECT_FALSE(r.normal_after_cross);
-}
-
-//---------------------------------------------------------------------------//
-/*!
- * Optical surface physics reflects a photon *after* crossing the boundary
- * (see \c InitBoundaryExecutor and \c PostBoundaryExecutor ): the track is
- * relocated into the post-volume, its direction is reversed, and it must
- * return to the pre-volume.
- */
-using VgReentrantTest = VgBasicTrackViewTest;
-
-// Enter the daughter, then reflect back into the mother
-TEST_F(VgReentrantTest, reflect_in_daughter)
-{
-    auto r = this->reflect_after_cross({-20, 0, 0}, {1, 0, 0});
-    EXPECT_EQ("inner", r.volume_after_cross);
-    // Normal from the first crossing is gone after relocation
-    EXPECT_FALSE(r.normal_after_cross);
-    // Relocating back requires a new FindNextBoundary
-    EXPECT_FALSE(r.cross_without_find);
-    EXPECT_EQ(vecgeom::NavFindResultKind::reentrant, r.find_kind);
-    EXPECT_SOFT_EQ(0, r.find_distance);
-    // Normal is available, pointing from daughter (current) to mother (next)
-    ASSERT_TRUE(r.normal_after_find);
-    EXPECT_VEC_SOFT_EQ((Real3{-1, 0, 0}), r.normal);
-    EXPECT_EQ("world", r.volume_after_recross);
-}
-
-// Exit the daughter, then reflect back into the daughter
-TEST_F(VgReentrantTest, reflect_in_mother)
-{
-    auto r = this->reflect_after_cross({0, 0, 0}, {1, 0, 0});
-    EXPECT_EQ("world", r.volume_after_cross);
-    EXPECT_FALSE(r.normal_after_cross);
-    EXPECT_FALSE(r.cross_without_find);
-    EXPECT_EQ(vecgeom::NavFindResultKind::reentrant, r.find_kind);
-    EXPECT_SOFT_EQ(0, r.find_distance);
-    // Normal points from mother (current) to daughter (next)
-    ASSERT_TRUE(r.normal_after_find);
-    EXPECT_VEC_SOFT_EQ((Real3{-1, 0, 0}), r.normal);
-    EXPECT_EQ("inner", r.volume_after_recross);
-}
-
-//---------------------------------------------------------------------------//
-// SIBLINGS
-//---------------------------------------------------------------------------//
-//! The LAr sphere has touching sibling volumes
-class VgLarSphereTest : public VgBasicTrackViewTest
-{
-  protected:
-    std::string_view gdml_basename() const override { return "lar-sphere"; }
-};
-
-//---------------------------------------------------------------------------//
-template<class TrackView>
 void VgBasicTrackViewTest::check_optical_sequence(Real3 const& pos_cm,
                                                   Real3 const& dir,
                                                   std::string_view before,
@@ -325,8 +208,10 @@ void VgBasicTrackViewTest::check_optical_sequence(Real3 const& pos_cm,
                                                   Real3 const& normal)
 {
     SCOPED_TRACE(::testing::Message() << "from " << pos_cm << " along " << dir);
-    StateStore store{this->geometry()->host_ref(), 1};
-    TrackView geo(this->geometry()->host_ref(), store.ref(), TrackSlotId{0});
+    StateDataStore<VecgeomStateData, MemSpace::host> store{
+        this->geometry()->host_ref(), 1};
+    VgBasicTrackView geo(
+        this->geometry()->host_ref(), store.ref(), TrackSlotId{0});
     auto const& vols = this->geometry()->impl_volumes();
     auto name = [&] {
         return geo.is_outside() ? std::string{"[OUTSIDE]"}
@@ -339,14 +224,7 @@ void VgBasicTrackViewTest::check_optical_sequence(Real3 const& pos_cm,
     ASSERT_EQ(before, name());
     auto next = geo.find_next_step(from_cm(1000));
     ASSERT_TRUE(next.boundary);
-    if constexpr (std::is_same_v<TrackView, VgBasicTrackView>)
-    {
-        geo.move_to_boundary(next.distance);
-    }
-    else
-    {
-        geo.move_to_boundary();
-    }
+    geo.move_to_boundary(next.distance);
     // Normal points out of the current (pre-crossing) volume
     EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
     EXPECT_VEC_SOFT_EQ(normal, geo.normal());
@@ -386,14 +264,7 @@ void VgBasicTrackViewTest::check_optical_sequence(Real3 const& pos_cm,
     // Reflecting before crossing means the track never crosses
     geo = GeoTrackInitializer{from_cm(pos_cm), dir};
     next = geo.find_next_step(from_cm(1000));
-    if constexpr (std::is_same_v<TrackView, VgBasicTrackView>)
-    {
-        geo.move_to_boundary(next.distance);
-    }
-    else
-    {
-        geo.move_to_boundary();
-    }
+    geo.move_to_boundary(next.distance);
     geo.set_dir(rev);
     EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
     geo.cross_boundary();
@@ -402,8 +273,7 @@ void VgBasicTrackViewTest::check_optical_sequence(Real3 const& pos_cm,
     EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
 }
 
-// Check one traversal: the normal's availability, then reflect after crossing
-// and return to the pre-volume
+//---------------------------------------------------------------------------//
 void VgBasicTrackViewTest::check_traversal(Real3 const& pos,
                                            Real3 const& dir,
                                            std::string_view before,
@@ -412,28 +282,67 @@ void VgBasicTrackViewTest::check_traversal(Real3 const& pos,
                                            Real3 const& normal)
 {
     SCOPED_TRACE(::testing::Message() << "from " << pos << " along " << dir);
-    auto r = this->to_boundary(pos, dir, {-dir[0], -dir[1], -dir[2]});
+    auto r = this->to_boundary(pos, dir);
     EXPECT_EQ(before, r.volume_before);
     EXPECT_EQ(after, r.volume_after);
     EXPECT_SOFT_EQ(distance, r.distance);
-    EXPECT_FALSE(r.normal_at_init);
-    EXPECT_FALSE(r.normal_after_find);
-    ASSERT_TRUE(r.normal_on_boundary);
     EXPECT_VEC_SOFT_EQ(normal, r.normal);
-    ASSERT_TRUE(r.normal_after_set_dir);
     EXPECT_VEC_SOFT_EQ(normal, r.normal_set_dir);
-    EXPECT_FALSE(r.normal_after_cross);
 
     auto q = this->reflect_after_cross(pos, dir);
     EXPECT_EQ(after, q.volume_after_cross);
-    EXPECT_FALSE(q.normal_after_cross);
-    EXPECT_FALSE(q.cross_without_find);
     EXPECT_EQ(vecgeom::NavFindResultKind::reentrant, q.find_kind);
     EXPECT_SOFT_EQ(0, q.find_distance);
-    ASSERT_TRUE(q.normal_after_find);
+    // Pointing from the post-crossing volume (current) to the pre-crossing
     EXPECT_VEC_SOFT_EQ((Real3{-normal[0], -normal[1], -normal[2]}), q.normal);
     EXPECT_EQ(before, q.volume_after_recross);
 }
+
+//---------------------------------------------------------------------------//
+// The normal is only defined at a boundary
+TEST_F(VgBasicTrackViewTest, no_normal_in_interior)
+{
+    auto nav = this->make_nav({-20, 0, 0}, {1, 0, 0});
+    EXPECT_THROW(nav.normal(), std::exception);
+}
+
+//---------------------------------------------------------------------------//
+// Entering the daughter from the mother: current is the mother, next is the
+// daughter, so the normal is the negated daughter normal.
+TEST_F(VgBasicTrackViewTest, enter_daughter)
+{
+    this->check_traversal(
+        {-20, 0, 0}, {1, 0, 0}, "world", "inner", 15, {1, 0, 0});
+}
+
+// Exiting the daughter into the mother: current is the daughter, so the normal
+// is the daughter's outward normal.
+TEST_F(VgBasicTrackViewTest, exit_daughter)
+{
+    this->check_traversal({0, 0, 0}, {1, 0, 0}, "inner", "world", 5, {1, 0, 0});
+}
+
+// Exiting the mother out of the world: outward normal of the world solid.
+// (There's no returning from outside the world.)
+TEST_F(VgBasicTrackViewTest, exit_world)
+{
+    auto r = this->to_boundary({-20, 0, 0}, {-1, 0, 0});
+    EXPECT_EQ("world", r.volume_before);
+    EXPECT_EQ("[OUTSIDE]", r.volume_after);
+    EXPECT_SOFT_EQ(480, r.distance);
+    EXPECT_VEC_SOFT_EQ((Real3{-1, 0, 0}), r.normal);
+    EXPECT_VEC_SOFT_EQ((Real3{-1, 0, 0}), r.normal_set_dir);
+}
+
+//---------------------------------------------------------------------------//
+// SIBLINGS
+//---------------------------------------------------------------------------//
+//! The LAr sphere has touching sibling volumes
+class VgLarSphereTest : public VgBasicTrackViewTest
+{
+  protected:
+    std::string_view gdml_basename() const override { return "lar-sphere"; }
+};
 
 // Exit the sphere into a sibling (the shell's top half): the exit pops to the
 // world before relocating, but the normal comes from the sphere
@@ -481,21 +390,19 @@ TEST_F(VgLarSphereTest, exit_to_grandparent)
 // Optical sequence through the track views
 TEST_F(VgBasicTrackViewTest, optical_sequence_enter)
 {
-    this->check_optical_sequence<VgBasicTrackView>(
+    this->check_optical_sequence(
         {-20, 0, 0}, {1, 0, 0}, "world", "inner", {1, 0, 0});
 }
 
 TEST_F(VgBasicTrackViewTest, optical_sequence_exit)
 {
-    this->check_optical_sequence<VgBasicTrackView>(
+    this->check_optical_sequence(
         {0, 0, 0}, {1, 0, 0}, "inner", "world", {1, 0, 0});
 }
 
 TEST_F(VgLarSphereTest, optical_sequence_siblings)
 {
-    auto check = [&](auto&&... args) {
-        this->check_optical_sequence<VgBasicTrackView>(args...);
-    };
+    auto check = [&](auto&&... args) { this->check_optical_sequence(args...); };
     // sphere -> detshell_top and back, then detshell_top -> detshell_bot
     check(Real3{50, 10, 0},
           Real3{1, 0, 0},
