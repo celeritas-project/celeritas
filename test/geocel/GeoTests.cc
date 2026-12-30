@@ -694,15 +694,10 @@ void CmseGeoTest::test_reentrant_bump() const
 
     // Cross, then start the next substep along a different direction
     geo.cross_boundary();
-    // TODO: VecGeom's status after crossing doesn't flip to "outgoing" (the
-    // geo status is not updated by cross_boundary)
-    auto const status_after_cross = test_->geometry_type() == "VecGeom"
-                                        ? GeoStatus::boundary_inc
-                                        : GeoStatus::boundary_out;
-    EXPECT_EQ(status_after_cross, geo.geo_status());
+    EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
     EXPECT_EQ("CMSE", test_->volume_name(geo));
     geo.set_dir(dir_after);
-    EXPECT_EQ(status_after_cross, geo.geo_status());
+    EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
 
     // Another surface is found extremely close, regardless of the substep
     // length

@@ -602,23 +602,16 @@ CELER_FUNCTION void VecgeomTrackView::cross_boundary()
 
     if (status_ == GeoStatus::boundary_inc)
     {
-        if (vgnext_.IsOnBoundary())
+        // A fresh crossing has the boundary flag set on "next": relocate to
+        // the next tracking volume (maybe across multiple boundaries). A
+        // reentrant crossing (after a reflection) has "next" holding the
+        // complete pre-crossing state, which must not be relocated.
+        if (vgnext_.IsOnBoundary() && vgnext_.Top() != nullptr)
         {
-            // Relocate to next tracking volume (maybe across multiple
-            // boundaries)
-            if (vgnext_.Top() != nullptr)
-            {
-                Navigator::RelocateToNextVolume(to_vgvector(this->pos_),
-                                                to_vgvector(this->dir_),
-                                                vgstate_,
-                                                vgnext_);
-            }
-        }
-        else
-        {
-            // Reentrant crossing: the track was reflected after the last
-            // crossing, and "next" holds the state from before it
-            vgnext_.SetBoundaryState(true);
+            Navigator::RelocateToNextVolume(to_vgvector(this->pos_),
+                                            to_vgvector(this->dir_),
+                                            vgstate_,
+                                            vgnext_);
         }
 
         // Swap states, keeping the pre-crossing state in "next" with the
