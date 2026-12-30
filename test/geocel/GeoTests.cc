@@ -33,6 +33,7 @@
 #include "GenericGeoTestInterface.hh"
 #include "TestMacros.hh"
 #include "UnitUtils.hh"
+#include "gtest/gtest-spi.h"
 
 using namespace celeritas::literals;
 
@@ -508,6 +509,23 @@ void CmseGeoTest::test_trace() const
 
         auto tol = test_->tracking_tol();
         EXPECT_REF_NEAR(ref, result, tol);
+    }
+    else
+    {
+        // The trace helper reports failures with GoogleTest rather than
+        // throwing, so capture them and make sure that the known error is
+        // still present (this will start failing when it's fixed)
+        SCOPED_TRACE("Center +z (known single-precision error)");
+        testing::TestPartResultArray failures;
+        {
+            testing::ScopedFakeTestPartResultReporter intercept{
+                testing::ScopedFakeTestPartResultReporter::INTERCEPT_ONLY_CURRENT_THREAD,
+                &failures};
+            test_->track({0, 0, -4000}, {0, 0, 1});
+        }
+        EXPECT_GT(failures.size(), 0)
+            << "ORANGE single-precision tracking error no longer occurs: "
+               "remove the special case";
     }
     {
         SCOPED_TRACE("Offset +z");
