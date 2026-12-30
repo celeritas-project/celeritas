@@ -306,7 +306,8 @@ void GeantSurfacePhysicsLoader::operator()(SurfaceId sid)
     {
         this->check_unimplemented_properties(helper);
         // The Davis tables are imported only for the Davis type with the
-        // Davis model: require both
+        // Davis model: require both. (Painted finishes are inserted without a
+        // type check, so only this rejects a painted surface of Davis type.)
         CELER_VALIDATE(surf.GetType() != G4ST::dielectric_LUTDAVIS
                            || model == G4OSM::DAVIS,
                        << "optical surface '" << surf.GetName()

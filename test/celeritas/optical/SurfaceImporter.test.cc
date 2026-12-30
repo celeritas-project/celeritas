@@ -632,7 +632,8 @@ TEST_F(InvalidDavisSurfaceImporterTest, errors)
             {"'REFLECTIVITY'", "'TRANSMITTANCE'", "'EFFICIENCY'"}},
            {"davis_wrong_model", {"only for the Davis model"}},
            {"davis_wrong_type", {"expected dielectric_LUTDAVIS"}},
-           {"davis_wrong_finish", {"invalid surface finish"}}};
+           {"davis_wrong_finish", {"invalid surface finish"}},
+           {"davis_painted_finish", {"only for the Davis model"}}};
 
     auto const& messages = scoped_log.messages();
     EXPECT_EQ(std::size(expected), messages.size()) << scoped_log;
