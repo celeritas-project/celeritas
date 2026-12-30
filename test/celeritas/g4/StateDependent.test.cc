@@ -9,7 +9,7 @@
 #include <G4StateManager.hh>
 
 #include "corecel/sys/ThreadId.hh"
-#include "celeritas/ext/GeantSetup.hh"
+#include "celeritas/ext/ScopedGeantRun.hh"
 
 #include "TestMacros.hh"
 #include "celeritas_test.hh"
@@ -57,8 +57,8 @@ TEST_F(StateDependentTest, genuine_lifecycle)
     }};
 
     {
-        GeantSetup setup(this->test_data_path("geocel", "lar-sphere.gdml"),
-                         GeantPhysicsOptions{});
+        ScopedGeantRun setup(this->test_data_path("geocel", "lar-sphere.gdml"),
+                             GeantPhysicsOptions{});
     }
     // See TrackingManagerTest for an example testing events as well
     static std::string const expected_states[] = {

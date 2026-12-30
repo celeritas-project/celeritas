@@ -18,7 +18,7 @@
 #include "corecel/sys/Openmp.hh"
 #include "geocel/GeantGeoParams.hh"
 #include "geocel/inp/Model.hh"
-#include "celeritas/ext/GeantSetup.hh"
+#include "celeritas/ext/ScopedGeantRun.hh"
 #include "celeritas/global/CoreParams.hh"
 #include "celeritas/inp/Control.hh"
 #include "celeritas/inp/Import.hh"
@@ -53,7 +53,7 @@ StandaloneLoaded standalone_input(inp::StandaloneInput& si)
 
     // Keep Geant4 alive until the problem is set up: exporting the geometry
     // needs the UI manager, which is destroyed along with the run manager
-    GeantSetup geant_setup;
+    ScopedGeantRun geant_setup;
 
     // Import physics data from Geant4 or ROOT: see Import.hh
     ImportData imported;
@@ -68,7 +68,7 @@ StandaloneLoaded standalone_input(inp::StandaloneInput& si)
                    [&](inp::PhysicsFromGeant& pfg) {
                        // Take file name from problem and physics options from
                        // the arguments, and set up Geant4
-                       geant_setup = GeantSetup(
+                       geant_setup = ScopedGeantRun(
                            std::get<std::string>(si.problem.model.geometry),
                            si.geant_setup);
 
@@ -176,7 +176,7 @@ OpticalStandaloneLoaded standalone_input(inp::OpticalStandaloneInput& si)
     // Take geometry file name from problem and set up Geant4
     auto const& geometry = si.problem.model.geometry;
     CELER_ASSUME(std::holds_alternative<std::string>(geometry));
-    GeantSetup geant_setup(
+    ScopedGeantRun geant_setup(
         std::get<std::string>(geometry), gpo, std::move(si.detectors));
 
     // Load geometry, surfaces, regions from Geant4 world pointer

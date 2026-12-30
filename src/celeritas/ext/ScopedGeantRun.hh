@@ -2,7 +2,7 @@
 // Copyright Celeritas contributors: see top-level COPYRIGHT file for details
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
-//! \file celeritas/ext/GeantSetup.hh
+//! \file celeritas/ext/ScopedGeantRun.hh
 //---------------------------------------------------------------------------//
 #pragma once
 
@@ -35,7 +35,7 @@ class GeantGeoParams;
  * \todo This is a hot mess; it needs to be unified with inp/setup and not
  * passed around by moving it.
  */
-class GeantSetup
+class ScopedGeantRun
 {
   public:
     //!@{
@@ -47,20 +47,20 @@ class GeantSetup
 
   public:
     // Construct from a GDML file and physics options
-    GeantSetup(std::string const& gdml_filename, Options options);
+    ScopedGeantRun(std::string const& gdml_filename, Options options);
 
     // Construct from a GDML file and physics options
-    GeantSetup(
+    ScopedGeantRun(
         std::string const& gdml_filename, Options options, SetString sd_names);
 
     // Default constructor
-    GeantSetup() = default;
+    ScopedGeantRun() = default;
 
     // Terminate run on destruction
-    ~GeantSetup();
+    ~ScopedGeantRun();
 
     //! Prevent copying but allow moving
-    CELER_DEFAULT_MOVE_DELETE_COPY(GeantSetup);
+    CELER_DEFAULT_MOVE_DELETE_COPY(ScopedGeantRun);
 
     //! Get the constructed geometry
     SPGeantGeo const& geo_params() const { return geo_; }
@@ -82,19 +82,19 @@ class GeantSetup
 //---------------------------------------------------------------------------//
 // INLINE DEFINITIONS
 #if !CELERITAS_USE_GEANT4
-inline GeantSetup::GeantSetup(std::string const&, Options)
+inline ScopedGeantRun::ScopedGeantRun(std::string const&, Options)
 {
     CELER_NOT_CONFIGURED("Geant4");
 }
 
-inline GeantSetup::GeantSetup(std::string const&, Options, SetString)
+inline ScopedGeantRun::ScopedGeantRun(std::string const&, Options, SetString)
 {
     CELER_NOT_CONFIGURED("Geant4");
 }
 
-inline GeantSetup::~GeantSetup() = default;
+inline ScopedGeantRun::~ScopedGeantRun() = default;
 
-inline void GeantSetup::RMDeleter::operator()(G4RunManager*) const
+inline void ScopedGeantRun::RMDeleter::operator()(G4RunManager*) const
 {
     CELER_ASSERT_UNREACHABLE();
 }

@@ -11,7 +11,7 @@
 #include "celeritas/io/ImportData.hh"
 #include "celeritas/io/ImporterInterface.hh"
 
-#include "GeantSetup.hh"
+#include "ScopedGeantRun.hh"
 
 // Geant4 forward declarations
 class G4VPhysicalVolume;  // IWYU pragma: keep
@@ -58,7 +58,7 @@ struct GeantImportDataSelection
  * Celeritas classes will validate the imported data as needed.
  *
  * \code
-    GeantImporter import(GeantSetup("blah.gdml"));
+    GeantImporter import(ScopedGeantRun("blah.gdml"));
     ImportData data = import();
    \endcode
  * or to import from an existing, initialized Geant4 state:
@@ -73,15 +73,15 @@ class GeantImporter final : public ImporterInterface
     //!@{
     //! \name Type aliases
     using DataSelection = GeantImportDataSelection;
-    using SPGeantGeo = GeantSetup::SPGeantGeo;
+    using SPGeantGeo = ScopedGeantRun::SPGeantGeo;
     //!@}
 
   public:
     // Construct from global Geant4 geometry, assuming physics is loaded
     GeantImporter();
 
-    // Construct by capturing a GeantSetup object
-    explicit GeantImporter(GeantSetup&& setup);
+    // Construct by capturing a ScopedGeantRun object
+    explicit GeantImporter(ScopedGeantRun&& setup);
 
     // Fill data from Geant4
     ImportData operator()(DataSelection const& selection);
@@ -94,7 +94,7 @@ class GeantImporter final : public ImporterInterface
 
   private:
     // Optional setup if celeritas handles initialization
-    GeantSetup setup_;
+    ScopedGeantRun setup_;
 };
 
 //---------------------------------------------------------------------------//
@@ -124,7 +124,7 @@ inline GeantImporter::GeantImporter()
 }
 
 // NOLINTNEXTLINE(cppcoreguidelines-rvalue-reference-param-not-moved)
-inline GeantImporter::GeantImporter(GeantSetup&&)
+inline GeantImporter::GeantImporter(ScopedGeantRun&&)
 {
     CELER_NOT_CONFIGURED("Geant4");
 }

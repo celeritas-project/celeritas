@@ -22,9 +22,9 @@
 #include "corecel/sys/ScopedMpiInit.hh"
 #include "celeritas/ext/GeantImporter.hh"
 #include "celeritas/ext/GeantPhysicsOptions.hh"
-#include "celeritas/ext/GeantSetup.hh"
 #include "celeritas/ext/RootExporter.hh"
 #include "celeritas/ext/RootJsonDumper.hh"
+#include "celeritas/ext/ScopedGeantRun.hh"
 #include "celeritas/ext/ScopedRootErrorHandler.hh"
 
 #include "CliUtils.hh"
@@ -74,7 +74,7 @@ void run(std::string const& gdml_filename,
     // Construct options, set up Geant4, read data
     auto imported = [&] {
         GeantImporter import(
-            GeantSetup(gdml_filename, load_options(opts_filename)));
+            ScopedGeantRun(gdml_filename, load_options(opts_filename)));
         return import(selection);
     }();
 
