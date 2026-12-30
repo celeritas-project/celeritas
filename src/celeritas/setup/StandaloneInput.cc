@@ -51,9 +51,8 @@ StandaloneLoaded standalone_input(inp::StandaloneInput& si)
         std::holds_alternative<std::string>(si.problem.model.geometry));
     std::shared_ptr<GeantGeoParams> ggp;
 
-    // Keep Geant4 alive until the problem is set up: exporting the geometry
-    // needs the UI manager, which is destroyed along with the run manager
-    ScopedGeantRun geant_setup;
+    // Keep Geant4 alive through problem setup and, when returned, execution
+    ScopedGeantRun geant_run;
 
     // Import physics data from Geant4 or ROOT: see Import.hh
     ImportData imported;
@@ -68,12 +67,12 @@ StandaloneLoaded standalone_input(inp::StandaloneInput& si)
                    [&](inp::PhysicsFromGeant& pfg) {
                        // Take file name from problem and physics options from
                        // the arguments, and set up Geant4
-                       geant_setup = ScopedGeantRun(
+                       geant_run = ScopedGeantRun(
                            std::get<std::string>(si.problem.model.geometry),
                            si.geant_setup);
 
                        // Keep the geant4 geometry and set it as global
-                       ggp = geant_setup.geo_params();
+                       ggp = geant_run.geo_params();
                        CELER_ASSERT(ggp);
 
                        // Adjust Geant4 data selection based on physics options
@@ -143,6 +142,9 @@ StandaloneLoaded standalone_input(inp::StandaloneInput& si)
     // Save geometry if loaded
     result.geant_geo = ggp;
 
+    // Keep Geant4 alive through the lifetime of the resulting problem
+    result.geant_run = std::move(geant_run);
+
     // Load events
     result.events = events(si.events, result.problem.core_params->particle());
     CELER_ENSURE(ctl.num_streams <= result.events.size());
@@ -176,12 +178,12 @@ OpticalStandaloneLoaded standalone_input(inp::OpticalStandaloneInput& si)
     // Take geometry file name from problem and set up Geant4
     auto const& geometry = si.problem.model.geometry;
     CELER_ASSUME(std::holds_alternative<std::string>(geometry));
-    ScopedGeantRun geant_setup(
+    ScopedGeantRun geant_run(
         std::get<std::string>(geometry), gpo, std::move(si.detectors));
 
     // Load geometry, surfaces, regions from Geant4 world pointer
-    CELER_ASSERT(geant_setup.geo_params());
-    si.problem.model = geant_setup.geo_params()->make_model_input();
+    CELER_ASSERT(geant_run.geo_params());
+    si.problem.model = geant_run.geo_params()->make_model_input();
 
     // Import optical physics data from Geant4
     ImportData imported;
@@ -215,7 +217,8 @@ OpticalStandaloneLoaded standalone_input(inp::OpticalStandaloneInput& si)
     // Set up optical core params and save geometry
     OpticalStandaloneLoaded result;
     result.problem = setup::problem(si.problem, imported);
-    result.geant_geo = geant_setup.geo_params();
+    result.geant_geo = geant_run.geo_params();
+    result.geant_run = std::move(geant_run);
 
     return result;
 }

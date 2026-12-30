@@ -22,9 +22,8 @@ namespace inp
 /*!
  * Set up a Geant4 run manager and problem.
  *
- * \note We should change celer-g4 so it just uses \c ScopedGeantRun as an
- * outer wrapper, rather than trying to be a Geant4 example. Or maybe just
- * delete ScopedGeantRun.
+ * \note This input alias is distinct from the \c ScopedGeantRun lifetime
+ * wrapper used when Celeritas creates its own run manager.
  *
  * \note Most of the "physics options" will be deleted. Only a few options
  * specific to Geant4, such as \c gamma_general , will be left.

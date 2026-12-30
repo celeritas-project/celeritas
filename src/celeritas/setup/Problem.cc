@@ -41,7 +41,6 @@
 #include "celeritas/ext/GeantSd.hh"
 #include "celeritas/ext/RootExporter.hh"
 #include "celeritas/ext/RootFileManager.hh"
-#include "celeritas/ext/ScopedGeantRun.hh"
 #include "celeritas/field/FieldDriverOptions.hh"
 #include "celeritas/field/UniformFieldData.hh"
 #include "celeritas/geo/CoreGeoParams.hh"

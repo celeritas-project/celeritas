@@ -39,6 +39,8 @@ Runner::Runner(Input si)
 {
     // Set up problem
     auto loaded = setup::standalone_input(si);
+    geant_run_ = std::move(loaded.geant_run);
+    geant_geo_ = std::move(loaded.geant_geo);
     core_params_ = std::move(loaded.problem.core_params);
     CELER_ASSERT(core_params_);
     events_ = std::move(loaded.events);

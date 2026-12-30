@@ -45,11 +45,10 @@ celeritas_setup_tests(SERIAL
 #-----------------------------------------------------------------------------#
 # Variables
 
-set(_optical_args "RMTYPE" "serial" "mt")
-if(NOT (CELERITAS_CORE_GEO STREQUAL "Geant4"))
-  # No action required
+if(CELERITAS_CORE_GEO STREQUAL "Geant4")
+  set(_disable_mt "DISABLE_RMTYPE" "mt" "task")
 else()
-  list(APPEND _optical_args "DISABLE_RMTYPE" "mt")
+  set(_disable_mt)
 endif()
 
 # When CELERITASTEST_ACCEL_WRAPPER is enabled (see the
@@ -155,7 +154,7 @@ foreach(_basename IN ITEMS FastSimulationIntegration TrackingManagerIntegration 
   add_integration_tests(
     ${_basename} OpNoviceOptical run
     OFFLOAD cpu gpu g4
-    ${_optical_args}
+    ${_disable_mt}
   )
 
   # Do TestEm3 only with celeritas cpu/gpu and serial run manager
@@ -214,7 +213,8 @@ foreach(_test_suite IN ITEMS LarSphereOptical OpticalSurfaces)
   add_integration_tests(
     TrackingManagerIntegration ${_test_suite} run
     OFFLOAD cpu gpu g4
-    ${_optical_args}
+    RMTYPE serial mt
+    ${_disable_mt}
   )
 endforeach()
 
@@ -255,7 +255,8 @@ endforeach()
 add_integration_tests(
   UserActionIntegration LarSphereGammaScintOffload run
   OFFLOAD cpu gpu
-  ${_optical_args}
+  RMTYPE serial mt
+  ${_disable_mt}
 )
 
 # Test with optical physics offloading distributions
@@ -263,7 +264,8 @@ foreach(_test_suite IN ITEMS LarSphereOpticalOffload LarSphereOpticalTrackOffloa
   add_integration_tests(
     UserActionIntegration ${_test_suite} run
     OFFLOAD cpu gpu g4
-    ${_optical_args}
+    RMTYPE serial mt
+    ${_disable_mt}
   )
 endforeach()
 

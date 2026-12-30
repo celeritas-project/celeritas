@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
 //! \file celeritas/ext/ScopedGeantRun.hh
+//! \sa celeritas/g4/StateDependent.test.cc
 //---------------------------------------------------------------------------//
 #pragma once
 
@@ -24,16 +25,13 @@ class GeantGeoParams;
 
 //---------------------------------------------------------------------------//
 /*!
- * Construct a Geant 4 run manager and populate internal Geant4 physics.
+ * Construct a Geant4 run manager and populate internal Geant4 physics.
  *
- * This is usually passed directly into \c GeantImporter . It hides Geant4
+ * This is usually passed directly into \c GeantImporter. It hides Geant4
  * implementation details (including header files) from the rest of the code.
  * It is safe to include even when Geant4 is unavailable!
  *
  * The setup is targeted specifically for physics that Celeritas supports.
- *
- * \todo This is a hot mess; it needs to be unified with inp/setup and not
- * passed around by moving it.
  */
 class ScopedGeantRun
 {
@@ -69,11 +67,11 @@ class ScopedGeantRun
     explicit operator bool() const { return static_cast<bool>(run_manager_); }
 
   private:
-    struct RMDeleter
+    struct RunDeleter
     {
         void operator()(G4RunManager*) const;
     };
-    using RMUniquePtr = std::unique_ptr<G4RunManager, RMDeleter>;
+    using RMUniquePtr = std::unique_ptr<G4RunManager, RunDeleter>;
 
     RMUniquePtr run_manager_{nullptr};
     SPGeantGeo geo_;
@@ -94,7 +92,7 @@ inline ScopedGeantRun::ScopedGeantRun(std::string const&, Options, SetString)
 
 inline ScopedGeantRun::~ScopedGeantRun() = default;
 
-inline void ScopedGeantRun::RMDeleter::operator()(G4RunManager*) const
+inline void ScopedGeantRun::RunDeleter::operator()(G4RunManager*) const
 {
     CELER_ASSERT_UNREACHABLE();
 }

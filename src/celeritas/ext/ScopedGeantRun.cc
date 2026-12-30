@@ -173,7 +173,7 @@ ScopedGeantRun::~ScopedGeantRun()
 /*!
  * Delete a geant4 run manager.
  */
-void ScopedGeantRun::RMDeleter::operator()(G4RunManager* rm) const
+void ScopedGeantRun::RunDeleter::operator()(G4RunManager* rm) const
 {
     CELER_LOG(debug) << "Clearing Geant4 state";
     delete rm;

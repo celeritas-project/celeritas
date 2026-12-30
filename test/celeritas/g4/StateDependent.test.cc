@@ -57,8 +57,8 @@ TEST_F(StateDependentTest, genuine_lifecycle)
     }};
 
     {
-        ScopedGeantRun setup(this->test_data_path("geocel", "lar-sphere.gdml"),
-                             GeantPhysicsOptions{});
+        ScopedGeantRun run(this->test_data_path("geocel", "lar-sphere.gdml"),
+                           GeantPhysicsOptions{});
     }
     // See TrackingManagerTest for an example testing events as well
     static std::string const expected_states[] = {

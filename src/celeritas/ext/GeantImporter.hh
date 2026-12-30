@@ -80,8 +80,8 @@ class GeantImporter final : public ImporterInterface
     // Construct from global Geant4 geometry, assuming physics is loaded
     GeantImporter();
 
-    // Construct by capturing a ScopedGeantRun object
-    explicit GeantImporter(ScopedGeantRun&& setup);
+    // Construct by capturing a scoped Geant4 run
+    explicit GeantImporter(ScopedGeantRun&& run);
 
     // Fill data from Geant4
     ImportData operator()(DataSelection const& selection);
@@ -90,11 +90,11 @@ class GeantImporter final : public ImporterInterface
     ImportData operator()() final { return (*this)(DataSelection{}); }
 
     //! Get the constructed geometry if using setup (may be null)
-    SPGeantGeo const& geo_params() const { return setup_.geo_params(); }
+    SPGeantGeo const& geo_params() const { return run_.geo_params(); }
 
   private:
-    // Optional setup if celeritas handles initialization
-    ScopedGeantRun setup_;
+    // Optional run if Celeritas handles initialization
+    ScopedGeantRun run_;
 };
 
 //---------------------------------------------------------------------------//

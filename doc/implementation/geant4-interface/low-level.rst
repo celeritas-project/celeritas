@@ -23,7 +23,7 @@ This will be replaced by other utilities in conjunction with the
 :ref:`problem input <input>`.
 
 .. doxygenclass:: celeritas::GeantImporter
-.. doxygenclass:: celeritas::ScopedGeantRun
+.. doxygenclass:: celeritas::GeantSetup
 
 
 .. _g4_utils:
