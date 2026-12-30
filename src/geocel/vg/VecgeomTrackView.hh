@@ -54,9 +54,9 @@ namespace celeritas
  *
  * \par Surface normals
  * The surface normal is calculated in \c move_to_boundary and cached in the
- * state, since VecGeom can only provide it before relocation. It points from
- * the volume the track was in before the crossing into the volume it enters,
- * and is still available after \c cross_boundary .
+ * state, since VecGeom can only provide it before relocation. As in ORANGE, it
+ * always points out of the volume the track is currently in: \c
+ * cross_boundary flips its sign. It is still available after the crossing.
  *
  * \par Reentrant crossings
  * Optical surface physics crosses a boundary, reflects the track (changing
@@ -64,7 +64,10 @@ namespace celeritas
  * (expensive) \c find_next_step . \c cross_boundary therefore keeps the
  * pre-crossing state in the "next" state (with the boundary flag cleared as a
  * marker), so a second \c cross_boundary after the direction is reversed
- * simply swaps the states and the normal's sign.
+ * simply swaps the states and the normal's sign. The persistent \c GeoStatus
+ * says whether the track is incident to the surface (so crossing is needed)
+ * and replaces any comparison of the saved and current paths. Calling \c
+ * find_next_step between crossing and reflecting invalidates the saved state.
  */
 class VecgeomTrackView
 {
@@ -117,6 +120,9 @@ class VecgeomTrackView
     CELER_FORCEINLINE_FUNCTION Real3 const& pos() const { return pos_; }
     CELER_FORCEINLINE_FUNCTION Real3 const& dir() const { return dir_; }
     //!@}
+
+    //! Get the geometry status (interior, incident, or outgoing)
+    CELER_FORCEINLINE_FUNCTION GeoStatus geo_status() const { return status_; }
 
     // Get the canonical volume ID in the current impl volume
     inline CELER_FUNCTION VolumeId volume_id() const;
@@ -195,6 +201,7 @@ class VecgeomTrackView
     Real3& pos_;
     Real3& dir_;
     Real3& normal_;
+    GeoStatus& status_;
 
     //!@}
 
@@ -234,6 +241,7 @@ CELER_FUNCTION VecgeomTrackView::VecgeomTrackView(
     , pos_(states.pos[tid])
     , dir_(states.dir[tid])
     , normal_(states.normal[tid])
+    , status_(states.status[tid])
 {
 }
 
@@ -255,6 +263,7 @@ CELER_FUNCTION VecgeomTrackView& VecgeomTrackView::operator=(
     CELER_EXPECT(is_soft_unit_vector(init.dir));
     failed_ = false;
     normal_ = {0, 0, 0};
+    status_ = GeoStatus::interior;
 
     // Initialize direction
     dir_ = init.dir;
@@ -270,6 +279,10 @@ CELER_FUNCTION VecgeomTrackView& VecgeomTrackView::operator=(
         }
         // Set up the next state and initialize the direction
         vgnext_ = vgstate_;
+        if (vgstate_.IsOnBoundary())
+        {
+            status_ = GeoStatus::boundary_out;
+        }
 
         CELER_ENSURE(this->pos() == init.pos);
         CELER_ENSURE(!this->has_next_step());
@@ -295,6 +308,7 @@ CELER_FUNCTION VecgeomTrackView& VecgeomTrackView::operator=(
             << lengthunits::native_label;
 #endif
         failed_ = true;
+        status_ = GeoStatus::error;
     }
 
     return *this;
@@ -548,6 +562,7 @@ CELER_FUNCTION void VecgeomTrackView::move_to_boundary()
         axpy(next_step_, dir_, &pos_);
     }
     vgstate_.SetBoundaryState(true);
+    status_ = GeoStatus::boundary_inc;
 
     if (!is_push_)
     {
@@ -564,6 +579,7 @@ CELER_FUNCTION void VecgeomTrackView::move_to_boundary()
                 << lengthunits::native_label;
 #endif
             failed_ = true;
+            status_ = GeoStatus::error;
         }
         normal_ = to_array(normal);
     }
@@ -584,39 +600,40 @@ CELER_FUNCTION void VecgeomTrackView::cross_boundary()
     CELER_EXPECT(!this->is_outside());
     CELER_EXPECT(this->is_on_boundary());
 
-    if (vgnext_.IsOnBoundary())
+    if (status_ == GeoStatus::boundary_inc)
     {
-        // Relocate to next tracking volume (maybe across multiple boundaries)
-        if (vgnext_.Top() != nullptr)
+        if (vgnext_.IsOnBoundary())
         {
-            Navigator::RelocateToNextVolume(to_vgvector(this->pos_),
-                                            to_vgvector(this->dir_),
-                                            vgstate_,
-                                            vgnext_);
+            // Relocate to next tracking volume (maybe across multiple
+            // boundaries)
+            if (vgnext_.Top() != nullptr)
+            {
+                Navigator::RelocateToNextVolume(to_vgvector(this->pos_),
+                                                to_vgvector(this->dir_),
+                                                vgstate_,
+                                                vgnext_);
+            }
+        }
+        else
+        {
+            // Reentrant crossing: the track was reflected after the last
+            // crossing, and "next" holds the state from before it
+            vgnext_.SetBoundaryState(true);
         }
 
-        // Keep the pre-crossing state in "next", with the boundary flag
-        // cleared to mark it as available for a reentrant crossing
-        VgNavState pre = vgstate_;
-        vgstate_ = vgnext_;
-        vgnext_ = pre;
-        vgnext_.SetBoundaryState(false);
-    }
-    else if (!vgnext_.HasSamePathAsOther(vgstate_)
-             && dot_product(dir_, normal_) < 0)
-    {
-        // Reentrant crossing: the track was reflected after the last crossing
-        // and now points back toward the previous volume. Swap the states
-        // and keep the normal pointing from previous to current volume.
+        // Swap states, keeping the pre-crossing state in "next" with the
+        // boundary flag cleared to mark it available for a reentrant crossing
         VgNavState pre = vgstate_;
         vgstate_ = vgnext_;
         vgstate_.SetBoundaryState(true);
         vgnext_ = pre;
         vgnext_.SetBoundaryState(false);
+
+        // The normal always points out of the current volume
         normal_ = {-normal_[0], -normal_[1], -normal_[2]};
+        status_ = GeoStatus::boundary_out;
     }
-    // Otherwise the direction still points away from the previous volume:
-    // nothing to do
+    // Otherwise the track is heading away from the surface: nothing to do
 
     CELER_ENSURE(this->is_on_boundary());
 }
@@ -638,6 +655,7 @@ CELER_FUNCTION void VecgeomTrackView::move_internal(real_type dist)
     axpy(dist, dir_, &pos_);
     next_step_ -= dist;
     vgstate_.SetBoundaryState(false);
+    status_ = GeoStatus::interior;
 
     CELER_ENSURE(!this->is_on_boundary());
 }
@@ -654,6 +672,7 @@ CELER_FUNCTION void VecgeomTrackView::move_internal(Real3 const& pos)
     pos_ = pos;
     next_step_ = 0;
     vgstate_.SetBoundaryState(false);
+    status_ = GeoStatus::interior;
 
     CELER_ENSURE(!this->is_on_boundary());
 }
@@ -670,6 +689,12 @@ CELER_FUNCTION void VecgeomTrackView::set_dir(Real3 const& newdir)
     CELER_EXPECT(is_soft_unit_vector(newdir));
     dir_ = newdir;
     next_step_ = 0;
+    if (celeritas::is_on_boundary(status_))
+    {
+        // The normal points out of the current volume
+        status_ = dot_product(dir_, normal_) >= 0 ? GeoStatus::boundary_inc
+                                                  : GeoStatus::boundary_out;
+    }
 }
 
 //---------------------------------------------------------------------------//

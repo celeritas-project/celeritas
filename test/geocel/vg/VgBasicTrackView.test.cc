@@ -348,34 +348,59 @@ void VgBasicTrackViewTest::check_optical_sequence(Real3 const& pos_cm,
     {
         geo.move_to_boundary();
     }
-    // Normal points from the pre-volume to the post-volume
+    // Normal points out of the current (pre-crossing) volume
+    EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
     EXPECT_VEC_SOFT_EQ(normal, geo.normal());
     geo.cross_boundary();
     EXPECT_FALSE(geo.failed());
     EXPECT_EQ(after, name());
-    EXPECT_VEC_SOFT_EQ(normal, geo.normal());
+    EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
+    EXPECT_VEC_SOFT_EQ(neg_normal, geo.normal());
 
     // Reflect and return, then reflect and cross again
     for ([[maybe_unused]] auto i : range(2))
     {
         geo.set_dir(rev);
+        EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
         geo.cross_boundary();
         EXPECT_FALSE(geo.failed());
         EXPECT_TRUE(geo.is_on_boundary());
+        EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
         EXPECT_EQ(before, name());
-        EXPECT_VEC_SOFT_EQ(neg_normal, geo.normal());
+        EXPECT_VEC_SOFT_EQ(normal, geo.normal());
 
         geo.set_dir(dir);
+        EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
         geo.cross_boundary();
         EXPECT_FALSE(geo.failed());
         EXPECT_TRUE(geo.is_on_boundary());
+        EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
         EXPECT_EQ(after, name());
-        EXPECT_VEC_SOFT_EQ(normal, geo.normal());
+        EXPECT_VEC_SOFT_EQ(neg_normal, geo.normal());
     }
 
     // Crossing without changing direction does nothing
     geo.cross_boundary();
     EXPECT_EQ(after, name());
+    EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
+
+    // Reflecting before crossing means the track never crosses
+    geo = GeoTrackInitializer{from_cm(pos_cm), dir};
+    next = geo.find_next_step(from_cm(1000));
+    if constexpr (std::is_same_v<TrackView, VgBasicTrackView>)
+    {
+        geo.move_to_boundary(next.distance);
+    }
+    else
+    {
+        geo.move_to_boundary();
+    }
+    geo.set_dir(rev);
+    EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
+    geo.cross_boundary();
+    EXPECT_EQ(before, name());
+    geo.set_dir(dir);
+    EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
 }
 
 // Check one traversal: the normal's availability, then reflect after crossing

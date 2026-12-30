@@ -2652,7 +2652,7 @@ void SimpleCmsGeoTest::test_detailed_tracking() const
     EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), geo.normal());
 
     geo.cross_boundary();
-    EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), geo.normal());
+    EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
     EXPECT_EQ("si_tracker", test_->volume_name(geo));
     EXPECT_VEC_SOFT_EQ(Real3({30, 0, 20}), to_cm(geo.pos()));
 }
@@ -3172,14 +3172,14 @@ void TwoBoxesGeoTest::test_detailed_tracking() const
     EXPECT_VEC_SOFT_EQ((Real3{-1, 0, 0}), geo.normal());
 
     geo.cross_boundary();
-    if (test_->geometry_type() == "ORANGE")
+    if (test_->geometry_type() != "Geant4")
     {
         // Sign changes after crossing
         EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), geo.normal());
     }
     else
     {
-        // Original normal is retained for Geant4, vecgeom
+        // Original normal is retained for Geant4
         EXPECT_VEC_SOFT_EQ((Real3{-1, 0, 0}), geo.normal());
     }
 
@@ -3425,15 +3425,7 @@ void TwoBoxesGeoTest::test_substep_retry_backscatter() const
     // Crossing should *not* change volumes
     geo.cross_boundary();
     EXPECT_TRUE(geo.is_on_boundary());
-    if (test_->geometry_type() == "VecGeom")
-    {
-        // TODO: see test_tangent
-        EXPECT_EQ("world", test_->volume_name(geo));
-    }
-    else
-    {
-        EXPECT_EQ("inner", test_->volume_name(geo));
-    }
+    EXPECT_EQ("inner", test_->volume_name(geo));
 
     // The next boundary is the +y face of the inner box
     auto next = geo.find_next_step(from_cm(100.0));
@@ -3493,15 +3485,7 @@ void TwoBoxesGeoTest::test_tangent() const
         SCOPED_TRACE("trying to cross");
         ASSERT_NO_THROW(geo.cross_boundary());
         EXPECT_TRUE(geo.is_on_boundary());
-        if (test_->geometry_type() == "VecGeom")
-        {
-            // TODO: this is probably not correct behavior
-            EXPECT_EQ("world", test_->volume_name(geo));
-        }
-        else
-        {
-            EXPECT_EQ("inner", test_->volume_name(geo));
-        }
+        EXPECT_EQ("inner", test_->volume_name(geo));
     }
 
     // Find the next boundary and make sure that nearer distances aren't

@@ -49,13 +49,15 @@ namespace celeritas
  *
  * \par Surface normals and reentrant crossings
  * The normal is calculated in \c move_to_boundary (VecGeom can only provide it
- * before relocation) and cached in the state. It points from the volume the
- * track was in before the crossing into the volume it enters, and is still
- * available after \c cross_boundary . To support reflecting a track after the
- * crossing and returning to the previous volume without a new (expensive)
- * boundary search, \c cross_boundary stores the pre-crossing state in the
- * "next" state with its boundary flag cleared as a marker; a second crossing
- * with the direction reversed just swaps the states and the normal's sign.
+ * before relocation) and cached in the state. As in ORANGE, it always points
+ * out of the volume the track is currently in, so \c cross_boundary flips its
+ * sign. A persistent \c GeoStatus says whether the track is incident to the
+ * surface. To support reflecting a track after the crossing and returning to
+ * the previous volume without a new (expensive) boundary search, \c
+ * cross_boundary stores the pre-crossing state in the "next" state with its
+ * boundary flag cleared as a marker; a second crossing with the direction
+ * reversed just swaps the states and the normal's sign. Calling \c
+ * find_next_step between crossing and reflecting invalidates the saved state.
  *
  * \par Example
  *
@@ -119,6 +121,8 @@ class VgBasicTrackView
     inline CELER_FUNCTION bool is_on_boundary() const;
     //! Whether the last operation resulted in an error
     CELER_FORCEINLINE_FUNCTION bool failed() const { return failed_; }
+    //! Get the geometry status (interior, incident, or outgoing)
+    CELER_FORCEINLINE_FUNCTION GeoStatus geo_status() const { return status_; }
     // Get the normal vector of the current surface
     inline CELER_FUNCTION Real3 normal() const;
 
@@ -165,6 +169,7 @@ class VgBasicTrackView
     Real3& pos_;
     Real3& dir_;
     Real3& normal_;
+    GeoStatus& status_;
 
     //!@}
 
@@ -235,6 +240,7 @@ CELER_FUNCTION VgBasicTrackView::VgBasicTrackView(
     , pos_(states.pos[tid])
     , dir_(states.dir[tid])
     , normal_(states.normal[tid])
+    , status_(states.status[tid])
 {
 }
 
@@ -256,6 +262,7 @@ CELER_FUNCTION VgBasicTrackView& VgBasicTrackView::operator=(
     CELER_EXPECT(is_soft_unit_vector(init.dir));
     failed_ = false;
     normal_ = {0, 0, 0};
+    status_ = GeoStatus::interior;
 
     // Copy dir/pos: make_nav currently does array -> vgreal3 conversion
     dir_ = init.dir;
@@ -282,6 +289,11 @@ CELER_FUNCTION VgBasicTrackView& VgBasicTrackView::operator=(
             << lengthunits::native_label;
 #endif
         failed_ = true;
+        status_ = GeoStatus::error;
+    }
+    else if (nav.IsOnBoundary())
+    {
+        status_ = GeoStatus::boundary_out;
     }
 
     CELER_ENSURE(this->dir() == to_array(nav.GetDirection()));
@@ -435,6 +447,7 @@ CELER_FUNCTION void VgBasicTrackView::move_to_boundary(real_type dist)
         failed_ = true;
     }
     normal_ = to_array(normal);
+    status_ = failed_ ? GeoStatus::error : GeoStatus::boundary_inc;
 
     CELER_ENSURE(this->is_on_boundary());
 }
@@ -450,30 +463,30 @@ CELER_FUNCTION void VgBasicTrackView::cross_boundary()
     CELER_EXPECT(!this->is_outside());
     CELER_EXPECT(this->is_on_boundary());
 
-    if (this->is_next_boundary())
+    if (status_ == GeoStatus::boundary_inc)
     {
         // Keep the pre-crossing state, since NavView discards it, and mark it
         // (boundary flag cleared) as available for a reentrant crossing
         VgNavState pre = vgstate_;
-        this->make_nav().CrossBoundary();
+        if (this->is_next_boundary())
+        {
+            this->make_nav().CrossBoundary();
+        }
+        else
+        {
+            // Reentrant crossing: swap in the state from before the last
+            // crossing
+            vgstate_ = vgnext_;
+            vgstate_.SetBoundaryState(true);
+        }
         vgnext_ = pre;
         vgnext_.SetBoundaryState(false);
-    }
-    else if (!vgnext_.HasSamePathAsOther(vgstate_)
-             && dot_product(dir_, normal_) < 0)
-    {
-        // Reentrant crossing: the track was reflected after the last crossing
-        // and now points back toward the previous volume. Swap the states
-        // and keep the normal pointing from previous to current volume.
-        VgNavState pre = vgstate_;
-        vgstate_ = vgnext_;
-        vgstate_.SetBoundaryState(true);
-        vgnext_ = pre;
-        vgnext_.SetBoundaryState(false);
+
+        // The normal always points out of the current volume
         normal_ = {-normal_[0], -normal_[1], -normal_[2]};
+        status_ = GeoStatus::boundary_out;
     }
-    // Otherwise the direction still points away from the previous volume:
-    // nothing to do
+    // Otherwise the track is heading away from the surface: nothing to do
 
     CELER_ENSURE(this->is_on_boundary());
 }
@@ -492,6 +505,7 @@ CELER_FUNCTION void VgBasicTrackView::move_internal(real_type dist)
     auto nav = this->make_nav();
     nav.MoveInternal(dist);
     pos_ = to_array(nav.GetPosition());
+    status_ = GeoStatus::interior;
 
     CELER_ENSURE(!this->is_on_boundary());
 }
@@ -509,6 +523,7 @@ CELER_FUNCTION void VgBasicTrackView::move_internal(Real3 const& pos)
     auto nav = this->make_nav();
     nav.MoveInternal(to_vgvector(pos));
     pos_ = to_array(nav.GetPosition());
+    status_ = GeoStatus::interior;
     CELER_ENSURE(!this->is_on_boundary());
 }
 
@@ -525,6 +540,12 @@ CELER_FUNCTION void VgBasicTrackView::set_dir(Real3 const& newdir)
     auto nav = this->make_nav();
     nav.ChangeDirection(to_vgvector(newdir));
     dir_ = to_array(nav.GetDirection());
+    if (celeritas::is_on_boundary(status_))
+    {
+        // The normal points out of the current volume
+        status_ = dot_product(dir_, normal_) >= 0 ? GeoStatus::boundary_inc
+                                                  : GeoStatus::boundary_out;
+    }
 }
 
 //---------------------------------------------------------------------------//
