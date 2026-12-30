@@ -455,7 +455,7 @@ function(add_g4_optical_test basename suite test backend)
 
   set(_disabled "")
   if(CELERITAS_CORE_GEO STREQUAL "Geant4")
-    # FIXME: ScopedGeantRun teardown destroys g4 geo
+    # FIXME: Geant4 returns zero-distance hits at coincident optical surfaces
     set(_disabled "DISABLED")
   endif()
 

@@ -1227,6 +1227,32 @@ void LarSphereGeoTest::test_trace() const
 }
 
 //---------------------------------------------------------------------------//
+void LarSphereGeoTest::test_trace_coincident() const
+{
+    auto result = test_->track({0, 0, 0}, {1, 0, 0});
+
+    GenericGeoTrackingResult ref;
+    ref.volumes = {"sphere", "detshell_top", "world"};
+    ref.volume_instances = {"sphere_PV", "detshell_top_PV", "world_PV"};
+    ref.distances = {100, 10, 890};
+    ref.halfway_safeties = {50, 0, 445};
+
+    if (test_->geometry_type() == "VecGeom")
+    {
+        ref.volumes[1] = "detshell_bot";
+        ref.volume_instances[1] = "detshell_bot_PV";
+        ref.dot_normal = {1, 0.70710678118655};
+    }
+    else if (test_->geometry_type() == "Geant4")
+    {
+        ref.dot_normal = {1, 1.2246467991474e-16, 1, 1.2246467991474e-16, 1};
+        ref.bumps = {{100, 0, 0}, {100, 0, 0}, {100, 0, 0}};
+    }
+
+    EXPECT_REF_NEAR(ref, result, test_->tracking_tol());
+}
+
+//---------------------------------------------------------------------------//
 void LarSphereGeoTest::test_volume_stack() const
 {
     {
