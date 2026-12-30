@@ -600,11 +600,7 @@ CELER_FUNCTION void VecgeomTrackView::cross_boundary()
     CELER_EXPECT(!this->is_outside());
     CELER_EXPECT(this->is_on_boundary());
 
-    // A crossing prepared by find_next_step and move_to_boundary always
-    // crosses, even if the direction was subsequently changed (the field
-    // propagator relies on this). Otherwise a track reflected after a
-    // crossing returns to the previous volume.
-    if (status_ == GeoStatus::boundary_inc || vgnext_.IsOnBoundary())
+    if (status_ == GeoStatus::boundary_inc)
     {
         if (vgnext_.IsOnBoundary())
         {

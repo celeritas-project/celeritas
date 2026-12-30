@@ -3425,16 +3425,7 @@ void TwoBoxesGeoTest::test_substep_retry_backscatter() const
     // Crossing should *not* change volumes
     geo.cross_boundary();
     EXPECT_TRUE(geo.is_on_boundary());
-    if (test_->geometry_type() == "VecGeom")
-    {
-        // TODO: VecGeom always crosses a boundary prepared by
-        // move_to_boundary, even if the direction was changed afterward
-        EXPECT_EQ("world", test_->volume_name(geo));
-    }
-    else
-    {
-        EXPECT_EQ("inner", test_->volume_name(geo));
-    }
+    EXPECT_EQ("inner", test_->volume_name(geo));
 
     // The next boundary is the +y face of the inner box
     auto next = geo.find_next_step(from_cm(100.0));
@@ -3494,15 +3485,7 @@ void TwoBoxesGeoTest::test_tangent() const
         SCOPED_TRACE("trying to cross");
         ASSERT_NO_THROW(geo.cross_boundary());
         EXPECT_TRUE(geo.is_on_boundary());
-        if (test_->geometry_type() == "VecGeom")
-        {
-            // TODO: see test_substep_retry_backscatter
-            EXPECT_EQ("world", test_->volume_name(geo));
-        }
-        else
-        {
-            EXPECT_EQ("inner", test_->volume_name(geo));
-        }
+        EXPECT_EQ("inner", test_->volume_name(geo));
     }
 
     // Find the next boundary and make sure that nearer distances aren't

@@ -1524,8 +1524,27 @@ TEST_F(CmseTest, coarse)
     else if (CELERITAS_CORE_GEO == CELERITAS_CORE_GEO_VECGEOM)
     {
         geometry = "VecGeom";
+        // A track reflected at a near-tangent boundary stays in its volume
+        // (as in ORANGE), so it needs more boundary crossings and bumps
+        ref.num_boundary[1] = 128;
+        ref.num_step[1] = 6487;
+        ref.num_intercept[1] = 19991;
+        ref.num_integration[1] = 58896;
         ref.messages[1] = {
-            R"(Moved internally from boundary but safety didn't increase: volume 18 from {10.32, -6.565, 796.9} to {10.32, -6.565, 796.9} (distance: 1e-4 [cm]))"};
+            R"(Moved internally from boundary but safety didn't increase: volume 18 from {10.32, -6.565, 796.9} to {10.32, -6.565, 796.9} (distance: 1e-4 [cm]))",
+            R"(Moved internally from boundary but safety didn't increase: volume 18 from {10.32, -6.565, 796.9} to {10.32, -6.565, 796.9} (distance: 1e-4 [cm]))",
+            R"(Moved internally from boundary but safety didn't increase: volume 18 from {10.32, -6.565, 796.9} to {10.32, -6.565, 796.9} (distance: 1e-4 [cm]))",
+            R"(Moved internally from boundary but safety didn't increase: volume 18 from {10.32, -6.565, 796.9} to {10.32, -6.565, 796.9} (distance: 1e-4 [cm]))",
+            R"(Moved internally from boundary but safety didn't increase: volume 18 from {10.32, -6.565, 796.9} to {10.32, -6.565, 796.9} (distance: 1e-4 [cm]))",
+            R"(Moved internally from boundary but safety didn't increase: volume 18 from {10.32, -6.564, 796.9} to {10.32, -6.564, 796.9} (distance: 1e-4 [cm]))",
+            R"(Moved internally from boundary but safety didn't increase: volume 18 from {10.32, -6.564, 796.9} to {10.32, -6.564, 796.9} (distance: 1e-4 [cm]))",
+            R"(Moved internally from boundary but safety didn't increase: volume 18 from {10.32, -6.564, 796.9} to {10.32, -6.564, 796.9} (distance: 1e-4 [cm]))",
+            R"(Moved internally from boundary but safety didn't increase: volume 18 from {10.32, -6.564, 796.9} to {10.32, -6.564, 796.9} (distance: 1e-4 [cm]))",
+            R"(Moved internally from boundary but safety didn't increase: volume 18 from {10.32, -6.564, 796.9} to {10.32, -6.564, 796.9} (distance: 1e-4 [cm]))",
+            R"(Moved internally from boundary but safety didn't increase: volume 18 from {10.32, -6.564, 796.9} to {10.32, -6.564, 796.9} (distance: 1e-4 [cm]))",
+            R"(Moved internally from boundary but safety didn't increase: volume 18 from {10.32, -6.564, 796.9} to {10.32, -6.564, 796.9} (distance: 1e-4 [cm]))",
+            R"(Moved internally from boundary but safety didn't increase: volume 18 from {10.32, -6.564, 796.9} to {10.32, -6.564, 796.9} (distance: 1e-4 [cm]))",
+            R"(Moved internally from boundary but safety didn't increase: volume 18 from {10.32, -6.564, 796.9} to {10.32, -6.564, 796.9} (distance: 1e-4 [cm]))"};
     }
 
     if (CELERITAS_REAL_TYPE == CELERITAS_REAL_TYPE_FLOAT)
