@@ -45,12 +45,6 @@ celeritas_setup_tests(SERIAL
 #-----------------------------------------------------------------------------#
 # Variables
 
-if(CELERITAS_CORE_GEO STREQUAL "Geant4")
-  set(_disable_mt "DISABLE_RMTYPE" "mt" "task")
-else()
-  set(_disable_mt)
-endif()
-
 # When CELERITASTEST_ACCEL_WRAPPER is enabled (see the
 # "ndebug-vecgeom-regression" preset in ci-ubuntu-github.json,
 # launched by .github/workflows/build-regression.yml), you can wrap the
@@ -154,7 +148,6 @@ foreach(_basename IN ITEMS FastSimulationIntegration TrackingManagerIntegration 
   add_integration_tests(
     ${_basename} OpNoviceOptical run
     OFFLOAD cpu gpu g4
-    ${_disable_mt}
   )
 
   # Do TestEm3 only with celeritas cpu/gpu and serial run manager
@@ -214,7 +207,6 @@ foreach(_test_suite IN ITEMS LarSphereOptical OpticalSurfaces)
     TrackingManagerIntegration ${_test_suite} run
     OFFLOAD cpu gpu g4
     RMTYPE serial mt
-    ${_disable_mt}
   )
 endforeach()
 
@@ -256,7 +248,6 @@ add_integration_tests(
   UserActionIntegration LarSphereGammaScintOffload run
   OFFLOAD cpu gpu
   RMTYPE serial mt
-  ${_disable_mt}
 )
 
 # Test with optical physics offloading distributions
@@ -265,7 +256,6 @@ foreach(_test_suite IN ITEMS LarSphereOpticalOffload LarSphereOpticalTrackOffloa
     UserActionIntegration ${_test_suite} run
     OFFLOAD cpu gpu g4
     RMTYPE serial mt
-    ${_disable_mt}
   )
 endforeach()
 
