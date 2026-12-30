@@ -721,10 +721,12 @@ void CmseGeoTest::test_reentrant_bump() const
     axpy(from_cm(1e-4), dir_cross, &pos);
     geo.move_internal(pos);
     EXPECT_EQ(GeoStatus::interior, geo.geo_status());
-    if (test_->geometry_type() == "VecGeom")
+    if (test_->geometry_type() == "VecGeom"
+        || (CELERITAS_GEANT4_USOLIDS && test_->geometry_type() == "Geant4"))
     {
-        // The bump doesn't leave the surface's tolerance: the checked track
-        // view warns that the safety didn't increase
+        // The bump doesn't leave the surface's tolerance (for Geant4, only
+        // when using VecGeom solids): the checked track view warns that the
+        // safety didn't increase
         EXPECT_EQ(1, scoped_log_.messages().size()) << scoped_log_;
     }
     else
