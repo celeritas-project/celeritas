@@ -360,6 +360,19 @@ TEST_F(SimpleCmsTest, trace)
 }
 
 //---------------------------------------------------------------------------//
+using CmseTest = GenericGeoParameterizedTest<GeantOrangeTest, CmseGeoTest>;
+
+TEST_F(CmseTest, trace)
+{
+    this->impl().test_trace();
+}
+
+TEST_F(CmseTest, reentrant_bump)
+{
+    this->impl().test_reentrant_bump();
+}
+
+//---------------------------------------------------------------------------//
 class SolidsTest
     : public GenericGeoParameterizedTest<GeantOrangeTest, SolidsGeoTest>
 {
