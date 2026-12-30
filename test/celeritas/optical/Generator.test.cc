@@ -201,11 +201,11 @@ TEST_F(LArSphereGeneratorTest, direct)
     osi_.problem.generator = inp::OpticalDirectGenerator{};
     osi_.problem.capacity.tracks = 32;
 
-    // Create direct generator action
+    // Offset from the exact shell-hemisphere seam along the +x direction
     std::vector<optical::TrackInitializer> const inits(
         128,
         optical::TrackInitializer{units::MevEnergy{1e-5},
-                                  Real3{0, 0, 0},
+                                  Real3{0, from_cm(1e-6), 0},
                                   Real3{1, 0, 0},
                                   Real3{0, 1, 0},
                                   0,

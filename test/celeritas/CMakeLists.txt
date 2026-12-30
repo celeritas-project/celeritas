@@ -453,14 +453,8 @@ function(add_g4_optical_test basename suite test backend)
     return()
   endif()
 
-  set(_disabled "")
-  if(CELERITAS_CORE_GEO STREQUAL "Geant4")
-    # FIXME: Geant4 returns zero-distance hits at coincident optical surfaces
-    set(_disabled "DISABLED")
-  endif()
-
   celeritas_g4_set_tests_properties(
-    "${_test_name}" unit "${backend}" "serial" "${_disabled}"
+    "${_test_name}" unit "${backend}" "serial" ""
   )
 endfunction()
 
