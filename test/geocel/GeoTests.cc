@@ -646,7 +646,7 @@ void CmseGeoTest::test_reentrant_bump() const
     // substep
     auto next = geo.find_next_step(from_cm(0.155));
     ASSERT_TRUE(next.boundary);
-    EXPECT_SOFT_NEAR(0.15396207321008, to_cm(next.distance), 1e-8);
+    EXPECT_SOFT_NEAR(0.15396207321008_r, to_cm(next.distance), 1e-8_r);
     geo.move_to_boundary();
     EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
     geo.set_dir(dir_cross);
@@ -671,7 +671,7 @@ void CmseGeoTest::test_reentrant_bump() const
     {
         next = geo.find_next_step(from_cm(step));
         EXPECT_TRUE(next.boundary) << step;
-        EXPECT_SOFT_NEAR(2.2e-5, to_cm(next.distance), 0.05) << step;
+        EXPECT_SOFT_NEAR(2.2e-5_r, to_cm(next.distance), 0.05_r) << step;
     }
 
     // Bump along the substep direction
