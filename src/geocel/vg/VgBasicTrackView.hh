@@ -89,11 +89,10 @@ class VgBasicTrackView
 
     //// ACCESSORS ////
 
-    //!@{
-    //! State accessors
-    CELER_FORCEINLINE_FUNCTION Real3 const& pos() const { return pos_; }
-    CELER_FORCEINLINE_FUNCTION Real3 const& dir() const { return dir_; }
-    //!@}
+    // Get the current position
+    inline CELER_FUNCTION Real3 const& pos() const;
+    // Get the current direction
+    inline CELER_FUNCTION Real3 const& dir() const;
 
     // Get the canonical volume ID in the current impl volume
     inline CELER_FUNCTION VolumeId volume_id() const;
@@ -118,18 +117,10 @@ class VgBasicTrackView
     inline CELER_FUNCTION bool is_outside() const;
     // Whether the track is exactly on a surface
     inline CELER_FUNCTION bool is_on_boundary() const;
-    //! Whether the last operation resulted in an error
-    CELER_FORCEINLINE_FUNCTION bool failed() const
-    {
-        return this->geo_status() == GeoStatus::error;
-    }
-    //! Get the geometry status (interior, incident, or outgoing)
-    CELER_FORCEINLINE_FUNCTION GeoStatus geo_status() const
-    {
-        return state_.status[tid_];
-    }
+    // Get the geometry status (interior, incident, outgoing, or error)
+    inline CELER_FUNCTION GeoStatus geo_status() const;
     // Get the normal vector of the current surface
-    inline CELER_FUNCTION Real3 normal() const;
+    inline CELER_FUNCTION Real3 const& normal() const;
 
     //// OPERATIONS ////
 
@@ -167,14 +158,6 @@ class VgBasicTrackView
     StateRef const& state_;
     TrackSlotId tid_;
 
-    //!@{
-    //! Referenced thread-local data
-    VgNavState& vgstate_;
-    VgNavState& vgnext_;
-    Real3& pos_;
-    Real3& dir_;
-    //!@}
-
     //// HELPER CLASSES ////
 
     struct LocalNavData;
@@ -182,17 +165,23 @@ class VgBasicTrackView
 
     //// HELPER FUNCTIONS ////
 
-    //! Set the persistent geometry status
-    CELER_FORCEINLINE_FUNCTION void geo_status(GeoStatus status)
-    {
-        state_.status[tid_] = status;
-    }
+    // Get the navigation state for the current volume
+    inline CELER_FUNCTION VgNavState& vgstate() const;
 
-    //! Set the cached normal
-    CELER_FORCEINLINE_FUNCTION void normal(Real3 const& n)
-    {
-        state_.normal[tid_] = n;
-    }
+    // Get the saved/next navigation state
+    inline CELER_FUNCTION VgNavState& vgnext() const;
+
+    // Set the position
+    inline CELER_FUNCTION void pos(Real3 const&);
+
+    // Set the direction
+    inline CELER_FUNCTION void dir(Real3 const&);
+
+    // Set the persistent geometry status
+    inline CELER_FUNCTION void geo_status(GeoStatus);
+
+    // Set the cached normal
+    inline CELER_FUNCTION void normal(Real3 const&);
 
     // Whether the next distance-to-boundary is to a surface
     inline CELER_FUNCTION bool is_next_boundary() const;
@@ -222,13 +211,13 @@ struct VgBasicTrackView::LocalNavData
 class VgBasicTrackView::LocalNav : public LocalNavData, public vecgeom::NavView
 {
   public:
-    explicit CELER_FUNCTION LocalNav(VgBasicTrackView& vtv)
+    explicit CELER_FUNCTION LocalNav(VgBasicTrackView const& vtv)
         : LocalNavData{{vtv.params_.scalars.world<MemSpace::native>()},
-                       to_vgvector(vtv.pos_),
-                       to_vgvector(vtv.dir_)}
+                       to_vgvector(vtv.pos()),
+                       to_vgvector(vtv.dir())}
         , NavView{this->nav_params,
-                  vtv.vgstate_,
-                  vtv.vgnext_,
+                  vtv.vgstate(),
+                  vtv.vgnext(),
                   this->temp_pos,
                   this->temp_dir}
     {
@@ -243,13 +232,7 @@ class VgBasicTrackView::LocalNav : public LocalNavData, public vecgeom::NavView
  */
 CELER_FUNCTION VgBasicTrackView::VgBasicTrackView(
     ParamsRef const& params, StateRef const& states, TrackSlotId tid)
-    : params_(params)
-    , state_(states)
-    , tid_(tid)
-    , vgstate_{states.state[tid]}
-    , vgnext_{states.next_state[tid]}
-    , pos_(states.pos[tid])
-    , dir_(states.dir[tid])
+    : params_(params), state_(states), tid_(tid)
 {
 }
 
@@ -273,8 +256,8 @@ CELER_FUNCTION VgBasicTrackView& VgBasicTrackView::operator=(
     this->geo_status(GeoStatus::interior);
 
     // Copy dir/pos: make_nav currently does array -> vgreal3 conversion
-    dir_ = init.dir;
-    pos_ = init.pos;
+    this->dir(init.dir);
+    this->pos(init.pos);
     auto nav = this->make_nav();
     if (init.parent)
     {
@@ -293,8 +276,8 @@ CELER_FUNCTION VgBasicTrackView& VgBasicTrackView::operator=(
     {
 #if !CELER_DEVICE_COMPILE
         auto msg = CELER_LOG_LOCAL(error);
-        msg << "Failed to initialize geometry state at " << repr(pos_) << ' '
-            << lengthunits::native_label;
+        msg << "Failed to initialize geometry state at " << repr(this->pos())
+            << ' ' << lengthunits::native_label;
 #endif
         this->geo_status(GeoStatus::error);
     }
@@ -334,7 +317,7 @@ CELER_FORCEINLINE_FUNCTION auto VgBasicTrackView::opaque_path() const
  */
 CELER_FORCEINLINE_FUNCTION bool VgBasicTrackView::is_outside() const
 {
-    return vgstate_.IsOutside();
+    return this->vgstate().IsOutside();
 }
 
 //---------------------------------------------------------------------------//
@@ -343,14 +326,45 @@ CELER_FORCEINLINE_FUNCTION bool VgBasicTrackView::is_outside() const
  */
 CELER_FORCEINLINE_FUNCTION bool VgBasicTrackView::is_on_boundary() const
 {
-    return vgstate_.IsOnBoundary();
+    return this->vgstate().IsOnBoundary();
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Get the current position.
+ */
+CELER_FORCEINLINE_FUNCTION Real3 const& VgBasicTrackView::pos() const
+{
+    return state_.pos[tid_];
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Get the current direction.
+ */
+CELER_FORCEINLINE_FUNCTION Real3 const& VgBasicTrackView::dir() const
+{
+    return state_.dir[tid_];
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Get the geometry status.
+ *
+ * This is \c GeoStatus::error if the last operation failed.
+ */
+CELER_FORCEINLINE_FUNCTION GeoStatus VgBasicTrackView::geo_status() const
+{
+    return state_.status[tid_];
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Get the surface normal of the boundary the track is currently on.
+ *
+ * The normal points out of the current volume.
  */
-CELER_FORCEINLINE_FUNCTION Real3 VgBasicTrackView::normal() const
+CELER_FORCEINLINE_FUNCTION Real3 const& VgBasicTrackView::normal() const
 {
     return state_.normal[tid_];
 }
@@ -389,8 +403,8 @@ CELER_FUNCTION Propagation VgBasicTrackView::find_next_step(real_type max_step)
     {
 #if !CELER_DEVICE_COMPILE
         auto msg = CELER_LOG_LOCAL(debug);
-        msg << "Failed to find next step at " << repr(pos_) << ' '
-            << lengthunits::native_label << " along " << repr(dir_);
+        msg << "Failed to find next step at " << repr(this->pos()) << ' '
+            << lengthunits::native_label << " along " << repr(this->dir());
 #endif
         this->geo_status(GeoStatus::error);
         result.distance = 0;
@@ -439,7 +453,7 @@ CELER_FUNCTION void VgBasicTrackView::move_to_boundary(real_type dist)
 
     auto nav = this->make_nav();
     nav.MoveToBoundary(dist);
-    pos_ = to_array(nav.GetPosition());
+    this->pos(to_array(nav.GetPosition()));
 
     // Calculate and cache the normal: VecGeom can't provide it after crossing
     this->normal(to_array(nav.CalcNextNormal()));
@@ -463,7 +477,7 @@ CELER_FUNCTION void VgBasicTrackView::cross_boundary()
     {
         // Keep the pre-crossing state, since NavView discards it, and mark it
         // (boundary flag cleared) as available for a reentrant crossing
-        VgNavState pre = vgstate_;
+        VgNavState pre = this->vgstate();
         if (this->is_next_boundary())
         {
             this->make_nav().CrossBoundary();
@@ -472,14 +486,14 @@ CELER_FUNCTION void VgBasicTrackView::cross_boundary()
         {
             // Reentrant crossing: swap in the state from before the last
             // crossing
-            vgstate_ = vgnext_;
-            vgstate_.SetBoundaryState(true);
+            this->vgstate() = this->vgnext();
+            this->vgstate().SetBoundaryState(true);
         }
-        vgnext_ = pre;
-        vgnext_.SetBoundaryState(false);
+        this->vgnext() = pre;
+        this->vgnext().SetBoundaryState(false);
 
         // The normal always points out of the current volume
-        auto const& n = state_.normal[tid_];
+        auto const& n = this->normal();
         this->normal({-n[0], -n[1], -n[2]});
         this->geo_status(GeoStatus::boundary_out);
     }
@@ -501,7 +515,7 @@ CELER_FUNCTION void VgBasicTrackView::move_internal(real_type dist)
 
     auto nav = this->make_nav();
     nav.MoveInternal(dist);
-    pos_ = to_array(nav.GetPosition());
+    this->pos(to_array(nav.GetPosition()));
     this->geo_status(GeoStatus::interior);
 
     CELER_ENSURE(!this->is_on_boundary());
@@ -516,10 +530,10 @@ CELER_FUNCTION void VgBasicTrackView::move_internal(real_type dist)
  */
 CELER_FUNCTION void VgBasicTrackView::move_internal(Real3 const& pos)
 {
-    pos_ = pos;
+    this->pos(pos);
     auto nav = this->make_nav();
     nav.MoveInternal(to_vgvector(pos));
-    pos_ = to_array(nav.GetPosition());
+    this->pos(to_array(nav.GetPosition()));
     this->geo_status(GeoStatus::interior);
     CELER_ENSURE(!this->is_on_boundary());
 }
@@ -536,11 +550,11 @@ CELER_FUNCTION void VgBasicTrackView::set_dir(Real3 const& newdir)
     CELER_EXPECT(is_soft_unit_vector(newdir));
     auto nav = this->make_nav();
     nav.ChangeDirection(to_vgvector(newdir));
-    dir_ = to_array(nav.GetDirection());
+    this->dir(to_array(nav.GetDirection()));
     if (celeritas::is_on_boundary(this->geo_status()))
     {
         // The normal points out of the current volume
-        this->geo_status(dot_product(dir_, this->normal()) >= 0
+        this->geo_status(dot_product(this->dir(), this->normal()) >= 0
                              ? GeoStatus::boundary_inc
                              : GeoStatus::boundary_out);
     }
@@ -550,11 +564,65 @@ CELER_FUNCTION void VgBasicTrackView::set_dir(Real3 const& newdir)
 // PRIVATE MEMBER FUNCTIONS
 //---------------------------------------------------------------------------//
 /*!
+ * Get the navigation state for the current volume.
+ */
+CELER_FORCEINLINE_FUNCTION VgNavState& VgBasicTrackView::vgstate() const
+{
+    return state_.state[tid_];
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Get the saved/next navigation state.
+ */
+CELER_FORCEINLINE_FUNCTION VgNavState& VgBasicTrackView::vgnext() const
+{
+    return state_.next_state[tid_];
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Set the position.
+ */
+CELER_FORCEINLINE_FUNCTION void VgBasicTrackView::pos(Real3 const& pos)
+{
+    state_.pos[tid_] = pos;
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Set the direction.
+ */
+CELER_FORCEINLINE_FUNCTION void VgBasicTrackView::dir(Real3 const& dir)
+{
+    state_.dir[tid_] = dir;
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Set the persistent geometry status.
+ */
+CELER_FORCEINLINE_FUNCTION void VgBasicTrackView::geo_status(GeoStatus status)
+{
+    state_.status[tid_] = status;
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Set the cached normal.
+ */
+CELER_FORCEINLINE_FUNCTION void VgBasicTrackView::normal(Real3 const& n)
+{
+    state_.normal[tid_] = n;
+}
+
+//---------------------------------------------------------------------------//
+/*!
  * Whether the calculated next step will take track to next boundary.
  */
 CELER_FORCEINLINE_FUNCTION bool VgBasicTrackView::is_next_boundary() const
 {
-    return vgnext_.IsOnBoundary();
+    return this->vgnext().IsOnBoundary();
 }
 
 //---------------------------------------------------------------------------//
@@ -564,7 +632,7 @@ CELER_FORCEINLINE_FUNCTION bool VgBasicTrackView::is_next_boundary() const
 CELER_FUNCTION auto VgBasicTrackView::physical_volume() const
     -> VgPlacedVol const&
 {
-    VgPlacedVol const* physvol_ptr = vgstate_.Top();
+    VgPlacedVol const* physvol_ptr = this->vgstate().Top();
     CELER_ENSURE(physvol_ptr);
     return *physvol_ptr;
 }
@@ -582,7 +650,7 @@ CELER_FORCEINLINE_FUNCTION auto VgBasicTrackView::logical_volume() const
 // Create a temporary navigator
 CELER_FUNCTION auto VgBasicTrackView::make_nav() const -> LocalNav
 {
-    return LocalNav{const_cast<VgBasicTrackView&>(*this)};
+    return LocalNav{*this};
 }
 
 //---------------------------------------------------------------------------//

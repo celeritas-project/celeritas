@@ -229,7 +229,7 @@ void VgBasicTrackViewTest::check_optical_sequence(Real3 const& pos_cm,
     EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
     EXPECT_VEC_SOFT_EQ(normal, geo.normal());
     geo.cross_boundary();
-    EXPECT_FALSE(geo.failed());
+    EXPECT_NE(GeoStatus::error, geo.geo_status());
     EXPECT_EQ(after, name());
     EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
     EXPECT_VEC_SOFT_EQ(neg_normal, geo.normal());
@@ -240,7 +240,7 @@ void VgBasicTrackViewTest::check_optical_sequence(Real3 const& pos_cm,
         geo.set_dir(rev);
         EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
         geo.cross_boundary();
-        EXPECT_FALSE(geo.failed());
+        EXPECT_NE(GeoStatus::error, geo.geo_status());
         EXPECT_TRUE(geo.is_on_boundary());
         EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
         EXPECT_EQ(before, name());
@@ -249,7 +249,7 @@ void VgBasicTrackViewTest::check_optical_sequence(Real3 const& pos_cm,
         geo.set_dir(dir);
         EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
         geo.cross_boundary();
-        EXPECT_FALSE(geo.failed());
+        EXPECT_NE(GeoStatus::error, geo.geo_status());
         EXPECT_TRUE(geo.is_on_boundary());
         EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
         EXPECT_EQ(after, name());
