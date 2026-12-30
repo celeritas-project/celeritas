@@ -47,19 +47,17 @@ StandaloneLoaded standalone_input(inp::StandaloneInput& si)
     // Set up system
     setup::system(si.system);
 
+    StandaloneLoaded result;
+
     CELER_ASSUME(
         std::holds_alternative<std::string>(si.problem.model.geometry));
-    std::shared_ptr<GeantGeoParams> ggp;
-
-    // Keep Geant4 alive through problem setup and, when returned, execution
-    ScopedGeantRun geant_run;
 
     // Import physics data from Geant4 or ROOT: see Import.hh
     ImportData imported;
     std::visit(Overload{
                    [&](inp::PhysicsFromFile const& pff) {
                        // Load model directly (when loading ROOT physics)
-                       ggp = GeantGeoParams::from_gdml(
+                       result.geant_geo = GeantGeoParams::from_gdml(
                            std::get<std::string>(si.problem.model.geometry));
 
                        setup::physics_from(pff, imported);
@@ -67,13 +65,13 @@ StandaloneLoaded standalone_input(inp::StandaloneInput& si)
                    [&](inp::PhysicsFromGeant& pfg) {
                        // Take file name from problem and physics options from
                        // the arguments, and set up Geant4
-                       geant_run = ScopedGeantRun(
+                       result.geant_run = ScopedGeantRun(
                            std::get<std::string>(si.problem.model.geometry),
                            si.geant_setup);
 
                        // Keep the geant4 geometry and set it as global
-                       ggp = geant_run.geo_params();
-                       CELER_ASSERT(ggp);
+                       result.geant_geo = result.geant_run.geo_params();
+                       CELER_ASSERT(result.geant_geo);
 
                        // Adjust Geant4 data selection based on physics options
                        GeantImportDataSelection::Flags selection
@@ -95,7 +93,7 @@ StandaloneLoaded standalone_input(inp::StandaloneInput& si)
 
     // Replace model input: load geometry, surfaces, regions from Geant4 world
     // pointer
-    si.problem.model = ggp->make_model_input();
+    si.problem.model = result.geant_geo->make_model_input();
 
     // Load from external Geant4 data files
     setup::physics_from(inp::PhysicsFromGeantFiles{}, imported);
@@ -134,16 +132,8 @@ StandaloneLoaded standalone_input(inp::StandaloneInput& si)
               : 1;
     ctl.num_streams = std::min(ctl.num_streams, *ctl.capacity.events);
 
-    StandaloneLoaded result;
-
     // Set up core params
     result.problem = setup::problem(si.problem, imported);
-
-    // Save geometry if loaded
-    result.geant_geo = ggp;
-
-    // Keep Geant4 alive through the lifetime of the resulting problem
-    result.geant_run = std::move(geant_run);
 
     // Load events
     result.events = events(si.events, result.problem.core_params->particle());
