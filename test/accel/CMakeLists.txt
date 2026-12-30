@@ -45,9 +45,11 @@ celeritas_setup_tests(SERIAL
 #-----------------------------------------------------------------------------#
 # Variables
 
-set(_optical_args "RMTYPE" "serial")
+set(_optical_args "RMTYPE" "serial" "mt")
 if(NOT (CELERITAS_CORE_GEO STREQUAL "Geant4"))
-  list(APPEND _optical_args "mt")
+  # No action required
+else()
+  list(APPEND _optical_args "DISABLE_RMTYPE" "mt")
 endif()
 
 # When CELERITASTEST_ACCEL_WRAPPER is enabled (see the

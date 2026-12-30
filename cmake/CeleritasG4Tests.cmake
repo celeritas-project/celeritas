@@ -25,6 +25,7 @@ run manager.
     [ARGS arg [...]]     # passed to command line
     [LABELS label [...]] # tagged in CTestFile
     [RMTYPE [serial] [mt] [task]] # run manager
+    [DISABLE_RMTYPE [serial] [mt] [task]] # disabled run manager
     [OFFLOAD [cpu] [gpu] [g4] [ko]] # offload/disable/kill
     [DISABLE]            # display but don't run
     [WILL_FAIL]          # expect the test to exit with a failure
@@ -125,7 +126,8 @@ function(celeritas_g4_set_tests_properties test_names label_list offload rmtype 
 endfunction()
 
 function(celeritas_g4_add_tests target)
-  cmake_parse_arguments(PARSE "DISABLE;WILL_FAIL" "NAME" "WRAP;ARGS;LABELS;RMTYPE;OFFLOAD" ${ARGN})
+  cmake_parse_arguments(PARSE "DISABLE;WILL_FAIL" "NAME"
+    "WRAP;ARGS;LABELS;RMTYPE;DISABLE_RMTYPE;OFFLOAD" ${ARGN})
   if(PARSE_UNPARSED_ARGUMENTS)
     message(SEND_ERROR "Unknown keywords given to celeritas_g4_add_tests(): "
             "\"${PARSE_UNPARSED_ARGUMENTS}\"")
@@ -143,6 +145,9 @@ function(celeritas_g4_add_tests target)
   foreach(_offload IN LISTS PARSE_OFFLOAD)
     foreach(_rmtype IN LISTS PARSE_RMTYPE)
       set(_disable ${PARSE_DISABLE})
+      if(_rmtype IN_LIST PARSE_DISABLE_RMTYPE)
+        set(_disable TRUE)
+      endif()
       if(NOT _rm_avail_${_rmtype})
         set(_disable TRUE)
       endif()
