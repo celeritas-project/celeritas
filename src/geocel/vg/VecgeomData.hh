@@ -124,6 +124,7 @@ struct VecgeomStateData
     StateItems<Real3> pos;
     StateItems<Real3> dir;
     StateItems<Real3> normal;
+    StateItems<GeoStatus> status;
 
     // Logical volumetric state
     VgStateItems state;
@@ -138,6 +139,7 @@ struct VecgeomStateData
         return pos.size() > 0
             && dir.size() == pos.size()
             && normal.size() == pos.size()
+            && status.size() == pos.size()
             && state.size() == pos.size()
             && next_state.size() == pos.size();
         // clang-format on
@@ -154,6 +156,7 @@ struct VecgeomStateData
         pos = other.pos;
         dir = other.dir;
         normal = other.normal;
+        status = other.status;
         state = other.state;
         next_state = other.next_state;
         return *this;
