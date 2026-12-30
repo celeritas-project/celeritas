@@ -144,10 +144,10 @@ foreach(_basename IN ITEMS FastSimulationIntegration TrackingManagerIntegration 
     ${_basename} LarSphere run
   )
 
-  # Test OpNovice with optical-friendly run manager types
   add_integration_tests(
     ${_basename} OpNoviceOptical run
     OFFLOAD cpu gpu g4
+    RMTYPE serial mt
   )
 
   # Do TestEm3 only with celeritas cpu/gpu and serial run manager
