@@ -834,8 +834,8 @@ void FourLevelsGeoTest::test_detailed_tracking() const
         ASSERT_NO_THROW(geo.cross_boundary());
         EXPECT_EQ("Shape1", test_->volume_name(geo));
         EXPECT_TRUE(geo.is_on_boundary());
-        // TODO: fix for vecgeom+g4
-        if (test_->geometry_type() == "ORANGE")
+        // TODO: fix for Geant4
+        if (test_->geometry_type() != "Geant4")
         {
             EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
             EXPECT_TRUE(geo.is_on_boundary()) << geo.normal();

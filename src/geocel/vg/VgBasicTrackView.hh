@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
+#include <VecGeom/navigation/BVHNavigator.h>
 #include <VecGeom/navigation/NavView.h>
 
 #include "corecel/Config.hh"
@@ -15,6 +16,7 @@
 #include "corecel/Types.hh"
 #include "corecel/cont/Span.hh"
 #include "corecel/math/ArraySoftUnit.hh"
+#include "corecel/math/ArrayUtils.hh"
 #include "corecel/sys/ThreadId.hh"
 #include "geocel/Types.hh"
 
@@ -44,6 +46,16 @@ namespace celeritas
  *   loop)
  * - Assertion checking of the internal movement compared to last found (this
  *   will rely on CheckedGeoTrackView)
+ *
+ * \par Surface normals and reentrant crossings
+ * The normal is calculated in \c move_to_boundary (VecGeom can only provide it
+ * before relocation) and cached in the state. It points from the volume the
+ * track was in before the crossing into the volume it enters, and is still
+ * available after \c cross_boundary . To support reflecting a track after the
+ * crossing and returning to the previous volume without a new (expensive)
+ * boundary search, \c cross_boundary stores the pre-crossing state in the
+ * "next" state with its boundary flag cleared as a marker; a second crossing
+ * with the direction reversed just swaps the states and the normal's sign.
  *
  * \par Example
  *
@@ -152,6 +164,7 @@ class VgBasicTrackView
     VgNavState& vgnext_;
     Real3& pos_;
     Real3& dir_;
+    Real3& normal_;
 
     //!@}
 
@@ -221,6 +234,7 @@ CELER_FUNCTION VgBasicTrackView::VgBasicTrackView(
     , vgnext_{states.next_state[tid]}
     , pos_(states.pos[tid])
     , dir_(states.dir[tid])
+    , normal_(states.normal[tid])
 {
 }
 
@@ -241,6 +255,7 @@ CELER_FUNCTION VgBasicTrackView& VgBasicTrackView::operator=(
 {
     CELER_EXPECT(is_soft_unit_vector(init.dir));
     failed_ = false;
+    normal_ = {0, 0, 0};
 
     // Copy dir/pos: make_nav currently does array -> vgreal3 conversion
     dir_ = init.dir;
@@ -318,8 +333,7 @@ CELER_FORCEINLINE_FUNCTION bool VgBasicTrackView::is_on_boundary() const
  */
 CELER_FORCEINLINE_FUNCTION Real3 VgBasicTrackView::normal() const
 {
-    // TODO: not implemented in navigator yet (as of 2.1)
-    CELER_NOT_IMPLEMENTED("calculating surface normal");
+    return normal_;
 }
 
 //---------------------------------------------------------------------------//
@@ -407,6 +421,21 @@ CELER_FUNCTION void VgBasicTrackView::move_to_boundary(real_type dist)
     auto nav = this->make_nav();
     nav.MoveToBoundary(dist);
     pos_ = to_array(nav.GetPosition());
+
+    // Calculate and cache the normal before relocation
+    VgReal3 normal;
+    if (CELER_UNLIKELY(!vecgeom::BVHNavigator::ComputeNextNormal(
+            nav.GetPosition(), vgstate_, vgnext_, normal)))
+    {
+#if !CELER_DEVICE_COMPILE
+        auto msg = CELER_LOG_LOCAL(error);
+        msg << "Failed to get surface normal at " << repr(pos_) << ' '
+            << lengthunits::native_label;
+#endif
+        failed_ = true;
+    }
+    normal_ = to_array(normal);
+
     CELER_ENSURE(this->is_on_boundary());
 }
 
@@ -420,9 +449,32 @@ CELER_FUNCTION void VgBasicTrackView::cross_boundary()
 {
     CELER_EXPECT(!this->is_outside());
     CELER_EXPECT(this->is_on_boundary());
-    CELER_EXPECT(this->is_next_boundary());
 
-    this->make_nav().CrossBoundary();
+    if (this->is_next_boundary())
+    {
+        // Keep the pre-crossing state, since NavView discards it, and mark it
+        // (boundary flag cleared) as available for a reentrant crossing
+        VgNavState pre = vgstate_;
+        this->make_nav().CrossBoundary();
+        vgnext_ = pre;
+        vgnext_.SetBoundaryState(false);
+    }
+    else if (!vgnext_.HasSamePathAsOther(vgstate_)
+             && dot_product(dir_, normal_) < 0)
+    {
+        // Reentrant crossing: the track was reflected after the last crossing
+        // and now points back toward the previous volume. Swap the states
+        // and keep the normal pointing from previous to current volume.
+        VgNavState pre = vgstate_;
+        vgstate_ = vgnext_;
+        vgstate_.SetBoundaryState(true);
+        vgnext_ = pre;
+        vgnext_.SetBoundaryState(false);
+        normal_ = {-normal_[0], -normal_[1], -normal_[2]};
+    }
+    // Otherwise the direction still points away from the previous volume:
+    // nothing to do
+
     CELER_ENSURE(this->is_on_boundary());
 }
 

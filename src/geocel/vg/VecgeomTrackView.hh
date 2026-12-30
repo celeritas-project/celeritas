@@ -52,8 +52,19 @@ namespace celeritas
  * The "next distance" is cached as part of `find_next_step`, but it is only
  * used when the immediate next call is `move_to_boundary`.
  *
- * \todo Normal calculation is not yet implemented!! Optical surface physics
- * will not work.
+ * \par Surface normals
+ * The surface normal is calculated in \c move_to_boundary and cached in the
+ * state, since VecGeom can only provide it before relocation. It points from
+ * the volume the track was in before the crossing into the volume it enters,
+ * and is still available after \c cross_boundary .
+ *
+ * \par Reentrant crossings
+ * Optical surface physics crosses a boundary, reflects the track (changing
+ * direction), and must then return to the previous volume without a new
+ * (expensive) \c find_next_step . \c cross_boundary therefore keeps the
+ * pre-crossing state in the "next" state (with the boundary flag cleared as a
+ * marker), so a second \c cross_boundary after the direction is reversed
+ * simply swaps the states and the normal's sign.
  */
 class VecgeomTrackView
 {
@@ -572,18 +583,40 @@ CELER_FUNCTION void VecgeomTrackView::cross_boundary()
 {
     CELER_EXPECT(!this->is_outside());
     CELER_EXPECT(this->is_on_boundary());
-    CELER_EXPECT(this->is_next_boundary());
 
-    // Relocate to next tracking volume (maybe across multiple boundaries)
-    if (vgnext_.Top() != nullptr)
+    if (vgnext_.IsOnBoundary())
     {
-        Navigator::RelocateToNextVolume(to_vgvector(this->pos_),
-                                        to_vgvector(this->dir_),
-                                        vgstate_,
-                                        vgnext_);
-    }
+        // Relocate to next tracking volume (maybe across multiple boundaries)
+        if (vgnext_.Top() != nullptr)
+        {
+            Navigator::RelocateToNextVolume(to_vgvector(this->pos_),
+                                            to_vgvector(this->dir_),
+                                            vgstate_,
+                                            vgnext_);
+        }
 
-    vgstate_ = vgnext_;
+        // Keep the pre-crossing state in "next", with the boundary flag
+        // cleared to mark it as available for a reentrant crossing
+        VgNavState pre = vgstate_;
+        vgstate_ = vgnext_;
+        vgnext_ = pre;
+        vgnext_.SetBoundaryState(false);
+    }
+    else if (!vgnext_.HasSamePathAsOther(vgstate_)
+             && dot_product(dir_, normal_) < 0)
+    {
+        // Reentrant crossing: the track was reflected after the last crossing
+        // and now points back toward the previous volume. Swap the states
+        // and keep the normal pointing from previous to current volume.
+        VgNavState pre = vgstate_;
+        vgstate_ = vgnext_;
+        vgstate_.SetBoundaryState(true);
+        vgnext_ = pre;
+        vgnext_.SetBoundaryState(false);
+        normal_ = {-normal_[0], -normal_[1], -normal_[2]};
+    }
+    // Otherwise the direction still points away from the previous volume:
+    // nothing to do
 
     CELER_ENSURE(this->is_on_boundary());
 }
