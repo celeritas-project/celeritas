@@ -204,10 +204,12 @@ reflection, back into the incident medium, or transmission, across the surface.
 Each hemisphere holds a set of *exiting angles* (the azimuth and polar angle of
 an exiting direction) for each *incident angular bin*, one degree wide.
 Reflectivity and exiting angles are given on separate grids of incident angular
-bins: a photon with incidence angle :math:`\lfloor\theta\rfloor = i` degrees
-draws its exiting angle, in either hemisphere, from the angular table's bin
-:math:`i + S`. This differs from Geant4, which uses bin :math:`i - 1` for
-reflection and bin :math:`i` for transmission.
+bins: with the reflectivity of bin :math:`i` (incidence angle
+:math:`\lfloor\theta\rfloor = i` degrees), the import stores the exiting
+angles, in both hemispheres, of the angular table's bin :math:`i + S`. This
+differs from Geant4, which for :math:`i \ge 1` uses bin :math:`i - 1` for
+reflection and bin :math:`i` for transmission, and for :math:`i = 0` reads no
+angular table: it sends the photon straight back or straight through.
 
 .. table:: Offset :math:`S` from the reflectivity's incident angular bin to the
    angular table's.

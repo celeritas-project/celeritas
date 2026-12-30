@@ -30,7 +30,9 @@ namespace detail
  * - a \em pair is one outgoing direction (azimuth, polar angle) in radians,
  *   and each block has \c num_pairs of them.
  *
- * A \em block is thus the file's record for one incident angular bin.
+ * A \em block is thus the file's record for one incident angular bin, but
+ * block and bin numbers differ by the offset \em S (zero or one, see below):
+ * bin \em i takes block <em>i + S</em> .
  *
  * The \c refl input has one reflectivity per \em entry, and entry \em i is
  * the \em i th incidence bin of one degree, counted from zero. The result has
@@ -66,11 +68,12 @@ namespace detail
  * <em>S = 1</em> , block 0 for those with <em>S = 0</em> , \c Detector
  * included. Blocks 0 and 1 are identical in all nine files, and both hold
  * normal incidence, so every finish gets normal-incidence data in bin zero.
- * (Geant4 reads no table below one degree; here bin zero has directions like
- * any other bin.) Padding pairs (0, 0) are removed, as are transmitted pairs
- * that do not point below the surface (placeholders). A table whose
- * transmission section holds no direction at all gets an empty
- * \c transmission table.
+ * (Geant4 reads no table below one degree: it treats such a photon as
+ * normally incident, so it goes straight back or straight through. Here bin
+ * zero has directions like any other bin.) Padding pairs (0, 0) are removed,
+ * as are transmitted pairs that do not point below the surface
+ * (placeholders). A table whose transmission section holds no direction at all
+ * gets an empty \c transmission table.
  *
  * Each pair is stored as the azimuth and the polar angle, both in turns, in
  * single precision. Every reflected direction must point above the

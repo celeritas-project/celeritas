@@ -236,7 +236,7 @@ auto DavisTableBuilder::operator()(G4OpticalSurfaceFinish finish,
     size_type const block_size = 2 * num_pairs;
     size_type const num_section_blocks
         = validate_sizes(lut.size(), num_bins, num_pairs);
-    size_type const shift = DavisTableBuilder::block_shift(finish);
+    size_type const shift = this->block_shift(finish);
     CELER_VALIDATE(num_section_blocks >= num_bins + shift,
                    << "Davis angular distribution table has "
                    << num_section_blocks << " blocks per section but "

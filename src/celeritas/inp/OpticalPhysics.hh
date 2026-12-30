@@ -495,7 +495,8 @@ struct DielectricInteraction
 //! Outgoing direction about the surface normal, in a look-up table
 struct LookupTableDirection
 {
-    //! Azimuth in turns, from the forward in-plane direction
+    //! Azimuth in turns, from the forward in-plane direction (the incident
+    //! direction's component in the surface plane, normalized)
     Turn_t<float> azimuth;
     //! Polar angle in turns, from the surface normal into the incident
     //! medium, in [0, 0.5] (below a quarter turn reflected, above it
@@ -520,9 +521,8 @@ struct LookupTableDirection
  *
  * Directions are \c LookupTableDirection values (azimuth and polar angle, both
  * as turns in single precision): azimuth is measured from the forward in-plane
- * direction, the incident direction's component in the surface plane,
- * normalized, and the polar angle from the surface normal
- * pointing into the incident medium. Reflected directions have a polar angle
+ * direction, and the polar angle from the surface normal pointing into the
+ * incident medium. Reflected directions have a polar angle
  * below a quarter turn and transmitted directions above it. The angle, not
  * its cosine, is stored because the single-precision cosine of an angle
  * within 0.014 degrees of the normal is exactly one. The Davis import leaves

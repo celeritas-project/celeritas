@@ -541,8 +541,8 @@ TEST_F(DavisSurfaceImporterTest, import)
     for (size_type i = 1; i <= 40; ++i)
     {
         auto const mean = this->mean_polar(polished.reflection[i]);
-        EXPECT_LT(std::fabs(mean.value() - (i + 0.5) * degree.value()),
-                  0.5 * degree.value())
+        EXPECT_NEAR(
+            mean.value(), (i + 0.5) * degree.value(), 0.5 * degree.value())
             << i;
     }
     // The transmitted directions of the polished finish follow Snell's

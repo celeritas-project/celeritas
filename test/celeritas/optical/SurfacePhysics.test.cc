@@ -7,7 +7,6 @@
 #include <iostream>
 #include <memory>
 #include <set>
-#include <string>
 #include <vector>
 
 #include "corecel/cont/Array.hh"
