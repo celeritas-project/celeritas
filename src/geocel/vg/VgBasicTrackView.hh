@@ -463,7 +463,11 @@ CELER_FUNCTION void VgBasicTrackView::cross_boundary()
     CELER_EXPECT(!this->is_outside());
     CELER_EXPECT(this->is_on_boundary());
 
-    if (status_ == GeoStatus::boundary_inc)
+    // A crossing prepared by find_next_step and move_to_boundary always
+    // crosses, even if the direction was subsequently changed (as in
+    // VecgeomTrackView). Otherwise a track reflected after a crossing returns
+    // to the previous volume.
+    if (status_ == GeoStatus::boundary_inc || this->is_next_boundary())
     {
         // Keep the pre-crossing state, since NavView discards it, and mark it
         // (boundary flag cleared) as available for a reentrant crossing

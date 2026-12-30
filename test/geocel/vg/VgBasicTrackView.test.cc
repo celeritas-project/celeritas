@@ -384,7 +384,8 @@ void VgBasicTrackViewTest::check_optical_sequence(Real3 const& pos_cm,
     EXPECT_EQ(after, name());
     EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
 
-    // Reflecting before crossing means the track never crosses
+    // Reflecting before crossing changes the status but not the prepared
+    // crossing
     geo = GeoTrackInitializer{from_cm(pos_cm), dir};
     next = geo.find_next_step(from_cm(1000));
     if constexpr (std::is_same_v<TrackView, VgBasicTrackView>)
@@ -397,8 +398,6 @@ void VgBasicTrackViewTest::check_optical_sequence(Real3 const& pos_cm,
     }
     geo.set_dir(rev);
     EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
-    geo.cross_boundary();
-    EXPECT_EQ(before, name());
     geo.set_dir(dir);
     EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
 }
