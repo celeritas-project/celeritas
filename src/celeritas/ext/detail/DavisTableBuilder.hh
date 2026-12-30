@@ -30,6 +30,8 @@ namespace detail
  * - a \em pair is one outgoing direction (azimuth, polar angle) in radians,
  *   and each block has \c num_pairs of them.
  *
+ * A \em block is thus the file's record for one incident angular bin.
+ *
  * The \c refl input has one reflectivity per \em entry, and entry \em i is
  * the \em i th incidence bin of one degree, counted from zero. The result has
  * \c refl.size() such bins from zero to a quarter turn.

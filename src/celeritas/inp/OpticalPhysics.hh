@@ -492,6 +492,18 @@ struct DielectricInteraction
 };
 
 //---------------------------------------------------------------------------//
+//! Outgoing direction about the surface normal, in a look-up table
+struct LookupTableDirection
+{
+    //! Azimuth in turns, from the forward in-plane direction
+    Turn_t<float> azimuth;
+    //! Polar angle in turns, from the surface normal into the incident
+    //! medium, in [0, 0.5] (below a quarter turn reflected, above it
+    //! transmitted)
+    Turn_t<float> polar;
+};
+
+//---------------------------------------------------------------------------//
 /*!
  * Look-up table of outgoing directions for a surface interaction.
  *
@@ -506,8 +518,8 @@ struct DielectricInteraction
  * probability of reflection in the same bin. The table does not depend on the
  * wavelength.
  *
- * Directions are \c Direction values (azimuth and polar angle, both as turns
- * in single precision): azimuth is measured from the forward in-plane
+ * Directions are \c LookupTableDirection values (azimuth and polar angle, both
+ * as turns in single precision): azimuth is measured from the forward in-plane
  * direction, the incident direction's component in the surface plane,
  * normalized, and the polar angle from the surface normal
  * pointing into the incident medium. Reflected directions have a polar angle
@@ -522,17 +534,8 @@ struct DielectricInteraction
  */
 struct SurfaceLookupTable
 {
-    //! Outgoing direction about the surface normal
-    struct Direction
-    {
-        //! Azimuth in turns, from the forward in-plane direction
-        Turn_t<float> azimuth;
-        //! Polar angle in turns, from the surface normal into the incident
-        //! medium, in [0, 0.5] (below a quarter turn reflected, above it
-        //! transmitted)
-        Turn_t<float> polar;
-    };
-    using DirectionBin = std::vector<Direction>;
+    //! Unordered collection of directions, in which one may repeat
+    using MultisetDirection = std::vector<LookupTableDirection>;
     using AngleGrid = AxisGrid<Turn_t<double>>;
 
     //! Description of the table origin
@@ -540,9 +543,9 @@ struct SurfaceLookupTable
     //! Incidence polar angle bins
     AngleGrid incident_polar_grid;
     //! Angular distribution of reflected photons for each bin
-    std::vector<DirectionBin> reflection;
+    std::vector<MultisetDirection> reflection;
     //! Angular distribution of transmitted photons (empty: no transmission)
-    std::vector<DirectionBin> transmission;
+    std::vector<MultisetDirection> transmission;
     //! Probability of reflection for each bin
     std::vector<double> reflectivity;
 

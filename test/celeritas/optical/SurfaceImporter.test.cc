@@ -442,13 +442,13 @@ class DavisSurfaceImporterTest : public SurfaceImporterTest
         }
     }
 
-    using DirectionBin = inp::SurfaceLookupTable::DirectionBin;
+    using MultisetDirection = inp::SurfaceLookupTable::MultisetDirection;
 
     //! One degree
     static constexpr Turn_t<double> degree{1.0 / 360};
 
     //! Mean polar angle of the directions in a bin
-    static Turn_t<double> mean_polar(DirectionBin const& bin)
+    static Turn_t<double> mean_polar(MultisetDirection const& bin)
     {
         double sum = 0;
         for (auto const& dir : bin)
@@ -562,13 +562,12 @@ TEST_F(DavisSurfaceImporterTest, import)
         double sum = 0;
         for (auto const& dir : bin)
         {
-            sum += std::sin(
-                native_value_from(Turn_t<double>{dir.polar.value()}));
+            sum += sin(dir.polar);
         }
         auto const incident = native_value_to<Turn_t<double>>(
             std::asin(sum / bin.size() / index_ratio));
-        EXPECT_LT(std::fabs(incident.value() - (i + 0.5) * degree.value()),
-                  0.5 * degree.value())
+        EXPECT_NEAR(
+            incident.value(), (i + 0.5) * degree.value(), 0.5 * degree.value())
             << i;
     }
     for (auto const& dir : polished.reflection[41])

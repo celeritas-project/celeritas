@@ -20,8 +20,8 @@ namespace detail
 {
 namespace
 {
-using Direction = inp::SurfaceLookupTable::Direction;
-using DirectionBin = inp::SurfaceLookupTable::DirectionBin;
+using Direction = inp::LookupTableDirection;
+using MultisetDirection = inp::SurfaceLookupTable::MultisetDirection;
 
 //---------------------------------------------------------------------------//
 /*!
@@ -31,7 +31,7 @@ using DirectionBin = inp::SurfaceLookupTable::DirectionBin;
  * Placeholder pairs have polar angle pi/2 stored as a float, which is a
  * quarter turn plus about 1e-8: the margin (about 1e-6 radians) excludes them.
  */
-constexpr float min_trans_turn = 0.25f + 2e-7f;
+constexpr Turn_t<float> min_trans_polar{0.25f + 2e-7f};
 
 /*!
  * A transmitted direction must have a polar angle (in turns) at most this.
@@ -39,10 +39,10 @@ constexpr float min_trans_turn = 0.25f + 2e-7f;
  * A half turn is a direction opposite to the normal; the margin allows for
  * pi stored as a float.
  */
-constexpr float max_trans_turn = 0.5f + 2e-7f;
+constexpr Turn_t<float> max_trans_polar{0.5f + 2e-7f};
 
 //! A quarter turn: the polar angle of a direction tangent to the surface
-constexpr float quarter_turn = 0.25f;
+constexpr Turn_t<float> quarter_turn{0.25f};
 
 //---------------------------------------------------------------------------//
 /*!
@@ -63,10 +63,10 @@ Direction to_direction(float azimuth, float polar)
  * Every block has the same number of pairs, so a block with fewer distinct
  * directions holds (0, 0) pairs in the rest; the files do not document this.
  */
-DirectionBin extract_block(Span<float const> block)
+MultisetDirection extract_block(Span<float const> block)
 {
     CELER_EXPECT(block.size() % 2 == 0);
-    DirectionBin result;
+    MultisetDirection result;
     result.reserve(block.size() / 2);
     for (size_type i = 0; i < block.size(); i += 2)
     {
@@ -90,21 +90,20 @@ DirectionBin extract_block(Span<float const> block)
  * angle pi/2, which is at the surface plane, so the photon cannot cross it)
  * and are dropped.
  */
-DirectionBin extract_transmission_block(Span<float const> block)
+MultisetDirection extract_transmission_block(Span<float const> block)
 {
     auto result = extract_block(block);
     for (auto const& dir : result)
     {
         CELER_VALIDATE(
-            dir.polar.value() >= 0 && dir.polar.value() <= max_trans_turn,
+            dir.polar >= zero_quantity() && dir.polar <= max_trans_polar,
             << "Davis transmission block has a polar angle "
             << dir.polar.value() << " turns, outside [0, 0.5]");
     }
     result.erase(std::remove_if(result.begin(),
                                 result.end(),
                                 [](Direction const& dir) {
-                                    return !(dir.polar.value()
-                                             > min_trans_turn);
+                                    return !(dir.polar > min_trans_polar);
                                 }),
                  result.end());
     return result;
@@ -112,21 +111,19 @@ DirectionBin extract_transmission_block(Span<float const> block)
 
 //---------------------------------------------------------------------------//
 /*!
- * Check a reflection block and return it, or raise a validation error.
+ * Extract the directions of a reflection block, or raise a validation error.
  */
-DirectionBin reflection_block(Span<float const> block_data, size_type block)
+MultisetDirection extract_reflection_block(Span<float const> block)
 {
-    auto bin = extract_block(block_data);
-    CELER_VALIDATE(!bin.empty(),
-                   << "Davis reflection block " << block << " is empty");
-    for (auto const& dir : bin)
+    auto result = extract_block(block);
+    CELER_VALIDATE(!result.empty(), << "Davis reflection block is empty");
+    for (auto const& dir : result)
     {
         CELER_VALIDATE(
-            dir.polar.value() >= 0 && dir.polar.value() < quarter_turn,
-            << "Davis reflection block " << block
-            << " has a direction below the surface");
+            dir.polar >= zero_quantity() && dir.polar < quarter_turn,
+            << "Davis reflection block has a direction below the surface");
     }
-    return bin;
+    return result;
 }
 
 //---------------------------------------------------------------------------//
@@ -143,30 +140,32 @@ DirectionBin reflection_block(Span<float const> block_data, size_type block)
  * so each filled bin is logged at debug level; a bin with no lower bin to take
  * from is an error.
  */
-void fill_transmission(std::vector<DirectionBin>& trans,
+void fill_transmission(std::vector<MultisetDirection>& trans,
                        std::vector<double> const& reflectivity)
 {
+    // Highest bin so far with directions (the size if there is none)
+    size_type last_valid = trans.size();
     for (size_type i = 0; i < trans.size(); ++i)
     {
-        if (reflectivity[i] >= 1 || !trans[i].empty())
+        if (reflectivity[i] == 1 || !trans[i].empty())
         {
+            if (!trans[i].empty())
+            {
+                last_valid = i;
+            }
             continue;
         }
-        // Search downward for a bin with directions
-        size_type from = i;
-        while (from > 0 && trans[from].empty())
-        {
-            --from;
-        }
-        CELER_VALIDATE(!trans[from].empty(),
+        CELER_VALIDATE(last_valid != trans.size(),
                        << "Davis incidence bin " << i
                        << " has no transmitted direction but reflectivity "
                        << reflectivity[i] << ", and no lower bin has one");
         CELER_LOG(debug)
             << "Davis incidence bin " << i << " has reflectivity "
             << reflectivity[i]
-            << " but no transmitted direction: using those of bin " << from;
-        trans[i] = trans[from];
+            << " but no transmitted direction: using those of bin "
+            << last_valid;
+        trans[i] = trans[last_valid];
+        last_valid = i;
     }
 }
 
@@ -252,7 +251,7 @@ auto DavisTableBuilder::operator()(G4OpticalSurfaceFinish finish,
     table.reflectivity.reserve(num_bins);
     table.incident_polar_grid = {Turn{0}, Turn{0.25}, num_bins + 1};
     table.reflection.resize(num_bins);
-    std::vector<DirectionBin> trans(num_bins);
+    std::vector<MultisetDirection> trans(num_bins);
 
     for (size_type i = 0; i < num_bins; ++i)
     {
@@ -261,7 +260,7 @@ auto DavisTableBuilder::operator()(G4OpticalSurfaceFinish finish,
                        << " is outside [0, 1]");
         table.reflectivity.push_back(double{refl[i]});
         size_type const block = i + shift;
-        table.reflection[i] = reflection_block(get_block(block), block);
+        table.reflection[i] = extract_reflection_block(get_block(block));
         trans[i] = extract_transmission_block(
             get_block(num_section_blocks + block));
     }

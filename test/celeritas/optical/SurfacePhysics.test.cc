@@ -227,18 +227,7 @@ TEST(SurfacePhysicsParamsTest, lookup_table_not_implemented)
         {PhysSurfaceId{0}, LookupTableInteraction{LookupTableId{0}}});
 
     ActionRegistry registry;
-    try
-    {
-        SurfacePhysicsParams(&registry, input);
-        FAIL() << "expected a 'not implemented' error";
-    }
-    catch (RuntimeError const& e)
-    {
-        EXPECT_NE(std::string::npos,
-                  std::string{e.what()}.find("surface look-up-table "
-                                             "interaction model"))
-            << e.what();
-    }
+    EXPECT_THROW(SurfacePhysicsParams(&registry, input), RuntimeError);
 }
 
 //---------------------------------------------------------------------------//

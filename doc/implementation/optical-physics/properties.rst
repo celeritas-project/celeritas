@@ -199,16 +199,18 @@ ships the tables in its ``RealSurface`` data
 import requires both the type ``dielectric_LUTDAVIS`` and the model ``DAVIS``,
 and rejects a surface that has only one of them.
 
-The angular table has two sections (reflection and transmission). Each
-section is a list of equally many *blocks*, one per incidence angle in steps of
-one degree, and a block is a fixed number of *pairs*, each one outgoing
-direction (azimuth and polar angle). The bin for incidence angle
-:math:`\lfloor\theta\rfloor = i` degrees draws its reflected and transmitted
-directions from block :math:`i + S` of both sections; this differs from
-Geant4's pairing, which reads reflection block :math:`i - 1` and transmission
-block :math:`i`.
+A table describes a photon leaving the surface into one of two *hemispheres*:
+reflection, back into the incident medium, or transmission, across the surface.
+Each hemisphere holds a set of *exiting angles* (the azimuth and polar angle of
+an exiting direction) for each *incident angular bin*, one degree wide.
+Reflectivity and exiting angles are given on separate grids of incident angular
+bins: a photon with incidence angle :math:`\lfloor\theta\rfloor = i` degrees
+draws its exiting angle, in either hemisphere, from the angular table's bin
+:math:`i + S`. This differs from Geant4, which uses bin :math:`i - 1` for
+reflection and bin :math:`i` for transmission.
 
-.. table:: Offset :math:`S` from reflectivity entry to angular block.
+.. table:: Offset :math:`S` from the reflectivity's incident angular bin to the
+   angular table's.
 
    +------------------------------------------------------------+-----------+
    | Finish (``*_LUT``)                                         | :math:`S` |
@@ -219,10 +221,11 @@ block :math:`i`.
    | ``Rough``, ``RoughTeflon``, ``Detector``                   | 0         |
    +------------------------------------------------------------+-----------+
 
-The evidence and the rules for padding, empty transmission bins and repeated
-blocks are in the documentation of ``celeritas::detail::DavisTableBuilder``, in
-the header file ``src/celeritas/ext/detail/DavisTableBuilder.hh``.
-Each pair is stored as the azimuth and the polar angle in turns.
+The evidence for these offsets, and the treatment of incident angular bins that
+are identical or lack transmitted directions, are in the documentation of
+``celeritas::detail::DavisTableBuilder``, in the header file
+``src/celeritas/ext/detail/DavisTableBuilder.hh``.
+Each exiting angle is stored as the azimuth and the polar angle in turns.
 
 The reflectivity and the directions of the table are imported together as a
 ``SurfaceLookupTable``.
