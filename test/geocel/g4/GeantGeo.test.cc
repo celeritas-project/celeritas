@@ -192,6 +192,11 @@ TEST_F(CmseTest, trace)
     this->impl().test_trace();
 }
 
+TEST_F(CmseTest, reentrant_bump)
+{
+    this->impl().test_reentrant_bump();
+}
+
 TEST_F(CmseTest, imager)
 {
     SafetyImager write_image{this->geometry()};
