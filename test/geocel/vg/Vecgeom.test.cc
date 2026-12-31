@@ -138,47 +138,6 @@ TEST_F(TwoBoxesVgdmlTest, TEST_IF_CELERITAS_DOUBLE(push_distance))
     }
 }
 
-//! Two boxes separated by a gap (1e-9 cm) comparable to the surface tolerance
-class TinyGapVgdmlTest : public VecgeomVgdmlTestBase
-{
-  public:
-    std::string_view gdml_basename() const final { return "tiny-gap"; }
-};
-
-//! A track reflected at the second box must return to the gap, not stay inside
-TEST_F(TinyGapVgdmlTest, TEST_IF_CELERITAS_DOUBLE(reflect_after_push))
-{
-    auto geo = this->make_geo_track_view({0, 0, -1}, {0, 0, 1});
-    ASSERT_FALSE(geo.is_outside());
-    EXPECT_EQ("lower", this->volume_name(geo));
-
-    // Leave the lower box into the gap
-    auto next = geo.find_next_step(from_cm(10.0));
-    ASSERT_TRUE(next.boundary);
-    geo.move_to_boundary();
-    EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
-    geo.cross_boundary();
-    EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
-    EXPECT_EQ("world", this->volume_name(geo));
-
-    // Enter the upper box across the tiny gap
-    next = geo.find_next_step(from_cm(10.0));
-    ASSERT_TRUE(next.boundary);
-    geo.move_to_boundary();
-    EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
-    geo.cross_boundary();
-    EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
-    EXPECT_EQ("upper", this->volume_name(geo));
-
-    // Reflect: the track is now incident on the surface it just crossed, and
-    // crossing again must return to the gap
-    geo.set_dir({0, 0, -1});
-    EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
-    geo.cross_boundary();
-    EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
-    EXPECT_EQ("world", this->volume_name(geo));
-}
-
 //---------------------------------------------------------------------------//
 // G4VG TESTS
 //---------------------------------------------------------------------------//
@@ -245,6 +204,16 @@ TEST_F(CmseTest, imager)
     inp.vertical_pixels = 8;
 
     write_image(ImageParams{inp}, "vg-cmse.jsonl");
+}
+
+//---------------------------------------------------------------------------//
+
+using TinyGapTest
+    = GenericGeoParameterizedTest<GeantVecgeomTest, TinyGapGeoTest>;
+
+TEST_F(TinyGapTest, reflect_after_push)
+{
+    this->impl().test_reflect_after_push();
 }
 
 //---------------------------------------------------------------------------//

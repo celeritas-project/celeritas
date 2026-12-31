@@ -2873,6 +2873,52 @@ void TilecalPlugGeoTest::test_trace() const
 }
 
 //---------------------------------------------------------------------------//
+// TINY GAP
+//---------------------------------------------------------------------------//
+/*!
+ * A track reflected at the second box must return to the gap, not stay inside.
+ */
+void TinyGapGeoTest::test_reflect_after_push() const
+{
+    if (CELERITAS_REAL_TYPE != CELERITAS_REAL_TYPE_DOUBLE)
+    {
+        GTEST_SKIP() << "The gap is only resolved in double precision";
+    }
+
+    auto geo = test_->make_checked_track_view();
+    geo.check_zero_distance(false);
+    geo = test_->make_initializer({0, 0, -1}, {0, 0, 1});
+    ASSERT_FALSE(geo.is_outside());
+    EXPECT_EQ("lower", test_->volume_name(geo));
+
+    // Leave the lower box into the gap
+    auto next = geo.find_next_step(from_cm(10.0));
+    ASSERT_TRUE(next.boundary);
+    geo.move_to_boundary();
+    EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
+    geo.cross_boundary();
+    EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
+    EXPECT_EQ("world", test_->volume_name(geo));
+
+    // Enter the upper box across the tiny gap
+    next = geo.find_next_step(from_cm(10.0));
+    ASSERT_TRUE(next.boundary);
+    geo.move_to_boundary();
+    EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
+    geo.cross_boundary();
+    EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
+    EXPECT_EQ("upper", test_->volume_name(geo));
+
+    // Reflect: the track is now incident on the surface it just crossed, and
+    // crossing again must return to the gap
+    geo.set_dir({0, 0, -1});
+    EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
+    geo.cross_boundary();
+    EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
+    EXPECT_EQ("world", test_->volume_name(geo));
+}
+
+//---------------------------------------------------------------------------//
 // TRANSFORMED BOX
 //---------------------------------------------------------------------------//
 //! Test geometry accessors

@@ -91,7 +91,6 @@ if(CELERITAS_USE_VecGeom)
   # change the internal numbering. Run all tests separately using a filter,
   # first constructing a list of tests that *could* be run.
   set(_vgdml_tests
-    "TinyGapVgdml"
     "TwoBoxesVgdml"
   )
   set(_g4vg_tests
@@ -105,6 +104,7 @@ if(CELERITAS_USE_VecGeom)
     "Replica"
     "SimpleCms"
     "Solids"
+    "TinyGap"
     "TransformedBox"
     "Znenv"
   )

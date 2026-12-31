@@ -320,6 +320,25 @@ class TilecalPlugGeoTest
 
 //---------------------------------------------------------------------------//
 /*!
+ * Test two boxes separated by a gap (1e-9 cm) comparable to the surface
+ * tolerance.
+ */
+class TinyGapGeoTest
+{
+  public:
+    static std::string_view gdml_basename() { return "tiny-gap"; }
+
+    //! Construct with a reference to the GoogleTest
+    TinyGapGeoTest(GenericGeoTestInterface* geo_test) : test_{geo_test} {}
+
+    void test_reflect_after_push() const;
+
+  private:
+    GenericGeoTestInterface* test_;
+};
+
+//---------------------------------------------------------------------------//
+/*!
  * Test the transformed box geometry.
  */
 class TransformedBoxGeoTest
