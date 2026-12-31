@@ -157,7 +157,7 @@ void TracePropagator::operator()(CheckedGeoTrackView& geo,
     if (next.boundary)
     {
         // Move to the boundary and attempt to cross
-        GGTI_TRY_GEO_ACTION(geo, geo.move_to_boundary());
+        GGTI_TRY_GEO_ACTION(geo, geo.move_to_boundary(next.distance));
         GGTI_TRY_GEO_ACTION(geo, geo.cross_boundary());
         if (!geo.is_outside())
         {
