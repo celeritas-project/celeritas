@@ -176,11 +176,17 @@ void HitProcessor::operator()(DetectorStepOutput const& out, size_type i) const
 
     for (auto sp : range(StepPoint::size_))
     {
+        GeantStepPointView sp_view{local_step_->step_point(sp)};
+
+        // Always assign the weight in case ss_.weight is true and points[sp]
+        // is false. Note the weight is constant across the step.
+        HP_ASSIGN_TRANSFORMED(
+            ss_, sp_view, weight, out, static_cast<G4double>, i);
+
         if (!ss_.points[sp])
         {
             continue;
         }
-        auto& g4sp = local_step_->step_point(sp);
 
         if (locate_touchable_[sp])
         {
@@ -189,8 +195,6 @@ void HitProcessor::operator()(DetectorStepOutput const& out, size_type i) const
             (*update_touchable_)(out.points[sp].volume_unique_instance[i],
                                  local_step_->touchable(sp));
         }
-
-        GeantStepPointView sp_view{g4sp};
 
 #define HP_ASSIGN_SP(VAR, TRANSFORM) \
     HP_ASSIGN_TRANSFORMED( \
@@ -201,10 +205,6 @@ void HitProcessor::operator()(DetectorStepOutput const& out, size_type i) const
         HP_ASSIGN_SP(energy, GeantStepPointView::Energy);
         HP_ASSIGN_SP(dir, static_array_cast<double>);
 #undef HP_ASSIGN_SP
-
-        // Celeritas weight does not currently change across a step
-        HP_ASSIGN_TRANSFORMED(
-            ss_, sp_view, weight, out, static_cast<G4double>, i);
 
         // Copy attributes from logical volume
         if (sp == StepPoint::pre)
