@@ -76,6 +76,8 @@ class GenericGeoTestBase : virtual public Test, public GenericGeoTestInterface
     UPGeoTrack make_geo_track_view_interface() final;
     // Get the label for this geometry: Geant4, VecGeom, ORANGE
     std::string_view geometry_type() const final;
+    //! Whether the geometry can exit and relocate inside enclosing volumes
+    bool has_ancestor_exit() const final { return TraitsT::has_ancestor_exit; }
     // Access the geometry interface
     SPConstGeoI geometry_interface() const final;
 
