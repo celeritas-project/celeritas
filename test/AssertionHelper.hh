@@ -26,7 +26,7 @@ namespace test
     }
     is_attr_eq(result, ...);
     is_soft_eq(result, ...);
-    is_vec_soft_eq(result, "bar", a.bar, b.bar);
+    is_soft_eq(result, "bar", a.bar, b.bar);
     return result;
  *  \endcode
  *
