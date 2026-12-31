@@ -6,8 +6,12 @@
 //---------------------------------------------------------------------------//
 #include "celeritas/global/Stepper.hh"
 
+#include <algorithm>
 #include <memory>
 #include <random>
+#include <regex>
+#include <string>
+#include <vector>
 
 #include "corecel/Config.hh"
 
@@ -55,6 +59,27 @@ void expect_stepper_eq(StepperResult const& expected,
     EXPECT_EQ(expected.alive, actual.alive);
     EXPECT_EQ(expected.cut, actual.cut);
     EXPECT_EQ(expected.errored, actual.errored);
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Remove differences in log messages due to thread order.
+ *
+ * With track-level OpenMP, track IDs are assigned with an atomic add and
+ * tracks are logged by different threads.
+ */
+std::vector<std::string> normalize_messages(std::vector<std::string> messages)
+{
+    if (CELERITAS_OPENMP == CELERITAS_OPENMP_TRACK)
+    {
+        static std::regex const track_id{R"re("track_id":\d+)re"};
+        for (auto& msg : messages)
+        {
+            msg = std::regex_replace(msg, track_id, R"("track_id":null)");
+        }
+        std::sort(messages.begin(), messages.end());
+    }
+    return messages;
 }
 
 //---------------------------------------------------------------------------//
@@ -452,11 +477,8 @@ TEST_F(SimpleComptonTest, fail_initialize)
         CELER_TRY_HANDLE(step(make_span(primaries)),
                          LogContextException{this->output_reg().get()});
 
-        if (CELERITAS_UNITS == CELERITAS_UNITS_CGS
-            && CELERITAS_OPENMP != CELERITAS_OPENMP_TRACK)
+        if (CELERITAS_UNITS == CELERITAS_UNITS_CGS)
         {
-            // Track IDs are not reproducible with track-level OpenMP due to
-            // atomic add
             std::vector<std::string> expected_log_messages = {
                 "Track 31 started outside the geometry",
                 R"(Killing track {"geo":{"dir":[1.0,0.0,0.0],"is_on_boundary":false,"is_outside":true,"pos":[[1001.,0.0,0.0],"cm"]},"mat":null,"particle":{"energy":[100.0,"MeV"],"particle_id":"gamma"},"sim":{"event_id":0,"generation":0,"num_steps":0,"parent_id":null,"post_step_action":"tracking-cut","primary_id":15,"status":"errored","step_length":[0.0,"cm"],"time":[0.0,"s"],"track_id":15},"thread_id":31,"track_slot_id":31}: depositing 100 MeV)",
@@ -466,7 +488,8 @@ TEST_F(SimpleComptonTest, fail_initialize)
                 expected_log_messages[0]
                     = "Failed to initialize geometry state at {1001, 0, 0} cm";
             }
-            EXPECT_VEC_EQ(expected_log_messages, scoped_log.messages());
+            EXPECT_VEC_EQ(normalize_messages(expected_log_messages),
+                          normalize_messages(scoped_log.messages()));
         }
         static char const* const expected_log_levels[] = {"error", "error"};
         EXPECT_VEC_EQ(expected_log_levels, scoped_log.levels());
@@ -799,17 +822,16 @@ TEST_F(SimpleComptonTest, kill_active)
     step.kill_active();
     counters = step();
     EXPECT_EQ(0, counters.alive);
-    static char const* const expected_log_messages[] = {
+    std::vector<std::string> const expected_log_messages = {
         "Killing 2 active tracks",
         R"(Killing track {"geo":{"dir":[1.0,0.0,0.0],"is_on_boundary":true,"is_outside":false,"pos":[[-5.0,0.0,0.0],"cm"],"volume_id":"inner"},"mat":"Al","particle":{"energy":[100.0,"MeV"],"particle_id":"gamma"},"sim":{"event_id":0,"generation":0,"num_steps":1,"parent_id":null,"post_step_action":"tracking-cut","primary_id":0,"status":"errored","step_length":[17.0,"cm"],"time":[0.25,"s"],"track_id":0},"thread_id":6,"track_slot_id":6}: lost 100 MeV)",
         R"(Killing track {"geo":{"dir":[1.0,0.0,0.0],"is_on_boundary":true,"is_outside":false,"pos":[[-5.0,0.0,0.0],"cm"],"volume_id":"inner"},"mat":"Al","particle":{"energy":[100.0,"MeV"],"particle_id":"gamma"},"sim":{"event_id":0,"generation":0,"num_steps":1,"parent_id":null,"post_step_action":"tracking-cut","primary_id":1,"status":"errored","step_length":[17.0,"cm"],"time":[0.25,"s"],"track_id":1},"thread_id":7,"track_slot_id":7}: lost 100 MeV)",
     };
-    if (CELERITAS_UNITS == CELERITAS_UNITS_CGS && CELERITAS_USE_GEANT4
-        && CELERITAS_OPENMP != CELERITAS_OPENMP_TRACK)
+    if (CELERITAS_UNITS == CELERITAS_UNITS_CGS && CELERITAS_USE_GEANT4)
     {
-        // Messages match only when importing Geant4 volumes, and track IDs and
-        // message order are not reproducible with track-level OpenMP
-        EXPECT_VEC_EQ(expected_log_messages, scoped_log.messages())
+        // Messages match only when importing Geant4 volumes
+        EXPECT_VEC_EQ(normalize_messages(expected_log_messages),
+                      normalize_messages(scoped_log.messages()))
             << scoped_log;
     }
     static char const* const expected_log_levels[]
@@ -832,11 +854,13 @@ TEST_F(SimpleComptonTest, max_steps)
     static char const* const expected_log_levels[]
         = {"debug", "debug", "debug", "debug"};
     EXPECT_VEC_EQ(expected_log_levels, scoped_log.levels());
-    ASSERT_EQ(4, scoped_log.messages().size());
-    EXPECT_EQ("Track {62} exceeded maximum step count",
-              scoped_log.messages()[0]);
-    EXPECT_TRUE(scoped_log.messages()[2].find("\"num_steps\":2")
-                != std::string::npos);
+    auto messages = scoped_log.messages();
+    ASSERT_EQ(4, messages.size());
+    // The two tracks can be logged by different threads
+    std::sort(messages.begin(), messages.begin() + 2);
+    EXPECT_EQ("Track {62} exceeded maximum step count", messages[0]);
+    EXPECT_EQ("Track {63} exceeded maximum step count", messages[1]);
+    EXPECT_TRUE(messages[2].find("\"num_steps\":2") != std::string::npos);
 }
 
 //---------------------------------------------------------------------------//
