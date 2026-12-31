@@ -138,6 +138,16 @@ void delete_orange_safety(GenericGeoTestInterface const& interface,
     result.halfway_safeties.clear();
 }
 
+bool is_g4_usolid(std::string_view geo_type)
+{
+    return CELERITAS_GEANT4_USOLIDS && geo_type == "Geant4";
+}
+
+bool uses_vg_solids(std::string_view geo_type)
+{
+    return is_g4_usolid(geo_type) || geo_type == "VecGeom";
+}
+
 //---------------------------------------------------------------------------//
 }  // namespace
 
@@ -1226,7 +1236,7 @@ void FourLevelsGeoTest::test_small_steps() const
     EXPECT_EQ(box_volume, geo.volume_id());
 
     next = geo.find_next_step(from_cm(gap / 2));
-    if (CELERITAS_GEANT4_USOLIDS && test_->geometry_type() == "Geant4")
+    if (is_g4_usolid(test_->geometry_type()))
     {
         // USolids reports the nearby surface even before the requested limit
         // reaches it, since the point is within the surface tolerance.
@@ -1407,6 +1417,32 @@ void LarSphereGeoTest::test_trace() const
         auto tol = test_->tracking_tol();
         EXPECT_REF_NEAR(ref, result, tol);
     }
+}
+
+//---------------------------------------------------------------------------//
+void LarSphereGeoTest::test_trace_coincident() const
+{
+    auto result = test_->track({0, 0, 0}, {1, 0, 0});
+
+    GenericGeoTrackingResult ref;
+    ref.volumes = {"sphere", "detshell_top", "world"};
+    ref.volume_instances = {"sphere_PV", "detshell_top_PV", "world_PV"};
+    ref.distances = {100, 10, 890};
+    ref.halfway_safeties = {50, 0, 445};
+
+    if (uses_vg_solids(test_->geometry_type()))
+    {
+        ref.volumes[1] = "detshell_bot";
+        ref.volume_instances[1] = "detshell_bot_PV";
+        ref.dot_normal = {1, 0.70710678118655};
+    }
+    else if (test_->geometry_type() == "Geant4")
+    {
+        ref.dot_normal = {1, 1.2246467991474e-16, 1, 1.2246467991474e-16, 1};
+        ref.bumps = {{100, 0, 0}, {100, 0, 0}, {100, 0, 0}};
+    }
+
+    EXPECT_REF_NEAR(ref, result, test_->tracking_tol());
 }
 
 //---------------------------------------------------------------------------//
@@ -1667,10 +1703,8 @@ void PolyhedraGeoTest::test_trace() const
 {
     // VecGeom polyhedra, which Geant4 also uses when built with VecGeom
     // solids, give different safety distances
-    auto const geo_type = test_->geometry_type();
-    bool const vg_polyhedra
-        = geo_type == "VecGeom"
-          || (CELERITAS_GEANT4_USOLIDS && geo_type == "Geant4");
+    std::string_view const geo_type = test_->geometry_type();
+    bool const vg_polyhedra = uses_vg_solids(geo_type);
 
     {
         SCOPED_TRACE("tri");
@@ -2414,7 +2448,7 @@ void SolidsGeoTest::test_trace() const
             33.481506089183,
         };
 
-        if (CELERITAS_GEANT4_USOLIDS && test_->geometry_type() == "Geant4")
+        if (is_g4_usolid(test_->geometry_type()))
         {
             // VecGeom's solid safety can be more conservative than native G4
             ref.halfway_safeties[2] = 36.9728429405546;
@@ -2535,8 +2569,7 @@ void SolidsGeoTest::test_trace() const
                 ref.halfway_safeties[7] = 33.070197064425;
             }
         }
-        if (test_->geometry_type() == "VecGeom"
-            || (CELERITAS_GEANT4_USOLIDS && test_->geometry_type() == "Geant4"))
+        if (uses_vg_solids(test_->geometry_type()))
         {
             // VecGeom-based solids
             ref.halfway_safeties[4] = 17.4966506197896;

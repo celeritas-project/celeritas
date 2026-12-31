@@ -259,7 +259,7 @@ if(CELERITAS_USE_Geant4)
     ext/GeantOnloadAction.cc
     ext/GeantSd.cc
     ext/GeantSdOutput.cc
-    ext/GeantSetup.cc
+    ext/ScopedGeantRun.cc
     ext/GeantStepPointView.cc
     ext/GeantStepView.cc
     ext/GeantTrackReconstruction.cc

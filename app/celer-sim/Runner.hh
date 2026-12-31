@@ -15,6 +15,7 @@
 #include "corecel/Types.hh"
 #include "corecel/sys/ThreadId.hh"
 #include "celeritas/Types.hh"
+#include "celeritas/ext/ScopedGeantRun.hh"
 #include "celeritas/phys/Primary.hh"
 
 #include "Transporter.hh"
@@ -24,6 +25,7 @@ class G4VPhysicalVolume;  // IWYU pragma: keep
 namespace celeritas
 {
 class CoreParams;
+class GeantGeoParams;
 class ParticleParams;
 class RootFileManager;
 class StepCollector;
@@ -90,6 +92,10 @@ class Runner
     using VecEvent = std::vector<VecPrimary>;
 
     //// DATA ////
+
+    // Geant4 state used by the core geometry
+    ScopedGeantRun geant_run_;
+    std::shared_ptr<GeantGeoParams> geant_geo_;
 
     std::shared_ptr<CoreParams> core_params_;
     std::shared_ptr<RootFileManager> root_manager_;

@@ -22,7 +22,7 @@
 #include "corecel/sys/MultiExceptionHandler.hh"
 #include "geocel/ScopedGeantExceptionHandler.hh"
 #include "geocel/ScopedGeantLogger.hh"
-#include "celeritas/ext/GeantSetup.hh"
+#include "celeritas/ext/ScopedGeantRun.hh"
 #include "accel/ExceptionConverter.hh"
 #include "accel/TimeOutput.hh"
 

@@ -2,9 +2,9 @@
 // Copyright Celeritas contributors: see top-level COPYRIGHT file for details
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
-//! \file celeritas/ext/GeantSetup.cc
+//! \file celeritas/ext/ScopedGeantRun.cc
 //---------------------------------------------------------------------------//
-#include "GeantSetup.hh"
+#include "ScopedGeantRun.hh"
 
 #include <memory>
 #include <utility>
@@ -57,8 +57,9 @@ class GdmlSensitiveDetector final : public G4VSensitiveDetector
 /*!
  * Construct from a GDML file and physics options.
  */
-GeantSetup::GeantSetup(std::string const& gdml_filename, Options options)
-    : GeantSetup{gdml_filename, std::move(options), {}}
+ScopedGeantRun::ScopedGeantRun(std::string const& gdml_filename,
+                               Options options)
+    : ScopedGeantRun{gdml_filename, std::move(options), {}}
 {
 }
 
@@ -66,7 +67,7 @@ GeantSetup::GeantSetup(std::string const& gdml_filename, Options options)
 /*!
  * Construct from a GDML file and physics options.
  */
-GeantSetup::GeantSetup(
+ScopedGeantRun::ScopedGeantRun(
     std::string const& gdml_filename, Options options, SetString sd_names)
 {
     CELER_LOG(status) << "Initializing Geant4 run manager";
@@ -160,7 +161,7 @@ GeantSetup::GeantSetup(
 /*!
  * Terminate the run manager on destruction.
  */
-GeantSetup::~GeantSetup()
+ScopedGeantRun::~ScopedGeantRun()
 {
     if (run_manager_)
     {
@@ -172,7 +173,7 @@ GeantSetup::~GeantSetup()
 /*!
  * Delete a geant4 run manager.
  */
-void GeantSetup::RMDeleter::operator()(G4RunManager* rm) const
+void ScopedGeantRun::RunDeleter::operator()(G4RunManager* rm) const
 {
     CELER_LOG(debug) << "Clearing Geant4 state";
     delete rm;

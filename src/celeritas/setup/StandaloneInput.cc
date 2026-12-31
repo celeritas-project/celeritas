@@ -18,7 +18,7 @@
 #include "corecel/sys/Openmp.hh"
 #include "geocel/GeantGeoParams.hh"
 #include "geocel/inp/Model.hh"
-#include "celeritas/ext/GeantSetup.hh"
+#include "celeritas/ext/ScopedGeantRun.hh"
 #include "celeritas/global/CoreParams.hh"
 #include "celeritas/inp/Control.hh"
 #include "celeritas/inp/Import.hh"
@@ -47,20 +47,17 @@ StandaloneLoaded standalone_input(inp::StandaloneInput& si)
     // Set up system
     setup::system(si.system);
 
+    StandaloneLoaded result;
+
     CELER_ASSUME(
         std::holds_alternative<std::string>(si.problem.model.geometry));
-    std::shared_ptr<GeantGeoParams> ggp;
-
-    // Keep Geant4 alive until the problem is set up: exporting the geometry
-    // needs the UI manager, which is destroyed along with the run manager
-    GeantSetup geant_setup;
 
     // Import physics data from Geant4 or ROOT: see Import.hh
     ImportData imported;
     std::visit(Overload{
                    [&](inp::PhysicsFromFile const& pff) {
                        // Load model directly (when loading ROOT physics)
-                       ggp = GeantGeoParams::from_gdml(
+                       result.geant_geo = GeantGeoParams::from_gdml(
                            std::get<std::string>(si.problem.model.geometry));
 
                        setup::physics_from(pff, imported);
@@ -68,13 +65,13 @@ StandaloneLoaded standalone_input(inp::StandaloneInput& si)
                    [&](inp::PhysicsFromGeant& pfg) {
                        // Take file name from problem and physics options from
                        // the arguments, and set up Geant4
-                       geant_setup = GeantSetup(
+                       result.geant_run = ScopedGeantRun(
                            std::get<std::string>(si.problem.model.geometry),
                            si.geant_setup);
 
                        // Keep the geant4 geometry and set it as global
-                       ggp = geant_setup.geo_params();
-                       CELER_ASSERT(ggp);
+                       result.geant_geo = result.geant_run.geo_params();
+                       CELER_ASSERT(result.geant_geo);
 
                        // Adjust Geant4 data selection based on physics options
                        GeantImportDataSelection::Flags selection
@@ -96,7 +93,7 @@ StandaloneLoaded standalone_input(inp::StandaloneInput& si)
 
     // Replace model input: load geometry, surfaces, regions from Geant4 world
     // pointer
-    si.problem.model = ggp->make_model_input();
+    si.problem.model = result.geant_geo->make_model_input();
 
     // Load from external Geant4 data files
     setup::physics_from(inp::PhysicsFromGeantFiles{}, imported);
@@ -135,13 +132,8 @@ StandaloneLoaded standalone_input(inp::StandaloneInput& si)
               : 1;
     ctl.num_streams = std::min(ctl.num_streams, *ctl.capacity.events);
 
-    StandaloneLoaded result;
-
     // Set up core params
     result.problem = setup::problem(si.problem, imported);
-
-    // Save geometry if loaded
-    result.geant_geo = ggp;
 
     // Load events
     result.events = events(si.events, result.problem.core_params->particle());
@@ -176,12 +168,12 @@ OpticalStandaloneLoaded standalone_input(inp::OpticalStandaloneInput& si)
     // Take geometry file name from problem and set up Geant4
     auto const& geometry = si.problem.model.geometry;
     CELER_ASSUME(std::holds_alternative<std::string>(geometry));
-    GeantSetup geant_setup(
+    ScopedGeantRun geant_run(
         std::get<std::string>(geometry), gpo, std::move(si.detectors));
 
     // Load geometry, surfaces, regions from Geant4 world pointer
-    CELER_ASSERT(geant_setup.geo_params());
-    si.problem.model = geant_setup.geo_params()->make_model_input();
+    CELER_ASSERT(geant_run.geo_params());
+    si.problem.model = geant_run.geo_params()->make_model_input();
 
     // Import optical physics data from Geant4
     ImportData imported;
@@ -215,7 +207,8 @@ OpticalStandaloneLoaded standalone_input(inp::OpticalStandaloneInput& si)
     // Set up optical core params and save geometry
     OpticalStandaloneLoaded result;
     result.problem = setup::problem(si.problem, imported);
-    result.geant_geo = geant_setup.geo_params();
+    result.geant_geo = geant_run.geo_params();
+    result.geant_run = std::move(geant_run);
 
     return result;
 }

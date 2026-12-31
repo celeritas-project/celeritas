@@ -125,7 +125,8 @@ function(celeritas_g4_set_tests_properties test_names label_list offload rmtype 
 endfunction()
 
 function(celeritas_g4_add_tests target)
-  cmake_parse_arguments(PARSE "DISABLE;WILL_FAIL" "NAME" "WRAP;ARGS;LABELS;RMTYPE;OFFLOAD" ${ARGN})
+  cmake_parse_arguments(PARSE "DISABLE;WILL_FAIL" "NAME"
+    "WRAP;ARGS;LABELS;RMTYPE;OFFLOAD" ${ARGN})
   if(PARSE_UNPARSED_ARGUMENTS)
     message(SEND_ERROR "Unknown keywords given to celeritas_g4_add_tests(): "
             "\"${PARSE_UNPARSED_ARGUMENTS}\"")

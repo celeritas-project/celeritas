@@ -76,7 +76,7 @@
 #include "celeritas/phys/PDGNumber.hh"
 
 #include "GeantParticleView.hh"
-#include "GeantSetup.hh"
+#include "ScopedGeantRun.hh"
 
 #include "detail/GeantMaterialPropertyGetter.hh"
 #include "detail/GeantPhysicsLoader.hh"
@@ -1016,11 +1016,11 @@ GeantImporter::GeantImporter()
 
 //---------------------------------------------------------------------------//
 /*!
- * Construct by capturing a GeantSetup object.
+ * Construct by capturing a scoped Geant4 run.
  */
-GeantImporter::GeantImporter(GeantSetup&& setup) : setup_(std::move(setup))
+GeantImporter::GeantImporter(ScopedGeantRun&& run) : run_(std::move(run))
 {
-    CELER_EXPECT(setup_);
+    CELER_EXPECT(run_);
     CELER_EXPECT(!celeritas::global_geant_geo().expired());
 }
 

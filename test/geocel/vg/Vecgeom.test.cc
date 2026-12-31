@@ -345,6 +345,11 @@ TEST_F(LarSphereTest, trace)
     this->impl().test_trace();
 }
 
+TEST_F(LarSphereTest, trace_coincident)
+{
+    this->impl().test_trace_coincident();
+}
+
 TEST_F(LarSphereTest, volume_stack)
 {
     this->impl().test_volume_stack();
