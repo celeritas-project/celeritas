@@ -28,6 +28,7 @@ namespace inp
 struct GeantSd;
 }
 
+class GeantGeoParams;
 class ParticleParams;
 class HitProcessor;
 struct DetectorStepOutput;
@@ -73,6 +74,7 @@ class GeantSd final : public StepInterface
     using VecParticle = std::vector<G4ParticleDefinition const*>;
     using StepPointBool = EnumArray<StepPoint, bool>;
     using Input = inp::GeantSd;
+    using SPConstGeo = std::shared_ptr<GeantGeoParams const>;
     //!@}
 
   public:
@@ -115,6 +117,9 @@ class GeantSd final : public StepInterface
     //! Access mapped particles if recreating G4Tracks later
     VecParticle const& geant_particles() const { return particles_; }
 
+    //! Access the Geant4 geometry kept alive for hit processing
+    SPConstGeo const& geant_geo() const { return geant_geo_; }
+
     //! Whether detailed volume information is reconstructed
     StepPointBool const& locate_touchable() const { return locate_touchable_; }
 
@@ -129,6 +134,7 @@ class GeantSd final : public StepInterface
     VecParticle particles_;
     StepSelection selection_;
     StepPointBool locate_touchable_{};
+    SPConstGeo geant_geo_;
 
     // Stream-local step processors
     detail::LocalProcessorSlots<Processor> processors_;

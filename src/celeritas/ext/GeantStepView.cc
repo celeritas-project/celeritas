@@ -51,30 +51,4 @@ void GeantStepView::update_track()
 }
 
 //---------------------------------------------------------------------------//
-/*!
- * Delete a step point.
- *
- * This sets the step point to null if supported by the Geant4 version,
- * otherwise does nothing (no reset available before v11.0.3).
- */
-void GeantStepView::delete_step_point(StepPoint sp)
-{
-    CELER_EXPECT(sp != StepPoint::size_);
-
-#if G4VERSION_NUMBER >= 1103
-    if (sp == StepPoint::pre)
-    {
-        s_.ResetPreStepPoint(nullptr);
-    }
-    else
-    {
-        s_.ResetPostStepPoint(nullptr);
-    }
-#else
-    // No "reset" available before v11.0.3
-    CELER_DISCARD(sp);
-#endif
-}
-
-//---------------------------------------------------------------------------//
 }  // namespace celeritas
