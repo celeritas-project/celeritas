@@ -155,7 +155,8 @@ class GeantGeoTrackView
     //// CONSTANTS ////
 
     //! Distance [mm] to replace a zero-length step: well below the Geant4
-    //! surface tolerance, but not lost to roundoff within about 50 m
+    //! surface tolerance, but (in double precision) not lost to roundoff
+    //! within about 30 m of the origin
     static constexpr double bump_distance() { return 5e-12; }
 
     //// DATA ////
@@ -442,9 +443,9 @@ auto GeantGeoTrackView::normal() const -> Real3 const&
  *
  * Geant4 can return a zero-distance boundary hit within its surface tolerance,
  * for example when a track travels along a surface shared by two volumes.
- * Bump the track in that case so that every step has a positive length. The
- * bump is small enough that Geant4 still considers the track to be on the
- * surface.
+ * Replace it with a bump small enough that Geant4 still considers the track to
+ * be on the surface. The distance is zero only if the track is already on a
+ * boundary and headed in.
  */
 Propagation GeantGeoTrackView::find_next_step(real_type max_step)
 {
@@ -474,12 +475,7 @@ Propagation GeantGeoTrackView::find_next_step(real_type max_step)
 
     // Compute the step
     real_type g4step = native_to_geant<ClhepLength>(max_step);
-    real_type const g4max_step = g4step;
     g4step = navi_.ComputeStep(g4pos_, g4dir_, g4step, g4safety_);
-    if (CELER_UNLIKELY(g4step == 0))
-    {
-        g4step = min(g4max_step, real_type{bump_distance()});
-    }
 
     if (g4safety_ != 0 && !this->is_on_boundary())
     {
@@ -492,7 +488,13 @@ Propagation GeantGeoTrackView::find_next_step(real_type max_step)
     // Update result
     Propagation result;
     result.distance = native_value_from(ClhepLength{g4step});
-    if (result.distance <= max_step)
+    if (CELER_UNLIKELY(g4step == 0))
+    {
+        result.distance
+            = min(max_step, native_value_from(ClhepLength{bump_distance()}));
+        result.boundary = true;
+    }
+    else if (result.distance <= max_step)
     {
         result.boundary = true;
     }

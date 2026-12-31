@@ -437,15 +437,52 @@ TEST_F(LarSphereTest, coincident_step)
     auto geo = this->make_checked_track_view();
     geo = this->make_initializer({0, 0, 0}, {1, 0, 0});
 
+    std::vector<std::string> volumes;
+    std::vector<real_type> distances;
     for (int i = 0; i < 10 && !geo.is_outside(); ++i)
     {
+        volumes.push_back(this->volume_name(geo));
         auto next = geo.find_next_step(from_cm(1000));
         ASSERT_TRUE(next.boundary);
         EXPECT_GT(next.distance, 0);
+        distances.push_back(to_cm(next.distance));
         geo.move_to_boundary();
         geo.cross_boundary();
     }
     EXPECT_TRUE(geo.is_outside());
+
+    if (!CELERITAS_GEANT4_USOLIDS)
+    {
+        static char const* const expected_volumes[] = {"sphere",
+                                                       "detshell_bot",
+                                                       "sphere",
+                                                       "detshell_bot",
+                                                       "detshell_top",
+                                                       "world"};
+        EXPECT_VEC_EQ(expected_volumes, volumes);
+        static double const expected_distances[]
+            = {100, 5e-13, 5e-13, 5e-13, 10, 890};
+        EXPECT_VEC_SOFT_EQ(expected_distances, distances);
+    }
+}
+
+//! The bump for a zero-distance hit cannot be longer than the requested step
+TEST_F(LarSphereTest, coincident_step_limited)
+{
+    if (CELERITAS_GEANT4_USOLIDS)
+    {
+        GTEST_SKIP() << "VecGeom solids do not give a zero distance here";
+    }
+    auto geo = this->make_checked_track_view();
+    geo = this->make_initializer({0, 0, 0}, {1, 0, 0});
+    geo.find_next_step(from_cm(1000));
+    geo.move_to_boundary();
+    geo.cross_boundary();
+
+    real_type const tiny_step = from_cm(1e-14);
+    auto next = geo.find_next_step(tiny_step);
+    EXPECT_TRUE(next.boundary);
+    EXPECT_EQ(tiny_step, next.distance);
 }
 
 TEST_F(LarSphereTest, volume_stack)
