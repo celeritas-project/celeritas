@@ -452,8 +452,11 @@ TEST_F(SimpleComptonTest, fail_initialize)
         CELER_TRY_HANDLE(step(make_span(primaries)),
                          LogContextException{this->output_reg().get()});
 
-        if (CELERITAS_UNITS == CELERITAS_UNITS_CGS)
+        if (CELERITAS_UNITS == CELERITAS_UNITS_CGS
+            && CELERITAS_OPENMP != CELERITAS_OPENMP_TRACK)
         {
+            // Track IDs are not reproducible with track-level OpenMP due to
+            // atomic add
             std::vector<std::string> expected_log_messages = {
                 "Track 31 started outside the geometry",
                 R"(Killing track {"geo":{"dir":[1.0,0.0,0.0],"is_on_boundary":false,"is_outside":true,"pos":[[1001.,0.0,0.0],"cm"]},"mat":null,"particle":{"energy":[100.0,"MeV"],"particle_id":"gamma"},"sim":{"event_id":0,"generation":0,"num_steps":0,"parent_id":null,"post_step_action":"tracking-cut","primary_id":15,"status":"errored","step_length":[0.0,"cm"],"time":[0.0,"s"],"track_id":15},"thread_id":31,"track_slot_id":31}: depositing 100 MeV)",
@@ -801,9 +804,11 @@ TEST_F(SimpleComptonTest, kill_active)
         R"(Killing track {"geo":{"dir":[1.0,0.0,0.0],"is_on_boundary":true,"is_outside":false,"pos":[[-5.0,0.0,0.0],"cm"],"volume_id":"inner"},"mat":"Al","particle":{"energy":[100.0,"MeV"],"particle_id":"gamma"},"sim":{"event_id":0,"generation":0,"num_steps":1,"parent_id":null,"post_step_action":"tracking-cut","primary_id":0,"status":"errored","step_length":[17.0,"cm"],"time":[0.25,"s"],"track_id":0},"thread_id":6,"track_slot_id":6}: lost 100 MeV)",
         R"(Killing track {"geo":{"dir":[1.0,0.0,0.0],"is_on_boundary":true,"is_outside":false,"pos":[[-5.0,0.0,0.0],"cm"],"volume_id":"inner"},"mat":"Al","particle":{"energy":[100.0,"MeV"],"particle_id":"gamma"},"sim":{"event_id":0,"generation":0,"num_steps":1,"parent_id":null,"post_step_action":"tracking-cut","primary_id":1,"status":"errored","step_length":[17.0,"cm"],"time":[0.25,"s"],"track_id":1},"thread_id":7,"track_slot_id":7}: lost 100 MeV)",
     };
-    if (CELERITAS_UNITS == CELERITAS_UNITS_CGS && CELERITAS_USE_GEANT4)
+    if (CELERITAS_UNITS == CELERITAS_UNITS_CGS && CELERITAS_USE_GEANT4
+        && CELERITAS_OPENMP != CELERITAS_OPENMP_TRACK)
     {
-        // Messages match only when importing Geant4 volumes
+        // Messages match only when importing Geant4 volumes, and track IDs and
+        // message order are not reproducible with track-level OpenMP
         EXPECT_VEC_EQ(expected_log_messages, scoped_log.messages())
             << scoped_log;
     }
