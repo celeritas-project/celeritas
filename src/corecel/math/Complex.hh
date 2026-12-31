@@ -58,10 +58,11 @@ class Complex
     //// FUNCTIONS ////
 
     //!@{
-    //! \name Constructors
+    //! \name Implicit constructors
     CELER_CEF Complex() = default;
     CELER_CEF Complex(T r) : Complex(r, 0) {}
     CELER_CEF Complex(T r, T i) : re_{r}, im_{i} {}
+    //!@}
 
     //! Implicit conversion from another complex
     template<class U, std::enable_if_t<!std::is_same_v<T, U>, bool> = true>
@@ -78,10 +79,9 @@ class Complex
         this->im_ = static_cast<T>(other.imag());
         return *this;
     }
-    //!@}
 
     //!@{
-    //! \name Accessors
+    //! \name Accessors/mutators
     CELER_CEF T real() const { return re_; }
     CELER_CEF T imag() const { return im_; }
     CELER_CEF void real(T value) { re_ = value; }
@@ -89,11 +89,17 @@ class Complex
     //!@}
 
     //!@{
-    //! \name Mutators
+    //! \name Compound assignment
     CELER_CEF Complex& operator*=(T b)
     {
         this->re_ *= b;
         this->im_ *= b;
+        return *this;
+    }
+    CELER_CEF Complex& operator+=(Complex const& b)
+    {
+        re_ += b.re_;
+        im_ += b.im_;
         return *this;
     }
     //!@}
@@ -122,7 +128,7 @@ class Complex
     //! \name Operators with complex values
     CELER_CEF friend Complex operator+(Complex const& a, Complex const& b)
     {
-        return {a.re_ + b.re_, a.im_ + b.im_};
+        return Complex{a} += b;
     }
 
     CELER_CEF friend Complex operator-(Complex const& a, Complex const& b)
