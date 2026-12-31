@@ -70,7 +70,15 @@ dd4hep::sim::Geant4Action* find_field_action(dd4hep::sim::Geant4Kernel& kernel)
 }
 
 //---------------------------------------------------------------------------//
-
+/*!
+ * Load field driver options from the properties of the DD4hep field action.
+ *
+ * The \c min_chord_step property is the minimum step of the Geant4 chord
+ * finder. Celeritas requires the minimum step to be less than the intersection
+ * accuracy, which the DDSim defaults do not satisfy, so it is reduced if
+ * needed. The \c delta_one_step property is an integration accuracy that has
+ * no Celeritas equivalent.
+ */
 FieldDriverOptions load_driver_options(dd4hep::sim::Geant4Action* field_action)
 {
     FieldDriverOptions driver_options;
@@ -84,7 +92,17 @@ FieldDriverOptions load_driver_options(dd4hep::sim::Geant4Action* field_action)
         = field_action->property("delta_intersection").value<double>()
           * celer_mm;
     driver_options.minimum_step
-        = field_action->property("delta_one_step").value<double>() * celer_mm;
+        = field_action->property("min_chord_step").value<double>() * celer_mm;
+
+    real_type const max_minimum_step = driver_options.delta_intersection / 10;
+    if (driver_options.minimum_step > max_minimum_step)
+    {
+        CELER_LOG(info) << "Reducing field minimum step from "
+                        << driver_options.minimum_step / celer_mm << " to "
+                        << max_minimum_step / celer_mm
+                        << " mm to be less than delta_intersection";
+        driver_options.minimum_step = max_minimum_step;
+    }
 
     return driver_options;
 }
