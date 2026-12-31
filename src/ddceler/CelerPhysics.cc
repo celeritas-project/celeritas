@@ -19,6 +19,7 @@
 
 #include "corecel/Assert.hh"
 #include "corecel/io/Logger.hh"
+#include "corecel/math/Algorithms.hh"
 #include "celeritas/field/FieldDriverOptions.hh"
 #include "celeritas/field/LoadCovfieField.hh"
 #include "celeritas/inp/Field.hh"
@@ -73,34 +74,42 @@ dd4hep::sim::Geant4Action* find_field_action(dd4hep::sim::Geant4Kernel& kernel)
 /*!
  * Load field driver options from the properties of the DD4hep field action.
  *
+ * Properties that are not positive are unset in DD4hep, so the Celeritas
+ * default is kept.
+ *
  * The \c min_chord_step property is the minimum step of the Geant4 chord
- * finder. Celeritas requires the minimum step to be less than the intersection
- * accuracy, which the DDSim defaults do not satisfy, so it is reduced if
- * needed. The \c delta_one_step property is an integration accuracy that has
- * no Celeritas equivalent.
+ * finder. Celeritas also uses the minimum step as the length below which the
+ * propagator ignores the end of a step, so the DDSim default is too large. It
+ * is limited to the Celeritas default and to a tenth of the intersection
+ * accuracy, which is the propagator's boundary "bump" distance. The
+ * \c delta_one_step property is an integration accuracy that has no direct
+ * Celeritas equivalent.
  */
 FieldDriverOptions load_driver_options(dd4hep::sim::Geant4Action* field_action)
 {
-    FieldDriverOptions driver_options;
     constexpr auto celer_mm = units::millimeter;
 
-    // Load field tracking parameters directly from DD4hep action properties
-    // Values are in DD4hep units (mm)
-    driver_options.delta_chord
-        = field_action->property("delta_chord").value<double>() * celer_mm;
-    driver_options.delta_intersection
-        = field_action->property("delta_intersection").value<double>()
-          * celer_mm;
-    driver_options.minimum_step
-        = field_action->property("min_chord_step").value<double>() * celer_mm;
+    // Replace a default with a DDG4 property (in mm)
+    auto load_positive = [&](char const* name, real_type& dst) {
+        auto value = field_action->property(name).value<double>();
+        if (value > 0)
+        {
+            dst = value * celer_mm;
+        }
+    };
 
-    real_type const max_minimum_step = driver_options.delta_intersection / 10;
+    FieldDriverOptions driver_options;
+    load_positive("delta_chord", driver_options.delta_chord);
+    load_positive("delta_intersection", driver_options.delta_intersection);
+
+    real_type const max_minimum_step = celeritas::min(
+        driver_options.minimum_step, driver_options.delta_intersection / 10);
+    load_positive("min_chord_step", driver_options.minimum_step);
     if (driver_options.minimum_step > max_minimum_step)
     {
         CELER_LOG(info) << "Reducing field minimum step from "
                         << driver_options.minimum_step / celer_mm << " to "
-                        << max_minimum_step / celer_mm
-                        << " mm to be less than delta_intersection";
+                        << max_minimum_step / celer_mm << " mm";
         driver_options.minimum_step = max_minimum_step;
     }
 
