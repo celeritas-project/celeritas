@@ -160,10 +160,14 @@ class OwningPolicy
 
     //! Reference a sub-record without copying
     template<class M>
-    CELER_CONSTEXPR_FUNCTION ConstRefPolicy<M> sub(M R::* member) const
+    CELER_CONSTEXPR_FUNCTION ConstRefPolicy<M> sub(M R::* member) const&
     {
-        return ConstRefPolicy<M>{&(rec_.*member)};
+        return ConstRefPolicy<M>{rec_.*member};
     }
+
+    // Prevent returning reference to a temporary record
+    template<class M>
+    CELER_CONSTEXPR_FUNCTION ConstRefPolicy<M> sub(M R::*) const&& = delete;
 
     //! Access the whole record
     CELER_CONSTEXPR_FUNCTION R const& record() const { return rec_; }
@@ -187,11 +191,11 @@ template<class R>
 class ConstRefPolicy
 {
   public:
-    //! Reference the record
+    //! Reference a record
     explicit CELER_CONSTEXPR_FUNCTION ConstRefPolicy(R const& r) : ptr_{&r} {}
 
-    //! Reference a record by pointer (must not be null)
-    explicit CELER_CONSTEXPR_FUNCTION ConstRefPolicy(R const* p) : ptr_{p} {}
+    //! Prevent referencing a temporary record
+    explicit CELER_CONSTEXPR_FUNCTION ConstRefPolicy(R const&&) = delete;
 
     //! Load a record member by value
     template<class M>
@@ -204,7 +208,7 @@ class ConstRefPolicy
     template<class M>
     CELER_CONSTEXPR_FUNCTION ConstRefPolicy<M> sub(M R::* member) const
     {
-        return ConstRefPolicy<M>{&(ptr_->*member)};
+        return ConstRefPolicy<M>{ptr_->*member};
     }
 
   private:

@@ -60,6 +60,7 @@ Items, ranges, and maps
 Records that reference variable-length data store an :cpp:type:`~celeritas::ItemRange` or
 :cpp:class:`~celeritas::ItemMap` into a collection owned by the enclosing data struct, and records
 can nest other records by value or reference them by :cpp:type:`~celeritas::ItemId`.
+
 .. doxygentypedef:: celeritas::ItemId
 .. doxygentypedef:: celeritas::ItemRange
 .. doxygenclass:: celeritas::ItemMap

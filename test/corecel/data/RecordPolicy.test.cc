@@ -8,6 +8,8 @@
 
 #include <type_traits>
 
+#include "corecel/Types.hh"
+
 #include "celeritas_test.hh"
 
 namespace celeritas
@@ -37,11 +39,7 @@ template<class OwnershipC>
 class RecordPolicyTest : public ::celeritas::test::Test
 {
   protected:
-    static constexpr Ownership W = OwnershipC::value;
-    using OuterPolicy = RecordPolicy_t<W, Outer>;
-
-    Outer record{{4, 5}, 6.0};
-    OuterPolicy policy{record};
+    Outer outer_record{{4, 5}, 6.0};
 };
 
 using OwnershipTypes = ::testing::Types<
@@ -50,29 +48,47 @@ using OwnershipTypes = ::testing::Types<
 TYPED_TEST_SUITE(RecordPolicyTest, OwnershipTypes, );
 
 //---------------------------------------------------------------------------//
-TYPED_TEST(RecordPolicyTest, outer)
+TYPED_TEST(RecordPolicyTest, basic)
 {
-    EXPECT_EQ(6.0, this->policy.get(&Outer::value));
+    constexpr Ownership W = TypeParam::value;
+    using PolicyT = RecordPolicy_t<W, Inner>;
+    PolicyT inner{this->outer_record.inner};
 
-    if constexpr (TestFixture::W == Ownership::const_reference)
-    {
-        // Only the reference policy can be constructed from a pointer
-        ConstRefPolicy<Outer> from_ptr{&this->record};
-        EXPECT_EQ(6.0, from_ptr.get(&Outer::value));
-        EXPECT_EQ(5, from_ptr.sub(&Outer::inner).get(&Inner::b));
-    }
-}
-
-//---------------------------------------------------------------------------//
-TYPED_TEST(RecordPolicyTest, inner)
-{
-    // Sub-record shares the pointer
-    auto inner = this->policy.sub(&Outer::inner);
     EXPECT_EQ(4, inner.get(&Inner::a));
     EXPECT_EQ(5, inner.get(&Inner::b));
 
     // Not a correctness issue, but a sub-record should be a single pointer
     EXPECT_EQ(sizeof(void*), sizeof(inner));
+
+    // Only value ownership should allow construction from temporary
+    EXPECT_EQ(W == Ownership::value, (std::is_constructible_v<PolicyT, Inner>));
+}
+
+//---------------------------------------------------------------------------//
+TYPED_TEST(RecordPolicyTest, nested)
+{
+    constexpr Ownership W = TypeParam::value;
+    using PolicyT = RecordPolicy_t<W, Outer>;
+    PolicyT policy{this->outer_record};
+
+    EXPECT_EQ(6.0, policy.get(&Outer::value));
+
+    auto&& inner = policy.sub(&Outer::inner);
+    EXPECT_EQ(5, inner.get(&Inner::b));
+    // Sub policy should always be reference
+    EXPECT_TRUE(
+        (std::is_same_v<RecordPolicy_t<Ownership::const_reference, Inner>,
+                        std::remove_reference_t<decltype(inner)>>));
+
+    if constexpr (W == Ownership::const_reference)
+    {
+        // A sub-reference can only be created from a const-ref policy: if this
+        // were `value`, we'd be keeping a pointer to a freed temporary.
+        auto inner_temp = PolicyT{this->outer_record}.sub(&Outer::inner);
+        EXPECT_TRUE(
+            (std::is_same_v<RecordPolicy_t<Ownership::const_reference, Inner>,
+                            std::remove_reference_t<decltype(inner_temp)>>));
+    }
 }
 
 //---------------------------------------------------------------------------//
