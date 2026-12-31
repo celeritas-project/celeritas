@@ -2472,11 +2472,11 @@ TEST_F(TorusTest, fake)
     IntersectTestResult ref{
         /* node = */ "all(+0, -1, -2, +3)",
         /* surfaces = */
-        {"Plane: z=-2", "Plane: z=2", "Cyl z: r=2.8862", "Cyl z: r=1.1138"},
+        {"Plane: z=-1", "Plane: z=1", "Cyl z: r=2.8862", "Cyl z: r=1.1138"},
         /* interior = */ {},
         /* exterior = */
-        {{-2.8862269254528, -2.8862269254528, -2},
-         {2.8862269254528, 2.8862269254528, 2}},
+        {{-2.8862269254528, -2.8862269254528, -1},
+         {2.8862269254528, 2.8862269254528, 1}},
         {}};
     EXPECT_REF_EQ(ref, result);
 }

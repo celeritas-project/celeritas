@@ -1836,13 +1836,13 @@ void Torus::build(IntersectSurfaceBuilder& insert_surface) const
         // Build fake torus with equivalent volume from intersected cyls:
         // centered on rmaj, but rmin is reduced to give equal cross section
         real_type const rmin = rmin_ * (constants::sqrt_pi / 2);
-        insert_surface(Sense::outside, PlaneZ{-rmaj_});
-        insert_surface(Sense::inside, PlaneZ{rmaj_});
+        insert_surface(Sense::outside, PlaneZ{-rmin_});
+        insert_surface(Sense::inside, PlaneZ{rmin_});
         insert_surface(Sense::inside, CCylZ{rmaj_ + rmin});
         insert_surface(Sense::outside, CCylZ{rmaj_ - rmin});
 
         // Define enclosing bbox
-        insert_surface(Sense::inside, make_radial_bbox(rmaj_ + rmin, rmaj_));
+        insert_surface(Sense::inside, make_radial_bbox(rmaj_ + rmin, rmin_));
     }
 }
 

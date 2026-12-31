@@ -290,17 +290,25 @@ bool any_positive(Container const& c)
 bool SolidConverter::use_fake_torus()
 {
     static bool const result = [] {
-        // Allow user to manually replace torus with
-        auto flag
+        // Allow user to manually replace torus with cylinders
+        auto use_torus_flag
             = celeritas::getenv_flag("G4ORG_TORUS", CELERITAS_ORANGE_TORUS);
-        if (!flag.defaulted)
+
+        if (!use_torus_flag.defaulted)
         {
             CELER_LOG(info)
                 << "Overriding CELERITAS_ORANGE_TORUS=" << std::boolalpha
                 << CELERITAS_ORANGE_TORUS
                 << " with environment variable G4ORG_TORUS";
         }
-        return !flag.value;
+        else if (!use_torus_flag.value)
+        {
+            CELER_LOG(warning)
+                << "CELERITAS_ORANGE_TORUS=" << std::boolalpha
+                << CELERITAS_ORANGE_TORUS
+                << ": approximating torus with bounding cylinders";
+        }
+        return !use_torus_flag.value;
     }();
     return result;
 }
