@@ -149,7 +149,10 @@ class VecgeomTrackView
     // Whether the track is exactly on a surface
     CELER_FORCEINLINE_FUNCTION bool is_on_boundary() const;
     //! Whether the last operation resulted in an error
-    CELER_FORCEINLINE_FUNCTION bool failed() const { return failed_; }
+    CELER_FORCEINLINE_FUNCTION bool failed() const
+    {
+        return status_ == GeoStatus::error;
+    }
     // Get the normal vector of the current surface
     inline CELER_FUNCTION Real3 normal() const;
     // Minimum boundary step that is resolvable at the current position
@@ -208,7 +211,6 @@ class VecgeomTrackView
     // Temporary data
     real_type next_step_{0};
     bool is_push_{false};
-    bool failed_{false};
 
     //// HELPER FUNCTIONS ////
 
@@ -261,7 +263,6 @@ CELER_FUNCTION VecgeomTrackView& VecgeomTrackView::operator=(
     Initializer_t const& init)
 {
     CELER_EXPECT(is_soft_unit_vector(init.dir));
-    failed_ = false;
     normal_ = {0, 0, 0};
     status_ = GeoStatus::interior;
 
@@ -307,7 +308,6 @@ CELER_FUNCTION VecgeomTrackView& VecgeomTrackView::operator=(
         msg << "Failed to initialize geometry state at " << repr(pos_) << ' '
             << lengthunits::native_label;
 #endif
-        failed_ = true;
         status_ = GeoStatus::error;
     }
 
@@ -578,7 +578,6 @@ CELER_FUNCTION void VecgeomTrackView::move_to_boundary()
             msg << "Failed to get surface normal at " << repr(pos_) << ' '
                 << lengthunits::native_label;
 #endif
-            failed_ = true;
             status_ = GeoStatus::error;
         }
         normal_ = to_array(normal);
