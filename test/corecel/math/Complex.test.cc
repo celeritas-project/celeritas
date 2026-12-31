@@ -115,6 +115,15 @@ TEST(ComplexTest, precision_conversion)
     EXPECT_DOUBLE_EQ(-2.5, from_double.imag());
 }
 
+TEST(ComplexTest, norm)
+{
+    using celeritas::Complex;
+
+    Complex<float> z{3, -4};
+    EXPECT_FLOAT_EQ(5, norm(z));
+    EXPECT_FLOAT_EQ(0, norm(Complex<float>{}));
+}
+
 //---------------------------------------------------------------------------//
 }  // namespace test
 }  // namespace celeritas
