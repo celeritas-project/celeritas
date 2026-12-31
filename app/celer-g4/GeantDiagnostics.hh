@@ -7,11 +7,8 @@
 #pragma once
 
 #include <memory>
-#include <string>
-#include <vector>
 
 #include "corecel/Assert.hh"
-#include "corecel/io/OutputRegistry.hh"
 #include "accel/GeantStepDiagnostic.hh"
 #include "accel/SharedParams.hh"
 
@@ -19,12 +16,8 @@ namespace celeritas
 {
 //---------------------------------------------------------------------------//
 class MultiExceptionHandler;
-class OutputInterface;
-
 namespace app
 {
-class DetectorConstruction;
-
 //---------------------------------------------------------------------------//
 /*!
  * Diagnostics for Geant4 (i.e., for tracks not offloaded to Celeritas).
@@ -37,18 +30,11 @@ class GeantDiagnostics
   public:
     //!@{
     //! \name Type aliases
-    using SPConstOutput = std::shared_ptr<OutputInterface const>;
-    using SPConstParams = std::shared_ptr<SharedParams const>;
     using SPMultiExceptionHandler = std::shared_ptr<MultiExceptionHandler>;
-    using SPOutputRegistry = std::shared_ptr<OutputRegistry>;
     using SPStepDiagnostic = std::shared_ptr<GeantStepDiagnostic>;
-    using VecOutputInterface = std::vector<SPConstOutput>;
     //!@}
 
   public:
-    // Add outputs to a queue *only from the main thread*
-    static void register_output(VecOutputInterface&&);
-
     // Construct in an uninitialized state
     GeantDiagnostics() = default;
 
@@ -75,8 +61,6 @@ class GeantDiagnostics
 
     SPStepDiagnostic step_diagnostic_;
     SPMultiExceptionHandler meh_;
-
-    static VecOutputInterface& queued_output();
 };
 
 //---------------------------------------------------------------------------//

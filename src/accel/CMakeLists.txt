@@ -27,7 +27,6 @@ list(APPEND SOURCES
   RZMapMagneticField.cc
   FastSimulationIntegration.cc
   FastSimulationModel.cc
-  GeantSimpleCalo.cc
   GeantStepDiagnostic.cc
   IntegrationBase.cc
   LocalOpticalGenOffload.cc
@@ -42,7 +41,6 @@ list(APPEND SOURCES
   TrackingManagerConstructor.cc
   TrackingManagerIntegration.cc
   UserActionIntegration.cc
-  detail/GeantSimpleCaloSD.cc
   detail/LoggerImpl.cc
   detail/IntegrationSingleton.cc
   gen/CherenkovOffload.cc

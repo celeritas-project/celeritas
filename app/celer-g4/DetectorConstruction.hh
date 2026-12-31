@@ -18,10 +18,6 @@ class G4MagneticField;
 
 namespace celeritas
 {
-//---------------------------------------------------------------------------//
-class SharedParams;
-class GeantSimpleCalo;
-
 namespace app
 {
 //---------------------------------------------------------------------------//
@@ -33,14 +29,8 @@ namespace app
 class DetectorConstruction final : public G4VUserDetectorConstruction
 {
   public:
-    //!@{
-    //! \name Type aliases
-    using SPParams = std::shared_ptr<SharedParams>;
-    //!@}
-
-  public:
     // Set up global celeritas SD options during construction
-    explicit DetectorConstruction(SPParams params);
+    DetectorConstruction();
 
     G4VPhysicalVolume* Construct() final;
     void ConstructSDandField() final;
@@ -51,7 +41,6 @@ class DetectorConstruction final : public G4VUserDetectorConstruction
     using MapDetectors = std::multimap<std::string, G4LogicalVolume*>;
     using AlongStepFactory = SetupOptions::AlongStepFactory;
     using SPMagneticField = std::shared_ptr<G4MagneticField>;
-    using SPSimpleCalo = std::shared_ptr<GeantSimpleCalo>;
 
     struct FieldData
     {
@@ -61,11 +50,8 @@ class DetectorConstruction final : public G4VUserDetectorConstruction
 
     //// DATA ////
 
-    SPParams params_;
-
     MapDetectors detectors_;
     SPMagneticField mag_field_;
-    std::vector<SPSimpleCalo> simple_calos_;
 
     //// METHODS ////
 

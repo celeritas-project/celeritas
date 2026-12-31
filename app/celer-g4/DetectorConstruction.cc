@@ -18,7 +18,6 @@
 #include <G4VPhysicalVolume.hh>
 
 #include "corecel/io/Logger.hh"
-#include "corecel/io/OutputRegistry.hh"
 #include "corecel/math/ArrayUtils.hh"
 #include "geocel/GeantGdmlLoader.hh"
 #include "celeritas/Quantities.hh"
@@ -26,12 +25,9 @@
 #include "celeritas/field/RZMapFieldParams.hh"
 #include "celeritas/inp/Field.hh"
 #include "accel/AlongStepFactory.hh"
-#include "accel/GeantSimpleCalo.hh"
 #include "accel/RZMapMagneticField.hh"
 #include "accel/SetupOptions.hh"
-#include "accel/SharedParams.hh"
 
-#include "GeantDiagnostics.hh"
 #include "GlobalSetup.hh"
 #include "RootIO.hh"
 #include "SensitiveDetector.hh"
@@ -46,8 +42,7 @@ namespace app
  *
  * This should be done only during the main/serial thread.
  */
-DetectorConstruction::DetectorConstruction(SPParams params)
-    : params_{std::move(params)}
+DetectorConstruction::DetectorConstruction()
 {
     auto& sd = GlobalSetup::Instance()->GetSDSetupOptions();
 
@@ -97,30 +92,6 @@ G4VPhysicalVolume* DetectorConstruction::Construct()
 
     CELER_ASSERT(loaded.world);
     detectors_ = std::move(loaded.detectors);
-
-    if (!detectors_.empty()
-        && GlobalSetup::Instance()->input().sd_type
-               == SensitiveDetectorType::simple_calo)
-    {
-        this->foreach_detector([this](auto start, auto stop) {
-            std::string name = start->first;
-            std::vector<G4LogicalVolume*> volumes;
-            for (auto iter = start; iter != stop; ++iter)
-            {
-                volumes.push_back(iter->second);
-            }
-            CELER_LOG(debug) << "Creating GeantSimpleCalo '" << name
-                             << "' with " << volumes.size() << " volumes";
-
-            // Create calo manager
-            simple_calos_.push_back(std::make_shared<GeantSimpleCalo>(
-                std::move(name), params_, std::move(volumes)));
-        });
-    }
-
-    // Add outputs to the Geant diagnostics
-    GeantDiagnostics::register_output(
-        {simple_calos_.begin(), simple_calos_.end()});
 
     auto field = this->construct_field();
     CELER_ASSERT(field.along_step);
@@ -232,20 +203,9 @@ void DetectorConstruction::ConstructSDandField()
     {
         CELER_LOG(debug) << "No sensitive detectors requested";
     }
-    else if (sd_type == SensitiveDetectorType::simple_calo)
+    else
     {
-        for (auto& calo : simple_calos_)
-        {
-            CELER_LOG(status)
-                << "Attaching simple calorimeter '" << calo->label() << '\'';
-            // Create and attach SD
-            auto detector = calo->MakeSensitiveDetector();
-            CELER_ASSERT(detector);
-            sd_manager->AddNewDetector(detector.release());
-        }
-    }
-    else if (sd_type == SensitiveDetectorType::event_hit)
-    {
+        CELER_ASSERT(sd_type == SensitiveDetectorType::event_hit);
         CELER_LOG(status) << "Creating SDs";
         this->foreach_detector([sd_manager](auto start, auto stop) {
             // Create one detector for all the volumes

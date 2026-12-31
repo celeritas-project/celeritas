@@ -77,7 +77,7 @@ inp = {
         "delta_intersection": 0.00001,
         "epsilon_step": 0.00001,
     },
-    "sd_type": "simple_calo",
+    "sd_type": "event_hit",
     "step_diagnostic": ext == "none",
     "step_diagnostic_bins": 8,
 }

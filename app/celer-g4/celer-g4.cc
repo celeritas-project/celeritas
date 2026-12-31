@@ -157,7 +157,7 @@ void run(std::string_view filename, std::shared_ptr<SharedParams> params)
     setup.SetIgnoreProcesses(ignore_processes);
 
     // Construct geometry and SD factory
-    run_manager->SetUserInitialization(new DetectorConstruction{params});
+    run_manager->SetUserInitialization(new DetectorConstruction{});
 
     // Construct physics
     if (setup.input().physics_list == PhysicsListSelection::ftfp_bert)
