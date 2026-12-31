@@ -245,6 +245,8 @@ GeantGeoTrackView& GeantGeoTrackView::operator=(Initializer_t const& init)
     g4dir_ = to_g4vector(dir_);
     g4safety_ = -1;
 
+    // Replace the touchable: secondaries may still share the existing one
+    touch_handle_ = new G4TouchableHistory;
     navi_.LocateGlobalPointAndUpdateTouchable(g4pos_,
                                               g4dir_,
                                               touch_handle_(),

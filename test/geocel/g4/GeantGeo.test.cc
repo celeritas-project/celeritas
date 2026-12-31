@@ -684,8 +684,42 @@ TEST_F(ReplicaTest, multiple_tracks)
 
 //---------------------------------------------------------------------------//
 
-using SimpleCmsTest
-    = GenericGeoParameterizedTest<GeantGeoTest, SimpleCmsGeoTest>;
+class SimpleCmsTest
+    : public GenericGeoParameterizedTest<GeantGeoTest, SimpleCmsGeoTest>
+{
+  protected:
+    size_type num_track_slots() const override { return 2; }
+};
+
+//! Reusing a parent's track slot must not move its secondary
+TEST_F(SimpleCmsTest, reused_parent_slot)
+{
+    auto parent = this->make_geo_track_view(TrackSlotId{0});
+    auto secondary = this->make_geo_track_view(TrackSlotId{1});
+    auto const& labels = this->volumes()->volume_labels();
+    auto get_volume = [&labels](auto const& geo) {
+        return to_string(labels.at(geo.volume_id()));
+    };
+
+    parent = this->make_initializer({50, 0, 0}, {1, 0, 0});
+    EXPECT_EQ("si_tracker", get_volume(parent));
+
+    auto init = this->make_initializer({50, 0, 0}, {0, 1, 0});
+    init.parent = TrackSlotId{0};
+    secondary = init;
+    EXPECT_EQ("si_tracker", get_volume(secondary));
+
+    // Start a new primary in the parent's slot
+    parent = this->make_initializer({0, 0, 0}, {1, 0, 0});
+    EXPECT_EQ("vacuum_tube", get_volume(parent));
+    EXPECT_EQ("si_tracker", get_volume(secondary));
+
+    // The next primary starts directly in the world volume
+    parent = this->make_initializer({0, 0, 900}, {1, 0, 0});
+    EXPECT_FALSE(parent.is_outside());
+    EXPECT_EQ("world", get_volume(parent));
+    EXPECT_EQ("si_tracker", get_volume(secondary));
+}
 
 TEST_F(SimpleCmsTest, volumes)
 {
