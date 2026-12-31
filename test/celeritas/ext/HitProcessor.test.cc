@@ -682,6 +682,64 @@ TEST_F(SimpleCmsTest, pre_step_only)
 }
 
 //---------------------------------------------------------------------------//
+TEST_F(SimpleCmsTest, track_without_post_step_data)
+{
+    selection_ = {};
+    selection_.weight = true;
+    selection_.points[StepPoint::pre].time = true;
+    selection_.particle_id = true;
+    selection_.primary_id = true;
+    selection_.parent_id = true;
+    selection_.generation = true;
+
+    HitProcessor process_hits = this->make_hit_processor();
+    auto& recon = *process_hits.track_reconstruction();
+
+    SimpleCmsTest::test_cur_event = 1;
+    recon.init_event();
+    auto* gamma_def = G4ParticleTable::GetParticleTable()->FindParticle(
+        pdg::gamma().get());
+    ASSERT_NE(nullptr, gamma_def);
+    {
+        auto primary = std::make_unique<G4Track>(
+            new G4DynamicParticle(gamma_def, G4ThreeVector(1, 0, 0)),
+            0.0,
+            G4ThreeVector());
+        primary->SetTrackID(10);
+        primary->SetParentID(0);
+        EXPECT_EQ(0, recon.acquire(*primary).unchecked_get());
+    }
+    {
+        auto primary = std::make_unique<G4Track>(
+            new G4DynamicParticle(gamma_def, G4ThreeVector(0, 1, 0)),
+            0.0,
+            G4ThreeVector());
+        primary->SetTrackID(20);
+        primary->SetParentID(5);
+        EXPECT_EQ(1, recon.acquire(*primary).unchecked_get());
+    }
+
+    process_hits(this->make_dso());
+    recon.clear();
+
+    {
+        auto const& result = this->get_hits("si_tracker");
+        ASSERT_EQ(1, result.weight.size());
+        EXPECT_SOFT_EQ(1.0_r, result.weight.front());
+    }
+    {
+        auto const& result = this->get_hits("em_calorimeter");
+        ASSERT_EQ(1, result.weight.size());
+        EXPECT_SOFT_EQ(0.5_r, result.weight.front());
+    }
+    {
+        auto const& result = this->get_hits("had_calorimeter");
+        ASSERT_EQ(1, result.weight.size());
+        EXPECT_SOFT_EQ(0.8_r, result.weight.front());
+    }
+}
+
+//---------------------------------------------------------------------------//
 TEST_F(SimpleCmsTest, TEST_IF_CELER_DEVICE(deferred_device))
 {
     selection_ = {};
