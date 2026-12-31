@@ -239,9 +239,9 @@ TEST_F(LArSphereGeneratorTest, direct_nonoptical_volume)
     osi_.problem.generator = inp::OpticalDirectGenerator{};
     osi_.problem.capacity.tracks = 32;
 
-    auto make_init = [](Real3 const& pos) {
+    auto make_init = [](Real3 const& pos_cm) {
         return optical::TrackInitializer{units::MevEnergy{1e-5},
-                                         pos,
+                                         from_cm(pos_cm),
                                          Real3{1, 0, 0},
                                          Real3{0, 1, 0},
                                          0,
