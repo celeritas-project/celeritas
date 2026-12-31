@@ -74,6 +74,7 @@ class CmseGeoTest
     CmseGeoTest(GenericGeoTestInterface* geo_test) : test_{geo_test} {}
 
     void test_trace() const;
+    void test_reentrant_bump() const;
 
   private:
     GenericGeoTestInterface* test_;
@@ -137,6 +138,7 @@ class LarSphereGeoTest
     LarSphereGeoTest(GenericGeoTestInterface* geo_test) : test_{geo_test} {}
 
     void test_trace() const;
+    void test_trace_coincident() const;
     void test_volume_stack() const;
 
   private:

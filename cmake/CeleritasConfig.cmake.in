@@ -216,6 +216,9 @@ foreach(_dep IN LISTS CELERITAS_COMPONENTS)
 endforeach()
 unset(_dep)
 
+# Option components are requested as "NAME=value" (see FIND_COMPONENTS below),
+# so the *name* of the variable checked by find_package intentionally contains
+# the "=" and value: e.g., Celeritas_CORE_GEO=VecGeom_FOUND
 foreach(_var IN LISTS CELERITAS_OPTION_VARS)
   set(@PROJECT_NAME@_${_var}=${CELERITAS_${_var}}_FOUND TRUE)
 endforeach()

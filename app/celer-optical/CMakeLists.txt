@@ -45,7 +45,6 @@ function(celer_optical_add_test ext gdml backend)
 
   if(NOT CELERITAS_USE_Geant4
      OR CELERITAS_REAL_TYPE STREQUAL "float"
-     OR CELERITAS_CORE_GEO STREQUAL "Geant4"
      OR (NOT VecGeom_GDML_FOUND AND CELERITAS_CORE_GEO STREQUAL "VecGeom"))
     list(APPEND _props DISABLED TRUE)
   endif()

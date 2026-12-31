@@ -235,6 +235,16 @@
       }
     },
     {
+      "name": "reldeb-orange-nodevice",
+      "displayName": "Build with optimizations and host debugging (ORANGE, no device, no OpenMP)",
+      "inherits": ["release-orange-nodevice", ".reldeb"]
+    },
+    {
+      "name": "reldeb-orange-nodevice-minimal",
+      "displayName": "Minimal build without Geant4 or ROOT, with host debugging (ORANGE, no device)",
+      "inherits": ["release-orange-nodevice-minimal", ".reldeb"]
+    },
+    {
       "name": "reldeb-orange",
       "displayName": "Build with optimizations, but enable host debugging (ORANGE)",
       "inherits": [".orange", ".base", ".reldeb"]
@@ -320,6 +330,16 @@
       "inherits": ".base"
     },
     {
+      "name": "reldeb-orange-nodevice",
+      "configurePreset": "reldeb-orange-nodevice",
+      "inherits": ".base"
+    },
+    {
+      "name": "reldeb-orange-nodevice-minimal",
+      "configurePreset": "reldeb-orange-nodevice-minimal",
+      "inherits": ".base"
+    },
+    {
       "name": "reldeb-orange",
       "configurePreset": "reldeb-orange",
       "inherits": ".base"
@@ -386,6 +406,16 @@
     {
       "name": "release-orange-hip",
       "configurePreset": "release-orange-hip",
+      "inherits": ".base"
+    },
+    {
+      "name": "reldeb-orange-nodevice",
+      "configurePreset": "reldeb-orange-nodevice",
+      "inherits": ".base"
+    },
+    {
+      "name": "reldeb-orange-nodevice-minimal",
+      "configurePreset": "reldeb-orange-nodevice-minimal",
       "inherits": ".base"
     },
     {

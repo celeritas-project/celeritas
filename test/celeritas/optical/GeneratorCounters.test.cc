@@ -566,10 +566,11 @@ TEST_F(LarSphereGeneratorCountersTest, direct)
     // Limit the number of steps per track so that some tracks are cut
     osi_.problem.limits.steps = 4;
 
+    // Offset from the exact shell-hemisphere seam along the +x direction
     std::vector<TrackInitializer> const inits(
         89,
         optical::TrackInitializer{units::MevEnergy{9.5e-6},
-                                  Real3{0, 0, 0},  // position
+                                  Real3{0, from_cm(1e-6), 0},  // position
                                   Real3{1, 0, 0},  // direction
                                   Real3{0, 1, 0},  // polarization
                                   0,  // time

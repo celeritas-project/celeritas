@@ -21,7 +21,7 @@
 #include "celeritas/em/params/UrbanMscParams.hh"
 #include "celeritas/ext/GeantImporter.hh"
 #include "celeritas/ext/GeantPhysicsOptions.hh"
-#include "celeritas/ext/GeantSetup.hh"
+#include "celeritas/ext/ScopedGeantRun.hh"
 #include "celeritas/geo/CoreGeoParams.hh"
 #include "celeritas/geo/CoreGeoTraits.hh"
 #include "celeritas/io/ImportData.hh"
@@ -42,7 +42,7 @@ struct GeantTestBase::ImportSetup
     std::shared_ptr<GeantGeoParams> geo;
     GeantPhysicsOptions options{};
     GeantImportDataSelection selection{};
-    GeantSetup::SetString sd_names{};
+    ScopedGeantRun::SetString sd_names{};
     ImportData imported;
     ScopedGeantExceptionHandler scoped_exceptions;
 };
@@ -114,7 +114,7 @@ auto GeantTestBase::load(std::string const& filename) const
 {
     GeantPhysicsOptions opts = this->build_geant_options();
     GeantImportDataSelection sel = this->build_import_data_selection();
-    GeantSetup::SetString sd_names = this->build_sd_names();
+    ScopedGeantRun::SetString sd_names = this->build_sd_names();
 
     using PersistentImportSetup = PersistentSP<GeantTestBase::ImportSetup>;
 
@@ -129,7 +129,7 @@ auto GeantTestBase::load(std::string const& filename) const
         i->options = opts;
         i->sd_names = sd_names;
         i->import = std::make_unique<GeantImporter>(
-            GeantSetup{filename, opts, std::move(sd_names)});
+            ScopedGeantRun{filename, opts, std::move(sd_names)});
         i->geo = i->import->geo_params();
         CELER_ASSERT(i->geo);
         CELER_ASSERT(!celeritas::global_geant_geo().expired());
@@ -181,7 +181,7 @@ auto GeantTestBase::load(std::string const& filename) const
 }
 
 //---------------------------------------------------------------------------//
-auto GeantTestBase::build_sd_names() const -> GeantSetup::SetString
+auto GeantTestBase::build_sd_names() const -> ScopedGeantRun::SetString
 {
     return {};
 }

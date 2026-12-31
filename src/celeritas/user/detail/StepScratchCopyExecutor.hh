@@ -88,22 +88,7 @@ CELER_FUNCTION void StepScratchCopyExecutor::operator()(ThreadId dst_id)
         DS_COPY_IF_SELECTED(points[sp].dir);
         DS_COPY_IF_SELECTED(points[sp].energy);
 
-        if (auto const& data_vids = state.data.points[sp].volume_instance_ids;
-            !data_vids.empty())
-        {
-            auto& scratch_vids = state.scratch.points[sp].volume_instance_ids;
-            for (auto i : range(state.num_volume_levels))
-            {
-                using ViId = ItemId<VolumeInstanceId>;
-
-                ViId dst_vi_id{dst_id.unchecked_get() * state.num_volume_levels
-                               + i};
-                ViId src_vi_id{src_id.unchecked_get() * state.num_volume_levels
-                               + i};
-                fast_get(scratch_vids, dst_vi_id)
-                    = fast_get(data_vids, src_vi_id);
-            }
-        }
+        DS_COPY_IF_SELECTED(points[sp].volume_unique_instance);
     }
 
     DS_COPY_IF_SELECTED(event_id);

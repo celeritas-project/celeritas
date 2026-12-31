@@ -453,14 +453,8 @@ function(add_g4_optical_test basename suite test backend)
     return()
   endif()
 
-  set(_disabled "")
-  if(CELERITAS_CORE_GEO STREQUAL "Geant4")
-    # FIXME: GeantSetup teardown destroys g4 geo
-    set(_disabled "DISABLED")
-  endif()
-
   celeritas_g4_set_tests_properties(
-    "${_test_name}" unit "${backend}" "serial" "${_disabled}"
+    "${_test_name}" unit "${backend}" "serial" ""
   )
 endfunction()
 
@@ -473,6 +467,7 @@ endfunction()
 add_g4_optical_tests(optical/Generator LArSphereGeneratorTest primary)
 add_g4_optical_tests(optical/Generator LArSphereGeneratorTest cut_multiple_flushes)
 add_g4_optical_tests(optical/Generator LArSphereGeneratorTest direct)
+add_g4_optical_tests(optical/Generator LArSphereGeneratorTest direct_nonoptical_volume)
 add_g4_optical_tests(optical/Generator LArSphereGeneratorTest offload)
 add_g4_optical_tests(optical/Generator DuneGeneratorTest offload)
 add_g4_optical_tests(optical/Generator WlsGeneratorTest primary)

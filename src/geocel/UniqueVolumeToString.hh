@@ -22,7 +22,7 @@ class VolumeParams;
  *
  * The value \c nullid, which corresponds to "outside", returns an empty
  * string. All other strings are slash-separated labels starting with the world
- * instance.
+ * instance, which must be defined (it always is for Geant4 geometry).
  */
 class UniqueVolumeToString
 {
@@ -44,7 +44,6 @@ class UniqueVolumeToString
 
   private:
     SPVolumeParams vols_;
-    VolumeInstanceId world_instance_;
     std::vector<VolumeInstanceId> path_buffer_;
 };
 

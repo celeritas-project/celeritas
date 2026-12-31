@@ -44,7 +44,7 @@ void update_selection(StepPointSelection* selection,
     selection->energy = options.kinetic_energy;
     if (options.touchable)
     {
-        selection->volume_instance_ids = true;
+        selection->volume_unique_instance = true;
     }
 }
 

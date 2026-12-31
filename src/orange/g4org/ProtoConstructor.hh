@@ -110,6 +110,9 @@ class ProtoConstructor
     std::optional<SquareMatrixReal3> find_common_rotation(
         LogicalVolume const&) const;
 
+    // Whether we should inline a phys volume
+    bool can_inline_pv(PhysicalVolume const&) const;
+
     // Whether we should inline a volume based on its pv's transform
     bool can_inline_transform(VariantTransform const&) const;
 
@@ -121,12 +124,6 @@ class ProtoConstructor
 
     SPConstObject make_explicit_background(LogicalVolume const& lv,
                                            VariantTransform const& transform);
-
-    //! Number of daughters above which we use a "fill" material
-    CELER_FORCEINLINE size_type fill_daughter_threshold()
-    {
-        return opts_.explicit_interior_threshold;
-    }
 };
 
 //---------------------------------------------------------------------------//

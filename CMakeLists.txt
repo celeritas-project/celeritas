@@ -921,10 +921,16 @@ celeritas_export_var(CELERITAS_ENABLED_COMPONENTS)
 celeritas_export_var(CELERITAS_OPTION_VARS)
 list(APPEND CELERITAS_EXPORT_VARIABLES "\n# Configuration options")
 get_directory_property(_cachevar_keys CACHE_VARIABLES)
-foreach(_key IN LISTS _cachevar_keys)
-  if(_key MATCHES "^CELERITAS_")
-    celeritas_export_var(${_key})
-  endif()
+list(FILTER _cachevar_keys INCLUDE REGEX "^CELERITAS_")
+# Component flags (including forced packages) may be normal variables set by a
+# parent project, so they are not necessarily in the cache
+set(_export_keys ${_cachevar_keys})
+foreach(_comp IN LISTS CELERITAS_COMPONENTS)
+  list(APPEND _export_keys "CELERITAS_USE_${_comp}")
+endforeach()
+list(REMOVE_DUPLICATES _export_keys)
+foreach(_key IN LISTS _export_keys)
+  celeritas_export_var(${_key})
 endforeach()
 
 # Save whether we need GDML requirement
@@ -934,9 +940,6 @@ else()
   set(CELERITAS_USE_GDML OFF)
 endif()
 celeritas_export_var(CELERITAS_USE_GDML)
-foreach(_key IN LISTS CELERITAS_FORCED_PACKAGE_VARS)
-  celeritas_export_var(${_key})
-endforeach()
 
 # Export defaulted CMake variables
 list(APPEND CELERITAS_EXPORT_VARIABLES "\n# Defaulted local variables")
