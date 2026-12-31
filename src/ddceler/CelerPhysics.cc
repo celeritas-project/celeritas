@@ -6,10 +6,10 @@
 //---------------------------------------------------------------------------//
 #include "CelerPhysics.hh"
 
-#include <stdexcept>
 #include <utility>
 #include <DD4hep/Detector.h>
 #include <DD4hep/FieldTypes.h>
+#include <DD4hep/Version.h>
 #include <DDG4/Factories.h>
 #include <DDG4/Geant4ActionPhase.h>
 #include <DDG4/Geant4DetectorConstruction.h>
@@ -44,39 +44,29 @@ namespace
  * Find the DD4hep action that holds the magnetic field tracking parameters.
  *
  * DDSim 1.38 moved the field setup from the "configure" phase to a detector
- * construction action. The result is null if neither has it.
+ * construction action. DD4hep throws an exception if that phase (before 1.38)
+ * or action (1.38 and later) is missing.
  */
 dd4hep::sim::Geant4Action* find_field_action(dd4hep::sim::Geant4Kernel& kernel)
 {
     static char const field_name[] = "MagFieldTrackingSetup";
 
-    // Search the phase map directly since \c getPhase throws if missing
-    auto const& phases = kernel.phases();
-    if (auto iter = phases.find("configure"); iter != phases.end())
+    if constexpr (DD4HEP_VERSION_GE(1, 38))
     {
-        for (auto const& [action, callback] : iter->second->members())
+        return kernel.detectorConstruction().get(field_name);
+    }
+    else
+    {
+        for (auto const& [action, callback] :
+             kernel.getPhase("configure")->members())
         {
             if (action->name() == field_name)
             {
                 return action;
             }
         }
+        return nullptr;
     }
-
-    if (auto* det_construction = kernel.detectorConstruction(false))
-    {
-        try
-        {
-            return det_construction->get(field_name);
-        }
-        catch (std::runtime_error const&)
-        {
-            // DD4hep prints a "FATAL" message and throws if the action is
-            // missing, but the caller can continue with default parameters
-            return nullptr;
-        }
-    }
-    return nullptr;
 }
 
 //---------------------------------------------------------------------------//
