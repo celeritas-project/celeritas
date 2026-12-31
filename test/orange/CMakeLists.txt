@@ -157,10 +157,25 @@ celeritas_add_test(g4org/PhysicalVolumeConverter.test.cc  ${_needs_g4org})
 celeritas_add_test(g4org/ProtoConstructor.test.cc  ${_needs_g4org})
 
 if(CELERITAS_USE_Geant4)
+
   # Tests that directly include G4 headers
   list(APPEND CELERITASTEST_LINK_LIBRARIES Celeritas::ExtGeant4Geo)
   celeritas_add_test(g4org/SolidConverter.test.cc)
   celeritas_add_test(g4org/Transformer.test.cc)
+
+  # Test real/fake torus construction
+  if(CELERITAS_ORANGE_TORUS)
+    set(_flip_torus 0)
+    set(_flip_suffix "notor")
+  else()
+    set(_flip_torus 1)
+    set(_flip_suffix "tor")
+  endif()
+  celeritas_add_test(g4org/SolidConverter.test.cc
+    FILTER "SolidConverterTest.torus"
+    ENVIRONMENT "G4ORG_TORUS=${_flip_torus}"
+    REUSE_EXE
+  )
 endif()
 
 #-----------------------------------------------------------------------------#
