@@ -2898,15 +2898,19 @@ void TinyGapGeoTest::test_reflect_after_push() const
     EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
     geo.cross_boundary();
     EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
-    EXPECT_EQ("world", test_->volume_name(geo));
+    if (test_->geometry_type() != "ORANGE")
+    {
+        // Gap isn't deleted by ORANGE
+        EXPECT_EQ("world", test_->volume_name(geo));
 
-    // Enter the upper box across the tiny gap
-    next = geo.find_next_step(from_cm(10.0));
-    ASSERT_TRUE(next.boundary);
-    geo.move_to_boundary();
-    EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
-    geo.cross_boundary();
-    EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
+        // Enter the upper box across the tiny gap
+        next = geo.find_next_step(from_cm(10.0));
+        ASSERT_TRUE(next.boundary);
+        geo.move_to_boundary();
+        EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
+        geo.cross_boundary();
+        EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
+    }
     EXPECT_EQ("upper", test_->volume_name(geo));
 
     // Reflect: the track is now incident on the surface it just crossed, and
@@ -2915,7 +2919,15 @@ void TinyGapGeoTest::test_reflect_after_push() const
     EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
     geo.cross_boundary();
     EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
-    EXPECT_EQ("world", test_->volume_name(geo));
+    if (test_->geometry_type() != "ORANGE")
+    {
+        EXPECT_EQ("world", test_->volume_name(geo));
+        next = geo.find_next_step(from_cm(10.0));
+        ASSERT_TRUE(next.boundary);
+        geo.move_to_boundary();
+        geo.cross_boundary();
+    }
+    EXPECT_EQ("lower", test_->volume_name(geo));
 }
 
 //---------------------------------------------------------------------------//

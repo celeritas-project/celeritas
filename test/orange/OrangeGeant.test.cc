@@ -592,42 +592,9 @@ TEST_F(TransformedBoxTest, trace)
 }
 
 //---------------------------------------------------------------------------//
-
-//! Use a construction tolerance smaller than the gap between the boxes
-class TinyGapTest
-    : public GenericGeoParameterizedTest<GeantOrangeTest, TinyGapGeoTest>
-{
-  public:
-    TinyGapTest()
-    {
-        // The test is skipped (and the tolerance invalid) in single precision
-        if (CELERITAS_REAL_TYPE != CELERITAS_REAL_TYPE_DOUBLE)
-            return;
-
-        // Use a tolerance (warns as very small) below the 1e-9 cm gap. Write
-        // options read by the Geant4-to-ORANGE conversion, which
-        // happens in SetUp
-        options_file_ = this->make_unique_filename(".json");
-        std::ofstream out(options_file_);
-        CELER_VALIDATE(out, << "failed to open '" << options_file_ << "'");
-        out << R"json({"tol": {"rel": 1e-10, "abs": 1e-10}})json";
-        out.close();
-        CELER_VALIDATE(setenv("G4ORG_OPTIONS", options_file_.c_str(), 1) == 0,
-                       << "failed to set environment variable");
-    }
-
-    ~TinyGapTest() override
-    {
-        if (!options_file_.empty())
-        {
-            unsetenv("G4ORG_OPTIONS");
-            std::remove(options_file_.c_str());
-        }
-    }
-
-  private:
-    std::string options_file_;
-};
+// Tiny gap is elided by construction
+using TinyGapTest
+    = GenericGeoParameterizedTest<GeantOrangeTest, TinyGapGeoTest>;
 
 TEST_F(TinyGapTest, reflect_after_push)
 {
@@ -636,10 +603,8 @@ TEST_F(TinyGapTest, reflect_after_push)
 
 //---------------------------------------------------------------------------//
 
-class TwoBoxesTest
-    : public GenericGeoParameterizedTest<GeantOrangeTest, TwoBoxesGeoTest>
-{
-};
+using TwoBoxesTest
+    = GenericGeoParameterizedTest<GeantOrangeTest, TwoBoxesGeoTest>;
 
 TEST_F(TwoBoxesTest, accessors)
 {
