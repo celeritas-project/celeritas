@@ -6,11 +6,13 @@
 //---------------------------------------------------------------------------//
 #include "CelerPhysics.hh"
 
+#include <stdexcept>
 #include <utility>
 #include <DD4hep/Detector.h>
 #include <DD4hep/FieldTypes.h>
 #include <DDG4/Factories.h>
 #include <DDG4/Geant4ActionPhase.h>
+#include <DDG4/Geant4DetectorConstruction.h>
 #include <DDG4/Geant4Kernel.h>
 
 #include "corecel/Config.hh"
@@ -37,6 +39,46 @@ namespace dd
 {
 namespace
 {
+//---------------------------------------------------------------------------//
+/*!
+ * Find the DD4hep action that holds the magnetic field tracking parameters.
+ *
+ * DDSim 1.38 moved the field setup from the "configure" phase to a detector
+ * construction action. The result is null if neither has it.
+ */
+dd4hep::sim::Geant4Action* find_field_action(dd4hep::sim::Geant4Kernel& kernel)
+{
+    static char const field_name[] = "MagFieldTrackingSetup";
+
+    // Search the phase map directly since \c getPhase throws if missing
+    auto const& phases = kernel.phases();
+    if (auto iter = phases.find("configure"); iter != phases.end())
+    {
+        for (auto const& [action, callback] : iter->second->members())
+        {
+            if (action->name() == field_name)
+            {
+                return action;
+            }
+        }
+    }
+
+    if (auto* det_construction = kernel.detectorConstruction(false))
+    {
+        try
+        {
+            return det_construction->get(field_name);
+        }
+        catch (std::runtime_error const&)
+        {
+            // DD4hep prints a "FATAL" message and throws if the action is
+            // missing, but the caller can continue with default parameters
+            return nullptr;
+        }
+    }
+    return nullptr;
+}
+
 //---------------------------------------------------------------------------//
 
 FieldDriverOptions load_driver_options(dd4hep::sim::Geant4Action* field_action)
@@ -202,22 +244,8 @@ SetupOptions CelerPhysics::make_options()
 
     // Get field tracking parameters from DD4hep FieldSetup action
     // These parameters are set in the steering file (runner.field.*)
-    dd4hep::sim::Geant4Action* field_action = nullptr;
-    if (auto* config_phase = context()->kernel().getPhase("configure"))
-    {
-        // Find the MagFieldTrackingSetup action in the configure phase
-        for (auto const& [action, callback] : config_phase->members())
-        {
-            if (action->name() == "MagFieldTrackingSetup")
-            {
-                field_action = action;
-                break;
-            }
-        }
-    }
-
     FieldDriverOptions driver_options;
-    if (field_action)
+    if (auto* field_action = find_field_action(this->context()->kernel()))
     {
         driver_options = load_driver_options(field_action);
         CELER_LOG(debug)
