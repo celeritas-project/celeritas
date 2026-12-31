@@ -152,6 +152,12 @@ class GeantGeoTrackView
     };
     using ClhepLength = lengthunits::ClhepLength;
 
+    //// CONSTANTS ////
+
+    //! Distance [mm] to replace a zero-length step: well below the Geant4
+    //! surface tolerance, but not lost to roundoff within about 50 m
+    static constexpr double bump_distance() { return 5e-12; }
+
     //// DATA ////
 
     // Shared data
@@ -434,8 +440,11 @@ auto GeantGeoTrackView::normal() const -> Real3 const&
 /*!
  * Find the distance to the next geometric boundary.
  *
- * Geant4 can return a zero-distance boundary hit within its surface tolerance.
- * Cache it like any other hit, and finalize the boundary in move_to_boundary.
+ * Geant4 can return a zero-distance boundary hit within its surface tolerance,
+ * for example when a track travels along a surface shared by two volumes.
+ * Bump the track in that case so that every step has a positive length. The
+ * bump is small enough that Geant4 still considers the track to be on the
+ * surface.
  */
 Propagation GeantGeoTrackView::find_next_step(real_type max_step)
 {
@@ -465,7 +474,12 @@ Propagation GeantGeoTrackView::find_next_step(real_type max_step)
 
     // Compute the step
     real_type g4step = native_to_geant<ClhepLength>(max_step);
+    real_type const g4max_step = g4step;
     g4step = navi_.ComputeStep(g4pos_, g4dir_, g4step, g4safety_);
+    if (CELER_UNLIKELY(g4step == 0))
+    {
+        g4step = min(g4max_step, real_type{bump_distance()});
+    }
 
     if (g4safety_ != 0 && !this->is_on_boundary())
     {
@@ -491,8 +505,7 @@ Propagation GeantGeoTrackView::find_next_step(real_type max_step)
     // Save the next step
     next_step_ = result.distance;
 
-    CELER_ENSURE(result.distance >= 0);
-    CELER_ENSURE(result.distance > 0 || result.boundary);
+    CELER_ENSURE(result.distance > 0);
     CELER_ENSURE(result.distance <= max_step);
     CELER_ENSURE(result.boundary || result.distance == max_step);
     CELER_ENSURE(this->has_next_step());

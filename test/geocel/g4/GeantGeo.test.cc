@@ -431,6 +431,23 @@ TEST_F(LarSphereTest, trace_coincident)
     this->impl().test_trace_coincident();
 }
 
+//! A track along the seam between two volumes always takes positive steps
+TEST_F(LarSphereTest, coincident_step)
+{
+    auto geo = this->make_checked_track_view();
+    geo = this->make_initializer({0, 0, 0}, {1, 0, 0});
+
+    for (int i = 0; i < 10 && !geo.is_outside(); ++i)
+    {
+        auto next = geo.find_next_step(from_cm(1000));
+        ASSERT_TRUE(next.boundary);
+        EXPECT_GT(next.distance, 0);
+        geo.move_to_boundary();
+        geo.cross_boundary();
+    }
+    EXPECT_TRUE(geo.is_outside());
+}
+
 TEST_F(LarSphereTest, volume_stack)
 {
     this->impl().test_volume_stack();
