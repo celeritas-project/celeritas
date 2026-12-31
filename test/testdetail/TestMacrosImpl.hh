@@ -722,10 +722,11 @@ namespace test
 using testdetail::SoftComparator_t;
 
 /*!
- * Perform a soft equality comparison, appending error details on failure.
+ * Perform exact equality comparison, appending error details on failure.
  */
 template<class T>
-bool is_eq(AssertionHelper& helper, char const* attrname, T expected, T actual)
+std::enable_if_t<!testdetail::IsContainer_v<T>, bool> is_eq(
+    AssertionHelper& helper, char const* attrname, T expected, T actual)
 {
     if (expected == actual)
     {
@@ -772,18 +773,19 @@ bool is_soft_eq(
 }
 
 /*!
- * Perform vector equality comparison, appending error details on failure.
+ * Perform exact equality comparison for a container member.
  */
 template<class Container>
-bool is_vec_eq(AssertionHelper& helper,
-               char const* field,
-               Container const& expected,
-               Container const& actual)
+std::enable_if_t<testdetail::IsContainer_v<Container>, bool> is_eq(
+    AssertionHelper& helper,
+    char const* attrname,
+    Container const& expected,
+    Container const& actual)
 {
     if (!helper.equal_size(expected.size(), actual.size()))
     {
-        helper.fail() << "  " << field << ": " << helper.actual_expr() << " = "
-                      << repr(actual);
+        helper.fail() << "  " << attrname << ": " << helper.actual_expr()
+                      << " = " << repr(actual);
         return false;
     }
 
@@ -791,7 +793,7 @@ bool is_vec_eq(AssertionHelper& helper,
             helper.expected_expr(), helper.actual_expr(), expected, actual);
         !r)
     {
-        helper.fail() << "  " << field << ": " << r.message();
+        helper.fail() << "  " << attrname << ": " << r.message();
         return false;
     }
 
@@ -799,52 +801,75 @@ bool is_vec_eq(AssertionHelper& helper,
 }
 
 /*!
- * Perform vector soft equality comparison with a tolerance, appending error
- * details on failure.
+ * Perform soft equality comparison for a scalar member with default tolerance.
  */
-template<class Container, class Tol>
-bool is_vec_soft_eq(AssertionHelper& helper,
-                    char const* field,
-                    Container const& expected,
-                    Container const& actual,
-                    Tol const& tol)
+template<class T>
+std::enable_if_t<!testdetail::IsContainer_v<T>, bool> is_soft_eq(
+    AssertionHelper& helper, char const*, T expected, T actual)
 {
-    using namespace ::celeritas::testdetail;
-    if (!helper.equal_size(expected.size(), actual.size()))
-    {
-        helper.fail() << "  " << field << ": " << helper.actual_expr() << " = "
-                      << repr(actual);
-        return false;
-    }
-    if (auto r = IsVecSoftEquiv(helper.expected_expr(),
-                                helper.actual_expr(),
-                                "",
-                                expected,
-                                actual,
-                                tol);
-        !r)
-    {
-        helper.fail() << "  " << field << ": " << r.message();
-        return false;
-    }
-
-    return true;
+    return is_soft_eq(helper, expected, actual, SoftComparator_t<T>{});
 }
 
 /*!
- * Perform vector soft equality comparison, appending error details on failure.
+ * Perform soft equality comparison for a container member with default
+ * tolerance.
  */
 template<class Container>
-inline bool is_vec_soft_eq(AssertionHelper& helper,
-                           char const* field,
-                           Container const& expected,
-                           Container const& actual)
+std::enable_if_t<testdetail::IsContainer_v<Container>, bool> is_soft_eq(
+    AssertionHelper& helper,
+    char const* attrname,
+    Container const& expected,
+    Container const& actual)
 {
-    using namespace ::celeritas::testdetail;
-    // Use default tolerance
-    using value_type = ScalarValueType_t<Container>;
-    return is_vec_soft_eq(
-        helper, field, expected, actual, SoftComparator_t<value_type>());
+    using value_type = testdetail::ScalarValueType_t<Container>;
+    return is_soft_eq(
+        helper, attrname, expected, actual, SoftComparator_t<value_type>{});
+}
+
+/*!
+ * Perform soft equality comparison for a scalar member with a specified
+ * tolerance.
+ */
+template<class T, class Tol>
+std::enable_if_t<!testdetail::IsContainer_v<T>, bool> is_soft_eq(
+    AssertionHelper& helper, char const*, T expected, T actual, Tol&& tol)
+{
+    return is_soft_eq(
+        helper, expected, actual, SoftComparator_t<T>{std::forward<Tol>(tol)});
+}
+
+/*!
+ * Perform soft equality comparison for a container member with a specified
+ * tolerance.
+ */
+template<class Container, class Tol>
+std::enable_if_t<testdetail::IsContainer_v<Container>, bool> is_soft_eq(
+    AssertionHelper& helper,
+    char const* attrname,
+    Container const& expected,
+    Container const& actual,
+    Tol&& tol)
+{
+    if (!helper.equal_size(expected.size(), actual.size()))
+    {
+        helper.fail() << "  " << attrname << ": " << helper.actual_expr()
+                      << " = " << repr(actual);
+        return false;
+    }
+
+    if (auto r = testdetail::IsVecSoftEquiv(helper.expected_expr(),
+                                            helper.actual_expr(),
+                                            "",
+                                            expected,
+                                            actual,
+                                            std::forward<Tol>(tol));
+        !r)
+    {
+        helper.fail() << "  " << attrname << ": " << r.message();
+        return false;
+    }
+
+    return true;
 }
 
 //---------------------------------------------------------------------------//
