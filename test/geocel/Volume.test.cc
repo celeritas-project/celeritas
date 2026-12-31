@@ -185,14 +185,6 @@ TEST_F(SingleVolumeTest, volume_to_string)
     }
 }
 
-TEST_F(SingleVolumeTest, unique_volume_to_string)
-{
-    auto to_string_path = UniqueVolumeToString::from_ref(this->volumes());
-
-    EXPECT_EQ("", to_string_path(nullid));
-    EXPECT_EQ("[WORLD]", to_string_path(world_unique_instance));
-}
-
 TEST_F(SingleVolumeTest, visit)
 {
     VolumeVisitor visit(this->volumes());

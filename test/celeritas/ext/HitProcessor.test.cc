@@ -25,6 +25,7 @@
 #include "corecel/sys/Device.hh"
 #include "geocel/UnitUtils.hh"
 #include "geocel/VolumeParams.hh"  // IWYU pragma: keep
+#include "geocel/VolumePathAccumulator.hh"
 #include "celeritas/SimpleCmsTestBase.hh"
 #include "celeritas/Types.hh"
 #include "celeritas/ext/GeantTrackReconstruction.hh"
@@ -46,6 +47,20 @@ namespace test
 {
 namespace
 {
+//---------------------------------------------------------------------------//
+//! Build a unique instance ID from the path of volume instances
+VolumeUniqueInstanceId make_uid(VolumeParams const& vols,
+                                std::initializer_list<VolumeInstanceId> path)
+{
+    VolumePathAccumulator accum{vols.host_ref()};
+    VolumeUniqueInstanceId uid;
+    for (auto vi : path)
+    {
+        uid = accum(uid, vi);
+    }
+    return uid;
+}
+
 //---------------------------------------------------------------------------//
 /*!
  * Set up Geant4 thread-local geometry data as in a worker thread.
@@ -197,7 +212,7 @@ auto SimpleCmsTest::make_hit_processor() -> HitProcessor
     {
         if (locate_touchable_[sp])
         {
-            selection_.points[sp].volume_instance_ids = true;
+            selection_.points[sp].volume_unique_instance = true;
         }
     }
     return HitProcessor{this->make_detector_volumes(),
@@ -348,18 +363,19 @@ DetectorStepOutput SimpleCmsTest::make_dso() const
             ParticleId{0},
         };
     }
-    if (selection_.points[StepPoint::pre].volume_instance_ids)
+    if (selection_.points[StepPoint::pre].volume_unique_instance)
     {
         // Note: the volumes correspond to simple-cms and the detector IDs
         // above
-        dso.num_volume_levels = 2;
         auto const& vi_names = this->volumes()->volume_instance_labels();
         auto wovi = vi_names.find_unique("world_PV");
         auto emvi = vi_names.find_unique("em_calorimeter_pv");
         auto havi = vi_names.find_unique("had_calorimeter_pv");
         auto sivi = vi_names.find_unique("si_tracker_pv");
-        dso.points[StepPoint::pre].volume_instance_ids
-            = {wovi, sivi, wovi, emvi, wovi, havi};
+        dso.points[StepPoint::pre].volume_unique_instance
+            = {make_uid(*this->volumes(), {wovi, sivi}),
+               make_uid(*this->volumes(), {wovi, emvi}),
+               make_uid(*this->volumes(), {wovi, havi})};
     }
     return dso;
 }
@@ -976,12 +992,15 @@ TEST_F(SimpleCmsTest, touchable_exiting)
     dso.points[StepPoint::pre].dir = dso.points[StepPoint::post].dir
         = {Real3{0, 0, 1}, Real3{0, 0, 1}};
 
-    dso.num_volume_levels = 2;
     auto const& vol_inst = this->volumes()->volume_instance_labels();
     auto wovi = vol_inst.find_unique("world_PV");
     auto sivi = vol_inst.find_unique("si_tracker_pv");
-    dso.points[StepPoint::pre].volume_instance_ids = {wovi, {}, wovi, sivi};
-    dso.points[StepPoint::post].volume_instance_ids = {{}, {}, wovi, {}};
+    auto const& vols = *this->volumes();
+    dso.points[StepPoint::pre].volume_unique_instance
+        = {make_uid(vols, {wovi}), make_uid(vols, {wovi, sivi})};
+    // First track leaves the geometry; second ends in the world volume
+    dso.points[StepPoint::post].volume_unique_instance
+        = {VolumeUniqueInstanceId{}, make_uid(vols, {wovi})};
     process_hits(dso);
 
     {

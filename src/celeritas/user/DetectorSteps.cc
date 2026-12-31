@@ -85,14 +85,7 @@ void copy_steps(
         DS_ASSIGN(points[sp].pos);
         DS_ASSIGN(points[sp].dir);
         DS_ASSIGN(points[sp].energy);
-        if (state.num_volume_levels > 0)
-        {
-            detail::assign_field(&(output->points[sp].volume_instance_ids),
-                                 state.data.points[sp].volume_instance_ids,
-                                 is_selected,
-                                 size,
-                                 state.num_volume_levels);
-        }
+        DS_ASSIGN(points[sp].volume_unique_instance);
     }
 
     DS_ASSIGN(event_id);
@@ -105,8 +98,6 @@ void copy_steps(
     DS_ASSIGN(weight);
     DS_ASSIGN(particle_id);
     DS_ASSIGN(energy_deposition);
-
-    output->num_volume_levels = state.num_volume_levels;
 
 #undef DS_ASSIGN
 

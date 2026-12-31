@@ -68,6 +68,11 @@ class GeoOpticalIdMap;
  * table).  Surface labels are accessed via the SurfaceParams object, which can
  * be created by the model input returned by this class.
  *
+ * This class is a non-owning adapter to Geant4 state. An
+ * application-managed run and its geometry must outlive this class and every
+ * Celeritas object derived from it. Standalone Celeritas setup retains the
+ * \c ScopedGeantRun that created the referenced state.
+ *
  * When running standalone for testing, a "secret" environment flag
  * \c G4_GEO_OPTIMIZE can disable Geant4 "voxelization" (acceleration structure
  * setup) which can be slow for large problems and is unnecessary if \em not

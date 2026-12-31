@@ -99,7 +99,6 @@ struct SimpleScores
     std::vector<real_type> x_positions;
     std::vector<real_type> y_positions;
     std::vector<real_type> z_positions;
-    std::vector<size_type> volume_instance_ids;
     std::vector<size_type> volume_unique_instance_ids;
     std::vector<size_type> num_steps;
     std::vector<real_type> path_lengths;
@@ -119,8 +118,6 @@ struct SimpleScorer
             scores.x_positions.push_back(hit.position[0]);
             scores.y_positions.push_back(hit.position[1]);
             scores.z_positions.push_back(hit.position[2]);
-            scores.volume_instance_ids.push_back(
-                hit.volume_instance.unchecked_get());
             scores.volume_unique_instance_ids.push_back(
                 hit.unique_instance.unchecked_get());
             scores.num_steps.push_back(hit.num_steps);
@@ -259,8 +256,6 @@ TEST_F(DetectorTest, simple)
         time /= flight_time;
     }
 
-    static size_type const expected_volume_instance_ids[]
-        = {5, 4, 6, 7, 5, 3, 5};
     static size_type const expected_volume_unique_instance_ids[]
         = {5, 4, 6, 7, 5, 3, 5};
     static size_type const expected_num_steps[] = {1, 1, 1, 1, 1, 1, 1};
@@ -275,7 +270,6 @@ TEST_F(DetectorTest, simple)
         EXPECT_VEC_SOFT_EQ(expected_y_positions, scores.y_positions);
         EXPECT_VEC_SOFT_EQ(expected_z_positions, scores.z_positions);
         EXPECT_VEC_SOFT_EQ(expected_times, scores.times);
-        EXPECT_VEC_EQ(expected_volume_instance_ids, scores.volume_instance_ids);
         EXPECT_VEC_EQ(expected_volume_unique_instance_ids,
                       scores.volume_unique_instance_ids);
         EXPECT_VEC_EQ(expected_num_steps, scores.num_steps);

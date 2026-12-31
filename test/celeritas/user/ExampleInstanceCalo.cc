@@ -18,6 +18,7 @@
 #include "corecel/io/Repr.hh"
 #include "corecel/sys/Device.hh"
 #include "corecel/sys/Stream.hh"
+#include "geocel/UniqueVolumeToString.hh"
 #include "geocel/VolumeIdBuilder.hh"
 #include "geocel/VolumeParams.hh"
 
@@ -103,7 +104,7 @@ auto ExampleInstanceCalo::selection() const -> StepSelection
     StepSelection result;
     result.energy_deposition = true;
     result.points[StepPoint::pre].volume_id = true;
-    result.points[StepPoint::pre].volume_instance_ids = true;
+    result.points[StepPoint::pre].volume_unique_instance = true;
     return result;
 }
 
@@ -146,27 +147,23 @@ void ExampleInstanceCalo::process_steps(DetectorStepOutput const& out)
 {
     CELER_EXPECT(!out.detector_id.empty());
     CELER_EXPECT(out.energy_deposition.size() == out.detector_id.size());
-    auto const& vi_ids = out.points[StepPoint::pre].volume_instance_ids;
-    auto const vi_depth = out.num_volume_levels;
-    CELER_EXPECT(vi_ids.size() == out.size() * vi_depth);
+    auto const& uids = out.points[StepPoint::pre].volume_unique_instance;
+    CELER_EXPECT(uids.size() == out.size());
 
     CELER_LOG_LOCAL(debug) << "Processing " << out.size() << " hits";
 
-    auto const& vi_labels = volumes_->volume_instance_labels();
+    UniqueVolumeToString uid_to_string{volumes_};
 
     for (auto hit : range(out.size()))
     {
         std::ostringstream os;
         CELER_ASSERT(out.detector_id[hit] < det_labels_.size());
         os << det_labels_[out.detector_id[hit].get()].name;
-        for (auto id_index : range(vi_depth))
+        // Slash-separated instance path starting from the world
+        auto path = uid_to_string(uids[hit]);
+        if (!path.empty())
         {
-            VolumeInstanceId vi_id = vi_ids[hit * vi_depth + id_index];
-            if (!vi_id)
-            {
-                break;
-            }
-            os << (id_index == 0 ? ':' : '/') << vi_labels.at(vi_id);
+            os << ':' << path;
         }
         edep_[std::move(os).str()]
             += value_as<units::MevEnergy>(out.energy_deposition[hit]);

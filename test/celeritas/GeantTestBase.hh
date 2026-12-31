@@ -9,7 +9,7 @@
 #include <iosfwd>
 
 #include "celeritas/Types.hh"
-#include "celeritas/ext/GeantSetup.hh"
+#include "celeritas/ext/ScopedGeantRun.hh"
 
 #include "ImportedDataTestBase.hh"
 
@@ -32,7 +32,7 @@ class GeantTestBase : public ImportedDataTestBase
 
   protected:
     virtual GeantPhysicsOptions build_geant_options() const;
-    virtual GeantSetup::SetString build_sd_names() const;
+    virtual ScopedGeantRun::SetString build_sd_names() const;
 
     SPConstTrackInit build_init() override;
     SPConstAction build_along_step() override;

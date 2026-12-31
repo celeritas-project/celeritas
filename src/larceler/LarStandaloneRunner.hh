@@ -133,6 +133,10 @@ class LarStandaloneRunner
     //!@{
     //! \name Temporary state
 
+    // Scratch space for reconstructing volume paths from unique instances
+    // (state-dependent: reused and overwritten on every hit call)
+    std::vector<VolumeInstanceId> path_buffer_;
+
     // Energy deposits
     std::vector<StepMetadata> step_md_;
     // Hit recorders for each celeritas volume instance ID

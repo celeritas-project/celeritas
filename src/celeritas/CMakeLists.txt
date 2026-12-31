@@ -97,7 +97,6 @@ list(APPEND SOURCES
   io/AtomicRelaxationReader.cc
   io/GammaNuclearXsReader.cc
   io/ImportData.cc
-  io/ImportDataTrimmer.cc
   io/ImportMaterial.cc
   io/ImportModel.cc
   io/ImportOpticalModel.cc
@@ -260,7 +259,7 @@ if(CELERITAS_USE_Geant4)
     ext/GeantOnloadAction.cc
     ext/GeantSd.cc
     ext/GeantSdOutput.cc
-    ext/GeantSetup.cc
+    ext/ScopedGeantRun.cc
     ext/GeantStepPointView.cc
     ext/GeantStepView.cc
     ext/GeantTrackReconstruction.cc

@@ -173,6 +173,11 @@ TEST_F(LarSphereTest, trace)
     this->impl().test_trace();
 }
 
+TEST_F(LarSphereTest, trace_coincident)
+{
+    this->impl().test_trace_coincident();
+}
+
 TEST_F(LarSphereTest, volume_stack)
 {
     this->impl().test_volume_stack();
@@ -357,6 +362,19 @@ using SimpleCmsTest
 TEST_F(SimpleCmsTest, trace)
 {
     this->impl().test_trace();
+}
+
+//---------------------------------------------------------------------------//
+using CmseTest = GenericGeoParameterizedTest<GeantOrangeTest, CmseGeoTest>;
+
+TEST_F(CmseTest, trace)
+{
+    this->impl().test_trace();
+}
+
+TEST_F(CmseTest, reentrant_bump)
+{
+    this->impl().test_reentrant_bump();
 }
 
 //---------------------------------------------------------------------------//

@@ -31,7 +31,7 @@ std::vector<int> extract_ids(C const& ids)
                    ids.end(),
                    result.begin(),
                    [](typename C::value_type const& v) {
-                       return v ? v.unchecked_get() : -1;
+                       return v ? static_cast<int>(v.unchecked_get()) : -1;
                    });
     return result;
 }
@@ -90,7 +90,6 @@ class DetectorStepsTest : public ::celeritas::test::Test
         }
 
         host_data.selection = this->selection();
-        host_data.num_volume_levels = 4;
 
         params_ = ParamsDataStore<StepParamsData>(std::move(host_data));
 
@@ -115,7 +114,7 @@ class DetectorStepsTest : public ::celeritas::test::Test
             sp.dir = true;
             sp.energy = true;
             sp.volume_id = true;
-            sp.volume_instance_ids = true;
+            sp.volume_unique_instance = true;
         }
         result.event_id = true;
         result.track_step_count = true;
@@ -135,7 +134,6 @@ class DetectorStepsTest : public ::celeritas::test::Test
         HostStates result;
         resize(&result, this->params(), StreamId{0}, count);
         auto& step = result.data;
-        result.num_volume_levels = this->params().num_volume_levels;
 
         // Fill with bogus data
         int i = 0;
@@ -155,21 +153,14 @@ class DetectorStepsTest : public ::celeritas::test::Test
                 if (!state_point.energy.empty())
                     state_point.energy[tid] = units::MevEnergy(i++);
 
-                if (!state_point.volume_instance_ids.empty())
+                if (!state_point.volume_unique_instance.empty())
                 {
-                    using ViId = ItemId<VolumeInstanceId>;
-                    auto depth = tid.unchecked_get() % 4;
-                    for (auto j : range(result.num_volume_levels))
-                    {
-                        VolumeInstanceId val;
-                        if (j <= depth)
-                        {
-                            val = id_cast<VolumeInstanceId>((j + i) % 8);
-                        }
-                        ViId vi_id{
-                            result.num_volume_levels * tid.unchecked_get() + j};
-                        state_point.volume_instance_ids[vi_id] = val;
-                    }
+                    // Every fourth track (that is in a detector) is "outside"
+                    state_point.volume_unique_instance[tid]
+                        = tid.unchecked_get() % 4 == 2
+                              ? VolumeUniqueInstanceId{}
+                              : id_cast<VolumeUniqueInstanceId>(
+                                    (tid.unchecked_get() + i) % 8);
                 }
             }
             // Leave occasional gaps in the track IDs
@@ -256,14 +247,28 @@ TEST_F(DetectorStepsTest, host)
     EXPECT_EQ(num_tracks, pre.dir.size());
     EXPECT_EQ(num_tracks, pre.energy.size());
 
-    static int const expected_pre_volume_instance_ids[] = {
-        5,  6,  -1, -1, 6,  7,  0,  -1, 0,  -1, -1, -1, 1,  2,  3,  -1, 3,  -1,
-        -1, -1, 4,  5,  -1, -1, 6,  -1, -1, -1, 7,  0,  -1, -1, 0,  1,  2,  -1,
-        1,  -1, -1, -1, 2,  3,  -1, -1, 3,  4,  5,  -1, 5,  6,  -1, -1, 6,  7,
-        0,  -1, 0,  -1, -1, -1, 1,  2,  3,  -1, 3,  -1, -1, -1, 4,  5,  -1, -1,
+    static int const expected_pre_volume_unique_instance[] = {
+        6,
+        -1,
+        4,
+        -1,
+        3,
+        5,
+        2,
+        4,
+        -1,
+        1,
+        3,
+        -1,
+        2,
+        -1,
+        0,
+        -1,
+        7,
+        1,
     };
-    EXPECT_VEC_EQ(expected_pre_volume_instance_ids,
-                  extract_ids(pre.volume_instance_ids));
+    EXPECT_VEC_EQ(expected_pre_volume_unique_instance,
+                  extract_ids(pre.volume_unique_instance));
 
     auto const& post = output.points[StepPoint::post];
     EXPECT_EQ(num_tracks, post.time.size());
@@ -271,14 +276,28 @@ TEST_F(DetectorStepsTest, host)
     EXPECT_EQ(num_tracks, post.dir.size());
     EXPECT_EQ(num_tracks, post.energy.size());
 
-    static int const expected_post_volume_instance_ids[] = {
-        2,  3,  -1, -1, 3,  4,  5,  -1, 5,  -1, -1, -1, 6,  7,  0,  -1, 0,  -1,
-        -1, -1, 1,  2,  -1, -1, 3,  -1, -1, -1, 4,  5,  -1, -1, 5,  6,  7,  -1,
-        6,  -1, -1, -1, 7,  0,  -1, -1, 0,  1,  2,  -1, 2,  3,  -1, -1, 3,  4,
-        5,  -1, 5,  -1, -1, -1, 6,  7,  0,  -1, 0,  -1, -1, -1, 1,  2,  -1, -1,
+    static int const expected_post_volume_unique_instance[] = {
+        3,
+        -1,
+        1,
+        -1,
+        0,
+        2,
+        7,
+        1,
+        -1,
+        6,
+        0,
+        -1,
+        7,
+        -1,
+        5,
+        -1,
+        4,
+        6,
     };
-    EXPECT_VEC_EQ(expected_post_volume_instance_ids,
-                  extract_ids(post.volume_instance_ids));
+    EXPECT_VEC_EQ(expected_post_volume_unique_instance,
+                  extract_ids(post.volume_unique_instance));
 }
 
 TEST_F(DetectorStepsTest, TEST_IF_CELER_DEVICE(device))
@@ -314,7 +333,7 @@ TEST_F(DetectorStepsTest, TEST_IF_CELER_DEVICE(device))
     EXPECT_VEC_EQ(host_pre.pos, pre.pos);
     EXPECT_VEC_EQ(host_pre.dir, pre.dir);
     EXPECT_VEC_EQ(host_pre.energy, pre.energy);
-    EXPECT_VEC_EQ(host_pre.volume_instance_ids, pre.volume_instance_ids);
+    EXPECT_VEC_EQ(host_pre.volume_unique_instance, pre.volume_unique_instance);
 
     auto const& host_post = host_output.points[StepPoint::post];
     auto const& post = output.points[StepPoint::post];
@@ -322,7 +341,8 @@ TEST_F(DetectorStepsTest, TEST_IF_CELER_DEVICE(device))
     EXPECT_VEC_EQ(host_post.pos, post.pos);
     EXPECT_VEC_EQ(host_post.dir, post.dir);
     EXPECT_VEC_EQ(host_post.energy, post.energy);
-    EXPECT_VEC_EQ(host_post.volume_instance_ids, post.volume_instance_ids);
+    EXPECT_VEC_EQ(host_post.volume_unique_instance,
+                  post.volume_unique_instance);
 }
 
 TEST_F(SmallDetectorStepsTest, host)
@@ -351,14 +371,14 @@ TEST_F(SmallDetectorStepsTest, host)
     EXPECT_EQ(num_tracks, pre.pos.size());
     EXPECT_EQ(0, pre.dir.size());
     EXPECT_EQ(0, pre.energy.size());
-    EXPECT_EQ(0, pre.volume_instance_ids.size());
+    EXPECT_EQ(0, pre.volume_unique_instance.size());
 
     auto const& post = output.points[StepPoint::post];
     EXPECT_EQ(0, post.time.size());
     EXPECT_EQ(num_tracks, post.pos.size());
     EXPECT_EQ(0, post.dir.size());
     EXPECT_EQ(0, post.energy.size());
-    EXPECT_EQ(0, post.volume_instance_ids.size());
+    EXPECT_EQ(0, post.volume_unique_instance.size());
 }
 
 TEST_F(SmallDetectorStepsTest, TEST_IF_CELER_DEVICE(device))
@@ -393,14 +413,14 @@ TEST_F(SmallDetectorStepsTest, TEST_IF_CELER_DEVICE(device))
     EXPECT_EQ(num_tracks, pre.pos.size());
     EXPECT_EQ(0, pre.dir.size());
     EXPECT_EQ(0, pre.energy.size());
-    EXPECT_EQ(0, pre.volume_instance_ids.size());
+    EXPECT_EQ(0, pre.volume_unique_instance.size());
 
     auto const& post = output.points[StepPoint::post];
     EXPECT_EQ(0, post.time.size());
     EXPECT_EQ(num_tracks, post.pos.size());
     EXPECT_EQ(0, post.dir.size());
     EXPECT_EQ(0, post.energy.size());
-    EXPECT_EQ(0, post.volume_instance_ids.size());
+    EXPECT_EQ(0, post.volume_unique_instance.size());
 }
 
 TEST_F(UnfilteredStepsTest, host)
@@ -418,7 +438,7 @@ TEST_F(UnfilteredStepsTest, host)
     EXPECT_VEC_EQ(expected_track, extract_ids(output.track_id));
     EXPECT_EQ(9, output.size());
     EXPECT_EQ(9, output.energy_deposition.size());
-    EXPECT_EQ(9 * 4, output.points[StepPoint::post].volume_instance_ids.size());
+    EXPECT_EQ(9, output.points[StepPoint::post].volume_unique_instance.size());
 }
 
 TEST_F(UnfilteredStepsTest, TEST_IF_CELER_DEVICE(device))
@@ -438,8 +458,8 @@ TEST_F(UnfilteredStepsTest, TEST_IF_CELER_DEVICE(device))
     EXPECT_TRUE(output.detector_id.empty());
     EXPECT_VEC_EQ(host_output.track_id, output.track_id);
     EXPECT_VEC_EQ(host_output.energy_deposition, output.energy_deposition);
-    EXPECT_VEC_EQ(host_output.points[StepPoint::post].volume_instance_ids,
-                  output.points[StepPoint::post].volume_instance_ids);
+    EXPECT_VEC_EQ(host_output.points[StepPoint::post].volume_unique_instance,
+                  output.points[StepPoint::post].volume_unique_instance);
 }
 
 //---------------------------------------------------------------------------//

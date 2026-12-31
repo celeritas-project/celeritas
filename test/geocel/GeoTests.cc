@@ -13,6 +13,7 @@
 #include "corecel/Config.hh"
 
 #include "corecel/OpaqueIdUtils.hh"
+#include "corecel/ScopedLogStorer.hh"
 #include "corecel/cont/Range.hh"
 #include "corecel/io/Logger.hh"
 #include "corecel/io/StreamUtils.hh"
@@ -32,6 +33,7 @@
 #include "GenericGeoTestInterface.hh"
 #include "TestMacros.hh"
 #include "UnitUtils.hh"
+#include "gtest/gtest-spi.h"
 
 using namespace celeritas::literals;
 
@@ -134,6 +136,16 @@ void delete_orange_safety(GenericGeoTestInterface const& interface,
 
     ref.halfway_safeties.clear();
     result.halfway_safeties.clear();
+}
+
+bool is_g4_usolid(std::string_view geo_type)
+{
+    return CELERITAS_GEANT4_USOLIDS && geo_type == "Geant4";
+}
+
+bool uses_vg_solids(std::string_view geo_type)
+{
+    return is_g4_usolid(geo_type) || geo_type == "VecGeom";
 }
 
 //---------------------------------------------------------------------------//
@@ -468,6 +480,16 @@ void CmsEeBackDeeGeoTest::test_trace() const
 //---------------------------------------------------------------------------//
 void CmseGeoTest::test_trace() const
 {
+    // In single precision ORANGE misplaces the thin BEAM volume near z=-167.9
+    // cm: reinitializing at the midpoint of the step changes the volume from
+    // CMSE to BEAM, so the track has an extra "CMSE" step (16 instead of 15)
+    // with different safeties. The trace helper reports that as a test
+    // failure, so it can't be recorded as a reference result.
+    // TODO: investigate the single-precision ORANGE tracking error
+    bool const known_float_error = test_->geometry_type() == "ORANGE"
+                                   && CELERITAS_REAL_TYPE
+                                          == CELERITAS_REAL_TYPE_FLOAT;
+    if (!known_float_error)
     {
         SCOPED_TRACE("Center +z");
         auto result = test_->track({0, 0, -4000}, {0, 0, 1});
@@ -485,10 +507,35 @@ void CmseGeoTest::test_trace() const
         ref.halfway_safeties = {100, 2.15, 10.302730220674, 13.023518051921,
             6.95, 6.95, 13.023518051922, 10.302730220675, 2.15, 100, 5, 8, 100,
             100, 100,};
+        if (test_->geometry_type() == "ORANGE")
+        {
+            // ORANGE's safety is a conservative (smaller) estimate
+            ref.halfway_safeties = {100, 2.15, 0.524999999999864,
+                12.6104905690982, 2.87497929001819, 2.87497929001819,
+                12.6104905690982, 0.524999999999864, 2.15, 100, 2.15, 8, 2.15,
+                100, 2.15,};
+        }
         // clang-format on
 
         auto tol = test_->tracking_tol();
         EXPECT_REF_NEAR(ref, result, tol);
+    }
+    else
+    {
+        // The trace helper reports failures with GoogleTest rather than
+        // throwing, so capture them and make sure that the known error is
+        // still present (this will start failing when it's fixed)
+        SCOPED_TRACE("Center +z (known single-precision error)");
+        testing::TestPartResultArray failures;
+        {
+            testing::ScopedFakeTestPartResultReporter intercept{
+                testing::ScopedFakeTestPartResultReporter::INTERCEPT_ONLY_CURRENT_THREAD,
+                &failures};
+            test_->track({0, 0, -4000}, {0, 0, 1});
+        }
+        EXPECT_GT(failures.size(), 0)
+            << "ORANGE single-precision tracking error no longer occurs: "
+               "remove the special case";
     }
     {
         SCOPED_TRACE("Offset +z");
@@ -515,6 +562,24 @@ void CmseGeoTest::test_trace() const
             32.665765921596, 29.363145173005, 28.702447147997, 18, 14.475,
             29.931406871193, 40.276406871193, 57.573593128807, 57.573593128807,
             57.573593128807, 57.573593128807,};
+        if (test_->geometry_type() == "ORANGE")
+        {
+            // ORANGE's safety is a conservative (smaller) estimate
+            ref.halfway_safeties = {57.573593128807, 9.42640687119285,
+                29.931406871193, 9.42640687119285, 1.56052110445065,
+                28.702447147997, 6.81599084858085, 18.6886412210286,
+                19.7264068711929, 37.1281744211302, 19.7264068711929,
+                18.6886412210286, 6.81599084858084, 28.702447147997,
+                1.56052110445065, 9.42640687119285, 29.931406871193,
+                9.42640687119285, 57.573593128807, 3.89924655263734,
+                57.573593128807, 9.42640687119285,};
+            if (CELERITAS_REAL_TYPE == CELERITAS_REAL_TYPE_FLOAT)
+            {
+                // Single-precision differences
+                ref.halfway_safeties[5] = 18.9933853_r;
+                ref.halfway_safeties[19] = 3.89942598_r;
+            }
+        }
         // clang-format on
         auto tol = test_->tracking_tol();
         EXPECT_REF_NEAR(ref, result, tol);
@@ -534,6 +599,19 @@ void CmseGeoTest::test_trace() const
             1, 1,};
         ref.halfway_safeties = {85, 267.5, 85.85, 60.4, 0.078366388350267,
             2.343262600759, 0.078366388350244, 60.4, 85.85, 267.5, 460,};
+        if (test_->geometry_type() == "ORANGE")
+        {
+            // ORANGE's safety is a conservative (smaller) estimate
+            ref.halfway_safeties = {85, 267.5, 85.85, 55.4898826855437,
+                0.078366388350267, 0.523861473933185, 0.078366388350244,
+                55.4898826855437, 85.85, 267.5, 460,};
+            if (CELERITAS_REAL_TYPE == CELERITAS_REAL_TYPE_FLOAT)
+            {
+                // Single-precision differences
+                ref.halfway_safeties[4] = 0.077098392_r;
+                ref.halfway_safeties[6] = 0.077098392_r;
+            }
+        }
         // clang-format on
         auto tol = test_->tracking_tol();
         EXPECT_REF_NEAR(ref, result, tol);
@@ -547,8 +625,123 @@ void CmseGeoTest::test_trace() const
         ref.distances = {12.495, 287.505, 530, 920};
         ref.dot_normal = {};  // All normals are along track dir
         ref.halfway_safeties = {6.2475, 47.95, 242, 460};
+        if (test_->geometry_type() == "ORANGE")
+        {
+            // ORANGE's safety is a conservative (smaller) estimate
+            ref.halfway_safeties = {1, 1, 1, 460};
+        }
         auto tol = test_->tracking_tol();
         EXPECT_REF_NEAR(ref, result, tol);
+    }
+}
+
+/*!
+ * Replicate a field propagation step that crosses a surface and then finds
+ * another surface closer than the "bump" distance.
+ *
+ * These calls were taken from the radius-10 track of the field propagator
+ * \c CmseTest.coarse test (run with \c CELER_LOG_GEO=debug ). The track
+ * crosses into CMSE, changes direction (as the propagator does for every
+ * substep), and finds a boundary 2e-5 cm away no matter how short the
+ * substep. The propagator gives up after halving the substep and bumps the
+ * track by 1e-4 cm, which doesn't increase the safety.
+ *
+ * \par Where the bump comes from
+ * The bump is not part of the geometry: it is done by \c FieldPropagator
+ * when a substep makes zero progress (\c result.distance == 0 ), by moving
+ * the track \c bump_distance() along its direction and calling \c
+ * move_internal . That distance is \c delta_intersection * 0.1 , where \c
+ * delta_intersection is a \c FieldDriverOptions parameter. Its default is
+ * 1e-4 mm, but the field propagator \c CmseTest.coarse sets it to 1e-3 cm,
+ * so the 1e-4 cm bump used below is 10% of that. The geometry track view only
+ * reports what happened after \c move_internal ; the checked track view
+ * warns if the safety didn't increase.
+ *
+ * \par Known behavior
+ * VecGeom's checked track view logs a warning ("Moved internally from boundary
+ * but safety didn't increase") for the bump, and the field propagator needs
+ * many bumps while it passes this point. Geant4's safety does increase after
+ * the bump, so it doesn't warn. This is a property of the VecGeom navigation
+ * near this surface, not of the boundary crossing. The reference for
+ * \c FieldPropagator \c CmseTest.coarse records the resulting extra boundary
+ * crossings and warnings for VecGeom.
+ */
+void CmseGeoTest::test_reentrant_bump() const
+{
+    if (CELERITAS_REAL_TYPE != CELERITAS_REAL_TYPE_DOUBLE)
+    {
+        GTEST_SKIP() << "Positions are only valid in double precision";
+    }
+
+    // NOTE: scoped log must precede geo track view
+    ScopedLogStorer scoped_log_{&celeritas::self_logger(), LogLevel::warning};
+    auto geo = test_->make_checked_track_view();
+    geo.check_zero_distance(false);
+
+    Real3 const dir_start{
+        0.65442409814302316, -0.26766791435116249, 0.70716545970274136};
+    Real3 const dir_cross{
+        0.65646877558431371, -0.26262273170725403, 0.70716196693080957};
+    Real3 const dir_after{
+        0.68956090951943017, -0.14853547701659869, 0.70883211279553904};
+
+    geo = test_->make_initializer(
+        {10.215337872331704, -6.5237371559454678, 796.81396562978546},
+        dir_start);
+    ASSERT_FALSE(geo.is_outside());
+    EXPECT_EQ(GeoStatus::interior, geo.geo_status());
+    EXPECT_EQ("BEAM1", test_->volume_name(geo));
+
+    // Move to the boundary and change to the direction at the end of the
+    // substep
+    auto next = geo.find_next_step(from_cm(0.155));
+    ASSERT_TRUE(next.boundary);
+    EXPECT_SOFT_NEAR(0.15396207321008_r, to_cm(next.distance), 1e-8_r);
+    geo.move_to_boundary();
+    EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
+    geo.set_dir(dir_cross);
+    EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
+
+    // Cross, then start the next substep along a different direction
+    geo.cross_boundary();
+    // TODO: VecGeom's status after crossing doesn't flip to "outgoing" (the
+    // geo status is not updated by cross_boundary)
+    auto const status_after_cross = test_->geometry_type() == "VecGeom"
+                                        ? GeoStatus::boundary_inc
+                                        : GeoStatus::boundary_out;
+    EXPECT_EQ(status_after_cross, geo.geo_status());
+    EXPECT_EQ("CMSE", test_->volume_name(geo));
+    geo.set_dir(dir_after);
+    EXPECT_EQ(status_after_cross, geo.geo_status());
+
+    // Another surface is found extremely close, regardless of the substep
+    // length
+    for (double step :
+         {3.361, 1.684, 0.8427, 0.4219, 0.1062, 0.02731, 0.001002})
+    {
+        next = geo.find_next_step(from_cm(step));
+        EXPECT_TRUE(next.boundary) << step;
+        EXPECT_SOFT_NEAR(2.2e-5_r, to_cm(next.distance), 0.05_r) << step;
+    }
+
+    // Bump along the substep direction
+    EXPECT_TRUE(scoped_log_.empty()) << scoped_log_;
+    geo.set_dir(dir_cross);
+    Real3 pos = geo.pos();
+    axpy(from_cm(1e-4), dir_cross, &pos);
+    geo.move_internal(pos);
+    EXPECT_EQ(GeoStatus::interior, geo.geo_status());
+    if (test_->geometry_type() == "VecGeom"
+        || (CELERITAS_GEANT4_USOLIDS && test_->geometry_type() == "Geant4"))
+    {
+        // The bump doesn't leave the surface's tolerance (for Geant4, only
+        // when using VecGeom solids): the checked track view warns that the
+        // safety didn't increase
+        EXPECT_EQ(1, scoped_log_.messages().size()) << scoped_log_;
+    }
+    else
+    {
+        EXPECT_TRUE(scoped_log_.empty()) << scoped_log_;
     }
 }
 
@@ -1043,7 +1236,7 @@ void FourLevelsGeoTest::test_small_steps() const
     EXPECT_EQ(box_volume, geo.volume_id());
 
     next = geo.find_next_step(from_cm(gap / 2));
-    if (CELERITAS_GEANT4_USOLIDS && test_->geometry_type() == "Geant4")
+    if (is_g4_usolid(test_->geometry_type()))
     {
         // USolids reports the nearby surface even before the requested limit
         // reaches it, since the point is within the surface tolerance.
@@ -1224,6 +1417,32 @@ void LarSphereGeoTest::test_trace() const
         auto tol = test_->tracking_tol();
         EXPECT_REF_NEAR(ref, result, tol);
     }
+}
+
+//---------------------------------------------------------------------------//
+void LarSphereGeoTest::test_trace_coincident() const
+{
+    auto result = test_->track({0, 0, 0}, {1, 0, 0});
+
+    GenericGeoTrackingResult ref;
+    ref.volumes = {"sphere", "detshell_top", "world"};
+    ref.volume_instances = {"sphere_PV", "detshell_top_PV", "world_PV"};
+    ref.distances = {100, 10, 890};
+    ref.halfway_safeties = {50, 0, 445};
+
+    if (uses_vg_solids(test_->geometry_type()))
+    {
+        ref.volumes[1] = "detshell_bot";
+        ref.volume_instances[1] = "detshell_bot_PV";
+        ref.dot_normal = {1, 0.70710678118655};
+    }
+    else if (test_->geometry_type() == "Geant4")
+    {
+        ref.dot_normal = {1, 1.2246467991474e-16, 1, 1.2246467991474e-16, 1};
+        ref.bumps = {{100, 0, 0}, {100, 0, 0}, {100, 0, 0}};
+    }
+
+    EXPECT_REF_NEAR(ref, result, test_->tracking_tol());
 }
 
 //---------------------------------------------------------------------------//
@@ -1484,10 +1703,8 @@ void PolyhedraGeoTest::test_trace() const
 {
     // VecGeom polyhedra, which Geant4 also uses when built with VecGeom
     // solids, give different safety distances
-    auto const geo_type = test_->geometry_type();
-    bool const vg_polyhedra
-        = geo_type == "VecGeom"
-          || (CELERITAS_GEANT4_USOLIDS && geo_type == "Geant4");
+    std::string_view const geo_type = test_->geometry_type();
+    bool const vg_polyhedra = uses_vg_solids(geo_type);
 
     {
         SCOPED_TRACE("tri");
@@ -2231,7 +2448,7 @@ void SolidsGeoTest::test_trace() const
             33.481506089183,
         };
 
-        if (CELERITAS_GEANT4_USOLIDS && test_->geometry_type() == "Geant4")
+        if (is_g4_usolid(test_->geometry_type()))
         {
             // VecGeom's solid safety can be more conservative than native G4
             ref.halfway_safeties[2] = 36.9728429405546;
@@ -2352,8 +2569,7 @@ void SolidsGeoTest::test_trace() const
                 ref.halfway_safeties[7] = 33.070197064425;
             }
         }
-        if (test_->geometry_type() == "VecGeom"
-            || (CELERITAS_GEANT4_USOLIDS && test_->geometry_type() == "Geant4"))
+        if (uses_vg_solids(test_->geometry_type()))
         {
             // VecGeom-based solids
             ref.halfway_safeties[4] = 17.4966506197896;

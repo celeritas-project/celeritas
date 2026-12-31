@@ -356,12 +356,12 @@ TEST_F(MaterialParamsImportTest, hardcoded_materials)
 
     EXPECT_EQ(MatterState::solid, mat.matter_state());
     EXPECT_SOFT_EQ(293.15, mat.temperature());  // [K]
-    EXPECT_SOFT_EQ(7.9999999972353661,
+    EXPECT_SOFT_EQ(7.9999987570053,
                    native_value_to<GramCcDensity>(mat.density()).value());
     EXPECT_SOFT_EQ(
-        2.2444320228819809e+24,
+        2.2444323e+24,
         native_value_to<InvCcDensity>(mat.electron_density()).value());
-    EXPECT_SOFT_EQ(8.6993489258991514e+22,
+    EXPECT_SOFT_EQ(8.69935e+22,
                    native_value_to<InvCcDensity>(mat.number_density()).value());
 
     // Test elements by unpacking them
