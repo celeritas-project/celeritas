@@ -564,22 +564,33 @@ CELER_FUNCTION void VecgeomTrackView::move_to_boundary()
     vgstate_.SetBoundaryState(true);
     status_ = GeoStatus::boundary_inc;
 
-    if (!is_push_)
-    {
-        // Don't recalculate normal if bumping on a reentrant surface
-        VgReal3 normal;
-        bool success = Navigator::ComputeNextNormal(
-            to_vgvector(pos_), vgstate_, vgnext_, normal);
+    VgReal3 normal;
+    bool success = Navigator::ComputeNextNormal(
+        to_vgvector(pos_), vgstate_, vgnext_, normal);
 
-        if (CELER_UNLIKELY(!success))
+    if (!CELER_UNLIKELY(!success))
+    {
+        normal_ = to_array(normal);
+    }
+    else if (is_push_)
+    {
+        // Bumping on a reentrant surface: the normal calculation can fail
+        // without orienting the daughter normal, so keep the previous normal
+        // but make sure it points out of the current volume (i.e., along the
+        // direction of travel)
+        if (dot_product(dir_, normal_) < 0)
         {
-#if !CELER_DEVICE_COMPILE
-            auto msg = CELER_LOG_LOCAL(error);
-            msg << "Failed to get surface normal at " << repr(pos_) << ' '
-                << lengthunits::native_label;
-#endif
-            status_ = GeoStatus::error;
+            normal_ = {-normal_[0], -normal_[1], -normal_[2]};
         }
+    }
+    else
+    {
+#if !CELER_DEVICE_COMPILE
+        auto msg = CELER_LOG_LOCAL(error);
+        msg << "Failed to get surface normal at " << repr(pos_) << ' '
+            << lengthunits::native_label;
+#endif
+        status_ = GeoStatus::error;
         normal_ = to_array(normal);
     }
 

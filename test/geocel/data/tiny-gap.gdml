@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<gdml xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://service-spi.web.cern.ch/service-spi/app/releases/GDML/schema/gdml.xsd">
+  <solids>
+    <box lunit="cm" name="lower_box" x="10" y="10" z="10"/>
+    <box lunit="cm" name="upper_box" x="10" y="10" z="10"/>
+    <box lunit="cm" name="world_box" x="1000" y="1000" z="1000"/>
+  </solids>
+  <structure>
+    <volume name="lower">
+      <solidref ref="lower_box"/>
+    </volume>
+    <volume name="upper">
+      <solidref ref="upper_box"/>
+    </volume>
+    <volume name="world">
+      <solidref ref="world_box"/>
+      <physvol name="lower_pv">
+        <volumeref ref="lower"/>
+        <position name="lower_pos" unit="cm" x="0" y="0" z="-5"/>
+      </physvol>
+      <physvol name="upper_pv">
+        <volumeref ref="upper"/>
+        <position name="upper_pos" unit="cm" x="0" y="0" z="5.000000001"/>
+      </physvol>
+    </volume>
+  </structure>
+  <setup name="default" version="1.0">
+    <world ref="world"/>
+  </setup>
+</gdml>
