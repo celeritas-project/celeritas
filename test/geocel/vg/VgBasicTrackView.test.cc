@@ -7,7 +7,6 @@
 #include "geocel/vg/VgBasicTrackView.hh"
 
 #include <string>
-#include <vector>
 
 #include "corecel/data/StateDataStore.hh"
 #include "geocel/UnitUtils.hh"
@@ -21,15 +20,14 @@ namespace celeritas
 {
 namespace test
 {
-namespace
-{
 //---------------------------------------------------------------------------//
-//! Result of crossing a boundary and repeatedly reflecting back and forth
-struct TraversalResult
+//! Result of crossing a boundary
+struct CrossResult
 {
-    real_type distance{-1};  // [cm]
-    std::vector<std::string> volume;  //!< After each crossing, starting before
-    std::vector<Real3> normal;  //!< After each crossing, starting before
+    real_type distance{0};  // [cm]
+    Real3 normal;
+    std::string before;
+    std::string after;
 
     struct Tol
     {
@@ -37,39 +35,38 @@ struct TraversalResult
         double normal{Test::coarse_eps};
     };
 
-    static constexpr char class_str[] = "TraversalResult";
+    static constexpr char class_str[] = "CrossResult";
 
-    friend std::ostream& operator<<(std::ostream& os, TraversalResult const& r)
+    friend std::ostream& operator<<(std::ostream& os, CrossResult const& r)
     {
         return os << '{' << CELER_REPR_ATTR(r, distance) << ", "
-                  << CELER_REPR_ATTR(r, volume) << ", "
-                  << CELER_REPR_ATTR(r, normal) << '}';
+                  << CELER_REPR_ATTR(r, normal) << ", "
+                  << CELER_REPR_ATTR(r, before) << ", "
+                  << CELER_REPR_ATTR(r, after) << '}';
     }
 
     friend bool is_ref_eq(AssertionHelper& helper,
-                          TraversalResult const& expected,
-                          TraversalResult const& actual,
+                          CrossResult const& expected,
+                          CrossResult const& actual,
                           Tol const& tol)
     {
-        RefComparer<TraversalResult> compare{helper, expected, actual};
-        compare.record_result(
-            SoftEqual<>{tol.distance}(expected.distance, actual.distance));
-        CELER_INVOKE_TYPE_ATTR(compare.is_eq, TraversalResult, volume);
+        RefComparer<CrossResult> compare{helper, expected, actual};
         CELER_INVOKE_TYPE_ATTR_TOL(
-            compare.is_soft_eq, TraversalResult, normal, tol.normal);
+            compare.is_soft_eq, CrossResult, distance, tol.distance);
+        CELER_INVOKE_TYPE_ATTR_TOL(
+            compare.is_soft_eq, CrossResult, normal, tol.normal);
+        CELER_INVOKE_TYPE_ATTR(compare.is_eq, CrossResult, before);
+        CELER_INVOKE_TYPE_ATTR(compare.is_eq, CrossResult, after);
         return static_cast<bool>(compare);
     }
 
     friend bool is_ref_eq(AssertionHelper& helper,
-                          TraversalResult const& expected,
-                          TraversalResult const& actual)
+                          CrossResult const& expected,
+                          CrossResult const& actual)
     {
         return is_ref_eq(helper, expected, actual, {});
     }
 };
-
-//---------------------------------------------------------------------------//
-}  // namespace
 
 //---------------------------------------------------------------------------//
 /*!
@@ -86,60 +83,70 @@ class VgBasicTrackViewTest : public VecgeomTestBase
 
     std::string_view gdml_basename() const override { return "two-boxes"; }
 
-    // Find and cross the first boundary, then reflect and return twice
-    TraversalResult traverse(
-        Real3 const& pos_cm, Real3 const& dir, bool reenter = true);
+    VgBasicTrackView make_view(Real3 const& pos_cm, Real3 dir);
+    std::string volume_name(VgBasicTrackView const&) const;
+    CrossResult move_cross(VgBasicTrackView&) const;
+    CrossResult flip_cross(VgBasicTrackView&) const;
+
+  private:
+    StateStore store_;
 };
 
 //---------------------------------------------------------------------------//
-TraversalResult VgBasicTrackViewTest::traverse(
-    Real3 const& pos_cm, Real3 const& dir, bool reenter)
+VgBasicTrackView VgBasicTrackViewTest::make_view(Real3 const& pos_cm, Real3 dir)
 {
-    StateStore store{this->geometry()->host_ref(), 1};
-    VgBasicTrackView geo(
-        this->geometry()->host_ref(), store.ref(), TrackSlotId{0});
-    auto const& vols = this->geometry()->impl_volumes();
-
-    TraversalResult result;
-    auto record = [&] {
-        result.volume.push_back(
-            geo.is_outside() ? std::string{"[OUTSIDE]"}
-                             : to_string(vols.at(geo.impl_volume_id())));
-    };
-    auto const rev = Real3{-dir[0], -dir[1], -dir[2]};
-
+    if (!store_)
+    {
+        store_ = StateStore{this->geometry()->host_ref(), 1};
+    }
+    VgBasicTrackView geo{
+        this->geometry()->host_ref(), store_.ref(), TrackSlotId{0}};
     geo = GeoTrackInitializer{from_cm(pos_cm), dir};
-    record();
+    return geo;
+}
+
+//---------------------------------------------------------------------------//
+std::string VgBasicTrackViewTest::volume_name(VgBasicTrackView const& geo) const
+{
+    if (geo.is_outside())
+    {
+        return "[OUTSIDE]";
+    }
+    return to_string(this->geometry()->impl_volumes().at(geo.impl_volume_id()));
+}
+
+//---------------------------------------------------------------------------//
+CrossResult VgBasicTrackViewTest::move_cross(VgBasicTrackView& geo) const
+{
+    CrossResult result;
+    result.before = this->volume_name(geo);
+
     auto next = geo.find_next_step(from_cm(1000));
     EXPECT_TRUE(next.boundary);
     result.distance = to_cm(next.distance);
     geo.move_to_boundary(next.distance);
     EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
-    result.normal.push_back(geo.normal());
 
     geo.cross_boundary();
     EXPECT_NE(GeoStatus::error, geo.geo_status());
-    record();
-    result.normal.push_back(geo.normal());
-    if (!reenter)
-    {
-        return result;
-    }
+    result.normal = geo.normal();
+    result.after = this->volume_name(geo);
+    return result;
+}
 
-    // Reflect and return, then reflect and cross again
-    for ([[maybe_unused]] auto i : range(2))
-    {
-        for (auto const& d : {rev, dir})
-        {
-            geo.set_dir(d);
-            EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
-            geo.cross_boundary();
-            EXPECT_NE(GeoStatus::error, geo.geo_status());
-            EXPECT_TRUE(geo.is_on_boundary());
-            record();
-            result.normal.push_back(geo.normal());
-        }
-    }
+//---------------------------------------------------------------------------//
+CrossResult VgBasicTrackViewTest::flip_cross(VgBasicTrackView& geo) const
+{
+    CrossResult result;
+    result.before = this->volume_name(geo);
+    Real3 const dir = geo.dir();
+    geo.set_dir({-dir[0], -dir[1], -dir[2]});
+    EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
+    geo.cross_boundary();
+    EXPECT_NE(GeoStatus::error, geo.geo_status());
+    EXPECT_TRUE(geo.is_on_boundary());
+    result.normal = geo.normal();
+    result.after = this->volume_name(geo);
     return result;
 }
 
@@ -147,39 +154,40 @@ TraversalResult VgBasicTrackViewTest::traverse(
 // Entering the daughter from the mother
 TEST_F(VgBasicTrackViewTest, enter_daughter)
 {
-    auto result = this->traverse({-20, 0, 0}, {1, 0, 0});
+    auto geo = this->make_view({-20, 0, 0}, {1, 0, 0});
 
-    TraversalResult ref;
-    ref.distance = 15;
-    ref.volume = {"world", "inner", "world", "inner", "world", "inner"};
-    ref.normal = {
-        {1, 0, 0}, {-1, 0, 0}, {1, 0, 0}, {-1, 0, 0}, {1, 0, 0}, {-1, 0, 0}};
-    EXPECT_REF_EQ(ref, result);
+    CrossResult enter{15, {-1, 0, 0}, "world", "inner"};
+    EXPECT_REF_EQ(enter, this->move_cross(geo));
+    CrossResult exit{0, {1, 0, 0}, "inner", "world"};
+    EXPECT_REF_EQ(exit, this->flip_cross(geo));
+    enter.distance = 0;
+    EXPECT_REF_EQ(enter, this->flip_cross(geo));
+    EXPECT_REF_EQ(exit, this->flip_cross(geo));
+    EXPECT_REF_EQ(enter, this->flip_cross(geo));
 }
 
 // Exiting the daughter into the mother
 TEST_F(VgBasicTrackViewTest, exit_daughter)
 {
-    auto result = this->traverse({0, 0, 0}, {1, 0, 0});
+    auto geo = this->make_view({0, 0, 0}, {1, 0, 0});
 
-    TraversalResult ref;
-    ref.distance = 5;
-    ref.volume = {"inner", "world", "inner", "world", "inner", "world"};
-    ref.normal = {
-        {1, 0, 0}, {-1, 0, 0}, {1, 0, 0}, {-1, 0, 0}, {1, 0, 0}, {-1, 0, 0}};
-    EXPECT_REF_EQ(ref, result);
+    CrossResult exit{5, {-1, 0, 0}, "inner", "world"};
+    EXPECT_REF_EQ(exit, this->move_cross(geo));
+    CrossResult enter{0, {1, 0, 0}, "world", "inner"};
+    EXPECT_REF_EQ(enter, this->flip_cross(geo));
+    exit.distance = 0;
+    EXPECT_REF_EQ(exit, this->flip_cross(geo));
+    EXPECT_REF_EQ(enter, this->flip_cross(geo));
+    EXPECT_REF_EQ(exit, this->flip_cross(geo));
 }
 
 // Exiting the world: no returning from outside
 TEST_F(VgBasicTrackViewTest, exit_world)
 {
-    auto result = this->traverse({-20, 0, 0}, {-1, 0, 0}, false);
+    auto geo = this->make_view({-20, 0, 0}, {-1, 0, 0});
 
-    TraversalResult ref;
-    ref.distance = 480;
-    ref.volume = {"world", "[OUTSIDE]"};
-    ref.normal = {{-1, 0, 0}, {1, 0, 0}};
-    EXPECT_REF_EQ(ref, result);
+    CrossResult ref{480, {1, 0, 0}, "world", "[OUTSIDE]"};
+    EXPECT_REF_EQ(ref, this->move_cross(geo));
 }
 
 //---------------------------------------------------------------------------//
@@ -193,77 +201,66 @@ class VgLarSphereTest : public VgBasicTrackViewTest
 // Exit the sphere into a sibling (the shell's top half)
 TEST_F(VgLarSphereTest, sibling_enter)
 {
-    auto result = this->traverse({50, 10, 0}, {1, 0, 0});
+    auto geo = this->make_view({50, 10, 0}, {1, 0, 0});
 
-    TraversalResult ref;
-    ref.distance = 49.498743710662;
-    ref.volume = {"sphere",
-                  "detshell_top",
-                  "sphere",
-                  "detshell_top",
-                  "sphere",
-                  "detshell_top"};
     Real3 const n{0.99498743710662, 0.1, 0};
-    Real3 const m{-n[0], -n[1], -n[2]};
-    ref.normal = {n, m, n, m, n, m};
-    EXPECT_REF_EQ(ref, result);
+    EXPECT_REF_EQ(
+        (CrossResult{
+            49.498743710662, {-n[0], -n[1], -n[2]}, "sphere", "detshell_top"}),
+        this->move_cross(geo));
+    EXPECT_REF_EQ((CrossResult{0, n, "detshell_top", "sphere"}),
+                  this->flip_cross(geo));
+    EXPECT_REF_EQ(
+        (CrossResult{0, {-n[0], -n[1], -n[2]}, "sphere", "detshell_top"}),
+        this->flip_cross(geo));
 }
 
 // Enter the sphere from the sibling shell
 TEST_F(VgLarSphereTest, sibling_exit)
 {
-    auto result = this->traverse({105, 5, 0}, {-1, 0, 0});
+    auto geo = this->make_view({105, 5, 0}, {-1, 0, 0});
 
-    TraversalResult ref;
-    ref.distance = 5.12507822280911;
-    ref.volume = {"detshell_top",
-                  "sphere",
-                  "detshell_top",
-                  "sphere",
-                  "detshell_top",
-                  "sphere"};
     Real3 const n{-0.998749217771909, -0.05, 0};
-    Real3 const m{-n[0], -n[1], -n[2]};
-    ref.normal = {n, m, n, m, n, m};
-    EXPECT_REF_EQ(ref, result);
+    EXPECT_REF_EQ(
+        (CrossResult{
+            5.12507822280911, {-n[0], -n[1], -n[2]}, "detshell_top", "sphere"}),
+        this->move_cross(geo));
+    EXPECT_REF_EQ((CrossResult{0, n, "sphere", "detshell_top"}),
+                  this->flip_cross(geo));
+    EXPECT_REF_EQ(
+        (CrossResult{0, {-n[0], -n[1], -n[2]}, "detshell_top", "sphere"}),
+        this->flip_cross(geo));
 }
 
 // Siblings at the same level of the same parent
 TEST_F(VgLarSphereTest, sibling_halves)
 {
-    auto result = this->traverse({105, 5, 0}, {0, -1, 0});
+    auto geo = this->make_view({105, 5, 0}, {0, -1, 0});
 
-    TraversalResult ref;
-    ref.distance = 5;
-    ref.volume = {"detshell_top",
-                  "detshell_bot",
-                  "detshell_top",
-                  "detshell_bot",
-                  "detshell_top",
-                  "detshell_bot"};
     Real3 const n{0, -1, 0};
-    Real3 const m{0, 1, 0};
-    ref.normal = {n, m, n, m, n, m};
-    EXPECT_REF_EQ(ref, result);
+    EXPECT_REF_EQ((CrossResult{5, {0, 1, 0}, "detshell_top", "detshell_bot"}),
+                  this->move_cross(geo));
+    EXPECT_REF_EQ((CrossResult{0, n, "detshell_bot", "detshell_top"}),
+                  this->flip_cross(geo));
+    EXPECT_REF_EQ((CrossResult{0, {0, 1, 0}, "detshell_top", "detshell_bot"}),
+                  this->flip_cross(geo));
 }
 
 // Exit a child and its parent into the world
 TEST_F(VgLarSphereTest, exit_to_grandparent)
 {
-    auto result = this->traverse({105, 5, 0}, {1, 0, 0});
+    auto geo = this->make_view({105, 5, 0}, {1, 0, 0});
 
-    TraversalResult ref;
-    ref.distance = 4.886304879179548;
-    ref.volume = {"detshell_top",
-                  "world",
-                  "detshell_top",
-                  "world",
-                  "detshell_top",
-                  "world"};
     Real3 const n{0.9989664079925413, 0.045454545454545456, 0};
-    Real3 const m{-n[0], -n[1], -n[2]};
-    ref.normal = {n, m, n, m, n, m};
-    EXPECT_REF_EQ(ref, result);
+    EXPECT_REF_EQ(
+        (CrossResult{
+            4.886304879179548, {-n[0], -n[1], -n[2]}, "detshell_top", "world"}),
+        this->move_cross(geo));
+    EXPECT_REF_EQ((CrossResult{0, n, "world", "detshell_top"}),
+                  this->flip_cross(geo));
+    EXPECT_REF_EQ(
+        (CrossResult{0, {-n[0], -n[1], -n[2]}, "detshell_top", "world"}),
+        this->flip_cross(geo));
 }
 
 //---------------------------------------------------------------------------//
