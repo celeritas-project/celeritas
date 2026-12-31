@@ -99,29 +99,25 @@ TYPED_TEST(ComplexTest, arithmetic)
     scaled *= T{-0.5};
     EXPECT_EQ(T{-3}, scaled.real());
     EXPECT_EQ(T{-4}, scaled.imag());
+
+    EXPECT_EQ(25, norm(z));
+    EXPECT_EQ(0, norm(TypeParam{}));
 }
 
 TEST(ComplexTest, precision_conversion)
 {
     using celeritas::Complex;
+    Complex<double> dbl{1.25, -2.5};
+    auto flt = static_cast<Complex<float>>(dbl);
+    EXPECT_FLOAT_EQ(1.25f, flt.real());
+    EXPECT_FLOAT_EQ(-2.5f, flt.imag());
 
-    Complex<double> from_double{1.25, -2.5};
-    Complex<float> from_float = from_double;
-    EXPECT_FLOAT_EQ(1.25f, from_float.real());
-    EXPECT_FLOAT_EQ(-2.5f, from_float.imag());
+    // Can't implicitly narrow
+    static_assert(!std::is_convertible_v<Complex<double>, Complex<float>>);
 
-    from_double = from_float;
-    EXPECT_DOUBLE_EQ(1.25, from_double.real());
-    EXPECT_DOUBLE_EQ(-2.5, from_double.imag());
-}
-
-TEST(ComplexTest, norm)
-{
-    using celeritas::Complex;
-
-    Complex<float> z{3, -4};
-    EXPECT_FLOAT_EQ(5, norm(z));
-    EXPECT_FLOAT_EQ(0, norm(Complex<float>{}));
+    dbl = flt;
+    EXPECT_DOUBLE_EQ(1.25, dbl.real());
+    EXPECT_DOUBLE_EQ(-2.5, dbl.imag());
 }
 
 //---------------------------------------------------------------------------//

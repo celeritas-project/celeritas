@@ -8,6 +8,7 @@
 #pragma once
 
 #include <cmath>
+#include <limits>
 #include <type_traits>
 
 #include "corecel/Macros.hh"
@@ -40,7 +41,7 @@ namespace celeritas
  * \par Example
  * \code
    Complex<double> z{3.0, 4.0};
-   Complex<float> w = z;
+    Complex<float> w{z};
    z.real(5.0);
    auto magnitude = abs(z);
    auto next = 2.0 * z + conj(w);
@@ -51,6 +52,16 @@ class Complex
 {
     static_assert(std::is_floating_point_v<T>,
                   "Complex value type must be floating point");
+
+    template<class U>
+    static constexpr bool is_non_narrowing_v
+        = std::is_same_v<std::common_type_t<T, U>, T>;
+    template<class U>
+    static constexpr bool is_implicit_v
+        = !std::is_same_v<T, U> && is_non_narrowing_v<U>;
+    template<class U>
+    static constexpr bool is_explicit_v
+        = !std::is_same_v<T, U> && !is_non_narrowing_v<U>;
 
   public:
     //!@{
@@ -65,17 +76,31 @@ class Complex
     CELER_CEF Complex() = default;
     CELER_CEF Complex(T r) : Complex(r, 0) {}
     CELER_CEF Complex(T r, T i) : values_{r, i} {}
+
+    //! Conversion from another complex without narrowing
+    template<class U, std::enable_if_t<is_implicit_v<U>, bool> = true>
+    CELER_CEF Complex(Complex<U> const& other)
+        : Complex{other.real(), other.imag()}
+    {
+    }
     //!@}
 
-    //! Implicit conversion from another complex
-    template<class U, std::enable_if_t<!std::is_same_v<T, U>, bool> = true>
-    CELER_CEF Complex(Complex<U> const& other)
+    //! Explicit narrowing conversion from another complex
+    template<class U, std::enable_if_t<is_explicit_v<U>, bool> = true>
+    CELER_CEF explicit Complex(Complex<U> const& other)
         : Complex{static_cast<T>(other.real()), static_cast<T>(other.imag())}
     {
     }
 
-    //! Implicit assignment from another complex
-    template<class U, std::enable_if_t<!std::is_same_v<T, U>, bool> = true>
+    //! Assignment from another complex
+    template<class U, std::enable_if_t<is_implicit_v<U>, bool> = true>
+    CELER_CEF Complex& operator=(Complex<U> const& other)
+    {
+        this->real(static_cast<T>(other.real()));
+        this->imag(static_cast<T>(other.imag()));
+        return *this;
+    }
+    template<class U, std::enable_if_t<is_explicit_v<U>, bool> = true>
     CELER_CEF Complex& operator=(Complex<U> const& other)
     {
         this->real(static_cast<T>(other.real()));
@@ -92,41 +117,49 @@ class Complex
     //!@}
 
     //!@{
-    //! \name Compound assignment
-    CELER_CEF Complex& operator+=(T b)
-    {
-        this->values_ += Array<T, 2>{b, 0};
-        return *this;
-    }
-
+    //! \name Compound assignment with other complex
     CELER_CEF Complex& operator+=(Complex const& b)
     {
         this->values_ += b.values_;
         return *this;
     }
-
-    CELER_CEF Complex& operator-=(T b)
-    {
-        this->values_ -= Array<T, 2>{b, 0};
-        return *this;
-    }
-
     CELER_CEF Complex& operator-=(Complex const& b)
     {
         this->values_ -= b.values_;
         return *this;
     }
-
-    CELER_CEF Complex& operator*=(T b)
-    {
-        this->values_ *= b;
-        return *this;
-    }
-
     CELER_CEF Complex& operator*=(Complex const& b)
     {
         *this = {this->real() * b.real() - this->imag() * b.imag(),
                  this->imag() * b.real() + this->real() * b.imag()};
+        return *this;
+    }
+    CELER_FUNCTION Complex& operator/=(Complex const& b)
+    {
+        // z = a * b' / (b * b')
+        T const n = norm(b);
+        values_ = {(this->real() * b.real() + this->imag() * b.imag()) / n,
+                   (this->imag() * b.real() - this->real() * b.imag()) / n};
+        return *this;
+    }
+    //!@}
+
+    //!@{
+    //! \name Compound assignment with real
+    CELER_CEF Complex& operator+=(T b)
+    {
+        this->real(this->real() + b);
+        return *this;
+    }
+
+    CELER_CEF Complex& operator-=(T b)
+    {
+        this->real(this->real() - b);
+        return *this;
+    }
+    CELER_CEF Complex& operator*=(T b)
+    {
+        this->values_ *= b;
         return *this;
     }
 
@@ -135,24 +168,20 @@ class Complex
         this->values_ /= b;
         return *this;
     }
-
-    CELER_FUNCTION Complex& operator/=(Complex const& b)
-    {
-        T const norm = ipow<2>(b.real()) + ipow<2>(b.imag());
-        *this *= Complex{b.real(), -b.imag()};
-        *this /= norm;
-        return *this;
-    }
     //!@}
 
     //!@{
     //! \name Mathematical functions
+    //! Field norm or "square norm", *not* Euclidean norm
     CELER_FUNCTION friend T norm(Complex const& c)
     {
-        return celeritas::norm(c.values_);
+        return dot_product(c.values_, c.values_);
     }
 
-    CELER_FUNCTION friend T abs(Complex const& c) { return norm(c); }
+    CELER_FUNCTION friend T abs(Complex const& c)
+    {
+        return std::sqrt(norm(c));
+    }
 
     CELER_FUNCTION friend Complex conj(Complex const& c)
     {
@@ -162,8 +191,8 @@ class Complex
     CELER_FUNCTION friend Complex sqrt(Complex const& c)
     {
         T absv = abs(c);
-        return {std::sqrt((absv + c.real()) / 2),
-                copysign(std::sqrt((absv - c.real()) / 2), c.imag())};
+        return {std::sqrt(T{0.5} * (absv + c.real())),
+                copysign(std::sqrt(T{0.5} * (absv - c.real())), c.imag())};
     }
     //!@}
 
@@ -173,17 +202,14 @@ class Complex
     {
         return Complex{a} += b;
     }
-
     CELER_CEF friend Complex operator-(Complex const& a, Complex const& b)
     {
         return Complex{a} -= b;
     }
-
     CELER_CEF friend Complex operator*(Complex const& a, Complex const& b)
     {
         return Complex{a} *= b;
     }
-
     CELER_FUNCTION friend Complex operator/(Complex const& a, Complex const& b)
     {
         return Complex{a} /= b;
@@ -196,32 +222,26 @@ class Complex
     {
         return Complex{a} += b;
     }
-
     CELER_CEF friend Complex operator+(T a, Complex const& b)
     {
         return Complex{b} += a;
     }
-
     CELER_CEF friend Complex operator-(Complex const& a, T b)
     {
         return Complex{a} -= b;
     }
-
     CELER_CEF friend Complex operator-(T a, Complex const& b)
     {
         return Complex{a} -= b;
     }
-
     CELER_CEF friend Complex operator*(Complex const& a, T b)
     {
         return Complex{a} *= b;
     }
-
     CELER_CEF friend Complex operator*(T a, Complex const& b)
     {
         return Complex{b} *= a;
     }
-
     CELER_CEF friend Complex operator/(Complex const& a, T b)
     {
         return Complex{a} /= b;
