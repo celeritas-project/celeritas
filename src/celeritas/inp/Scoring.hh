@@ -125,21 +125,6 @@ struct GeantSd
 
 //---------------------------------------------------------------------------//
 /*!
- * Integrate energy deposition in each volume over all events.
- *
- * \sa celeritas::SimpleCalo.
- *
- * \todo Delete this; detectors can be set up through standalone, or we want to
- * integrate directly with G4 detectors.
- */
-struct SimpleCalo
-{
-    //! List of geometry volumes to score
-    std::vector<Label> volumes;
-};
-
-//---------------------------------------------------------------------------//
-/*!
  * Enable detector callback for hits in optical physics simulations.
  */
 struct OpticalDetector
@@ -168,9 +153,6 @@ struct Scoring
 {
     //! Enable Geant4 sensitive detector integration
     std::optional<GeantSd> sd;
-
-    //! Add simple on-device calorimeters integrated over events
-    std::optional<SimpleCalo> simple_calo;
 
     //! Add callback for optical detector hits
     OpticalDetector optical_detector;

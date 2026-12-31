@@ -85,13 +85,6 @@ def build_input(cfg: RunConfig) -> dict:
         # shorten to an unreasonably small number to reduce test time.
         max_steps = 256
 
-    simple_calo = None
-    if not cfg.rootout_file and "cms" in cfg.geometry_file:
-        simple_calo = {"volumes": ["si_tracker", "em_calorimeter"]}
-        # Volumes (needed for the simple calo) are currently only loaded if Geant4
-        # import is enabled
-        cfg.physics_filename = None
-
     mctruth = None
     if cfg.rootout_file:
         mctruth = {"output_file": cfg.rootout_file}
@@ -123,7 +116,6 @@ def build_input(cfg: RunConfig) -> dict:
     }
     problem = {
         "model": {"geometry": cfg.geometry_file},
-        "scoring": {"simple_calo": simple_calo},
         "tracking": tracking,
         "control": control,
         "diagnostics": diagnostics,

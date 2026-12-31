@@ -26,9 +26,7 @@
 #include "celeritas/phys/PDGNumber.hh"
 #include "celeritas/phys/ParticleParams.hh"
 #include "celeritas/phys/Primary.hh"
-#include "celeritas/user/SimpleCalo.hh"
 
-#include "CaloTestBase.hh"
 #include "ExampleInstanceCalo.hh"
 #include "ExampleMctruth.hh"
 #include "MctruthTestBase.hh"
@@ -161,11 +159,6 @@ class KnMctruthTest : public KnSimpleLoopTestBase, public MctruthTestBase
 {
 };
 
-class KnCaloTest : public KnSimpleLoopTestBase, public CaloTestBase
-{
-    VecString get_detector_names() const final { return {"inner"}; }
-};
-
 class KnWarmupTest : public KnSimpleLoopTestBase
 {
   protected:
@@ -262,16 +255,6 @@ class TestEm3MctruthTest : public TestEm3CollectorTestBase,
 {
 };
 
-#define TestEm3CaloTest TEST_IF_CELERITAS_GEANT(TestEm3CaloTest)
-class TestEm3CaloTest : public TestEm3CollectorTestBase, public CaloTestBase
-{
-  public:
-    VecString get_detector_names() const final
-    {
-        return {"gap_0", "gap_1", "gap_2"};
-    }
-};
-
 #define TestMultiEm3InstanceCaloTest \
     TEST_IF_CELERITAS_GEANT(TestMultiEm3InstanceCaloTest)
 class TestMultiEm3InstanceCaloTest : public TestEm3CollectorTestBase
@@ -320,8 +303,8 @@ class TestMultiEm3InstanceCaloTest : public TestEm3CollectorTestBase
 TEST_F(KnSimpleLoopTestBase, mixing_types)
 {
     this->geometry();
-    auto calo = std::make_shared<SimpleCalo>(
-        std::vector<Label>{"inner"}, 1, *this->volume());
+    auto calo = std::make_shared<ExampleInstanceCalo>(
+        std::vector<Label>{"inner"}, this->volume());
     auto mctruth = std::make_shared<ExampleMctruth>();
 
     StepCollector::VecInterface interfaces = {calo, mctruth};
@@ -444,18 +427,6 @@ TEST_F(KnMctruthTest, two_step)
     EXPECT_REF_EQ(ref, result);
 }
 
-TEST_F(KnCaloTest, single_track)
-{
-    auto result = this->run<MemSpace::host>(1, 64);
-
-    if (Test::is_reference_rng)
-    {
-        RunResult ref = result;
-        ref.edep = {0.00043564799352598};
-        EXPECT_REF_EQ(ref, result);
-    }
-}
-
 //---------------------------------------------------------------------------//
 // TESTEM3
 //---------------------------------------------------------------------------//
@@ -534,32 +505,6 @@ TEST_F(TestEm3MctruthTest, four_step)
     }
 
     EXPECT_REF_NEAR(ref, result, (RunResult::Tolerance{1e-11, 1e-10}));
-}
-
-TEST_F(TestEm3CaloTest, thirtytwo_step)
-{
-    if (CELERITAS_CORE_GEO == CELERITAS_CORE_GEO_GEANT4)
-    {
-        GTEST_SKIP() << "Track gets stuck with Geant4 navigator";
-    }
-    auto result = this->run<MemSpace::host>(256, 32);
-
-    RunResult ref = result;
-    ref.edep = {1548.8862372467, 113.80254412772, 32.259504023678};
-    RunResult::Tolerance tol;
-    tol.edep = 0.5;
-    EXPECT_REF_NEAR(ref, result, tol);
-}
-
-TEST_F(TestEm3CaloTest, TEST_IF_CELER_DEVICE(step_device))
-{
-    auto result = this->run<MemSpace::device>(1024, 4);
-
-    RunResult ref = result;
-    ref.edep = {1557.5843684091, 0, 0};
-    RunResult::Tolerance tol;
-    tol.edep = 0.5;
-    EXPECT_REF_NEAR(ref, result, tol);
 }
 
 //---------------------------------------------------------------------------//

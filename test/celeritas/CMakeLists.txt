@@ -99,7 +99,6 @@ set(_sources
   phys/MockModel.cc
   phys/MockProcess.cc
   phys/SecondaryIO.cc
-  user/CaloTestBase.cc
   user/DiagnosticTestBase.cc
   user/ExampleInstanceCalo.cc
   user/ExampleMctruth.cc

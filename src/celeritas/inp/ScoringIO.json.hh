@@ -16,9 +16,6 @@ namespace inp
 {
 //---------------------------------------------------------------------------//
 
-void to_json(nlohmann::json& j, SimpleCalo const&);
-void from_json(nlohmann::json const& j, SimpleCalo&);
-
 void to_json(nlohmann::json& j, Scoring const&);
 void from_json(nlohmann::json const& j, Scoring&);
 

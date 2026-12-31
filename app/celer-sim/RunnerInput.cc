@@ -149,12 +149,6 @@ inp::Problem load_problem(RunnerInput const& ri)
         // when using a ROOT input)
     }
 
-    // Simple calorimeter scoring
-    if (!ri.simple_calo.empty())
-    {
-        p.scoring.simple_calo = inp::SimpleCalo{ri.simple_calo};
-    }
-
     return p;
 }
 

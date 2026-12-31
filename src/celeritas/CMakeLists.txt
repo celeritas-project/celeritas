@@ -179,8 +179,6 @@ list(APPEND SOURCES
   user/OnloadSteps.cc
   user/ParticleTallyData.cc
   user/RootStepWriterIO.json.cc
-  user/SimpleCalo.cc
-  user/SimpleCaloData.cc
   user/StepCollector.cc
   user/StepDiagnosticBase.cc
   user/StepProcessor.cc
@@ -469,7 +467,6 @@ celeritas_polysource(user/OnloadSteps)
 celeritas_polysource(user/SlotDiagnostic)
 celeritas_polysource(user/StepDiagnostic)
 celeritas_polysource(user/detail/OnloadExecutor)
-celeritas_polysource(user/detail/SimpleCaloImpl)
 celeritas_polysource(user/detail/StepGatherAction)
 
 #-----------------------------------------------------------------------------#

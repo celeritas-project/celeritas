@@ -91,7 +91,6 @@
 #include "celeritas/user/ActionDiagnostic.hh"
 #include "celeritas/user/ActionTimes.hh"
 #include "celeritas/user/RootStepWriter.hh"
-#include "celeritas/user/SimpleCalo.hh"
 #include "celeritas/user/SlotDiagnostic.hh"
 #include "celeritas/user/StepCollector.hh"
 #include "celeritas/user/StepData.hh"
@@ -697,19 +696,6 @@ ProblemLoaded problem(inp::Problem const& p, ImportData const& imported)
         result.geant_sd = std::make_shared<GeantSd>(
             *core_params->particle(), *p.scoring.sd, num_streams);
         step_interfaces.push_back(result.geant_sd);
-    }
-
-    if (p.scoring.simple_calo)
-    {
-        auto simple_calo
-            = std::make_shared<SimpleCalo>(p.scoring.simple_calo->volumes,
-                                           num_streams,
-                                           *core_params->volume());
-
-        // Add to step interfaces
-        step_interfaces.push_back(simple_calo);
-        // Add to output interface
-        core_params->output_reg()->insert(simple_calo);
     }
 
     if (!step_interfaces.empty())

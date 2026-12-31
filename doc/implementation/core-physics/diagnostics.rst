@@ -20,6 +20,5 @@ Step writers
 
 These use a special interface to extract step information.
 
-.. doxygenclass:: celeritas::SimpleCalo
 .. doxygenclass:: celeritas::RootStepWriter
 .. celerstruct:: SimpleRootFilterInput

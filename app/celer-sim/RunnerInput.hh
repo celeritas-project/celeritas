@@ -92,7 +92,6 @@ struct RunnerInput
     std::string mctruth_file;  //!< Path to ROOT MC truth event data
     std::string tracing_file;
     SimpleRootFilterInput mctruth_filter;
-    std::vector<Label> simple_calo;
     bool action_diagnostic{};
     bool step_diagnostic{};
     int step_diagnostic_bins{1000};
