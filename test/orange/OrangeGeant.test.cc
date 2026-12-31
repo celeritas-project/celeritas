@@ -4,8 +4,6 @@
 //---------------------------------------------------------------------------//
 //! \file orange/OrangeGeant.test.cc
 //---------------------------------------------------------------------------//
-#include <cstdio>
-#include <cstdlib>
 #include <fstream>
 #include <set>
 #include <sstream>
@@ -20,7 +18,6 @@
 #include "corecel/Types.hh"
 #include "corecel/cont/Range.hh"
 #include "corecel/io/Logger.hh"
-#include "corecel/io/StreamUtils.hh"
 #include "corecel/io/StringUtils.hh"
 #include "geocel/GenericGeoParameterizedTest.hh"
 #include "geocel/GeoTests.hh"
