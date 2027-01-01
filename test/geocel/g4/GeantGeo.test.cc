@@ -590,6 +590,31 @@ TEST_F(LarSphereTest, tangent_outer)
     }
 }
 
+//! A push is forgotten once the track moves: turning around at the next
+//! boundary must not move the track
+TEST_F(LarSphereTest, coincident_step_then_reflect)
+{
+    if (CELERITAS_GEANT4_USOLIDS)
+    {
+        GTEST_SKIP() << "VecGeom solids do not give a zero distance here";
+    }
+    auto geo = this->make_checked_track_view();
+    geo = this->make_initializer({0, 0, 0}, {1, 0, 0});
+    for (int i = 0; i < 2; ++i)
+    {
+        geo.find_next_step(from_cm(1000));
+        geo.move_to_boundary();
+        geo.cross_boundary();
+    }
+    geo.find_next_step(from_cm(1000));
+    geo.move_to_boundary();
+    auto const pos = geo.pos();
+
+    geo.set_dir({-1, 0, 0});
+    EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
+    EXPECT_VEC_EQ(pos, geo.pos());
+}
+
 //! Turning around after a push must neither push the track again nor cross back
 TEST_F(LarSphereTest, coincident_step_reversed)
 {
