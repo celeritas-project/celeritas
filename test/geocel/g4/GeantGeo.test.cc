@@ -631,7 +631,6 @@ TEST_F(LarSphereTest, coincident_step_reversed)
         geo.cross_boundary();
     }
     EXPECT_EQ("detshell", this->volume_name(geo));
-    auto const pos = geo.pos();
 
     // Turning around, as in an optical reflection, puts the track back on
     // the surface and takes it back across
