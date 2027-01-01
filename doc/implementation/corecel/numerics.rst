@@ -13,6 +13,8 @@ Math
 Direct replacements for ``<cmath>`` and ``<limits>``:
 
 .. doxygenfunction:: celeritas::fma
+.. doxygenfunction:: celeritas::hypot(T a, T b)
+.. doxygenfunction:: celeritas::copysign
 .. doxygenstruct:: celeritas::numeric_limits
    :members:
 
@@ -70,6 +72,11 @@ These operate on fixed-size arrays of data (see :ref:`api_containers`), usually
 .. doxygenfunction:: celeritas::distance
 .. doxygenfunction:: celeritas::from_spherical
 .. doxygenfunction:: celeritas::rotate
+
+Complex math
+^^^^^^^^^^^^
+
+.. doxygenclass:: celeritas::Complex
 
 Soft equivalence
 ^^^^^^^^^^^^^^^^

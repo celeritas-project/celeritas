@@ -384,6 +384,23 @@ TEST(MathTest, fma)
 
 //---------------------------------------------------------------------------//
 
+TEST(MathTest, copysign)
+{
+    EXPECT_DOUBLE_EQ(12.0, copysign(12.0, 1.0));
+    EXPECT_DOUBLE_EQ(-12.0, copysign(12.0, -1.0));
+    EXPECT_DOUBLE_EQ(-12.0, copysign(-12.0, -1.0));
+    EXPECT_FLOAT_EQ(12.0f, copysign(-12.0f, 1.0f));
+
+    EXPECT_FALSE(std::signbit(copysign(-12.0, 0.0)));
+    EXPECT_TRUE(std::signbit(copysign(12.0, -0.0)));
+    EXPECT_TRUE(std::signbit(copysign(12.0f, -0.0f)));
+
+    static_assert(std::is_same_v<float, decltype(copysign(1.0f, -1.0f))>);
+    static_assert(std::is_same_v<double, decltype(copysign(1.0, -1.0))>);
+}
+
+//---------------------------------------------------------------------------//
+
 TEST(MathTest, hypot)
 {
     static double const nums[] = {

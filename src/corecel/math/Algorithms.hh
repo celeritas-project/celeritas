@@ -564,16 +564,31 @@ CELER_CONSTEXPR_FUNCTION T fma(T a, T b, T y)
 
 //---------------------------------------------------------------------------//
 /*!
+ * Return the magnitude of x with the sign of y.
+ */
+template<class T, std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
+inline CELER_FUNCTION T copysign(T x, T y)
+{
+    if constexpr (std::is_same_v<T, float>)
+    {
+        return std::copysignf(x, y);
+    }
+    else
+    {
+        return std::copysign(x, y);
+    }
+}
+
+//---------------------------------------------------------------------------//
+/*!
  * Calculate a hypotenuse.
  *
  * This does \em not conform to IEEE754 by returning infinity in edge cases
  * (e.g., one argument is infinite and the other NaN). Similarly, it is not
  * symmetric with respect to the function arguments.
  *
- * To improve accuracy we could use [1].
- *
- * [1] C.F. Borges, An Improved Algorithm for hypot(a,b), (2019).
- *     http://arxiv.org/abs/1904.09481 (accessed November 19, 2024).
+ * To improve accuracy we could use
+ * \citet{borges-improvedalgorithm-2019,http://arxiv.org/abs/1904.09481}.
  */
 template<class T>
 CELER_CONSTEXPR_FUNCTION T hypot(T a, T b)

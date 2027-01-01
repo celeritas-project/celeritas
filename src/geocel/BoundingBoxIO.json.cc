@@ -11,6 +11,7 @@
 
 #include "corecel/cont/ArrayIO.json.hh"
 #include "corecel/cont/Range.hh"
+#include "corecel/math/Algorithms.hh"
 
 namespace celeritas
 {
@@ -29,7 +30,7 @@ void max_to_inf(celeritas::Array<T, 3>* point)
         auto ax = to_int(axis);
         if (std::fabs((*point)[ax]) == max_real)
         {
-            (*point)[ax] = std::copysign(inf, (*point)[ax]);
+            (*point)[ax] = copysign(inf, (*point)[ax]);
         }
     }
 }
@@ -46,7 +47,7 @@ void inf_to_max(celeritas::Array<T, 3>* point)
         auto ax = to_int(axis);
         if (std::isinf((*point)[ax]))
         {
-            (*point)[ax] = std::copysign(max_real, (*point)[ax]);
+            (*point)[ax] = copysign(max_real, (*point)[ax]);
         }
     }
 }
