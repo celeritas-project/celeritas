@@ -116,13 +116,18 @@ enum class Sense : bool
 /*!
  * Enumeration for mapping surface classes to integers.
  *
- * These are ordered roughly by complexity. The storage requirement for
+ * These are ordered first by polynomial order, then by complexity.
+ * The storage requirement for
  * corresponding surfaces are:
  * - 1 for `p.|sc|c.c`,
  * - 3 for `c.`,
  * - 4 for `[ps]|k.`,
+ * - 6 for `t.|inv`
  * - 7 for `sq`, and
  * - 10 for `gq`.
+ *
+ * To support compile-time polymorphism, the different type classes are
+ * bracketed with begin/end sentinels.
  *
  * See \c orange/surf/SurfaceTypeTraits.hh for how these map to classes.
  */
@@ -131,6 +136,7 @@ enum class SurfaceType : unsigned char
     px,  //!< Plane aligned with X axis
     py,  //!< Plane aligned with Y axis
     pz,  //!< Plane aligned with Z axis
+    p,  //!< General plane
     cxc,  //!< Cylinder centered on X axis
     cyc,  //!< Cylinder centered on Y axis
     czc,  //!< Cylinder centered on Z axis
@@ -138,16 +144,15 @@ enum class SurfaceType : unsigned char
     cx,  //!< Cylinder parallel to X axis
     cy,  //!< Cylinder parallel to Y axis
     cz,  //!< Cylinder parallel to Z axis
-    p,  //!< General plane
     s,  //!< Sphere
     kx,  //!< Cone parallel to X axis
     ky,  //!< Cone parallel to Y axis
     kz,  //!< Cone parallel to Z axis
     sq,  //!< Simple quadric
     gq,  //!< General quadric
-    tor,  //!< Toroid
+    tz,  //!< Toroid parallel to Z axis
     inv,  //!< Involute
-    size_  //!< Sentinel value for number of surface types
+    size_
 };
 
 //---------------------------------------------------------------------------//
