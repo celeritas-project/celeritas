@@ -11,17 +11,17 @@
 #include "corecel/math/Algorithms.hh"
 #include "corecel/math/ArrayOperators.hh"
 #include "corecel/math/ArrayUtils.hh"
-#include "corecel/math/FerrariSolver.hh"
 #include "orange/OrangeTypes.hh"
 #include "orange/SenseUtils.hh"
 
 #include "detail/Quantity.hh"
+#include "detail/QuarticSolver.hh"
 
 namespace celeritas
 {
 //---------------------------------------------------------------------------//
 /*!
- * Z-centered elliptical toroid.
+ * Z-aligned elliptical toroid.
  *
  * An elliptical toroid is a shape created by revolving an axis-aligned ellipse
  * around a central axis. This shape can be used in everything from pipe bends
@@ -43,8 +43,9 @@ namespace celeritas
  *
  * This torus is defined by the following quartic equation:
  * \f[
- *   \left( x^2 + y^2 + \frac{a^2}{b^2} z^2 + r^2 - a^2 \right)^2
-     - 4 r^2 (x^2 + y^2) = 0 \,.
+ *   \left( ((x - x_0)^2 + (y - y_0)^2
+            + \frac{a^2}{b^2} (z - z_0)^2 + r^2 - a^2 \right)^2
+     - 4 r^2 ((x - x_0)^2 + (y - y_0)^2) = 0 \,.
  * \f]
  *
  * The intersection is calculated using an algorithm from
@@ -56,6 +57,7 @@ class Toroid
     //@{
     //! \name Type aliases
     using Intersections = Array<real_type, 4>;
+    using IntersectionInput = detail::QuarticIntersectionInput;
     using StorageSpan = Span<real_type const, 6>;
     using Real3 = Array<real_type, 3>;
     using Real4 = Array<real_type, 4>;
@@ -69,7 +71,7 @@ class Toroid
     // Surface type identifier
     static CELER_CONSTEXPR_FUNCTION SurfaceType surface_type()
     {
-        return SurfaceType::tor;
+        return SurfaceType::tz;
     }
 
     //! Safety distance is calculable w/xy of normal and ellipse safety
@@ -119,6 +121,10 @@ class Toroid
     // Calculate the toroid expression at a point
     inline CELER_FUNCTION real_type calc_value(Real3 const& pos) const;
 
+    // Prepare intersection inputs for the shared quartic solver
+    inline CELER_FUNCTION IntersectionInput calc_intersection_input(
+        Real3 const& pos, Real3 const& dir) const;
+
     // Calculate all possible straight-line intersections with this surface
     inline CELER_FUNCTION Intersections calc_intersections(
         Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const;
@@ -144,10 +150,6 @@ class Toroid
     real_type b_;
 
     //// HELPER FUNCTIONS ////
-
-    // Calculate the coefficients of the polynomial for ray intersection
-    inline CELER_FUNCTION Real5 calc_intersection_polynomial(
-        Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const;
 
     // Shorthand to square a number
     static CELER_CONSTEXPR_FUNCTION real_type sq(real_type val);
@@ -193,10 +195,10 @@ CELER_FUNCTION SignedSense Toroid::calc_sense(Real3 const& pos) const
  */
 CELER_FUNCTION real_type Toroid::calc_value(Real3 const& pos) const
 {
-    auto [x0, y0, z0] = pos - origin_;
+    auto [x, y, z] = pos - origin_;
 
-    return (sq(sq(x0) + sq(y0) + sq(z0 * a_ / b_) + (sq(r_) - sq(a_)))
-            - (4 * sq(r_)) * (sq(x0) + sq(y0)));
+    return (sq(sq(x) + sq(y) + sq(z * a_ / b_) + (sq(r_) - sq(a_)))
+            - (4 * sq(r_)) * (sq(x) + sq(y)));
 }
 
 //---------------------------------------------------------------------------//
@@ -208,21 +210,8 @@ CELER_FUNCTION auto Toroid::calc_intersections(
     Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const
     -> Intersections
 {
-    Real5 abcde = calc_intersection_polynomial(pos, dir, on_surface);
-    FerrariSolver solve{};  // Default tolerance
-    Intersections roots;
-
-    if (on_surface == SurfaceState::on)
-    {
-        auto [a, b, c, d, e] = abcde;
-        roots = solve(Real4{a, b, c, d});
-    }
-    else
-    {
-        roots = solve(abcde);
-    }
-
-    return roots;
+    return detail::solve_intersections(this->calc_intersection_input(pos, dir),
+                                       on_surface);
 }
 
 //---------------------------------------------------------------------------//
@@ -232,29 +221,29 @@ CELER_FUNCTION auto Toroid::calc_intersections(
  *
  * Written referencing Graphics Gems II\cite{arvo-graphicsgems-1995}.
  */
-CELER_FUNCTION auto Toroid::calc_intersection_polynomial(
-    Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const -> Real5
+CELER_FUNCTION auto Toroid::calc_intersection_input(
+    Real3 const& pos, Real3 const& dir) const -> IntersectionInput
 {
-    auto [x0, y0, z0] = pos - origin_;
-    auto [ax, ay, az] = make_unit_vector(dir);
+    auto [x, y, z] = pos - origin_;
+    auto [u, v, w] = dir;
 
     // Intermediate terms
     real_type p = sq(a_) / sq(b_);
 
-    real_type f = 1 - sq(az);
-    real_type g = f + p * sq(az);
-    real_type h = 2 * (x0 * ax + y0 * ay);
-    real_type t = sq(x0) + sq(y0);
+    real_type f = 1 - sq(w);
+    real_type g = f + p * sq(w);
+    real_type h = 2 * (x * u + y * v);
+    real_type t = sq(x) + sq(y);
     real_type q = 4 * sq(r_) / sq(g);
-    real_type m = (h + 2 * p * z0 * az) / g;
-    real_type u = (t + p * sq(z0) + sq(r_) - sq(a_)) / g;
+    real_type m = (h + 2 * p * z * w) / g;
+    real_type n = (t + p * sq(z) + sq(r_) - sq(a_)) / g;
 
     // Polynomial coefficients, i.e. cn*x^n
     real_type c4 = 1;
     real_type c3 = 2 * m;
-    real_type c2 = sq(m) + 2 * u - q * f;
-    real_type c1 = 2 * m * u - q * h;
-    real_type c0 = on_surface == SurfaceState::on ? 0 : sq(u) - q * t;
+    real_type c2 = sq(m) + 2 * n - q * f;
+    real_type c1 = 2 * m * n - q * h;
+    real_type c0 = sq(n) - q * t;  // Forced to zero if on surface
     // Potential refinement of c0 if close to 0?
 
     return Real5{c4, c3, c2, c1, c0};
@@ -275,13 +264,13 @@ CELER_FUNCTION auto Toroid::calc_normal(Real3 const& pos) const -> Real3
  */
 CELER_FUNCTION auto Toroid::calc_gradient(Real3 const& pos) const -> Gradient
 {
-    auto [x0, y0, z0] = pos - origin_;
+    auto [x, y, z] = pos - origin_;
 
-    real_type const rho_sq = sq(x0) + sq(y0);
+    real_type const rho_sq = sq(x) + sq(y);
     real_type const scale_z = sq(a_ / b_);
-    real_type const q = rho_sq + scale_z * sq(z0) + (sq(r_) - sq(a_));
+    real_type const q = rho_sq + scale_z * sq(z) + (sq(r_) - sq(a_));
     real_type const scale_xy = q - 2 * sq(r_);
-    return Gradient{Real3{scale_xy * x0, scale_xy * y0, scale_z * q * z0}};
+    return Gradient{Real3{scale_xy * x, scale_xy * y, scale_z * q * z}};
 }
 
 //---------------------------------------------------------------------------//

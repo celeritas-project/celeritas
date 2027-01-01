@@ -30,6 +30,7 @@ class SphereCentered
     //@{
     //! \name Type aliases
     using Intersections = Array<real_type, 2>;
+    using IntersectionInput = detail::QuadraticIntersectionInput;
     using StorageSpan = Span<real_type const, 1>;
     using Gradient = detail::ScaledReal3<detail::Quadratic>;
     //@}
@@ -74,6 +75,10 @@ class SphereCentered
 
     // Calculate the sphere expression at a point
     inline CELER_FUNCTION real_type calc_value(Real3 const& pos) const;
+
+    // Prepare intersection inputs for the shared quadratic solver
+    inline CELER_FUNCTION IntersectionInput calc_intersection_input(
+        Real3 const& pos, Real3 const& dir) const;
 
     // Calculate all possible straight-line intersections with this surface
     inline CELER_FUNCTION Intersections calc_intersections(
@@ -158,17 +163,20 @@ CELER_FUNCTION auto SphereCentered::calc_intersections(
     Real3 const& pos, Real3 const& dir, SurfaceState on_surface) const
     -> Intersections
 {
-    using namespace celeritas::literals;
+    return detail::solve_intersections(this->calc_intersection_input(pos, dir),
+                                       on_surface);
+}
 
-    detail::QuadraticSolver solve_quadric(1.0_r, dot_product(pos, dir));
-    if (on_surface == SurfaceState::off)
-    {
-        return solve_quadric(dot_product(pos, pos) - radius_sq_);
-    }
-    else
-    {
-        return solve_quadric();
-    }
+//---------------------------------------------------------------------------//
+/*!
+ * Prepare input values for the shared quadratic intersection solver.
+ */
+CELER_FUNCTION auto SphereCentered::calc_intersection_input(
+    Real3 const& pos, Real3 const& dir) const -> IntersectionInput
+{
+    real_type const half_b = dot_product(pos, dir);
+    real_type const c = dot_product(pos, pos) - radius_sq_;
+    return {1, half_b, c};
 }
 
 //---------------------------------------------------------------------------//

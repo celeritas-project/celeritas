@@ -18,6 +18,17 @@ namespace celeritas
 namespace detail
 {
 //---------------------------------------------------------------------------//
+
+//! Input data for solving a quadratic intersection
+struct QuadraticIntersectionInput
+{
+    real_type a;  // Second-order coefficient
+    real_type half_b;  // 1/2 of first-order
+    real_type c;  // Zeroth-order constant
+};
+
+//---------------------------------------------------------------------------//
+
 /*!
  * Find positive, real, nonzero roots for quadratic functions.
  *
@@ -71,6 +82,19 @@ class QuadraticSolver
 };
 
 //---------------------------------------------------------------------------//
+// FREE FUNCTIONS
+//---------------------------------------------------------------------------//
+
+//! Solve a quadratic intersection (overloaded with other types)
+inline CELER_FUNCTION auto solve_intersections(
+    QuadraticIntersectionInput const& input, SurfaceState on_surface)
+    -> Array<real_type, 2>
+{
+    return QuadraticSolver::solve_general(
+        input.a, input.half_b, input.c, on_surface);
+}
+
+//---------------------------------------------------------------------------//
 // INLINE DEFINITIONS
 //---------------------------------------------------------------------------//
 /*!
@@ -116,7 +140,7 @@ CELER_FUNCTION auto QuadraticSolver::solve_along_surface(
     {
         // On and along surface: no intersections
         result[0] = -c / (2 * half_b);
-        if (result[0] < 0)
+        if (result[0] <= 0)
         {
             result[0] = no_intersection();
         }

@@ -9,6 +9,7 @@
 #include "corecel/Constants.hh"
 
 #include "SurfaceTestUtils.hh"
+#include "TestMacros.hh"
 #include "celeritas_test.hh"
 
 namespace celeritas
@@ -38,6 +39,15 @@ TEST_F(SphereCenteredTest, construction)
 
     auto s2 = SphereCentered::from_radius_sq(s.radius_sq());
     EXPECT_SOFT_EQ(s.radius_sq(), s2.radius_sq());
+}
+
+TEST_F(SphereCenteredTest, solver)
+{
+    SphereCentered sc{1};
+    auto qi = sc.calc_intersection_input(Real3{1, 0, 0}, Real3{-1, 0, 0});
+    EXPECT_REAL_EQ(1, qi.a);
+    EXPECT_REAL_EQ(-1, qi.half_b);
+    EXPECT_REAL_EQ(0, qi.c);
 }
 
 TEST_F(SphereCenteredTest, maths)
