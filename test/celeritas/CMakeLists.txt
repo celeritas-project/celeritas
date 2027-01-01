@@ -248,6 +248,9 @@ if(CELERITAS_USE_Geant4)
   celeritas_add_test(ext/OnloadProcessor.test.cc GPU
     LINK_LIBRARIES testcel_celeritas_g4
     ENVIRONMENT "${CELER_G4ENV}")
+  celeritas_add_test(ext/GeantLocalStep.test.cc
+    LINK_LIBRARIES testcel_celeritas_g4
+    ENVIRONMENT "${CELER_G4ENV}")
   celeritas_add_test(ext/GeantTrackReconstruction.test.cc
     LINK_LIBRARIES testcel_celeritas_g4
     ENVIRONMENT "${CELER_G4ENV}")
@@ -255,17 +258,12 @@ if(CELERITAS_USE_Geant4)
     LINK_LIBRARIES testcel_celeritas_g4
     ENVIRONMENT "${CELER_G4ENV}")
 
+  celeritas_add_test(ext/detail/DavisTableBuilder.test.cc
+    LINK_LIBRARIES testcel_celeritas_g4)
   celeritas_add_test(ext/detail/GeantScintillationLoader.test.cc
     LINK_LIBRARIES testcel_celeritas_g4)
   celeritas_add_test(ext/detail/LevelTouchableUpdater.test.cc
     LINK_LIBRARIES testcel_celeritas_g4)
-  if(CELERITAS_REAL_TYPE STREQUAL "double")
-    # This test requires Geant4 *test harness* which is double-precision only,
-    # incompatible with single-precision build (GeantGeoTestBase is not built in
-    # test/geocel/CMakeLists.txt unless using double precision)
-    celeritas_add_test(ext/detail/NaviTouchableUpdater.test.cc
-      LINK_LIBRARIES testcel_celeritas_g4 testcel_geocel)
-  endif()
 endif()
 #-----------------------------------------------------------------------------#
 # Field
@@ -510,6 +508,8 @@ celeritas_add_test(optical/SurfaceImporter.test.cc ${_needs_geant4}
   FILTER
     "SurfaceImporterTest.*"
     "InvalidSurfaceImporterTest.*"
+    "DavisSurfaceImporterTest.*"
+    "InvalidDavisSurfaceImporterTest.*"
 )
 celeritas_add_test(optical/gen/GeneratorCounterState.test.cc)
 

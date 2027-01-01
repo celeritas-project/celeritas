@@ -139,6 +139,12 @@ auto SurfacePhysicsParams::build_models(
 {
     SurfaceStepModels step_models;
 
+    // Tables are imported but no model uses them yet
+    if (!input.interaction.lookup_table.empty())
+    {
+        CELER_NOT_IMPLEMENTED("surface look-up-table interaction model");
+    }
+
     for (auto step : range(SurfacePhysicsOrder::size_))
     {
         // Build models

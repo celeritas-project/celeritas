@@ -944,11 +944,17 @@ TEST_F(TransformedBoxTest, trace)
 }
 
 //---------------------------------------------------------------------------//
+// Tiny gap is elided by construction
+using TinyGapTest = GenericGeoParameterizedTest<GeantGeoTest, TinyGapGeoTest>;
 
-class TwoBoxesTest
-    : public GenericGeoParameterizedTest<GeantGeoTest, TwoBoxesGeoTest>
+TEST_F(TinyGapTest, reflect_after_push)
 {
-};
+    this->impl().test_reflect_after_push();
+}
+
+//---------------------------------------------------------------------------//
+
+using TwoBoxesTest = GenericGeoParameterizedTest<GeantGeoTest, TwoBoxesGeoTest>;
 
 TEST_F(TwoBoxesTest, volumes)
 {

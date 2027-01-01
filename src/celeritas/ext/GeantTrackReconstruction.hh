@@ -12,8 +12,9 @@
 #include "corecel/Macros.hh"
 #include "celeritas/Types.hh"
 
+#include "GeantLocalStep.hh"
+
 class G4ParticleDefinition;
-class G4Step;
 class G4Track;
 class G4VProcess;
 class G4VUserTrackInformation;
@@ -68,16 +69,13 @@ class GeantTrackReconstruction
     //!@{
     //! \name Type aliases
     using VecParticle = std::vector<G4ParticleDefinition const*>;
-    using SPStep = std::shared_ptr<G4Step>;
+    using SPLocalStep = std::shared_ptr<GeantLocalStep>;
     using EventIdGetter = int (*)();
     //!@}
 
   public:
-    // Create a G4Step object with cleared data
-    static SPStep make_g4step();
-
     // Construct with particle definitions for track reconstruction
-    GeantTrackReconstruction(VecParticle const&, SPStep);
+    GeantTrackReconstruction(VecParticle const&, SPLocalStep);
 
     ~GeantTrackReconstruction();
     CELER_DEFAULT_MOVE_DELETE_COPY(GeantTrackReconstruction);
@@ -138,7 +136,7 @@ class GeantTrackReconstruction
     //! Tracks for each particle type
     std::vector<std::unique_ptr<G4Track>> tracks_;
     //! Shared step object
-    SPStep step_;
+    SPLocalStep step_;
     //! Creator process of Celeritas tracks (owned by G4ProcessTable)
     G4VProcess* placeholder_{nullptr};
     //! Starting primary id

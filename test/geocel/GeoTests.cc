@@ -704,15 +704,10 @@ void CmseGeoTest::test_reentrant_bump() const
 
     // Cross, then start the next substep along a different direction
     geo.cross_boundary();
-    // TODO: VecGeom's status after crossing doesn't flip to "outgoing" (the
-    // geo status is not updated by cross_boundary)
-    auto const status_after_cross = test_->geometry_type() == "VecGeom"
-                                        ? GeoStatus::boundary_inc
-                                        : GeoStatus::boundary_out;
-    EXPECT_EQ(status_after_cross, geo.geo_status());
+    EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
     EXPECT_EQ("CMSE", test_->volume_name(geo));
     geo.set_dir(dir_after);
-    EXPECT_EQ(status_after_cross, geo.geo_status());
+    EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
 
     // Another surface is found extremely close, regardless of the substep
     // length
@@ -844,8 +839,8 @@ void FourLevelsGeoTest::test_detailed_tracking() const
         ASSERT_NO_THROW(geo.cross_boundary());
         EXPECT_EQ("Shape1", test_->volume_name(geo));
         EXPECT_TRUE(geo.is_on_boundary());
-        // TODO: fix for vecgeom+g4
-        if (test_->geometry_type() == "ORANGE")
+        // TODO: fix for Geant4
+        if (test_->geometry_type() != "Geant4")
         {
             EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
             EXPECT_TRUE(geo.is_on_boundary()) << geo.normal();
@@ -2692,7 +2687,7 @@ void SimpleCmsGeoTest::test_detailed_tracking() const
     EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), geo.normal());
 
     geo.cross_boundary();
-    EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), geo.normal());
+    EXPECT_NORMAL_EQUIV((Real3{1, 0, 0}), geo.normal());
     EXPECT_EQ("si_tracker", test_->volume_name(geo));
     EXPECT_VEC_SOFT_EQ(Real3({30, 0, 20}), to_cm(geo.pos()));
 }
@@ -2915,6 +2910,64 @@ void TilecalPlugGeoTest::test_trace() const
         auto tol = test_->tracking_tol();
         EXPECT_REF_NEAR(ref, result, tol);
     }
+}
+
+//---------------------------------------------------------------------------//
+// TINY GAP
+//---------------------------------------------------------------------------//
+/*!
+ * A track reflected at the second box must return to the gap, not stay inside.
+ */
+void TinyGapGeoTest::test_reflect_after_push() const
+{
+    if (CELERITAS_REAL_TYPE != CELERITAS_REAL_TYPE_DOUBLE)
+    {
+        GTEST_SKIP() << "The gap is only resolved in double precision";
+    }
+
+    auto geo = test_->make_checked_track_view();
+    geo.check_zero_distance(false);
+    geo = test_->make_initializer({0, 0, -1}, {0, 0, 1});
+    ASSERT_FALSE(geo.is_outside());
+    EXPECT_EQ("lower", test_->volume_name(geo));
+
+    // Leave the lower box into the gap
+    auto next = geo.find_next_step(from_cm(10.0));
+    ASSERT_TRUE(next.boundary);
+    geo.move_to_boundary();
+    EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
+    geo.cross_boundary();
+    EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
+    if (test_->geometry_type() != "ORANGE")
+    {
+        // Gap isn't deleted by ORANGE
+        EXPECT_EQ("world", test_->volume_name(geo));
+
+        // Enter the upper box across the tiny gap
+        next = geo.find_next_step(from_cm(10.0));
+        ASSERT_TRUE(next.boundary);
+        geo.move_to_boundary();
+        EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
+        geo.cross_boundary();
+        EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
+    }
+    EXPECT_EQ("upper", test_->volume_name(geo));
+
+    // Reflect: the track is now incident on the surface it just crossed, and
+    // crossing again must return to the gap
+    geo.set_dir({0, 0, -1});
+    EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
+    geo.cross_boundary();
+    EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
+    if (test_->geometry_type() != "ORANGE")
+    {
+        EXPECT_EQ("world", test_->volume_name(geo));
+        next = geo.find_next_step(from_cm(10.0));
+        ASSERT_TRUE(next.boundary);
+        geo.move_to_boundary();
+        geo.cross_boundary();
+    }
+    EXPECT_EQ("lower", test_->volume_name(geo));
 }
 
 //---------------------------------------------------------------------------//
@@ -3212,14 +3265,14 @@ void TwoBoxesGeoTest::test_detailed_tracking() const
     EXPECT_VEC_SOFT_EQ((Real3{-1, 0, 0}), geo.normal());
 
     geo.cross_boundary();
-    if (test_->geometry_type() == "ORANGE")
+    if (test_->geometry_type() != "Geant4")
     {
         // Sign changes after crossing
         EXPECT_VEC_SOFT_EQ((Real3{1, 0, 0}), geo.normal());
     }
     else
     {
-        // Original normal is retained for Geant4, vecgeom
+        // Original normal is retained for Geant4
         EXPECT_VEC_SOFT_EQ((Real3{-1, 0, 0}), geo.normal());
     }
 
@@ -3465,15 +3518,7 @@ void TwoBoxesGeoTest::test_substep_retry_backscatter() const
     // Crossing should *not* change volumes
     geo.cross_boundary();
     EXPECT_TRUE(geo.is_on_boundary());
-    if (test_->geometry_type() == "VecGeom")
-    {
-        // TODO: see test_tangent
-        EXPECT_EQ("world", test_->volume_name(geo));
-    }
-    else
-    {
-        EXPECT_EQ("inner", test_->volume_name(geo));
-    }
+    EXPECT_EQ("inner", test_->volume_name(geo));
 
     // The next boundary is the +y face of the inner box
     auto next = geo.find_next_step(from_cm(100.0));
@@ -3533,15 +3578,7 @@ void TwoBoxesGeoTest::test_tangent() const
         SCOPED_TRACE("trying to cross");
         ASSERT_NO_THROW(geo.cross_boundary());
         EXPECT_TRUE(geo.is_on_boundary());
-        if (test_->geometry_type() == "VecGeom")
-        {
-            // TODO: this is probably not correct behavior
-            EXPECT_EQ("world", test_->volume_name(geo));
-        }
-        else
-        {
-            EXPECT_EQ("inner", test_->volume_name(geo));
-        }
+        EXPECT_EQ("inner", test_->volume_name(geo));
     }
 
     // Find the next boundary and make sure that nearer distances aren't

@@ -261,6 +261,7 @@ TEST_F(SimpleCmsTest, no_change)
     GeantSd man = this->make_hit_manager();
 
     EXPECT_EQ(0, man.geant_particles().size());
+    EXPECT_TRUE(man.geant_geo());
     EXPECT_EQ(2, man.geant_vols()->size());
     auto vnames = this->volume_names(man.celer_vols());
     static char const* const expected_vnames[]

@@ -39,7 +39,6 @@ namespace test
 {
 constexpr bool reference_configuration
     = ((CELERITAS_REAL_TYPE == CELERITAS_REAL_TYPE_DOUBLE)
-       && (CELERITAS_CORE_GEO != CELERITAS_CORE_GEO_VECGEOM)
        && Test::is_reference_rng && Test::is_reference_phys);
 
 //---------------------------------------------------------------------------//

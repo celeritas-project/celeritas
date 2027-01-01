@@ -104,6 +104,7 @@ if(CELERITAS_USE_VecGeom)
     "Replica"
     "SimpleCms"
     "Solids"
+    "TinyGap"
     "TransformedBox"
     "Znenv"
   )
