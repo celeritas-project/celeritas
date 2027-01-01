@@ -30,6 +30,11 @@ namespace optical
  * polarization. For dielectric-metal interfaces, refracted waves are just
  * absorbed.
  *
+ * For a partial specular reflection (spike or lobe) between dielectrics, the
+ * reflected polarization is calculated from the Fresnel amplitudes. The other
+ * reflections (total internal, metal, back-scattering, and diffuse) use the
+ * polarization from the \c ReflectionFormCalculator .
+ *
  * The result is used by \c SurfaceInteractionApplier to update the track.
  */
 class DielectricInteractor
@@ -144,10 +149,39 @@ CELER_FUNCTION SurfaceInteraction DielectricInteractor::operator()(
     if (BernoulliDistribution{fresnel_.calc_reflectivity()}(rng))
     {
         // Reflection
-        return ReflectionFormSampler{
-            reflection_calc_,
-            ReflectionFormCalculator{
-                inc_direction_, inc_photon_, surface_phys_}}(rng);
+        ReflectionFormCalculator calc_reflection{
+            inc_direction_, inc_photon_, surface_phys_};
+        if (fresnel_.is_total_internal_reflection()
+            || dielectric_interface_ != DielectricInterface::dielectric)
+        {
+            return ReflectionFormSampler{reflection_calc_,
+                                         calc_reflection}(rng);
+        }
+
+        // Partial reflection: same mode sampling as ReflectionFormSampler, but
+        // specular modes take the polarization from the Fresnel amplitudes
+        auto sample_mode = make_unnormalized_selector(
+            ReflectionModeSampler{reflection_calc_},
+            ReflectionMode::size_,
+            real_type{1});
+        SurfaceInteraction result;
+        switch (sample_mode(rng))
+        {
+            case ReflectionMode::specular_spike:
+                result = calc_reflection.calc_specular_spike();
+                break;
+            case ReflectionMode::specular_lobe:
+                result = calc_reflection.calc_specular_lobe();
+                break;
+            case ReflectionMode::backscatter:
+                return calc_reflection.calc_backscatter();
+            case ReflectionMode::diffuse_lobe:
+                return calc_reflection.sample_lambertian_reflection(rng);
+            default:
+                CELER_ASSERT_UNREACHABLE();
+        }
+        result.polarization = fresnel_.reflected_polarization(result.direction);
+        return result;
     }
     else
     {

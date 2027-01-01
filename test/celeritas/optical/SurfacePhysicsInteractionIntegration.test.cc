@@ -5,9 +5,19 @@
 //! \file celeritas/optical/SurfacePhysicsInteractionIntegration.test.cc
 //---------------------------------------------------------------------------//
 
+#include <cmath>
+#include <vector>
+
+#include "corecel/cont/Range.hh"
+#include "corecel/math/Algorithms.hh"
+#include "corecel/math/ArrayOperators.hh"
+#include "corecel/math/ArrayUtils.hh"
 #include "corecel/math/Turn.hh"
+#include "geocel/UnitUtils.hh"
 #include "celeritas/inp/Tracking.hh"
 #include "celeritas/optical/SimParams.hh"
+#include "celeritas/optical/TrackInitializer.hh"
+#include "celeritas/optical/surface/SurfacePhysicsUtils.hh"
 
 #include "SurfacePhysicsIntegrationTestBase.hh"
 #include "celeritas_test.hh"
@@ -18,6 +28,8 @@ namespace optical
 {
 namespace test
 {
+using ::celeritas::test::from_cm;
+
 constexpr Turn degree{1_r / 360};
 //---------------------------------------------------------------------------//
 /*!
@@ -77,6 +89,26 @@ struct CollectNumSteps
     void operator()(CoreTrackView const& track)
     {
         num_steps.push_back(track.sim().num_steps());
+    }
+};
+
+//---------------------------------------------------------------------------//
+/*!
+ * Save the polarization and direction of each reflected track.
+ */
+struct CollectReflected
+{
+    std::vector<Real3> direction;
+    std::vector<Real3> polarization;
+
+    void operator()(CoreTrackView const& track)
+    {
+        if (track.sim().status() == TrackStatus::alive
+            && track.geometry().volume_instance_id() == VolumeInstanceId{1})
+        {
+            direction.push_back(track.geometry().dir());
+            polarization.push_back(track.particle().polarization());
+        }
     }
 };
 
@@ -313,6 +345,110 @@ class SurfacePhysicsIntegrationBackPaintedTest
 
 //---------------------------------------------------------------------------//
 /*!
+ * Reflect photons with mixed TE and TM polarization in a single mode.
+ *
+ * The interaction plane is \em x-y and the surface normal is along \em y.
+ */
+class SurfacePhysicsIntegrationPolarizationTest
+    : public SurfacePhysicsIntegrationTestBase
+{
+  public:
+    void setup_surface_models(inp::OpticalSurfacePhysics& input) const final
+    {
+        PhysSurfaceId phys_surface{0};
+
+        // center-top surface
+
+        input.materials.push_back({});
+        input.roughness.polished.emplace(phys_surface, inp::NoRoughness{});
+        input.reflectivity.fresnel.emplace(phys_surface,
+                                           inp::FresnelReflection{});
+
+        // Fresnel reflection with a single reflection mode
+
+        input.interaction.dielectric.emplace(
+            phys_surface,
+            inp::DielectricInteraction{inp::ReflectionForm::from_mode(mode_),
+                                       is_metal_});
+    }
+
+    //! Run photons at the given angle and save the reflected ones
+    CollectReflected run(RealTurn angle)
+    {
+        sincos(angle, &sin_theta_, &cos_theta_);
+
+        CollectReflected result;
+        this->create_collector(result);
+        this->initialize_run();
+
+        std::vector<TrackInitializer> inits(
+            100,
+            TrackInitializer{units::MevEnergy{3e-6},
+                             from_cm(Real3{0, 49, 0}),
+                             this->inc_direction(),
+                             this->inc_polarization(),
+                             0,  // time
+                             {},  // primary
+                             ImplVolumeId{0}});
+        generate_->insert(*state_, make_span(inits));
+        (*transport_)(*state_);
+
+        EXPECT_FALSE(result.direction.empty());
+        return result;
+    }
+
+    Real3 inc_direction() const { return {sin_theta_, cos_theta_, 0}; }
+
+    Real3 inc_polarization() const
+    {
+        return {tm_ * cos_theta_, -tm_ * sin_theta_, te_};
+    }
+
+    //! Mirror image of the incident polarization
+    Real3 mirrored_polarization() const
+    {
+        return {-tm_ * cos_theta_, -tm_ * sin_theta_, -te_};
+    }
+
+    //! Polarization from the Fresnel amplitudes for a partial reflection
+    Real3 fresnel_polarization() const
+    {
+        // Refractive index is interpolated between 1.3333 and 2
+        real_type const n = 1 / real_type(1.66665);
+        real_type const cos_phi = std::sqrt(1 - ipow<2>(sin_theta_ / n));
+        real_type const r_te = (cos_theta_ - n * cos_phi)
+                               / (cos_theta_ + n * cos_phi);
+        real_type const r_tm = (n * cos_theta_ - cos_phi)
+                               / (n * cos_theta_ + cos_phi);
+        return make_unit_vector(Real3{
+            -r_tm * tm_ * cos_theta_, -r_tm * tm_ * sin_theta_, r_te * te_});
+    }
+
+    //! Check specular reflection with the given polarization axis
+    void check_specular(CollectReflected const& actual, Real3 const& expected)
+    {
+        Real3 const expected_dir{sin_theta_, -cos_theta_, 0};
+        for (auto i : range(actual.direction.size()))
+        {
+            EXPECT_VEC_SOFT_EQ(expected_dir, actual.direction[i]);
+            // The overall sign is not physical
+            EXPECT_SOFT_EQ(
+                1, std::fabs(dot_product(expected, actual.polarization[i])));
+        }
+    }
+
+  protected:
+    ReflectionMode mode_{ReflectionMode::specular_spike};
+    bool is_metal_{false};
+    // Incident polarization components
+    real_type te_{0.6};
+    real_type tm_{0.8};
+    real_type sin_theta_{0};
+    real_type cos_theta_{1};
+};
+
+//---------------------------------------------------------------------------//
+/*!
  * Transmit through a gap layer, backscatter, and transmit back.
  *
  * Crossing the surface takes three surface physics iterations. With one
@@ -541,6 +677,63 @@ TEST_F(SurfacePhysicsIntegrationBackPaintedTest, backpainted)
     expected.num_absorbed = {0, 0, 0};
 
     this->reference_run(angles, expected);
+}
+
+//---------------------------------------------------------------------------//
+// Polarization after reflection: 30 degrees is close to the Brewster angle
+TEST_F(SurfacePhysicsIntegrationPolarizationTest, specular_spike)
+{
+    auto result = this->run(30 * degree);
+    this->check_specular(result, this->fresnel_polarization());
+}
+
+TEST_F(SurfacePhysicsIntegrationPolarizationTest, specular_lobe)
+{
+    mode_ = ReflectionMode::specular_lobe;
+    auto result = this->run(30 * degree);
+    this->check_specular(result, this->fresnel_polarization());
+}
+
+TEST_F(SurfacePhysicsIntegrationPolarizationTest, backscatter)
+{
+    mode_ = ReflectionMode::backscatter;
+    auto result = this->run(30 * degree);
+    for (auto i : range(result.direction.size()))
+    {
+        EXPECT_VEC_SOFT_EQ(-this->inc_direction(), result.direction[i]);
+        EXPECT_VEC_SOFT_EQ(-this->inc_polarization(), result.polarization[i]);
+    }
+}
+
+TEST_F(SurfacePhysicsIntegrationPolarizationTest, diffuse_lobe)
+{
+    mode_ = ReflectionMode::diffuse_lobe;
+    auto result = this->run(30 * degree);
+    for (auto i : range(result.direction.size()))
+    {
+        // Mirrored about the effective facet
+        auto normal
+            = make_unit_vector(result.direction[i] - this->inc_direction());
+        auto expected
+            = -geometric_reflected_from(this->inc_polarization(), normal);
+        EXPECT_VEC_SOFT_EQ(expected, result.polarization[i]);
+        EXPECT_SOFT_EQ(
+            0, dot_product(result.direction[i], result.polarization[i]));
+    }
+}
+
+TEST_F(SurfacePhysicsIntegrationPolarizationTest, total_internal)
+{
+    auto result = this->run(60 * degree);
+    EXPECT_EQ(100, result.direction.size());
+    this->check_specular(result, this->mirrored_polarization());
+}
+
+TEST_F(SurfacePhysicsIntegrationPolarizationTest, metal)
+{
+    is_metal_ = true;
+    auto result = this->run(30 * degree);
+    this->check_specular(result, this->mirrored_polarization());
 }
 
 //---------------------------------------------------------------------------//

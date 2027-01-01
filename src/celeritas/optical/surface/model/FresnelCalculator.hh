@@ -7,6 +7,7 @@
 #pragma once
 
 #include "corecel/Macros.hh"
+#include "corecel/math/ArrayOperators.hh"
 #include "celeritas/optical/MaterialView.hh"
 #include "celeritas/optical/ParticleTrackView.hh"
 #include "celeritas/optical/Types.hh"
@@ -63,6 +64,10 @@ class FresnelCalculator
 
     // Calculate interaction for refracted wave
     inline CELER_FUNCTION SurfaceInteraction refracted_interaction() const;
+
+    // Calculate polarization after a partial specular reflection
+    inline CELER_FUNCTION Real3 reflected_polarization(
+        Real3 const& new_direction) const;
 
   private:
     // Get refracted photon direction
@@ -225,6 +230,44 @@ CELER_FUNCTION SurfaceInteraction FresnelCalculator::refracted_interaction() con
     CELER_ENSURE(result.is_valid());
 
     return result;
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Calculate polarization after a partial specular reflection.
+ *
+ * The reflected field is \f$ r_s E_s \hat s + r_p E_p \hat p' \f$ with the
+ * signed incident components \f$ E_s, E_p \f$. Mirroring the incident
+ * polarization gives \f$ M = -E_s \hat s + E_p \hat p' \f$, so the field can
+ * be written as \f$ r_p M + (r_s + r_p) E_s \hat s \f$. At normal incidence
+ * the second term vanishes, so the undefined plane of incidence is not needed.
+ *
+ * The plane of incidence is taken from the incident and reflected directions,
+ * so the result is always transverse. The amplitudes use the normal this
+ * calculator was built with. Not for total internal reflection.
+ */
+CELER_FUNCTION Real3 FresnelCalculator::reflected_polarization(
+    Real3 const& new_direction) const
+{
+    CELER_EXPECT(!this->is_total_internal_reflection());
+
+    // Amplitudes: calc_reflectivity_tm has the opposite sign convention
+    real_type const r_s = this->calc_reflectivity_te();
+    real_type const r_p = -this->calc_reflectivity_tm();
+
+    Real3 result
+        = -r_p
+          * geometric_reflected_from(
+              polarization_, make_unit_vector(new_direction - direction_));
+
+    Real3 s_axis = cross_product(new_direction, direction_);
+    if (real_type s_norm = norm(s_axis); s_norm > 0)
+    {
+        axpy((r_s + r_p) * dot_product(polarization_, s_axis) / ipow<2>(s_norm),
+             s_axis,
+             &result);
+    }
+    return make_unit_vector(result);
 }
 
 //---------------------------------------------------------------------------//

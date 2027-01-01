@@ -8,6 +8,7 @@
 #include <limits>
 
 #include "corecel/Types.hh"
+#include "corecel/math/Algorithms.hh"
 #include "corecel/math/ArrayOperators.hh"
 #include "corecel/math/ArrayUtils.hh"
 #include "corecel/math/SoftEqual.hh"
@@ -458,6 +459,131 @@ TEST_F(FresnelTest, internal_refracted)
         EXPECT_VEC_SOFT_EQ(expected_cos_theta, result.cos_theta);
         EXPECT_VEC_SOFT_EQ(expected_s_component, result.s_component);
         EXPECT_VEC_SOFT_EQ(expected_p_component, result.p_component);
+    }
+}
+
+//---------------------------------------------------------------------------//
+// Reflected polarization: amplitudes written out independently here
+// (r_s, r_p from the Fresnel equations, signed incident components)
+//---------------------------------------------------------------------------//
+struct ExpectedReflection
+{
+    Real3 direction;
+    Real3 polarization;
+};
+
+ExpectedReflection expected_reflection(
+    CoordinateAxes const& axes, real_type angle, LinearPolarization const& pol)
+{
+    real_type const n = axes.rel_r_index;
+    real_type const ci = std::cos(angle);
+    real_type const ct = std::sqrt(1 - ipow<2>(std::sin(angle) / n));
+    real_type const rs = (ci - n * ct) / (ci + n * ct);
+    real_type const rp = (n * ci - ct) / (n * ci + ct);
+
+    // Upward TM axis for the reflected direction (r_p > 0 keeps H direction)
+    Real3 tm = std::cos(angle) * axes.s_hat - std::sin(angle) * axes.n_hat;
+    return {std::sin(angle) * axes.s_hat + std::cos(angle) * axes.n_hat,
+            make_unit_vector(rs * pol.t_e * axes.p_hat - rp * pol.t_m * tm)};
+}
+
+CoordinateAxes make_axes(real_type rel_r_index)
+{
+    return {rel_r_index,
+            make_unit_vector(Real3{-2, 1, -1}),
+            make_unit_vector(Real3{-8, -5, 11}),
+            make_unit_vector(Real3{1, 5, 3})};
+}
+
+Real3 calc_reflected(CoordinateAxes const& axes,
+                     real_type angle,
+                     LinearPolarization const& pol,
+                     Real3 const& new_dir)
+{
+    return FresnelCalculator{axes.make_direction(angle),
+                             axes.make_polarization(angle, pol),
+                             axes.n_hat,
+                             axes.rel_r_index}
+        .reflected_polarization(new_dir);
+}
+
+TEST_F(FresnelTest, reflected_polarization)
+{
+    for (real_type n : {1.5, 1.0 / 1.58, 1.889, 0.9})
+    {
+        auto axes = make_axes(n);
+        for (real_type angle : {0.05, 0.2, 0.4, 0.6})
+        {
+            for (auto pol : {LinearPolarization{1, 1},
+                             LinearPolarization{1, -1},
+                             LinearPolarization{0.3, 1},
+                             LinearPolarization{1, 0},
+                             LinearPolarization{0, 1}})
+            {
+                auto expected = expected_reflection(axes, angle, pol);
+                auto actual
+                    = calc_reflected(axes, angle, pol, expected.direction);
+                auto negated = calc_reflected(
+                    axes, angle, {-pol.t_e, -pol.t_m}, expected.direction);
+                // Same axis (overall sign is not physical)
+                EXPECT_SOFT_EQ(
+                    1, std::fabs(dot_product(expected.polarization, actual)));
+                EXPECT_SOFT_EQ(1, std::fabs(dot_product(negated, actual)));
+                EXPECT_SOFT_EQ(0, dot_product(actual, expected.direction));
+                EXPECT_SOFT_EQ(1, norm(actual));
+            }
+        }
+    }
+}
+
+TEST_F(FresnelTest, reflected_polarization_brewster)
+{
+    auto axes = make_axes(1.5);
+    real_type angle = std::atan(1.5);
+    auto dir = expected_reflection(axes, angle, {1, 1}).direction;
+    auto actual = calc_reflected(axes, angle, {1, 1}, dir);
+    EXPECT_SOFT_EQ(1, std::fabs(dot_product(actual, axes.p_hat)));
+}
+
+TEST_F(FresnelTest, reflected_polarization_near_normal)
+{
+    // At normal incidence the polarization axis must not change, and the
+    // limit must be continuous although the plane of incidence is undefined
+    for (real_type n : {1.5, 1.0 / 1.58})
+    {
+        auto axes = make_axes(n);
+        for (real_type angle : {0.0, 1e-12, 1e-9, 1e-8, 1e-6, 1e-4})
+        {
+            auto dir = expected_reflection(axes, angle, {1, 1}).direction;
+            auto actual = calc_reflected(axes, angle, {1, 1}, dir);
+            auto inc = axes.make_polarization(angle, {1, 1});
+            EXPECT_SOFT_EQ(1, norm(actual));
+            EXPECT_SOFT_NEAR(1, std::fabs(dot_product(actual, inc)), coarse_eps)
+                << "angle " << angle;
+            EXPECT_SOFT_EQ(0, dot_product(actual, dir));
+        }
+    }
+}
+
+TEST_F(FresnelTest, reflected_polarization_tilted_facet)
+{
+    // Specular spike on a rough surface: amplitudes from the facet normal,
+    // reflection about another (global) normal. Only transversality and
+    // normalization are defined.
+    auto axes = make_axes(1.5);
+    for (real_type tilt : {-0.3, -0.05, 0.05, 0.3})
+    {
+        Real3 normal = make_unit_vector(axes.n_hat + tilt * axes.p_hat
+                                        + real_type(0.5) * tilt * axes.s_hat);
+        for (real_type angle : {0.0, 0.3, 0.9})
+        {
+            Real3 inc = axes.make_direction(angle);
+            Real3 dir = make_unit_vector(
+                inc - 2 * dot_product(inc, normal) * normal);
+            auto actual = calc_reflected(axes, angle, {1, 0.5}, dir);
+            EXPECT_SOFT_EQ(1, norm(actual));
+            EXPECT_SOFT_EQ(0, dot_product(actual, dir));
+        }
     }
 }
 
