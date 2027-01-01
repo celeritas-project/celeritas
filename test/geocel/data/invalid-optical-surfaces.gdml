@@ -72,6 +72,7 @@
       <property name="REALRINDEX" ref="Surface_Real"/>
       <property name="IMAGINARYRINDEX" ref="Surface_Imag"/>
     </opticalsurface>
+    <opticalsurface name="painted_metal" model="unified" finish="groundbackpainted" type="dielectric_metal" value="1"/>
   </solids>
 
   <structure>
@@ -104,6 +105,10 @@
       <materialref ref="Water"/>
     </volume>
     <volume name="complex_and_tra_box">
+      <solidref ref="small_box"/>
+      <materialref ref="Water"/>
+    </volume>
+    <volume name="painted_metal_box">
       <solidref ref="small_box"/>
       <materialref ref="Water"/>
     </volume>
@@ -143,6 +148,10 @@
         <volumeref ref="complex_and_tra_box"/>
         <position name="complex_and_tra_pos" unit="cm" x="10.5" y="0" z="0"/>
       </physvol>
+      <physvol name="painted_metal_pv">
+        <volumeref ref="painted_metal_box"/>
+        <position name="painted_metal_pos" unit="cm" x="13.5" y="0" z="0"/>
+      </physvol>
     </volume>
 
     <skinsurface name="eff_only_skin" surfaceproperty="eff_only">
@@ -168,6 +177,9 @@
     </skinsurface>
     <skinsurface name="complex_and_tra_skin" surfaceproperty="complex_and_tra">
       <volumeref ref="complex_and_tra_box"/>
+    </skinsurface>
+    <skinsurface name="painted_metal_skin" surfaceproperty="painted_metal">
+      <volumeref ref="painted_metal_box"/>
     </skinsurface>
   </structure>
 
