@@ -107,12 +107,13 @@ class SurfacePhysicsIntegrationTestBase : public GeantTestBase
     /*!
      * Reference results:
      * - Double precision
-     * - Supplies valid surface normals and supports relocation on boundary
-     *   (not currently VecGeom 2.2)
      * - xorwow with track slots
+     *
+     * The geometry must supply valid surface normals and support relocation
+     * on a boundary: ORANGE and VecGeom do.
      */
     static constexpr bool reference_configuration
-        = (CELERITAS_CORE_GEO == CELERITAS_CORE_GEO_ORANGE)
+        = (CELERITAS_CORE_GEO != CELERITAS_CORE_GEO_GEANT4)
           && GeantTestBase::is_reference_rng;
 
     std::string_view gdml_basename() const override { return "optical-box"; }

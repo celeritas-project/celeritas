@@ -18,7 +18,6 @@
 #include "corecel/Types.hh"
 #include "corecel/cont/Range.hh"
 #include "corecel/io/Logger.hh"
-#include "corecel/io/StreamUtils.hh"
 #include "corecel/io/StringUtils.hh"
 #include "geocel/GenericGeoParameterizedTest.hh"
 #include "geocel/GeoTests.hh"
@@ -595,11 +594,19 @@ TEST_F(TransformedBoxTest, trace)
 }
 
 //---------------------------------------------------------------------------//
+// Tiny gap is elided by construction
+using TinyGapTest
+    = GenericGeoParameterizedTest<GeantOrangeTest, TinyGapGeoTest>;
 
-class TwoBoxesTest
-    : public GenericGeoParameterizedTest<GeantOrangeTest, TwoBoxesGeoTest>
+TEST_F(TinyGapTest, reflect_after_push)
 {
-};
+    this->impl().test_reflect_after_push();
+}
+
+//---------------------------------------------------------------------------//
+
+using TwoBoxesTest
+    = GenericGeoParameterizedTest<GeantOrangeTest, TwoBoxesGeoTest>;
 
 TEST_F(TwoBoxesTest, accessors)
 {
