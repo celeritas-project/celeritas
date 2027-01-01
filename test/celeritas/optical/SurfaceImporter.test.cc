@@ -625,15 +625,17 @@ TEST_F(InvalidDavisSurfaceImporterTest, errors)
     ScopedLogStorer scoped_log{&celeritas::self_logger(), LogLevel::critical};
     EXPECT_THROW(this->imported_data(), RuntimeError);
 
-    // Surface name and the errors it should give; surface order may depend on
-    // the Geant4 version. All rejected properties are reported in one message
+    // Text that identifies each message and the errors it should give; surface
+    // order may depend on the Geant4 version. All rejected properties are
+    // reported in one message
     static std::pair<char const*, std::vector<char const*>> const expected[]
         = {{"davis_with_properties",
             {"'REFLECTIVITY'", "'TRANSMITTANCE'", "'EFFICIENCY'"}},
-           {"davis_wrong_model", {"only for the Davis model"}},
+           {"for GLISUR model", {"invalid surface finish Polished_LUT"}},
            {"davis_wrong_type", {"expected dielectric_LUTDAVIS"}},
            {"davis_wrong_finish", {"invalid surface finish"}},
-           {"davis_painted_finish", {"only for the Davis model"}}};
+           {"davis_painted_finish",
+            {"invalid surface type dielectric_LUTDAVIS for painted finish"}}};
 
     auto const& messages = scoped_log.messages();
     EXPECT_EQ(std::size(expected), messages.size()) << scoped_log;

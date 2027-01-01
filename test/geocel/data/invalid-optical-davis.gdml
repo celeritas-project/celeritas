@@ -41,7 +41,7 @@
       <property name="TRANSMITTANCE" ref="Surface_Tra"/>
       <property name="EFFICIENCY" ref="Surface_Eff"/>
     </opticalsurface>
-    <!-- Davis tables are imported only for the Davis type with the Davis model -->
+    <!-- The Davis type, model and finishes are valid only with each other -->
     <opticalsurface name="davis_wrong_model" model="glisur" finish="Polished_LUT" type="dielectric_LUTDAVIS" value="1"/>
     <opticalsurface name="davis_wrong_finish" model="DAVIS" finish="polished" type="dielectric_LUTDAVIS" value="1"/>
     <opticalsurface name="davis_wrong_type" model="DAVIS" finish="Polished_LUT" type="dielectric_dielectric" value="1"/>
