@@ -208,6 +208,16 @@ TEST_F(CmseTest, imager)
 
 //---------------------------------------------------------------------------//
 
+using TinyGapTest
+    = GenericGeoParameterizedTest<GeantVecgeomTest, TinyGapGeoTest>;
+
+TEST_F(TinyGapTest, reflect_after_push)
+{
+    this->impl().test_reflect_after_push();
+}
+
+//---------------------------------------------------------------------------//
+
 using FourLevelsTest
     = GenericGeoParameterizedTest<GeantVecgeomTest, FourLevelsGeoTest>;
 

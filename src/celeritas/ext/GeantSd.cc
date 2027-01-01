@@ -133,7 +133,7 @@ auto GeantSd::make_local_processor(StreamId sid) -> SPProcessor
 auto GeantSd::make_hit_processor() const -> UPHitProcessor
 {
     return std::make_unique<HitProcessor>(
-        geant_vols_, particles_, selection_, locate_touchable_);
+        geant_vols_, particles_, selection_, locate_touchable_, geant_geo_);
 }
 
 //---------------------------------------------------------------------------//
@@ -192,13 +192,16 @@ void GeantSd::setup_volumes(inp::GeantSd const& setup)
     auto force_volumes = make_set_lv(setup.force_volumes);
 
     // Helper for inserting volumes
-    auto geant_geo = celeritas::global_geant_geo().lock();
-    auto const* volume_params = geant_geo ? geant_geo->volumes().get()
-                                          : nullptr;
+    geant_geo_ = celeritas::global_geant_geo().lock();
+    CELER_ASSERT(geant_geo_);
+    auto const* volume_params = geant_geo_->volumes().get();
     SensDetInserter::MapIdLv found_id_lv;
     SensDetInserter::VecLV missing_lv;
-    SensDetInserter insert_volume(
-        skip_volumes, volume_params, geant_geo.get(), &found_id_lv, &missing_lv);
+    SensDetInserter insert_volume(skip_volumes,
+                                  volume_params,
+                                  geant_geo_.get(),
+                                  &found_id_lv,
+                                  &missing_lv);
 
     // Loop over all logical volumes and map detectors to Volume IDs
     for (G4LogicalVolume const* lv : *G4LogicalVolumeStore::GetInstance())

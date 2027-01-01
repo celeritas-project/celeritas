@@ -256,6 +256,7 @@ if(CELERITAS_USE_Geant4)
     ext/EmPhysicsList.cc
     ext/FtfpBertPhysicsList.cc
     ext/GeantImporter.cc
+    ext/GeantLocalStep.cc
     ext/GeantOnloadAction.cc
     ext/GeantSd.cc
     ext/GeantSdOutput.cc
@@ -266,6 +267,7 @@ if(CELERITAS_USE_Geant4)
     ext/HadronicInteractor.cc
     ext/HitProcessor.cc
     ext/OnloadProcessor.cc
+    ext/detail/DavisTableBuilder.cc
     ext/detail/EmStandardPhysics.cc
     ext/detail/GeantMicroXsCalculator.cc
     ext/detail/GeantModelImporter.cc
@@ -275,10 +277,8 @@ if(CELERITAS_USE_Geant4)
     ext/detail/GeantScintillationLoader.cc
     ext/detail/GeantSurfacePhysicsLoader.cc
     ext/detail/LevelTouchableUpdater.cc
-    ext/detail/NaviTouchableUpdater.cc
     ext/detail/NullGeantProcess.cc
     ext/detail/SensDetInserter.cc
-    ext/detail/TouchableUpdaterInterface.cc
   )
 
   if(Geant4_VERSION VERSION_GREATER_EQUAL 11.0)

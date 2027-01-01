@@ -23,6 +23,7 @@
 
 #include "corecel/data/Ref.hh"
 #include "corecel/sys/Device.hh"
+#include "geocel/GeantGeoParams.hh"
 #include "geocel/UnitUtils.hh"
 #include "geocel/VolumeParams.hh"  // IWYU pragma: keep
 #include "geocel/VolumePathAccumulator.hh"
@@ -218,7 +219,8 @@ auto SimpleCmsTest::make_hit_processor() -> HitProcessor
     return HitProcessor{this->make_detector_volumes(),
                         this->make_particles(),
                         selection_,
-                        locate_touchable_};
+                        locate_touchable_,
+                        ::celeritas::global_geant_geo().lock()};
 }
 
 auto SimpleCmsTest::get_hits(std::string const& name) const
@@ -437,8 +439,11 @@ auto SimpleCmsTest::run_threads(int num_threads, int num_steps)
             }
 
             StepProcessor<DetectorStepOutput, StepStateData> steps;
-            HitProcessor process_hits{
-                detector_volumes, {}, selection, {false, false}};
+            HitProcessor process_hits{detector_volumes,
+                                      {},
+                                      selection,
+                                      {false, false},
+                                      ::celeritas::global_geant_geo().lock()};
 
             StreamId const stream_id(thread_idx);
             HostVal<StepStateData> host_states;
@@ -674,6 +679,64 @@ TEST_F(SimpleCmsTest, pre_step_only)
     ASSERT_EQ(1, result.pre_time.size());
     EXPECT_SOFT_EQ(0.5_r, result.pre_time.front());
     EXPECT_EQ(result.post_energy.size(), result.post_time.size());
+}
+
+//---------------------------------------------------------------------------//
+TEST_F(SimpleCmsTest, track_without_post_step_data)
+{
+    selection_ = {};
+    selection_.weight = true;
+    selection_.points[StepPoint::pre].time = true;
+    selection_.particle_id = true;
+    selection_.primary_id = true;
+    selection_.parent_id = true;
+    selection_.generation = true;
+
+    HitProcessor process_hits = this->make_hit_processor();
+    auto& recon = *process_hits.track_reconstruction();
+
+    SimpleCmsTest::test_cur_event = 1;
+    recon.init_event();
+    auto* gamma_def = G4ParticleTable::GetParticleTable()->FindParticle(
+        pdg::gamma().get());
+    ASSERT_NE(nullptr, gamma_def);
+    {
+        auto primary = std::make_unique<G4Track>(
+            new G4DynamicParticle(gamma_def, G4ThreeVector(1, 0, 0)),
+            0.0,
+            G4ThreeVector());
+        primary->SetTrackID(10);
+        primary->SetParentID(0);
+        EXPECT_EQ(0, recon.acquire(*primary).unchecked_get());
+    }
+    {
+        auto primary = std::make_unique<G4Track>(
+            new G4DynamicParticle(gamma_def, G4ThreeVector(0, 1, 0)),
+            0.0,
+            G4ThreeVector());
+        primary->SetTrackID(20);
+        primary->SetParentID(5);
+        EXPECT_EQ(1, recon.acquire(*primary).unchecked_get());
+    }
+
+    process_hits(this->make_dso());
+    recon.clear();
+
+    {
+        auto const& result = this->get_hits("si_tracker");
+        ASSERT_EQ(1, result.weight.size());
+        EXPECT_SOFT_EQ(1.0_r, result.weight.front());
+    }
+    {
+        auto const& result = this->get_hits("em_calorimeter");
+        ASSERT_EQ(1, result.weight.size());
+        EXPECT_SOFT_EQ(0.5_r, result.weight.front());
+    }
+    {
+        auto const& result = this->get_hits("had_calorimeter");
+        ASSERT_EQ(1, result.weight.size());
+        EXPECT_SOFT_EQ(0.8_r, result.weight.front());
+    }
 }
 
 //---------------------------------------------------------------------------//

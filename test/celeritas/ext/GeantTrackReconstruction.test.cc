@@ -116,16 +116,16 @@ class GtrTest : public ::celeritas::test::SimpleCmsTestBase
         }
 
         // Create step and check it
-        step_ = GeantTrackReconstruction::make_g4step();
+        step_ = std::make_shared<GeantLocalStep>();
         ASSERT_TRUE(step_);
-        EXPECT_TRUE(step_->GetSecondary());
+        EXPECT_TRUE(step_->step().GetSecondary());
 
         // Reset event ID
         GtrTest::test_cur_event = 0;
     }
 
     VecParticle particles_;
-    std::shared_ptr<G4Step> step_;
+    std::shared_ptr<GeantLocalStep> step_;
 };
 
 int GtrTest::test_cur_event{0};
@@ -225,7 +225,7 @@ TEST_F(GtrTest, track_restoration)
     EXPECT_EQ(789, restored_track.GetTrackID());
     EXPECT_EQ(1, restored_track.GetParentID());
     EXPECT_EQ(mock_process.get(), restored_track.GetCreatorProcess());
-    EXPECT_EQ(step_.get(), restored_track.GetStep());
+    EXPECT_EQ(&step_->step(), restored_track.GetStep());
 
     // Verify user information was restored
     auto* restored_user_info = dynamic_cast<MockUserTrackInformation*>(
@@ -323,8 +323,8 @@ TEST_F(GtrTest, end_event_cleanup)
 
             // The shared track no longer refers to the user information,
             // which was deleted with the reconstruction data
-            ASSERT_TRUE(step_->GetTrack());
-            EXPECT_EQ(nullptr, step_->GetTrack()->GetUserInformation());
+            ASSERT_TRUE(step_->step().GetTrack());
+            EXPECT_EQ(nullptr, step_->step().GetTrack()->GetUserInformation());
         }
     }
 }
@@ -352,7 +352,7 @@ TEST_F(GtrTest, multiple_particle_types)
         G4Track& track = recon.view(particle_id, pid, track_id, TrackId{0}, 1);
 
         EXPECT_EQ(particles_[i], track.GetParticleDefinition());
-        EXPECT_EQ(&track, step_->GetTrack());
+        EXPECT_EQ(&track, step_->step().GetTrack());
         EXPECT_EQ(max_id - static_cast<int>(i + 1), track.GetTrackID());
         EXPECT_EQ(7, track.GetParentID());
     }
