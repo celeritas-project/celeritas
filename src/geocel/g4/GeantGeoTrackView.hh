@@ -8,6 +8,7 @@
 #pragma once
 
 #include <algorithm>
+#include <G4GeometryTolerance.hh>
 #include <G4LogicalVolume.hh>
 #include <G4Navigator.hh>
 #include <G4TouchableHandle.hh>
@@ -152,13 +153,6 @@ class GeantGeoTrackView
     };
     using ClhepLength = lengthunits::ClhepLength;
 
-    //// CONSTANTS ////
-
-    //! Distance [mm] to replace a zero-length step: well below the Geant4
-    //! surface tolerance, but (in double precision) not lost to roundoff
-    //! within about 30 m of the origin
-    static constexpr double bump_distance() { return 5e-12; }
-
     //// DATA ////
 
     // Shared data
@@ -197,6 +191,17 @@ class GeantGeoTrackView
 
     // Set the geometry tracking status
     inline void geo_status(GeoStatus);
+
+    //! Length [mm] of a step that replaces a zero-distance boundary hit: well
+    //! below the Geant4 surface tolerance, but not lost to roundoff within
+    //! about 30 m of the origin
+    static constexpr double bump_distance() { return 5e-12; }
+
+    // Distance to push a track off a zero-distance boundary when crossing
+    static inline double push_distance();
+
+    // Cross a zero-distance boundary
+    inline void cross_bumped();
 
     //! Get a pointer to the current volume; null if outside
     inline G4LogicalVolume const* volume() const;
@@ -251,6 +256,7 @@ GeantGeoTrackView& GeantGeoTrackView::operator=(Initializer_t const& init)
     g4pos_ = native_to_geant<ClhepLength>(pos_);
     g4dir_ = to_g4vector(dir_);
     g4safety_ = -1;
+    state_.bumped[tid_] = false;
 
     // Replace the touchable: secondaries may still share the existing one
     touch_handle_ = new G4TouchableHistory;
@@ -287,6 +293,7 @@ GeantGeoTrackView& GeantGeoTrackView::operator=(DetailedInitializer const& init)
         g4pos_ = other.g4pos_;
         g4dir_ = other.g4dir_;
         g4safety_ = other.g4safety_;
+        state_.bumped[tid_] = state_.bumped[init.parent];
 
         // Update the touchable and navigator
         touch_handle_ = other.touch_handle_;
@@ -443,9 +450,10 @@ auto GeantGeoTrackView::normal() const -> Real3 const&
  *
  * Geant4 can return a zero-distance boundary hit within its surface tolerance,
  * for example when a track travels along a surface shared by two volumes.
- * Replace it with a bump small enough that Geant4 still considers the track to
- * be on the surface. The distance is zero only if the track is already on a
- * boundary and headed in.
+ * Replace it with a bump that is still within the tolerance: \c
+ * cross_boundary then pushes the track off the surface and finds its volume.
+ * The distance is zero only if the track is already on a boundary and headed
+ * in.
  */
 Propagation GeantGeoTrackView::find_next_step(real_type max_step)
 {
@@ -488,10 +496,11 @@ Propagation GeantGeoTrackView::find_next_step(real_type max_step)
     // Update result
     Propagation result;
     result.distance = native_value_from(ClhepLength{g4step});
+    state_.bumped[tid_] = (g4step == 0);
     if (CELER_UNLIKELY(g4step == 0))
     {
-        result.distance
-            = min(max_step, native_value_from(ClhepLength{bump_distance()}));
+        result.distance = min(
+            max_step, native_value_from(ClhepLength{this->bump_distance()}));
         result.boundary = true;
     }
     else if (result.distance <= max_step)
@@ -596,19 +605,27 @@ void GeantGeoTrackView::cross_boundary()
         // volume/surface. This is logically equivalent to a reflection.
         return;
     }
-    if (!this->is_dir_exiting())
+    if (state_.bumped[tid_])
     {
-        // Reentering after leaving volume but not moving: we have to search
-        // for the boundary again
-        navi_.ComputeStep(g4pos_, g4dir_, 1e-9, g4safety_);
+        // The boundary was a zero-distance hit rather than a surface
+        this->cross_bumped();
     }
+    else
+    {
+        if (!this->is_dir_exiting())
+        {
+            // Reentering after leaving volume but not moving: we have to
+            // search for the boundary again
+            navi_.ComputeStep(g4pos_, g4dir_, 1e-9, g4safety_);
+        }
 
-    navi_.SetGeometricallyLimitedStep();
-    navi_.LocateGlobalPointAndUpdateTouchableHandle(
-        g4pos_,
-        g4dir_,
-        touch_handle_,
-        /* relative_search = */ true);
+        navi_.SetGeometricallyLimitedStep();
+        navi_.LocateGlobalPointAndUpdateTouchableHandle(
+            g4pos_,
+            g4dir_,
+            touch_handle_,
+            /* relative_search = */ true);
+    }
 
     this->geo_status(GeoStatus::boundary_out);
 
@@ -744,6 +761,57 @@ bool GeantGeoTrackView::is_dir_exiting() const
 void GeantGeoTrackView::geo_status(GeoStatus gs)
 {
     state_.status[tid_] = gs;
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Distance [mm] to push a track off a zero-distance boundary when crossing.
+ *
+ * Ten times the Geant4 surface tolerance moves the track off every surface
+ * that it was on, so that its volume can be found from its position.
+ */
+double GeantGeoTrackView::push_distance()
+{
+    return 10 * G4GeometryTolerance::GetInstance()->GetSurfaceTolerance();
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Cross a zero-distance boundary.
+ *
+ * A track with a zero distance is within the tolerance of one or more
+ * surfaces, where Geant4 can choose a volume that is behind the track. Push
+ * the track off those surfaces, and let Geant4 find the volume from the new
+ * position and the direction, as after a move that no boundary limited. If
+ * the distance is still zero there, the track is moving along a surface:
+ * cross it as Geant4 proposes, which keeps the track from staying in a volume
+ * that it can never leave.
+ */
+void GeantGeoTrackView::cross_bumped()
+{
+    state_.bumped[tid_] = false;
+
+    double const push = this->push_distance();
+    axpy(native_value_from(ClhepLength{push}), dir_, &pos_);
+    g4pos_ += push * g4dir_;
+
+    G4VPhysicalVolume* pv
+        = navi_.LocateGlobalPointAndSetup(g4pos_,
+                                          &g4dir_,
+                                          /* relative_search = */ true,
+                                          /* ignore_direction = */ false);
+    if (pv && navi_.ComputeStep(g4pos_, g4dir_, 1e-9, g4safety_) == 0)
+    {
+        navi_.SetGeometricallyLimitedStep();
+        pv = navi_.LocateGlobalPointAndSetup(g4pos_, &g4dir_);
+    }
+
+    touch_handle_ = navi_.CreateTouchableHistory();
+    if (!pv)
+    {
+        // Outside the world: clear the volume as Geant4 does
+        touch_handle_()->UpdateYourself(pv, touch_handle_()->GetHistory());
+    }
 }
 
 //---------------------------------------------------------------------------//

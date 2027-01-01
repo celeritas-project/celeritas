@@ -1291,8 +1291,11 @@ TEST_F(SimpleCmsTest, TEST_IF_CELERITAS_DOUBLE(electron_stuck))
 
         ASSERT_TRUE(geo.is_on_boundary());
 
-        EXPECT_VEC_SOFT_EQ((Real3{-0.819614018634831, -0.572916102459394, 0}),
-                           geo.normal());
+        // Geant4 pushes the track by 1e-9 cm when it crosses the boundary at
+        // the start, which shifts the end point on the radius of 30 cm
+        EXPECT_VEC_NEAR((Real3{-0.819614018634831, -0.572916102459394, 0}),
+                        geo.normal(),
+                        real_type{1e-10});
         EXPECT_SOFT_EQ(30, calc_radius());
         geo.cross_boundary();
         EXPECT_EQ("si_tracker", this->volume_name(geo));
