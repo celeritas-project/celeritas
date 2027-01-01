@@ -68,6 +68,20 @@ struct GeantGeoParamsData : GeantGeoParamsDataBase
 // STATE
 //---------------------------------------------------------------------------//
 /*!
+ * How a track handles boundaries that Geant4 reports at zero distance.
+ */
+struct GeantZeroStepState
+{
+    //! The next step replaces a zero-distance hit
+    bool pending{false};
+    //! The track moves along a surface: a push cannot leave it
+    bool along_surface{false};
+    //! The last crossing pushed the track off the surfaces it was on
+    bool pushed{false};
+};
+
+//---------------------------------------------------------------------------//
+/*!
  * Geant4 geometry state data.
  */
 template<Ownership W, MemSpace M>
@@ -89,7 +103,7 @@ struct GeantGeoStateData
     StateItems<real_type> next_step;  //!< Negative if no step is cached
     StateItems<real_type> safety_radius;
     StateItems<GeoStatus> status;
-    StateItems<char> bumped;  //!< Next step replaces a zero-distance hit
+    StateItems<GeantZeroStepState> zero_step;
 
     // Wrapper for G4TouchableHistory and G4Navigator
     detail::GeantGeoNavCollection<W, M> nav_state;
@@ -104,7 +118,7 @@ struct GeantGeoStateData
                && next_step.size() == this->size()
                && safety_radius.size() == this->size()
                && status.size() == this->size()
-               && bumped.size() == this->size()
+               && zero_step.size() == this->size()
                && nav_state.size() == this->size();
     }
 
@@ -125,7 +139,7 @@ struct GeantGeoStateData
         next_step = other.next_step;
         safety_radius = other.safety_radius;
         status = other.status;
-        bumped = other.bumped;
+        zero_step = other.zero_step;
         nav_state = other.nav_state;
         return *this;
     }
@@ -151,7 +165,7 @@ inline void resize(GeantGeoStateData<Ownership::value, MemSpace::host>* data,
     resize(&data->next_step, size);
     resize(&data->safety_radius, size);
     resize(&data->status, size);
-    resize(&data->bumped, size);
+    resize(&data->zero_step, size);
     data->nav_state.resize(params, stream_id, size);
 
     CELER_ENSURE(data);

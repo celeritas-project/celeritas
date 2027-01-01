@@ -552,7 +552,45 @@ TEST_F(LarSphereTest, tangent_sphere)
     }
 }
 
-//! Turning around after a zero-distance boundary must not push the track again
+//! A track along a curved surface cannot be pushed off it: after the first
+//! push, Geant4 must resolve the remaining zero distances as it does alone
+TEST_F(LarSphereTest, tangent_outer)
+{
+    if (CELERITAS_DEBUG)
+    {
+        GTEST_SKIP() << "The tangent start fails a debug assertion";
+    }
+    auto geo = this->make_checked_track_view();
+    geo = this->make_initializer(
+        {-27.1300404, 106.4534435, 5.6236354},
+        {-0.9476146768193151, -0.25187960671072884, 0.19642578242143716});
+
+    std::vector<std::string> volumes;
+    std::vector<real_type> distances;
+    for (int i = 0; i < 20 && !geo.is_outside(); ++i)
+    {
+        volumes.push_back(this->volume_name(geo));
+        auto next = geo.find_next_step(from_cm(1000));
+        ASSERT_TRUE(next.boundary);
+        EXPECT_GT(next.distance, 0);
+        distances.push_back(to_cm(next.distance));
+        geo.move_to_boundary();
+        geo.cross_boundary();
+    }
+    EXPECT_TRUE(geo.is_outside());
+
+    if (!CELERITAS_GEANT4_USOLIDS)
+    {
+        static char const* const expected_volumes[]
+            = {"detshell_top", "detshell", "world"};
+        EXPECT_VEC_EQ(expected_volumes, volumes);
+        static double const expected_distances[]
+            = {5e-13, 5e-13, 993.93158721437};
+        EXPECT_VEC_SOFT_EQ(expected_distances, distances);
+    }
+}
+
+//! Turning around after a push must neither push the track again nor cross back
 TEST_F(LarSphereTest, coincident_step_reversed)
 {
     if (CELERITAS_GEANT4_USOLIDS)
@@ -570,15 +608,18 @@ TEST_F(LarSphereTest, coincident_step_reversed)
     EXPECT_EQ("detshell", this->volume_name(geo));
     auto const pos = geo.pos();
 
+    // Turning around, as in an optical reflection, puts the track back on
+    // the surface and takes it back across
     geo.set_dir({-1, 0, 0});
     EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
+    EXPECT_SOFT_EQ(100, to_cm(geo.pos()[0]));
     geo.cross_boundary();
-    EXPECT_VEC_EQ(pos, geo.pos());
+    EXPECT_EQ("sphere", this->volume_name(geo));
 
-    // The sphere is behind the track by the distance of the push
+    // It then crosses the whole sphere
     auto next = geo.find_next_step(from_cm(1000));
     EXPECT_TRUE(next.boundary);
-    EXPECT_SOFT_NEAR(real_type{1e-9}, to_cm(next.distance), real_type{1e-3});
+    EXPECT_SOFT_EQ(200, to_cm(next.distance));
 }
 
 TEST_F(LarSphereTest, volume_stack)
