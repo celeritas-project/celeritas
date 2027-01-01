@@ -164,7 +164,7 @@ char const* to_cstring(G4OpticalSurfaceFinish value)
 
 //---------------------------------------------------------------------------//
 /*!
- * Whether a finish is front- or back-painted (dielectric-dielectric only).
+ * Whether a finish is front- or back-painted.
  */
 bool is_painted_finish(G4OpticalSurfaceFinish value)
 {
@@ -435,12 +435,13 @@ void GeantSurfacePhysicsLoader::insert_unified(
 {
     auto const& surf = helper.surface();
     auto finish = surf.GetFinish();
+    // Geant4 implements paint only for dielectric-dielectric surfaces
     CELER_VALIDATE(!is_painted_finish(finish)
                        || surf.GetType() == G4ST::dielectric_dielectric,
                    << "invalid surface type " << to_cstring(surf.GetType())
                    << " for painted finish " << to_cstring(finish) << " on '"
-                   << surf.GetName() << "' (surface id="
-                   << helper.surface_id().unchecked_get()
+                   << surf.GetName()
+                   << "' (surface id=" << helper.surface_id().unchecked_get()
                    << "): expected dielectric_dielectric");
 
     switch (finish)

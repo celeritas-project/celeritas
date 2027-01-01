@@ -391,6 +391,8 @@ TEST_F(InvalidSurfaceImporterTest, errors)
         {"complex_only", "unsupported optical 'REALRINDEX'"},
         {"complex_and_refl", "unsupported optical 'REALRINDEX'"},
         {"complex_and_tra", "unsupported optical 'REALRINDEX'"},
+        {"painted_metal",
+         "invalid surface type dielectric_metal for painted finish"},
     };
 
     auto const& messages = scoped_log.messages();
@@ -625,9 +627,9 @@ TEST_F(InvalidDavisSurfaceImporterTest, errors)
     ScopedLogStorer scoped_log{&celeritas::self_logger(), LogLevel::critical};
     EXPECT_THROW(this->imported_data(), RuntimeError);
 
-    // Text that identifies each message and the errors it should give; surface
-    // order may depend on the Geant4 version. All rejected properties are
-    // reported in one message
+    // Text that identifies a surface's message and the errors it should give;
+    // surface order may depend on the Geant4 version. All rejected properties
+    // of a surface are reported in one message
     static std::pair<char const*, std::vector<char const*>> const expected[]
         = {{"davis_with_properties",
             {"'REFLECTIVITY'", "'TRANSMITTANCE'", "'EFFICIENCY'"}},
