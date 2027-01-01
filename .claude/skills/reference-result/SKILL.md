@@ -139,16 +139,19 @@ Implement comparison once, using the existing dispatcher and field helpers:
   to pass an explicit no-tolerance argument; include `<cstddef>` for
   `std::nullptr_t`.
 - For field-specific semantics, implement `is_ref_eq` field by field.
-  Pass tolerance members directly to soft-comparison helpers, including the
-  defaulted values. Use `is_eq` for exact scalars, `is_vec_eq` for exact
-  containers, `is_vec_soft_eq` for tolerant containers, and `is_soft_eq` for
-  tolerant scalars. Keep field labels and continue checking later fields after
-  a mismatch. For a vector of reference-result objects, call the
-  container-overloaded `is_ref_eq(helper, expected.items, actual.items)` (or
-  pass its tolerance when applicable). It recursively dispatches to each
-  element's ADL-visible friend; do not write a second element-comparison loop.
-  Use lower-level vector predicates only when wrappers cannot express the
-  behavior, and then check sizes before traversal.
+  Pass tolerance members directly to `RefComparer` methods, including the
+  defaulted values. Use `compare.is_eq` for exact scalar or container members
+  and `compare.is_soft_eq` for tolerant scalar or container members; the test
+  macro overloads select the scalar or container implementation. Keep field
+  labels and continue checking later fields after a mismatch. When comparing
+  values outside `RefComparer`, use the same `is_eq`/`is_soft_eq` overloads for
+  either scalars or containers. For a vector of reference-result objects, call
+  the container-overloaded
+  `is_ref_eq(helper, expected.items, actual.items)` (or pass its tolerance when
+  applicable). It recursively dispatches to each element's ADL-visible friend;
+  do not write a second element-comparison loop. Use lower-level vector
+  predicates only when wrappers cannot express the behavior, and then check
+  sizes before traversal.
 - Keep discrete fields exact. Pass each soft-compared field its matching
   tolerance member; set wider test-specific tolerances at the assertion site.
   Preserve omitted, sentinel, and normalized field behavior explicitly.

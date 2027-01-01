@@ -185,7 +185,7 @@ struct CounterResult
             actual_labels.push_back(item.first);
         }
         compare.record_result(
-            is_vec_eq(helper, "gen", expected_labels, actual_labels));
+            is_eq(helper, "gen", expected_labels, actual_labels));
 
         for (auto const& [label, expected_gen] : expected.gen)
         {
