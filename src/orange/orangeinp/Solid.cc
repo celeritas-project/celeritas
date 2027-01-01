@@ -9,12 +9,9 @@
 #include "corecel/io/JsonPimpl.hh"
 #include "corecel/math/Algorithms.hh"
 
-#include "CsgTreeUtils.hh"
-#include "IntersectSurfaceBuilder.hh"
 #include "ObjectIO.json.hh"
 #include "Shape.hh"
 
-#include "detail/BoundingZone.hh"
 #include "detail/BuildIntersectRegion.hh"
 #include "detail/VolumeBuilder.hh"
 

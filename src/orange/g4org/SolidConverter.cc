@@ -48,6 +48,7 @@
 #include <G4VSolid.hh>
 #include <G4Version.hh>
 
+#include "corecel/Assert.hh"
 #include "corecel/Constants.hh"
 #include "corecel/cont/Array.hh"
 #include "corecel/cont/Range.hh"
@@ -56,6 +57,7 @@
 #include "corecel/math/Algorithms.hh"
 #include "corecel/math/ArraySoftUnit.hh"
 #include "corecel/math/SoftEqual.hh"
+#include "corecel/sys/Environment.hh"
 #include "corecel/sys/TypeDemangler.hh"
 #include "geocel/g4/GeantTypes.hh"
 #include "orange/orangeinp/CsgObject.hh"
@@ -281,6 +283,35 @@ bool any_positive(Container const& c)
 
 //---------------------------------------------------------------------------//
 }  // namespace
+
+/*!
+ * Whether to substitute concentric cylinders for the torus.
+ */
+bool SolidConverter::use_fake_torus()
+{
+    static bool const result = [] {
+        // Allow user to manually replace torus with cylinders
+        auto use_torus_flag
+            = celeritas::getenv_flag("G4ORG_TORUS", CELERITAS_ORANGE_TORUS);
+
+        if (!use_torus_flag.defaulted)
+        {
+            CELER_LOG(info)
+                << "Overriding CELERITAS_ORANGE_TORUS=" << std::boolalpha
+                << CELERITAS_ORANGE_TORUS
+                << " with environment variable G4ORG_TORUS";
+        }
+        else if (!use_torus_flag.value)
+        {
+            CELER_LOG(warning)
+                << "CELERITAS_ORANGE_TORUS=" << std::boolalpha
+                << CELERITAS_ORANGE_TORUS
+                << ": approximating torus with bounding cylinders";
+        }
+        return !use_torus_flag.value;
+    }();
+    return result;
+}
 
 //---------------------------------------------------------------------------//
 /*!
@@ -934,30 +965,23 @@ auto SolidConverter::tet(arg_type solid_base) -> result_type
         scale_.to<Tet::ArrReal3>(
             vertices[0], vertices[1], vertices[2], vertices[3]));
 }
-
 //---------------------------------------------------------------------------//
 //! Convert a torus
 auto SolidConverter::torus(arg_type solid_base) -> result_type
 {
     auto const& solid = dynamic_cast<G4Torus const&>(solid_base);
 
-    auto rmax = scale_(solid.GetRmax());
-    auto rmin = scale_(solid.GetRmin());
-    auto rtor = scale_(solid.GetRtor());
-    CELER_VALIDATE(rtor >= rmax,
-                   << "invalid rtor=" << rtor << " < rmax=" << rmax);
-    CELER_VALIDATE(rmax > rmin,
-                   << "invalid rmin=" << rmin << " >= rmax=" << rmax);
-    CELER_VALIDATE(rmax >= 0, << "invalid rmin=" << rmin << " < 0");
+    bool fake = SolidConverter::use_fake_torus();
 
+    Torus outer{scale_(solid.GetRtor()), scale_(solid.GetRmax()), fake};
     std::optional<Torus> inner;
-    if (!soft_zero(rmin))
+    if (solid.GetRmin() > 0)
     {
-        inner.emplace(rtor, rmin);
+        inner.emplace(outer.major_radius(), scale_(solid.GetRmin()), fake);
     }
 
     return make_solid(
-        solid, Torus{rtor, rmax}, std::move(inner), enclosed_azi_from(solid));
+        solid, std::move(outer), std::move(inner), enclosed_azi_from(solid));
 }
 
 //---------------------------------------------------------------------------//

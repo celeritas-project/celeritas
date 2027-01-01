@@ -136,3 +136,22 @@ The *proto* type, short for "proto-universe," has a one-to-one correspondence
 to a universe and constructs its input with a ``build`` function.
 
 .. doxygenclass:: celeritas::orangeinp::UnitProto
+
+.. _orange_bvh_construction:
+
+BVH construction
+^^^^^^^^^^^^^^^^
+
+Configuration options:
+
+``max_leaf_size``
+   The maximum number of bboxes that can reside on a leaf node without
+   triggering a partitioning attempt.
+
+``depth_limit``
+   The hard limit on the depth of most the embedded node, where 1 is the root
+   node
+
+``num_part_cands``
+   The number of partition candidates to check per axis when partitioning a
+   node during BVH construction.

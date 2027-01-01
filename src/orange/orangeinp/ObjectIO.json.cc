@@ -325,7 +325,7 @@ void to_json(nlohmann::json& j, Tet const& cr)
 
 void to_json(nlohmann::json& j, Torus const& cr)
 {
-    j = {{"_type", "torus"},
+    j = {{"_type", (cr.fake() ? "pseudotorus" : "torus")},
          SIO_ATTR_PAIR(cr, major_radius),
          SIO_ATTR_PAIR(cr, minor_radius)};
 }

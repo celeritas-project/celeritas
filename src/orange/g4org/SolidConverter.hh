@@ -41,6 +41,9 @@ class SolidConverter
     //!@}
 
   public:
+    // Whether to substitute concentric cylinders for the torus
+    static bool use_fake_torus();
+
     // Construct with functors for applying scales and transformations
     inline SolidConverter(Scaler const& scaler, Transformer const& transformer);
 

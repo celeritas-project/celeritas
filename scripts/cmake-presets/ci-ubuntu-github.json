@@ -17,6 +17,7 @@
         "CELERITAS_BUILTIN_GTest": { "type": "BOOL", "value": "OFF" },
         "CELERITAS_BUILTIN_nlohmann_json": { "type": "BOOL", "value": "OFF" },
         "CELERITAS_DEBUG": { "type": "BOOL", "value": "ON" },
+        "CELERITAS_ORANGE_TORUS": { "type": "BOOL", "value": "ON" },
         "CELERITAS_TEST_VERBOSE": { "type": "BOOL", "value": "OFF" },
         "CELERITAS_USE_covfie": { "type": "BOOL", "value": "OFF" },
         "CELERITAS_USE_CUDA": { "type": "BOOL", "value": "OFF" },

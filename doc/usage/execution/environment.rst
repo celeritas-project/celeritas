@@ -38,28 +38,20 @@ has a default value but can be overridden with any boolean value.
  CUDA_HEAP_SIZE            geocel    Set ``cudaLimitMallocHeapSize`` (VG)
  CUDA_STACK_SIZE           geocel    Set ``cudaLimitStackSize`` for VecGeom
  G4ORG_OPTIONS             orange    JSON filename for G4-to-ORANGE conversion
+ G4ORG_TORUS               orange    Flag: override ``CELERITAS_ORANGE_TORUS``
+ ORANGE_BVH_DEPTH_LIMIT    orange    Set ``depth_limit`` [#bvh]_
+ ORANGE_BVH_MAX_LEAF_SIZE  orange    Set ``max_leaf_size`` [#bvh]_
+ ORANGE_BVH_PART_CANDS     orange    Set ``num_part_cands`` [#bvh]_
+ ORANGE_BVH_STRUCTURE      orange    Output detailed BVH to JSON
+ ORANGE_UNIV_STRUCTURE     orange    Output detailed universe to JSON
  G4VG_COMPARE_VOLUMES      geocel    Check G4VG volume capacity when converting
- HEPMC3_VERBOSE            celeritas HepMC3 debug level integer
  VECGEOM_VERBOSE           geocel    VecGeom verbosity integer
+ HEPMC3_VERBOSE            celeritas HepMC3 debug level integer
  CELER_DISABLE             accel     Flag: disable Celeritas offloading entirely
  CELER_LOG_ALL_LOCAL       accel     Flag: log more messages from all threads
  CELER_KILL_OFFLOAD        accel     Flag: kill offloaded tracks [#ko]_
  CELER_NONFATAL_FLUSH      accel     Flag: print and continue on failure [#nf]_
  CELER_STRIP_SOURCEDIR     accel     Flag: clean exception output
- ORANGE_BVH_MAX_LEAF_SIZE  orange    Set BVH ``max_leaf_size``, i.e., the
-                                     maximum number of bboxes that can reside on
-                                     a leaf node without triggering a
-                                     partitioning attempt
- ORANGE_BVH_DEPTH_LIMIT    orange    Set BVH ``depth_limit``, i.e., the hard
-                                     limit on the depth of most the embedded
-                                     node (where 1 is the root node)
- ORANGE_BVH_PART_CANDS     orange    Set BVH ``num_part_cands``, i.e., the
-                                     number of partition candidates to check per
-                                     axis when partitioning a node during BVH
-                                     construction
- ORANGE_BVH_STRUCTURE      orange    Include "structure" info in BVH JSON output
- ORANGE_UNIV_STRUCTURE     orange    Include universe "structure" info in the
-                                     JSON output
  ========================= ========= ==========================================
 
 .. [#pr] See :ref:`profiling`. This should default to 1 when running through
@@ -68,6 +60,7 @@ has a default value but can be overridden with any boolean value.
 .. [#mp] CELER_MEMPOOL_RELEASE_THRESHOLD changes the amount of memory used for
    the device asynchronous memory pool.
 .. [#bs] CELER_PERFETTO_BUFFER_SIZE_MB
+.. [#bvh] See :ref:`orange_bvh_construction`.
 .. [#ko] This flag, used by ``accel``, omits Celeritas setup and instead kills
    tracks that would have otherwise been offloaded. This capability can be used
    to estimate a maximum speedup by using Celeritas.
