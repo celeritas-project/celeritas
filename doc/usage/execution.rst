@@ -20,3 +20,4 @@ uses of Celeritas, including as a library and when unit testing.
    execution/utilities.rst
    execution/environment.rst
    execution/profiling.rst
+   execution/platforms.rst

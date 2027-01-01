@@ -16,6 +16,8 @@
 # Directories (ExCL | container | notes):
 #   ExCL                           | Container     | Notes
 #   ------------------------------ | ------------- | -----
+#   ~/claude/work                  | /work         | workspace: .claude, skills
+#   ~/claude/wt                    | /work/wt      | worktrees: wt/REPO/NAME
 #   /scratch/$USER/claude/build    | /work/build   | build tree
 #   ~/claude/install               | /work/install | Celeritas install
 #   ~/claude/run                   | /work/run     | runtime files
@@ -38,6 +40,10 @@
 #   SLURM_CPUS_ON_NODE CPUs available to the session (default: the CPUs of
 #                      this user's job on this host, per squeue)
 #   SLURM_GPUS_ON_NODE Same for GPUs: forwarded to apptainer
+#   CLAUDE_EXCL_PWD    Working directory inside the container (default /work)
+#
+# The container sets CELER_BUILD_ROOT and CELER_INSTALL_ROOT, used by the
+# claude-excl CMake presets to name build and install directories.
 #
 # Environment variables that affect apptainer:
 #   APPTAINERENV_X     Environment variables forwarded to apptainer:
@@ -104,6 +110,8 @@ fi
 CLAUDE_CCACHE="$ROOT/ccache"
 CLAUDE_INSTALL="$ROOT/install"
 CLAUDE_RUN="$ROOT/run"
+CLAUDE_WORK="$ROOT/work"
+CLAUDE_WT="$ROOT/wt"
 
 # Scratch directories
 SCRATCHDIR=${SCRATCHDIR:-/scratch/$USER}
@@ -115,7 +123,7 @@ CLAUDE_CACHE="$SCRATCHDIR/claude/cache"
 CLAUDE_BUILD="$SCRATCHDIR/claude/build"
 CLAUDE_SCRATCH="$SCRATCHDIR/claude/scratch"
 
-for d in "$CLAUDE_CCACHE" "$CLAUDE_INSTALL" "$CLAUDE_RUN" "$CLAUDE_CACHE" "$CLAUDE_BUILD" "$CLAUDE_SCRATCH"; do
+for d in "$CLAUDE_CCACHE" "$CLAUDE_INSTALL" "$CLAUDE_RUN" "$CLAUDE_WORK" "$CLAUDE_WT" "$CLAUDE_CACHE" "$CLAUDE_BUILD" "$CLAUDE_SCRATCH"; do
   if ! [ -d "$d" ]; then
     echo "Creating $d" >&2
     mkdir -p "$d"
@@ -160,6 +168,12 @@ export APPTAINERENV_CLAUDE_CODE_TMPDIR=/scratch
 _bind "$CLAUDE_SCRATCH:/scratch"
 
 _bind "$CLAUDE_TMP:/tmp"
+# The workspace must be bound before anything nested inside /work, so prepend
+# it to any binds (e.g. repositories) requested by the calling script
+APPTAINER_BIND="$CLAUDE_WORK:/work${APPTAINER_BIND:+,$APPTAINER_BIND}"
+export APPTAINERENV_CELER_BUILD_ROOT=/work/build
+export APPTAINERENV_CELER_INSTALL_ROOT=/work/install
+_bind "$CLAUDE_WT:/work/wt"
 _bind "$CLAUDE_RUN:/work/run"
 _bind "$CLAUDE_BUILD:/work/build"
 _bind "$CLAUDE_INSTALL:/work/install"
@@ -178,5 +192,5 @@ export APPTAINER_BIND
 set -x
 exec apptainer "$APP_COMMAND" $_GPU_ARG --containall --cleanenv \
   --home "$CLAUDE_HOME:/home/claude" \
-  --pwd /work \
+  --pwd "${CLAUDE_EXCL_PWD:-/work}" \
   "$IMAGE" "$@"
