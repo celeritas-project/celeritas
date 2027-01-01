@@ -34,23 +34,6 @@ void assign_counters(DeviceGenPtr counters,
 }
 
 //---------------------------------------------------------------------------//
-void clear_accum(DeviceGenPtr counters, StreamId stream_id)
-{
-    CELER_EXPECT(counters);
-    launch_single_kernel(
-        "clear-generator-accum", stream_id, ClearAccumExecutor{counters});
-}
-
-//---------------------------------------------------------------------------//
-void clear_generated(DeviceGenPtr counters, StreamId stream_id)
-{
-    CELER_EXPECT(counters);
-    launch_single_kernel("clear-generator-generated",
-                         stream_id,
-                         ClearGeneratedExecutor{counters});
-}
-
-//---------------------------------------------------------------------------//
 void accumulate_buffer(DeviceGenPtr counters, StreamId stream_id)
 {
     CELER_EXPECT(counters);
