@@ -51,11 +51,12 @@ struct WlsMaterialRecord
 {
     real_type mean_num_photons{};  //!< Mean number of reemitted photons
     real_type time_constant{};  //!< Time delay of WLS [time]
+    bool emit_one{false};  //!< Use the single-photon default as in Geant4
 
     //! Whether all data are assigned and valid
     explicit CELER_FUNCTION operator bool() const
     {
-        return mean_num_photons > 0 && time_constant > 0;
+        return mean_num_photons >= 0 && time_constant > 0;
     }
 };
 

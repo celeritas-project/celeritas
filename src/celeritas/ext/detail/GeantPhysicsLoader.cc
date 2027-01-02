@@ -566,6 +566,16 @@ size_type GeantPhysicsLoader::op_wls(G4VProcess const&)
             get_property(model_mat.mean_num_photons,
                          "WLSMEANNUMBERPHOTONS",
                          ImportUnits::unitless);
+            if (!get_property(model_mat.mean_num_photons,
+                              "WLSMEANNUMBERPHOTONS",
+                              ImportUnits::unitless))
+            {
+                CELER_LOG(warning)
+                    << "WLSMEANNUMBERPHOTONS is absent for optical material: "
+                    << opt_id
+                    << " using Geant4's single-secondary WLS default";
+                model_mat.emit_one = true;
+            }
             get_property(
                 model_mat.time_constant, "WLSTIMECONSTANT", ImportUnits::time);
             get_property(model_mat.component,

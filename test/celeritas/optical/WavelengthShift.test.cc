@@ -38,12 +38,13 @@ class WavelengthShiftTest : public InteractorHostBase,
 
     void SetUp() override {}
 
-    void build_model(WlsDistribution time_profile)
+    void build_model(WlsDistribution time_profile, bool emit_one = false)
     {
         auto const& data = this->imported_data().optical_physics.bulk.wls;
         inp::OpticalBulkWavelengthShift input;
         input.time_profile = time_profile;
         input.materials[material_id_] = data.materials.at(material_id_);
+        input.materials[material_id_].emit_one = emit_one;
         model_ = std::make_shared<WavelengthShiftModel const>(
             ActionId{0},
             AuxId{0},
@@ -197,6 +198,28 @@ TEST_F(WavelengthShiftTest, wls_basic)
     }
     static size_type const expected_num_photons[] = {1, 3, 2, 0};
     EXPECT_VEC_EQ(expected_num_photons, num_photons);
+}
+
+TEST_F(WavelengthShiftTest, emits_one_without_mean)
+{
+    // Use the single-photon default for an omitted WLS mean.
+    this->build_model(WlsDistribution::delta, true);
+
+    this->set_inc_energy(Energy{2e-6});
+    aux_data_ = HostStateStore{StreamId{0}, 1};
+
+    DistId const id{0};
+    WavelengthShiftInteractor interact(data_,
+                                       aux_data_.ref(),
+                                       this->particle_track(),
+                                       this->sim_track(),
+                                       position_,
+                                       material_id_,
+                                       id);
+
+    auto& rng = this->InteractorHostBase::rng();
+    EXPECT_EQ(Interaction::Action::absorbed, interact(rng).action);
+    EXPECT_EQ(1, aux_data_.ref().distributions[id].num_photons);
 }
 
 TEST_F(WavelengthShiftTest, wls_stress)
