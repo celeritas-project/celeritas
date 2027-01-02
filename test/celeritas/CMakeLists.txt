@@ -480,6 +480,8 @@ add_g4_optical_tests(optical/GeneratorCounters WlsSlabGeneratorCountersTest prim
 celeritas_add_test(optical/Absorption.test.cc)
 celeritas_add_test(optical/Cherenkov.test.cc)
 celeritas_add_test(optical/GroupVelocityCalculator.test.cc)
+celeritas_add_test(optical/LookupTableInteractionModel.test.cc)
+celeritas_add_test(optical/LookupTableInteractor.test.cc)
 celeritas_add_test(optical/Mie.test.cc)
 celeritas_add_test(optical/OpticalCollector.test.cc
   GPU ${_needs_geant4})
@@ -499,6 +501,8 @@ celeritas_add_test(optical/Fresnel.test.cc)
 celeritas_add_test(optical/SurfacePhysicsUtils.test.cc)
 celeritas_add_test(optical/TrivialSurfaceInteractor.test.cc)
 celeritas_add_test(optical/SurfacePhysicsInteractionIntegration.test.cc
+  ${_needs_geant4})
+celeritas_add_test(optical/SurfacePhysicsDavisIntegration.test.cc
   ${_needs_geant4})
 celeritas_add_test(optical/SurfacePhysicsRoughnessIntegration.test.cc
   ${_needs_geant4})

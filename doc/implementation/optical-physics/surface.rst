@@ -63,6 +63,7 @@ roughness and interaction models without the need to specify dummy values.
 
 .. doxygenclass:: celeritas::optical::GridReflectivityModel
 .. doxygenclass:: celeritas::optical::FresnelReflectivityModel
+.. doxygenclass:: celeritas::optical::AlwaysInteractReflectivityModel
 
 .. _surface_interaction:
 
@@ -72,11 +73,21 @@ Interaction
 Interactions are sampled from models describing the distributions of absorption,
 reflection, and refraction on the surface.
 
+Geant4's Davis tables come from light tracked on the measured topography of a
+crystal surface :cite:`roncali-simulationlight-2013,roncali-integratedmodel-2017`.
+The look-up-table interaction model samples reflection and the exiting direction
+from such a table, on a surface with the
+:cpp:struct:`celeritas::inp::AlwaysInteract` reflectivity: see
+:cpp:struct:`celeritas::inp::SurfaceLookupTable` and
+:ref:`optical_davis_properties`.
+
 .. doxygenclass:: celeritas::optical::FresnelCalculator
 .. doxygenclass:: celeritas::optical::ReflectionFormCalculator
 .. doxygenclass:: celeritas::optical::DielectricInteractor
 .. doxygenstruct:: celeritas::optical::OnlyReflectionExecutor
 .. doxygenclass:: celeritas::optical::TrivialInteractor
+.. doxygenclass:: celeritas::optical::LookupTableInteractor
+.. doxygenclass:: celeritas::optical::LookupTableInteractionModel
 
 .. _surface_boundary_post:
 

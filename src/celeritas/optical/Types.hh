@@ -7,6 +7,7 @@
 #pragma once
 
 #include "corecel/Macros.hh"
+#include "corecel/math/Turn.hh"
 #include "celeritas/Types.hh"
 
 namespace celeritas
@@ -26,6 +27,20 @@ using LocalPositionId = OpaqueId<struct LocalMat_, unsigned short int>;
 
 //! Opaque index of a surface look-up table
 using LookupTableId = OpaqueId<struct LookupTable_>;
+
+//---------------------------------------------------------------------------//
+//! Exiting direction about the surface normal, in a look-up table
+//! (single precision regardless of \c real_type: a table holds millions)
+struct LookupTableDirection
+{
+    //! Azimuth in turns, from the forward in-plane direction (the incident
+    //! direction's component in the surface plane, normalized)
+    Turn_t<float> azimuth;
+    //! Polar angle in turns, from the surface normal into the incident
+    //! medium, in [0, 0.5] (below a quarter turn reflected, above it
+    //! transmitted)
+    Turn_t<float> polar;
+};
 
 }  // namespace optical
 
