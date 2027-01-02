@@ -19,6 +19,7 @@
 #include "corecel/cont/Range.hh"
 #include "corecel/io/Logger.hh"
 #include "corecel/math/Turn.hh"
+#include "corecel/sys/ActionRegistry.hh"
 #include "corecel/sys/Environment.hh"
 #include "geocel/SurfaceParams.hh"
 #include "celeritas/GeantTestBase.hh"
@@ -27,6 +28,7 @@
 #include "celeritas/inp/OpticalPhysics.hh"
 #include "celeritas/inp/Physics.hh"
 #include "celeritas/io/ImportData.hh"
+#include "celeritas/optical/surface/SurfacePhysicsParams.hh"
 
 #include "celeritas_test.hh"
 
@@ -94,6 +96,12 @@ CHECK_DECL(inp::GaussianRoughness)
 }
 
 CHECK_DECL(inp::FresnelReflection)
+{
+    CELER_DISCARD(expected);
+    CELER_DISCARD(actual);
+}
+
+CHECK_DECL(inp::AlwaysInteract)
 {
     CELER_DISCARD(expected);
     CELER_DISCARD(actual);
@@ -179,6 +187,9 @@ void check_input(inp::OpticalSurfacePhysics const& expected,
     check_map(expected.reflectivity.fresnel, actual.reflectivity.fresnel);
     std::cout << "Checking reflectivity grid\n";
     check_map(expected.reflectivity.grid, actual.reflectivity.grid);
+    std::cout << "Checking reflectivity always interact\n";
+    check_map(expected.reflectivity.always_interact,
+              actual.reflectivity.always_interact);
 
     std::cout << "Checking interaction trivial\n";
     check_map(expected.interaction.trivial, actual.interaction.trivial);
@@ -468,12 +479,20 @@ TEST_F(DavisSurfaceImporterTest, import)
     auto const& interaction = surfaces.interaction;
     ASSERT_EQ(3, interaction.lookup_table.size());
 
-    // No roughness is sampled on a Davis surface (the table includes it), and
-    // only the default surface has a reflectivity model: the Davis
-    // reflectivity comes from the table
+    // No roughness is sampled on a Davis surface (the table includes it). The
+    // reflectivity step always passes a Davis surface to the interaction,
+    // which takes the reflection probability from the table: only the default
+    // surface has the Fresnel reflectivity
     EXPECT_EQ(interaction.lookup_table.size() + 1,
               surfaces.roughness.polished.size());
     EXPECT_EQ(1, surfaces.reflectivity.fresnel.size());
+    EXPECT_EQ(interaction.lookup_table.size(),
+              surfaces.reflectivity.always_interact.size());
+    for (auto const& [surf, lut] : interaction.lookup_table)
+    {
+        EXPECT_EQ(1, surfaces.reflectivity.always_interact.count(surf));
+        EXPECT_EQ(0, surfaces.reflectivity.fresnel.count(surf));
+    }
     EXPECT_EQ(0, surfaces.reflectivity.grid.size());
     EXPECT_EQ(1, interaction.dielectric.size());
 
@@ -498,6 +517,10 @@ TEST_F(DavisSurfaceImporterTest, import)
         num_polished += (lut.table.get() == polished_id);
     }
     EXPECT_EQ(2, num_polished);
+
+    // The imported surfaces and tables build the surface physics
+    ActionRegistry registry;
+    EXPECT_NO_THROW(optical::SurfacePhysicsParams(&registry, surfaces));
 
     auto const& polished = *polished_iter;
     ASSERT_TRUE(polished);

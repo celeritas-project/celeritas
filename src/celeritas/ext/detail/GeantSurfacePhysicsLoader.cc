@@ -538,6 +538,7 @@ void GeantSurfacePhysicsLoader::insert_davis(
     interaction.table = iter->second;
 
     this->emplace(models_.roughness.polished, inp::NoRoughness{});
+    this->emplace(models_.reflectivity.always_interact, inp::AlwaysInteract{});
     this->emplace(models_.interaction.lookup_table, std::move(interaction));
 }
 

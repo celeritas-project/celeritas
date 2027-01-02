@@ -13,7 +13,6 @@
 #include "corecel/cont/EnumArray.hh"
 #include "corecel/cont/VariantUtils.hh"
 #include "corecel/data/StateDataStore.hh"
-#include "corecel/sys/ActionRegistry.hh"
 #include "celeritas/inp/OpticalPhysics.hh"
 #include "celeritas/optical/Types.hh"
 #include "celeritas/optical/surface/SurfacePhysicsParams.hh"
@@ -170,6 +169,7 @@ class SurfacePhysicsTest : public OpticalMockTestBase
                 {PSI{6}, FresnelReflection{}},
                 {PSI{7}, FresnelReflection{}},
             },
+            {},
         };
 
         input.interaction = InteractionModels{
@@ -213,21 +213,6 @@ class SurfacePhysicsTest : public OpticalMockTestBase
     StateDataStore<SurfacePhysicsStateData, MemSpace::host>
         surface_physics_state_;
 };
-
-//---------------------------------------------------------------------------//
-// The look-up-table interaction model is imported but not yet implemented
-TEST(SurfacePhysicsParamsTest, lookup_table_not_implemented)
-{
-    using namespace celeritas::inp;
-
-    OpticalSurfacePhysics input;
-    input.materials = {as_id_vec<OptMatId>()};
-    input.interaction.lookup_table.insert(
-        {PhysSurfaceId{0}, LookupTableInteraction{LookupTableId{0}}});
-
-    ActionRegistry registry;
-    EXPECT_THROW(SurfacePhysicsParams(&registry, input), RuntimeError);
-}
 
 //---------------------------------------------------------------------------//
 // Test initialization
@@ -808,6 +793,63 @@ TEST_F(SurfacePhysicsTest, traversal_direction)
 
         EXPECT_VEC_EQ(expected_directions, directions);
     }
+}
+
+//---------------------------------------------------------------------------//
+// Surface with a look-up table, whose reflectivity step always interacts
+class SurfacePhysicsLookupTableTest : public OpticalMockTestBase
+{
+  protected:
+    void SetUp() override {}
+
+    SPConstOpticalSurfacePhysics build_optical_surface_physics() override
+    {
+        using namespace celeritas::inp;
+        PhysSurfaceId const surf{0};
+
+        OpticalSurfacePhysics input;
+        input.materials = {as_id_vec<OptMatId>()};
+        input.roughness.polished.emplace(surf, NoRoughness{});
+        input.reflectivity.always_interact.emplace(surf, AlwaysInteract{});
+
+        SurfaceLookupTable table;
+        table.label = "test_table";
+        table.incident_polar_grid
+            = {Turn_t<double>{0}, Turn_t<double>{0.25}, 3};
+        using MultisetDirection = SurfaceLookupTable::MultisetDirection;
+        table.reflection
+            = {MultisetDirection{{Turn_t<float>{0.f}, Turn_t<float>{0.08f}}},
+               MultisetDirection{{Turn_t<float>{0.f}, Turn_t<float>{0.1f}}}};
+        if (transmission)
+        {
+            table.transmission = {
+                MultisetDirection{{Turn_t<float>{0.f}, Turn_t<float>{0.4f}}},
+                MultisetDirection{{Turn_t<float>{0.f}, Turn_t<float>{0.45f}}}};
+        }
+        table.reflectivity = {0.2, 0.7};
+        input.interaction.lookup_tables.push_back(std::move(table));
+        input.interaction.lookup_table.emplace(
+            surf, LookupTableInteraction{LookupTableId{0}});
+        return std::make_shared<SurfacePhysicsParams const>(
+            this->optical_action_reg().get(), input);
+    }
+
+    bool transmission{true};
+};
+
+TEST_F(SurfacePhysicsLookupTableTest, builds)
+{
+    auto params = this->optical_surface_physics();
+    ASSERT_TRUE(params);
+    auto const& models = params->models(SurfacePhysicsOrder::interaction);
+    ASSERT_EQ(1, models.size());
+    EXPECT_EQ("lookup-table-interaction", models.front()->label());
+}
+
+TEST_F(SurfacePhysicsLookupTableTest, without_transmission)
+{
+    transmission = false;
+    EXPECT_TRUE(this->optical_surface_physics());
 }
 
 //---------------------------------------------------------------------------//

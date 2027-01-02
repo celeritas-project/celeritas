@@ -349,6 +349,12 @@ struct FresnelReflection
 };
 
 //---------------------------------------------------------------------------//
+//! Send every photon to the surface interaction model.
+struct AlwaysInteract
+{
+};
+
+//---------------------------------------------------------------------------//
 /*!
  * A polished (perfectly smooth) surface.
  *
@@ -493,16 +499,7 @@ struct DielectricInteraction
 
 //---------------------------------------------------------------------------//
 //! Outgoing direction about the surface normal, in a look-up table
-struct LookupTableDirection
-{
-    //! Azimuth in turns, from the forward in-plane direction (the incident
-    //! direction's component in the surface plane, normalized)
-    Turn_t<float> azimuth;
-    //! Polar angle in turns, from the surface normal into the incident
-    //! medium, in [0, 0.5] (below a quarter turn reflected, above it
-    //! transmitted)
-    Turn_t<float> polar;
-};
+using LookupTableDirection = optical::LookupTableDirection;
 
 //---------------------------------------------------------------------------//
 /*!
@@ -565,6 +562,13 @@ struct SurfaceLookupTable
  * Interaction of a surface using a look-up table.
  *
  * The table is the one in \c InteractionModels::lookup_tables .
+ *
+ * The model applies the reflectivity of the table, so the surface must have the
+ * \c AlwaysInteract reflectivity, which passes every photon to the
+ * interaction, and a polished roughness. As for the other interaction models,
+ * a grid reflectivity is applied before the interaction, here in addition to
+ * that of the table. The table is applied about the global surface normal, so
+ * a smear or Gaussian roughness has no effect.
  */
 struct LookupTableInteraction
 {
@@ -605,11 +609,13 @@ struct ReflectivityModels
     std::map<PhysSurfaceId, GridReflection> grid;
     //! Surfaces using the analytic Fresnel equations
     std::map<PhysSurfaceId, FresnelReflection> fresnel;
+    //! Surfaces whose interaction model alone decides what happens
+    std::map<PhysSurfaceId, AlwaysInteract> always_interact;
 
     // Whether any models are present
     explicit operator bool() const
     {
-        return !grid.empty() || !fresnel.empty();
+        return !grid.empty() || !fresnel.empty() || !always_interact.empty();
     }
 };
 
