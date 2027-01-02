@@ -312,8 +312,12 @@ TEST_F(LookupTableInteractorTest, reflected_share)
         }
         this->build(3, refls, trans, {0.2, 0.7, 1.0});
 
-        EXPECT_NEAR(2000, this->count_reflected(15 * degree, n), 160);
-        EXPECT_NEAR(7000, this->count_reflected(45 * degree, n), 184);
+        EXPECT_NEAR(2000,
+                    static_cast<double>(this->count_reflected(15 * degree, n)),
+                    160);
+        EXPECT_NEAR(7000,
+                    static_cast<double>(this->count_reflected(45 * degree, n)),
+                    184);
         EXPECT_EQ(n, this->count_reflected(75 * degree, n));
     }
 }
