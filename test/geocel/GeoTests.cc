@@ -1062,18 +1062,26 @@ void FourLevelsGeoTest::test_pico_step() const
     auto const volume = geo.volume_id();
     EXPECT_EQ("Shape1", test_->volume_name(geo));
 
-    // No positive step has been cached: zero must still be a valid result.
+    // Repeated searches must give the same positive distance
     Propagation next;
+    real_type first_distance{};
     for (int i = 0; i < 2; ++i)
     {
         SCOPED_TRACE(std::to_string(i));
         next = geo.find_next_step(from_cm(2 * gap_cm));
         ASSERT_TRUE(next.boundary);
         EXPECT_LT(next.distance, from_cm(1.5 * gap_cm));
+        EXPECT_GT(next.distance, 0);
         if (test_->geometry_type() == "Geant4")
         {
-            EXPECT_EQ(0, next.distance);
+            // Zero distance is replaced with a bump of 5e-12 mm
+            EXPECT_SOFT_EQ(5e-13, to_cm(next.distance));
         }
+        if (i == 0)
+        {
+            first_distance = next.distance;
+        }
+        EXPECT_EQ(first_distance, next.distance);
         EXPECT_EQ(GeoStatus::interior, geo.geo_status());
         EXPECT_FALSE(geo.is_on_boundary());
         EXPECT_EQ(volume, geo.volume_id());
@@ -1089,7 +1097,12 @@ void FourLevelsGeoTest::test_pico_step() const
     EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
     EXPECT_VEC_EQ((Real3{1, 0, 0}), geo.normal());
     geo.cross_boundary();
-    EXPECT_VEC_EQ(pos, geo.pos());
+    // Geant4 pushes a track that crosses a zero-distance boundary by ten
+    // times its surface tolerance (1e-9 cm)
+    real_type const pushed = test_->geometry_type() == "Geant4" ? from_cm(1e-9)
+                                                                : 0;
+    axpy(pushed, geo.dir(), &pos);
+    EXPECT_VEC_SOFT_EQ(pos, geo.pos());
     EXPECT_EQ("Envelope", test_->volume_name(geo));
     if (test_->geometry_type() != "VecGeom")
     {
@@ -1100,7 +1113,7 @@ void FourLevelsGeoTest::test_pico_step() const
     // Continue through the new volume rather than repeatedly hitting zero.
     next = geo.find_next_step(from_cm(10));
     EXPECT_TRUE(next.boundary);
-    EXPECT_SOFT_EQ(1 + (gap_cm - to_cm(moved)), to_cm(next.distance));
+    EXPECT_SOFT_EQ(1 + (gap_cm - to_cm(moved + pushed)), to_cm(next.distance));
 }
 
 //---------------------------------------------------------------------------//
@@ -1236,7 +1249,7 @@ void FourLevelsGeoTest::test_small_steps() const
         // USolids reports the nearby surface even before the requested limit
         // reaches it, since the point is within the surface tolerance.
         EXPECT_TRUE(next.boundary);
-        EXPECT_EQ(0, next.distance);
+        EXPECT_SOFT_EQ(5e-13, to_cm(next.distance));
     }
     else
     {
@@ -1248,21 +1261,20 @@ void FourLevelsGeoTest::test_small_steps() const
     EXPECT_TRUE(next.boundary);
     if (test_->geometry_type() == "Geant4")
     {
-        // Geant4 treats a point within its surface tolerance as on the surface
-        EXPECT_EQ(0, next.distance);
+        // Geant4 finds a zero distance within its surface tolerance: the track
+        // view replaces it with a bump of 5e-12 mm
+        EXPECT_SOFT_EQ(5e-13, to_cm(next.distance));
     }
     else
     {
         EXPECT_GT(to_cm(next.distance), gap / 2);
     }
     EXPECT_LT(to_cm(next.distance), 2 * gap);
-    auto const pos = geo.pos();
+    // The latest hit must replace any previously cached step
+    auto expected_pos = geo.pos();
+    axpy(next.distance, geo.dir(), &expected_pos);
     geo.move_to_boundary();
-    if (next.distance == 0)
-    {
-        // A zero-distance hit must replace any previously cached positive step.
-        EXPECT_VEC_EQ(pos, geo.pos());
-    }
+    EXPECT_VEC_EQ(expected_pos, geo.pos());
     EXPECT_EQ(box_volume, geo.volume_id());
     EXPECT_TRUE(geo.is_on_boundary());
     geo.cross_boundary();
@@ -1433,8 +1445,13 @@ void LarSphereGeoTest::test_trace_coincident() const
     }
     else if (test_->geometry_type() == "Geant4")
     {
-        ref.dot_normal = {1, 1.2246467991474e-16, 1, 1.2246467991474e-16, 1};
-        ref.bumps = {{100, 0, 0}, {100, 0, 0}, {100, 0, 0}};
+        // After one bump and a push off the sphere, the track runs along
+        // the faces of both half shells without entering either
+        ref.volumes[1] = "detshell";
+        ref.volume_instances[1] = "detshell_PV";
+        ref.distances[1] = 10 - 1e-9;
+        ref.dot_normal = {1, 1.2246467991474e-16, 1};
+        ref.bumps = {{100, 0, 0}};
     }
 
     EXPECT_REF_NEAR(ref, result, test_->tracking_tol());

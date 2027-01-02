@@ -431,6 +431,221 @@ TEST_F(LarSphereTest, trace_coincident)
     this->impl().test_trace_coincident();
 }
 
+//! A track along the seam between two volumes always takes positive steps
+TEST_F(LarSphereTest, coincident_step)
+{
+    auto geo = this->make_checked_track_view();
+    geo = this->make_initializer({0, 0, 0}, {1, 0, 0});
+
+    std::vector<std::string> volumes;
+    std::vector<real_type> distances;
+    for (int i = 0; i < 10 && !geo.is_outside(); ++i)
+    {
+        volumes.push_back(this->volume_name(geo));
+        auto next = geo.find_next_step(from_cm(1000));
+        ASSERT_TRUE(next.boundary);
+        EXPECT_GT(next.distance, 0);
+        distances.push_back(to_cm(next.distance));
+        geo.move_to_boundary();
+        geo.cross_boundary();
+    }
+    EXPECT_TRUE(geo.is_outside());
+
+    if (!CELERITAS_GEANT4_USOLIDS)
+    {
+        // After one bump and a push off the sphere, the track runs along the
+        // faces of both half shells without entering either
+        static char const* const expected_volumes[]
+            = {"sphere", "detshell_bot", "detshell", "world"};
+        EXPECT_VEC_EQ(expected_volumes, volumes);
+        static double const expected_distances[] = {100, 5e-13, 10 - 1e-9, 890};
+        EXPECT_VEC_SOFT_EQ(expected_distances, distances);
+    }
+}
+
+//! The bump for a zero-distance hit cannot be longer than the requested step
+TEST_F(LarSphereTest, coincident_step_limited)
+{
+    if (CELERITAS_GEANT4_USOLIDS)
+    {
+        GTEST_SKIP() << "VecGeom solids do not give a zero distance here";
+    }
+    auto geo = this->make_checked_track_view();
+    geo = this->make_initializer({0, 0, 0}, {1, 0, 0});
+    geo.find_next_step(from_cm(1000));
+    geo.move_to_boundary();
+    geo.cross_boundary();
+
+    real_type const tiny_step = from_cm(1e-14);
+    auto next = geo.find_next_step(tiny_step);
+    EXPECT_TRUE(next.boundary);
+    EXPECT_EQ(tiny_step, next.distance);
+}
+
+//! A track that touches the sphere on the seam must not go back and forth
+TEST_F(LarSphereTest, tangent_seam)
+{
+    auto geo = this->make_checked_track_view();
+    geo = this->make_initializer(
+        {80.1259365, 0, 59.8317165},
+        {0.59831716542131241, 0, -0.80125936472668202});
+
+    std::vector<std::string> volumes;
+    std::vector<real_type> distances;
+    for (int i = 0; i < 20 && !geo.is_outside(); ++i)
+    {
+        volumes.push_back(this->volume_name(geo));
+        auto next = geo.find_next_step(from_cm(1000));
+        ASSERT_TRUE(next.boundary);
+        EXPECT_GT(next.distance, 0);
+        distances.push_back(to_cm(next.distance));
+        geo.move_to_boundary();
+        geo.cross_boundary();
+    }
+    EXPECT_TRUE(geo.is_outside());
+
+    if (!CELERITAS_GEANT4_USOLIDS)
+    {
+        static char const* const expected_volumes[]
+            = {"sphere", "detshell_bot", "detshell_top", "world"};
+        EXPECT_VEC_EQ(expected_volumes, volumes);
+        static double const expected_distances[] = {
+            0.00081333638351576,
+            5e-13,
+            45.824943569282,
+            949.16168015018,
+        };
+        EXPECT_VEC_SOFT_EQ(expected_distances, distances);
+    }
+}
+
+//! A track that touches the sphere away from the seam must leave it
+TEST_F(LarSphereTest, tangent_sphere)
+{
+    auto geo = this->make_checked_track_view();
+    geo = this->make_initializer(
+        {-21.4954084, 77.6336163, 59.2534306},
+        {-0.15811361860962359, 0.5710490237520347, -0.80554521665889034});
+
+    std::vector<std::string> volumes;
+    std::vector<real_type> distances;
+    for (int i = 0; i < 20 && !geo.is_outside(); ++i)
+    {
+        volumes.push_back(this->volume_name(geo));
+        auto next = geo.find_next_step(from_cm(1000));
+        ASSERT_TRUE(next.boundary);
+        EXPECT_GT(next.distance, 0);
+        distances.push_back(to_cm(next.distance));
+        geo.move_to_boundary();
+        geo.cross_boundary();
+    }
+    EXPECT_TRUE(geo.is_outside());
+
+    if (!CELERITAS_GEANT4_USOLIDS)
+    {
+        static char const* const expected_volumes[]
+            = {"sphere", "detshell_top", "world"};
+        EXPECT_VEC_EQ(expected_volumes, volumes);
+        static double const expected_distances[]
+            = {5e-13, 45.825756935302, 949.16168015672};
+        EXPECT_VEC_SOFT_EQ(expected_distances, distances);
+    }
+}
+
+//! A track along a curved surface cannot be pushed off it: after the first
+//! push, Geant4 must resolve the remaining zero distances as it does alone
+TEST_F(LarSphereTest, tangent_outer)
+{
+    if (CELERITAS_DEBUG)
+    {
+        GTEST_SKIP() << "The tangent start fails a debug assertion";
+    }
+    auto geo = this->make_checked_track_view();
+    geo = this->make_initializer(
+        {-27.1300404, 106.4534435, 5.6236354},
+        {-0.9476146768193151, -0.25187960671072884, 0.19642578242143716});
+
+    std::vector<std::string> volumes;
+    std::vector<real_type> distances;
+    for (int i = 0; i < 20 && !geo.is_outside(); ++i)
+    {
+        volumes.push_back(this->volume_name(geo));
+        auto next = geo.find_next_step(from_cm(1000));
+        ASSERT_TRUE(next.boundary);
+        EXPECT_GT(next.distance, 0);
+        distances.push_back(to_cm(next.distance));
+        geo.move_to_boundary();
+        geo.cross_boundary();
+    }
+    EXPECT_TRUE(geo.is_outside());
+
+    if (!CELERITAS_GEANT4_USOLIDS)
+    {
+        static char const* const expected_volumes[]
+            = {"detshell_top", "detshell", "world"};
+        EXPECT_VEC_EQ(expected_volumes, volumes);
+        static double const expected_distances[]
+            = {5e-13, 5e-13, 993.93158721437};
+        EXPECT_VEC_SOFT_EQ(expected_distances, distances);
+    }
+}
+
+//! A push is forgotten once the track moves: turning around at the next
+//! boundary must not move the track
+TEST_F(LarSphereTest, coincident_step_then_reflect)
+{
+    if (CELERITAS_GEANT4_USOLIDS)
+    {
+        GTEST_SKIP() << "VecGeom solids do not give a zero distance here";
+    }
+    auto geo = this->make_checked_track_view();
+    geo = this->make_initializer({0, 0, 0}, {1, 0, 0});
+    for (int i = 0; i < 2; ++i)
+    {
+        geo.find_next_step(from_cm(1000));
+        geo.move_to_boundary();
+        geo.cross_boundary();
+    }
+    geo.find_next_step(from_cm(1000));
+    geo.move_to_boundary();
+    auto const pos = geo.pos();
+
+    geo.set_dir({-1, 0, 0});
+    EXPECT_EQ(GeoStatus::boundary_out, geo.geo_status());
+    EXPECT_VEC_EQ(pos, geo.pos());
+}
+
+//! Turning around after a push must neither push the track again nor cross back
+TEST_F(LarSphereTest, coincident_step_reversed)
+{
+    if (CELERITAS_GEANT4_USOLIDS)
+    {
+        GTEST_SKIP() << "VecGeom solids do not give a zero distance here";
+    }
+    auto geo = this->make_checked_track_view();
+    geo = this->make_initializer({0, 0, 0}, {1, 0, 0});
+    for (int i = 0; i < 2; ++i)
+    {
+        geo.find_next_step(from_cm(1000));
+        geo.move_to_boundary();
+        geo.cross_boundary();
+    }
+    EXPECT_EQ("detshell", this->volume_name(geo));
+
+    // Turning around, as in an optical reflection, puts the track back on
+    // the surface and takes it back across
+    geo.set_dir({-1, 0, 0});
+    EXPECT_EQ(GeoStatus::boundary_inc, geo.geo_status());
+    EXPECT_SOFT_EQ(100, to_cm(geo.pos()[0]));
+    geo.cross_boundary();
+    EXPECT_EQ("sphere", this->volume_name(geo));
+
+    // It then crosses the whole sphere
+    auto next = geo.find_next_step(from_cm(1000));
+    EXPECT_TRUE(next.boundary);
+    EXPECT_SOFT_EQ(200, to_cm(next.distance));
+}
+
 TEST_F(LarSphereTest, volume_stack)
 {
     this->impl().test_volume_stack();

@@ -145,7 +145,7 @@ void TracePropagator::operator()(CheckedGeoTrackView& geo,
     Propagation next;
     GGTI_TRY_GEO_ACTION(geo, next = geo.find_next_step(max_distance_));
 
-    if (soft_zero_distance_(next.distance))
+    if (soft_zero_distance_(next.distance / unit_length_.value))
     {
         result.bumps.push_back(geo.pos() / unit_length_.value);
     }

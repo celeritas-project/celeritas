@@ -213,9 +213,10 @@ class GeoTrackInterface
      * \c GeoStatus::boundary_inc , or to reconsider \c geo_status entirely
      *
      * \post The returned distance is in the range \c [0, max_step] .
-     * A zero distance must indicate a boundary hit, e.g. within the geometry's
-     * surface tolerance. Call move_to_boundary followed by cross_boundary to
-     * resolve the hit even when no physical displacement is needed.
+     * A zero distance must indicate a boundary hit, and should be returned
+     * only if the track is on a boundary and headed in ( \c boundary_inc ).
+     * Call move_to_boundary followed by cross_boundary to resolve the hit even
+     * when no physical displacement is needed.
      */
     virtual Propagation find_next_step(real_type max_step) = 0;
 
